@@ -8,3 +8,8 @@
 | 2026-12-14 | Скелет hermes-fleet принят; VM читает по raw-ссылкам | проверено чтением всех файлов | vm |
 | 2026-12-14 | T-0001 не запускать без tests/phrases-ru.txt | замер без фиксированного входа несравним | vm |
 | 2026-12-14 | Домашней машине — fine-grained PAT только на этот репозиторий | машина работает без владельца | vm |
+| 2026-12-14 | Бот valentina: тулсет file для Telegram, terminal не включён, песочница systemd | приёмка: запись в workspace есть, /etc и /home/hermes отказано | vm |
+| 2026-12-14 | Гейтвей valentina лежал в петле 88880 рестартов с 3 декабря | причина — сирота hermes gateway run, державшая хост; после gateway stop петля встала | vm |
+| 2026-12-14 | Руками hermes gateway run больше не запускать, только systemd или hermes gateway restart | это и породило 11 дней петли | vm |
+| 2026-12-14 | python-docx и openpyxl поставлены в управляемый python valentina | без них тулсет file бесполезен; import docx, openpyxl -> ok | vm |
+| 2026-12-14 | Домен задачи T-0004 — туристические коммерческие предложения | в профиле есть локальные скиллы hotel-shortlist-research и travel-trip-quotation | vm |

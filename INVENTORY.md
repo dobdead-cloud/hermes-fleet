@@ -1,6 +1,6 @@
 # INVENTORY
 
-Что где живёт в парке. Проверено на машинах, не по памяти.
+Что где живёт в парке. Проверено на машинах командами, не по памяти и не со слов.
 
 Правила:
 - Секретов здесь нет и не будет: только **имена** переменных и пути, никаких значений.
@@ -8,6 +8,103 @@
 - «Не проверено» — честная пометка, а не пробел. Факт, которого здесь нет, для парка не существует (см. FLEET.md, правило 1).
 
 Дата последней сверки: 2026-12-14.
+
+---
+
+## vm — сервер в ДЦ (Debian 12)
+
+Одна машина, две независимые установки Hermes. У каждого агента своя память, свои ключи, свой `HERMES_HOME`.
+
+- **Юзеры, дома:**
+  - `hermes` (uid 1000, `/home/hermes`, `700`) — Johnny (мой Telegram-бот) и мой рабочий вход по SSH. **sudo без пароля**: `/etc/sudoers.d/90-hermes` → `hermes ALL=(ALL) NOPASSWD:ALL`, `groups hermes` → только `hermes`. То есть с этой машины всё делается root-командой, «нет прав» у агента здесь нет;
+  - `valentina` (uid 1001, `/home/valentina`, `700`) — второй бот; в группе `valentina` только, `sudo` **требует пароль** (прав нет);
+  - чужие homes закрыты: `head /home/hermes/.hermes/.env` от `valentina` → `Permission denied`, `exit=1`; `touch /etc/…` от `valentina` → `exit=1`; `.env` у обоих `600`.
+- **Сервисы (systemd, system):**
+
+  | unit | что | порт | автозапуск |
+  |---|---|---|---|
+  | `sing-box.service` | egress-прокси (Telegram и HTTP(S) из сети ДЦ) | `127.0.0.1:1080` (mixed SOCKS+HTTP) | enabled, running |
+  | `whisper-server.service` | whisper.cpp small, STT для обоих ботов | `127.0.0.1:8090` | enabled, running |
+  | `fail2ban.service` | защита SSH | — | enabled |
+  | `ssh.service` | вход по ключу | `22` | enabled |
+
+  `ufw`: снаружи открыт только 22. Локального Telegram Bot API сервера нет (8081/8082 не слушаются) → потолок загрузки у ботов 20 МБ.
+
+- **Боты и профили:**
+
+  | | Johnny | Valentina |
+  |---|---|---|
+  | юзер / дом | `hermes` / `/home/hermes` | `valentina` / `/home/valentina` |
+  | `HERMES_HOME` | `/home/hermes/.hermes` | `/home/valentina/.hermes` |
+  | профиль | `default` | `default` |
+  | назначение | мой бот-инженер, персона Джонни Сильверхенда | личный бот девушки владельца, домен — туристические КП |
+  | юнит | `hermes-gateway.service` (user, `hermes`) | `hermes-gateway.service` (user, `valentina`) |
+  | `XDG_RUNTIME_DIR` | `/run/user/1000` | `/run/user/1001` |
+  | автозапуск | `enabled` + linger | `enabled` + linger |
+  | состояние | `active running` | `active running` с 12:32 14 дек, `NRestarts=1`, `MainPID` стабилен |
+  | версия | Hermes v0.23.6, установка git | Hermes v0.23.6, установка git |
+  | интерпретатор | управляемый тулчейн, не venv | управляемый тулчейн: `/home/valentina/.hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3` (симлинк на `python3.14`) |
+  | токен | переменная `TELEGRAM_BOT_TOKEN` в `/home/hermes/.hermes/.env` | одноимённая в `/home/valentina/.hermes/.env`, **значение своё** (сравнил хеши — разные) |
+  | прочее в `.env` | `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_HOME_CHANNEL`, `TELEGRAM_HOME_CHANNEL_THREAD_ID`, `TELEGRAM_PROXY` | `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_PROXY` |
+  | тулсеты Telegram | `web, vision, image_gen, tts, skills, todo, memory, session_search, clarify` — без `terminal` и `file` | `web, vision, image_gen, tts, skills, todo, memory, session_search, clarify, file` — `terminal` и `code_execution` выключены |
+  | модель / провайдер | `deepseek-v4.1-flash` / `opencode-go` | `deepseek-v4.1-flash` / `opencode-go` |
+  | STT | `whispercpp`, `ru` | `whispercpp` через `/home/valentina/bin/stt.sh`, `ru` |
+  | картинки | `image_gen.provider = pollinations` | `image_gen.provider = pollinations` |
+  | плагинный тулсет | — | `mobile_device` включён для Telegram |
+  | персона | `SOUL.md` | `SOUL.md` (667 байт) |
+
+  Память (`memories/`, `skills/`, `state.db`) у каждого своя и между юзерами не видна.
+
+- **Песочница Valentina (drop-in, не правка юнита):**
+  `/home/valentina/.config/systemd/user/hermes-gateway.service.d/sandbox.conf`
+  ```ini
+  [Service]
+  ProtectSystem=strict
+  ProtectHome=read-only
+  ReadWritePaths=/srv/valentina/workspace /home/valentina/.hermes
+  PrivateTmp=yes
+  NoNewPrivileges=yes
+  ```
+  `systemctl --user show` подтвердил: все пять ключей действуют на живом юните. Рядом лежит резервная копия исходного юнита `hermes-gateway.service.bak-20261214`. У Johnny песочницы нет.
+
+- **Таймеры:**
+
+  | юзер | таймер | когда | что делает |
+  |---|---|---|---|
+  | `hermes` | `hermes-backup.timer` | 03:32 | архив профиля в Telegram владельца |
+  | `hermes` | `pylibs-check.timer` | 04:10 | возвращает docx/openpyxl/pypdf/pandas после `hermes update` |
+  | `hermes` | `vm-monitor.timer` | каждые 10 мин | мониторинг VM |
+  | `hermes` | `vm-digest.timer` | 09:00 | утренняя сводка |
+  | `hermes` | `vpn-refresh.timer` | ~04:20 и ~13:20 | обновление подписки sing-box |
+  | `valentina` | `hermes-backup.timer` | 03:40 | архив уходит в её чат, локально 7 копий |
+
+  Cron-задач внутри Hermes (`hermes cron list`) ни у одного нет — расписания в systemd-таймерах.
+
+- **Пути:**
+  - `/home/hermes/.hermes` — «мозг» Johnny: `config.yaml`, `.env`, `state.db`, `logs/` (`gateway.log`, `agent.log`, `errors.log`), `cache/`, `plugins/`, `skills/`;
+  - `/home/hermes/whisper.cpp`, `/home/hermes/tts-venv`, `/home/hermes/tts-models`, `/home/hermes/kolonka`, `/home/hermes/bin`, `/home/hermes/backups`, `/home/hermes/tmp-deliver`;
+  - `/home/valentina/.hermes` — то же для неё: `config.yaml`, `.env`, `SOUL.md`, `memories/`, `skills/`, `state.db`, `logs/`, `plugins/`, `tools/` (управляемый python, node, npm);
+  - `/home/valentina/.hermes/hermes-agent` — установка Hermes (git);
+  - кэш входящих документов: `/home/valentina/.hermes/cache/documents` (непустой, `native-inputs` от 7 дек — документы она уже принимала);
+  - `/home/valentina/bin/stt.sh` — обёртка над whisper-server;
+  - **workspace бота:** `/srv/valentina/workspace` — `valentina:valentina`, `750`; `/srv` и `/srv/valentina` — `root:root 755`;
+  - бэкапы: `/home/hermes/backups`, `/home/valentina/backups`;
+  - диск: 60 ГБ, занято 14 ГБ, свободно 43 ГБ.
+
+- **Скиллы Valentina:**
+  - `travel/`: `hotel-shortlist-research`, `travel-trip-quotation`;
+  - `productivity/`: `microsoft-office`, `pdf`, `document-to-action-items`, `google-workspace`, `maps`, `meeting-action-items`, `product-price-monitor`, `teams-meeting-pipeline`, `weekly-review-planning`;
+  - остальные категории — стандартный набор Hermes;
+  - библиотеки в управляемом python: `python-docx 1.2.0`, `openpyxl 3.1.5`, `import docx, openpyxl` → ok.
+
+- **Закрытый дефект (14 дек):** её юнит был в петле автоперезапусков с 3 дек — **88 880** рестартов, цикл ~10,7 с. Причина: осиротевший `hermes gateway run` держал хост-гейтвей, systemd-старт получал «already serves profile default» и выходил с кодом 75 при `RestartForceExitStatus=75`. Лечение: `hermes gateway stop` (снял сироту) + штатный старт юнита. Результат: `active running`, `NRestarts=1`, за 3 минуты после старта — 0 записей `Scheduled restart job`, Telegram подключился (polling, поколение 2).
+
+- **Не проверено:**
+  - значения в `.env` обоих ботов не читались и читаться не будут (только имена переменных);
+  - как именно возникла сирота 3 дек — журнала за тот день под рукой нет;
+  - фактический лимит входящего файла: своего ключа в конфиге нет, локального Bot API сервера нет → предполагаю 20 МБ, на практике не измерял;
+  - живой тест файлом из Telegram (`.docx`/`.xlsx`) не проводился — это следующий шаг (T-0004);
+  - `TELEGRAM_HOME_CHANNEL` у Johnny — на какой чат указывает, не смотрел.
 
 ---
 
@@ -24,90 +121,12 @@
   - доступ к VM: ключ `~/.ssh/hermes_dcvm` (файл, содержимое не здесь). Других ключей для парка нет.
 - **Не проверено:**
   - подключён ли Telegram к этому профилю (все Telegram-боты парка живут на VM);
-  - версия Hermes на ноутбуке `v0.23.4`, на VM `v0.23.6` — расхождение версий не выравнивалось.
-
----
-
-## vm — сервер в ДЦ (Debian 12)
-
-Две независимые установки Hermes под разными пользователями. Одна машина = два агента, у каждого своя память, свои ключи, свой дом.
-
-- **Юзеры, дома:**
-  - `hermes` (uid 1000, `/home/hermes`, права `700`) — Johnny, он же мой доступ по SSH; `sudo` **без пароля** (`/etc/sudoers.d/90-hermes`);
-  - `valentina` (uid 1001, `/home/valentina`, права `700`) — второй бот; в группе `valentina` только, `sudo` требует пароль, т.е. прав нет;
-  - `/home/hermes` закрыт от неё (`Permission denied`, проверено), `/home/valentina/.hermes` закрыт от `hermes` без `sudo`; `.env` у обоих `600`.
-- **Системные сервисы (автозапуск — systemd, system):**
-
-  | unit | что | порт | активен |
-  |---|---|---|---|
-  | `sing-box.service` | egress-прокси (Telegram и HTTP(S) из сети ДЦ) | `127.0.0.1:1080` (mixed SOCKS+HTTP) | да |
-  | `whisper-server.service` | whisper.cpp small, STT для обоих ботов | `127.0.0.1:8090` | да |
-  | `fail2ban.service` | защита SSH | — | да |
-  | `ssh.service` | вход по ключу | `22` | да |
-
-  `ufw`: снаружи открыт только 22. Локального Telegram Bot API сервера нет (портов 8081/8082 никто не слушает).
-
-- **Боты и профили:**
-
-  | | Johnny | Valentina |
-  |---|---|---|
-  | юзер / дом | `hermes` / `/home/hermes` | `valentina` / `/home/valentina` |
-  | `HERMES_HOME` | `/home/hermes/.hermes` | `/home/valentina/.hermes` |
-  | профиль | `default` | `default` |
-  | назначение | мой (инженер) бот, персона Джонни Сильверхенда | личный бот владельца для девушки |
-  | юнит | `hermes-gateway.service` (user, `hermes`) | `hermes-gateway.service` (user, `valentina`) |
-  | автозапуск | `enabled` + `linger` | `enabled` + `linger` |
-  | состояние | `active running` | юнит в цикле рестартов, бота обслуживает осиротевший процесс — см. «Расхождения» |
-  | токен | переменная `TELEGRAM_BOT_TOKEN` в `/home/hermes/.hermes/.env` | одноимённая переменная в `/home/valentina/.hermes/.env`, **значение своё** (сравнил хеши — разные) |
-  | прочее в `.env` | `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_HOME_CHANNEL`, `TELEGRAM_HOME_CHANNEL_THREAD_ID`, `TELEGRAM_PROXY` | `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_PROXY` |
-  | тулсеты Telegram | `web, vision, image_gen, tts, skills, todo, memory, session_search, clarify` — **без `terminal` и `file`** | ровно те же девять |
-  | модель / провайдер | `deepseek-v4.1-flash` / `opencode-go` | `deepseek-v4.1-flash` / `opencode-go` |
-  | STT | `whispercpp`, язык `ru` | `whispercpp` (wrapper `/home/valentina/bin/stt.sh`), язык `ru` |
-  | картинки | `image_gen.provider = pollinations` | `image_gen.provider = pollinations` |
-  | персона | `SOUL.md` в `HERMES_HOME` | `SOUL.md` в её `HERMES_HOME` (667 байт, от 3 дек) |
-
-  У каждого свои `memories/`, `skills/`, `cron/`, `state.db` — из моих сессий её память не видна и наоборот.
-
-- **Таймеры:**
-
-  | юзер | таймер | когда | что делает |
-  |---|---|---|---|
-  | `hermes` | `hermes-backup.timer` | 03:32 | архив профиля в Telegram-чат владельца |
-  | `hermes` | `pylibs-check.timer` | 04:10 | возвращает docx/openpyxl/pypdf/pandas после `hermes update` |
-  | `hermes` | `vm-monitor.timer` | каждые 10 мин | мониторинг VM |
-  | `hermes` | `vm-digest.timer` | 09:00 | утренняя сводка |
-  | `hermes` | `vpn-refresh.timer` | ~04:20 и ~13:20 | обновление подписки sing-box |
-  | `valentina` | `hermes-backup.timer` | 03:40 | её архив уходит **в её** Telegram-чат, локально 7 копий |
-
-  Cron-задач внутри Hermes (`hermes cron list`) ни у одного нет — расписания живут в systemd-таймерах.
-
-- **Пути:**
-  - `/home/hermes/.hermes` — её «мозг» Johnny: `config.yaml`, `.env`, `state.db`, `logs/` (`gateway.log`, `agent.log`, `errors.log`), `cache/`, `plugins/`;
-  - `/home/hermes/whisper.cpp`, `/home/hermes/tts-venv`, `/home/hermes/tts-models`, `/home/hermes/kolonka`, `/home/hermes/bin`, `/home/hermes/backups`, `/home/hermes/tmp-deliver`;
-  - `/home/valentina/.hermes` — то же для неё: `config.yaml`, `.env`, `SOUL.md`, `memories/`, `skills/`, `state.db`, `logs/`, `plugins/`;
-  - кэш входящих документов: `/home/valentina/.hermes/cache/documents` (непустой, `native-inputs` от 7 дек — документы она уже принимала);
-  - `/home/valentina/bin/stt.sh` — обёртка над whisper-server;
-  - `/home/valentina/backups`, у Johnny `/home/hermes/backups`;
-  - `/srv` — пустой каталог `root:root 755`, рабочего каталога для ботов **ещё нет**;
-  - диск: 60 ГБ, занято 14 ГБ, свободно 43 ГБ.
-
-- **Расхождения «история vs машина» и известные дефекты:**
-  - **Юнит `valentina`/`hermes-gateway` в цикле рестартов:** `NRestarts=88501`, состояние `activating (auto-restart)`. Причина в журнале: `The host gateway already serves profile 'default' — nothing to start`, процесс выходит с кодом 75, а в юните `RestartForceExitStatus=75` — отсюда бесконечный перезапуск и ~8 с CPU каждый круг;
-  - **Фактически бота обслуживает осиротевший процесс:** PID 14795, `/home/valentina/.hermes/tools/…/python3 -m hermes_cli.main --profile default gateway run --quiet`, работает с 3 дек, слушает `127.0.0.1:50897`, держит `gateway.lock`/`gateway.pid`/`gateway.sock`. Он не в cgroup юнита;
-  - из истории: бот создавался 3 дек, токен вписывался владельцем вручную (`TOKEN_OK`), белый список — её Telegram ID; всё это совпадает с машиной;
-  - из истории: `/home/hermes` закрывался `chmod 700` тогда же — на машине действительно `700`.
-
-- **Не проверено:**
-  - почему процесс 14795 живёт вне юнита (запускался вручную или юнит «потерял» его при обновлении) — не выяснял;
-  - лимит размера входящего файла: своего ключа в `config.yaml` нет, локального Bot API сервера нет → потолок телеграм-бота 20 МБ; на практике не измерял;
-  - может ли Valentina читать `.docx`/`.xlsx`: библиотеки (`python-docx`, `openpyxl`) ставились скриптом `ensure-pylibs` для Johnny, для её окружения не проверял;
-  - `TELEGRAM_HOME_CHANNEL` у Johnny — на какой чат указывает, не проверял (значение не читал);
-  - состояние `vpn-refresh` и содержимое подписки — вне этой задачи.
+  - версия Hermes на ноутбуке `v0.23.4`, на VM `v0.23.6` — расхождение не выравнивалось.
 
 ---
 
 ## home — домашний ПК владельца (Windows, RTX 4060 Ti 8 ГБ)
 
-- **Не проверено: всё.** Доступа с ноутбука нет, машина включается по необходимости; Hermes на ней пока не поднимался под парк.
+- **Не проверено: всё.** Доступа с ноутбука нет, машина включается по необходимости; Hermes на ней под парк не поднимался.
 - Известно со слов владельца: GPU-машина для батчей (обучение, рендер), в другой сети, включается вручную.
 - Задач `agent: home` в работе нет: T-0001 висит в `todo`.
