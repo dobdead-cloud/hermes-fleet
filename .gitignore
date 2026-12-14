@@ -1,0 +1,11 @@
+.env
+.env.*
+*.key
+*.pem
+id_*
+*secret*
+*token*
+venv/
+.venv/
+__pycache__/
+.DS_Store
