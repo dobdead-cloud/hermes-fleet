@@ -70,14 +70,16 @@ HERMES_FLEET_PAT=<вставить токен>
 
 ```bash
 cd ~/hermes-fleet
-git config --local credential.helper '!f() { echo "username=dobdead-cloud"; echo "password=$HERMES_FLEET_PAT"; }; f'
+git config --local credential.https://github.com.helper '!f() { echo "username=dobdead-cloud"; echo "password=$HERMES_FLEET_PAT"; }; f'
 ```
 
-Вторая команда — проверка, что push вообще проходит, до того как брать какую-либо задачу:
+Вторая команда — проверка, что push вообще проходит, до того как брать какую-либо задачу. Пустой `git push --dry-run` для этого не годится: когда отправлять нечего, git отвечает `Everything up-to-date`, не проверяя токен, и проверка получается пустой. Нужен явный адрес назначения: `--dry-run` сходит на GitHub, проверит право записи и ничего не отправит — ветка не создастся:
 
 ```bash
-git commit --allow-empty -m "probe: проверка push" && git push
+git push --dry-run origin HEAD:refs/heads/probe-auth
 ```
+
+Хватает прав — в ответе `* [new branch] HEAD -> probe-auth`. `Authentication failed` или `403` — токен не тот или прав на запись нет: задачу не берёшь, сначала доступ.
 
 `HERMES_FLEET_PAT` попадает в окружение само: Hermes читает `~/.hermes/.env` при старте. Если переменной в шелле не видно — выгрузи её вручную (`set -a; . ~/.hermes/.env; set +a` в bash) и повтори команду.
 
