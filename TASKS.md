@@ -121,7 +121,7 @@
 
 Дедлайн: —
 
-### T-0013 | agent: laptop | status: doing
+### T-0013 | agent: laptop | status: done
 
 Что: поставить ESP-IDF release/v6.1 на VM (не на ноут) и собрать стоковую плату xingzhi-cube-1.54tft-wifi из форка — проверить, что тулчейн живой и прошивка для заказанного куба собирается.
 
