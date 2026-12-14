@@ -18,8 +18,8 @@
 
 **1. Прочитай общий контекст** (публичный репозиторий, авторизация не нужна):
 
-- https://github.com/OWNER/hermes-fleet/blob/main/FLEET.md
-- https://github.com/OWNER/hermes-fleet/blob/main/TASKS.md
+- https://github.com/dobdead-cloud/hermes-fleet/blob/main/FLEET.md
+- https://github.com/dobdead-cloud/hermes-fleet/blob/main/TASKS.md
 
 Если ссылки не открываются — остановись и скажи об этом, дальше не иди.
 
@@ -32,7 +32,7 @@
 **4. Настрой рабочую копию репозитория:**
 
 ```bash
-git clone https://github.com/OWNER/hermes-fleet ~/hermes-fleet
+git clone https://github.com/dobdead-cloud/hermes-fleet ~/hermes-fleet
 ```
 
 Перед каждой работой — `git pull`. После отчёта — `git add`, `git commit`, `git push`.

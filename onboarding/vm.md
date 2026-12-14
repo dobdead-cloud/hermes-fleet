@@ -6,20 +6,20 @@
 
 Только по HTTPS, анонимно, без авторизации. Ссылки двух видов:
 
-- человекочитаемая: `https://github.com/OWNER/hermes-fleet/blob/main/TASKS.md`
-- машинная (raw, отдаёт чистый текст): `https://raw.githubusercontent.com/OWNER/hermes-fleet/main/TASKS.md`
+- человекочитаемая: `https://github.com/dobdead-cloud/hermes-fleet/blob/main/TASKS.md`
+- машинная (raw, отдаёт чистый текст): `https://raw.githubusercontent.com/dobdead-cloud/hermes-fleet/main/TASKS.md`
 
 Raw-ссылки на всё, что нужно:
 
-- `raw.githubusercontent.com/OWNER/hermes-fleet/main/FLEET.md`
-- `raw.githubusercontent.com/OWNER/hermes-fleet/main/TASKS.md`
-- `raw.githubusercontent.com/OWNER/hermes-fleet/main/DECISIONS.md`
-- отчёт: `raw.githubusercontent.com/OWNER/hermes-fleet/main/reports/T-XXXX.md`
+- `raw.githubusercontent.com/dobdead-cloud/hermes-fleet/main/FLEET.md`
+- `raw.githubusercontent.com/dobdead-cloud/hermes-fleet/main/TASKS.md`
+- `raw.githubusercontent.com/dobdead-cloud/hermes-fleet/main/DECISIONS.md`
+- отчёт: `raw.githubusercontent.com/dobdead-cloud/hermes-fleet/main/reports/T-XXXX.md`
 
 Проверка, что репозиторий действительно публичный:
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' https://raw.githubusercontent.com/OWNER/hermes-fleet/main/TASKS.md
+curl -sS -o /dev/null -w '%{http_code}\n' https://raw.githubusercontent.com/dobdead-cloud/hermes-fleet/main/TASKS.md
 ```
 
 `200` — публичный. Любой другой код — репозиторий закрыт, читать нечем, сказать владельцу.
