@@ -15,7 +15,7 @@
 
 Дедлайн: —
 
-### T-0002 | agent: laptop | status: doing
+### T-0002 | agent: laptop | status: done
 
 Что: починить четыре дыры в репозитории hermes-fleet: разорванные шаблоны отчёта (FLEET.md) и онбординга (onboarding/home.md), добавить шаг про права на push, создать tests/phrases-ru.txt, обновить T-0001 и DECISIONS.md.
 
