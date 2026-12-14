@@ -25,7 +25,7 @@
 
 Дедлайн: —
 
-### T-0003 | agent: laptop | status: doing
+### T-0003 | agent: laptop | status: done
 
 Что: поправить отчёт T-0002 (локальный путь), сузить credential helper до github.com и заменить проверку push на `git push --dry-run`, уточнить критерий приёмки T-0001.
 
