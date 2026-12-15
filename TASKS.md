@@ -7,7 +7,7 @@
 
 Ноут-агент заходит по ключу парка юзером `hermes`, sudo без пароля. Одна команда — один шаг, вывод в отчёт. Деструктивное (`rm -rf`, `systemctl disable`, правка `config.yaml` Johnny) — только с явным «го».
 
-### T-0001 | agent: home | status: todo
+### T-0001 | agent: home | status: done
 
 Что: поднять fish-speech строго версии 1.5.1 (не S1, не новее), прогнать тест-набор из 20 русских фраз.
 
@@ -19,6 +19,7 @@
 
 Дедлайн: —
 
+Итог: fish-speech 1.5.1 поднят (тег v1.5.1); 20 фраз tests/phrases-ru.txt: WER 0.080, SECS 0.387, RTF GPU 2.22 / CPU 10.44 против piper e199 WER 0.101, SECS 0.538, RTF 0.025; CosyVoice3 не поднят (conv1d) — см. reports/T-0001.md.
 ### T-0002 | agent: laptop | status: done
 
 Что: починить четыре дыры в репозитории hermes-fleet: разорванные шаблоны отчёта (FLEET.md) и онбординга (onboarding/home.md), добавить шаг про права на push, создать tests/phrases-ru.txt, обновить T-0001 и DECISIONS.md.
