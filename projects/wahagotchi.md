@@ -25,8 +25,8 @@
 - текстовый CLI-плеер `tools/cli/cli_player.c` (`build/wahagotchi_cli.exe`),
   проверен сценарий приказ → действия → зачистка → результат → `ack`;
 - сейв-блоб 1820 байт (≤ 2 КБ): `WAHG`, версия 1, длина, CRC32;
-- `SPEC.md` на ноутбуке совпадает с `projects/wahagotchi/SPEC.md` (48 138 байт,
-  477 строк, sha256 `ce2a4631…`).
+- `SPEC.md` на ноутбуке совпадает с `projects/wahagotchi/SPEC.md` (48 628 байт,
+  481 строка, sha256 `5dd653cd…`).
 
 **Не начато:** этап 2 (контент-пайплайн и баланс), SDL-эмулятор (3), прошивка
 (4), контент (5), арт/звук (6), мини-игры/боссы (7), полировка (8).
@@ -60,6 +60,8 @@
   6/4/3/2 ед./ч; Пороги карьеры 100/300/700 XP; Рубикон: Примарис
   d100+Воля/2 ≥ 65, Фуриозо при Воле < 60 иначе Библиарий; блипы: первый
   60–120 с, далее 4–10 мин, окно 5/4 с, засада 50/25/25; боссы 5–10 ходов.
+- Конец этапа при закрытых вопросах: напоминание о новом сеансе + готовый
+  промт следующего этапа (правило SPEC §0, шаблоны `STAGE_PROMPTS.md`).
 
 ## Открытые вопросы
 
@@ -78,6 +80,7 @@
 - Состояние: `projects/wahagotchi/STATE.md`
 - Решения: `projects/wahagotchi/DECISIONS.md`
 - Вопросы и ответы: `projects/wahagotchi/QUESTIONS.md`
+- Промты этапов: `projects/wahagotchi/STAGE_PROMPTS.md`
 - Списки: `projects/wahagotchi/tools/content/DRAFTS.md`
 - Схемы: `projects/wahagotchi/tools/content/schema/` (11 файлов)
 - Ядро: `projects/wahagotchi/core/` (C99, без ESP-IDF)
