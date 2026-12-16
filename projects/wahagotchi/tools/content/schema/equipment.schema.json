@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wahagotchi.local/schema/equipment.schema.json",
+  "title": "Снаряжение",
+  "description": "Коллекция наборов снаряжения на вылазку. v1: 3 набора (баланс, огнемёт, молот+щит).",
+  "type": "array",
+  "items": { "$ref": "#/$defs/entry" },
+  "minItems": 0,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
+    "modifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ranged", "melee", "armor", "mobility", "heat_capacity"],
+      "properties": {
+        "ranged": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "melee": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "armor": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "mobility": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "heat_capacity": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "fuel_shots": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "block": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "blip_window_mod_sec": { "type": "integer", "minimum": -2, "maximum": 2 }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "profile", "summary", "modifiers", "special"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "profile": { "enum": ["balanced", "flamer", "hammer_shield"] },
+        "summary": { "type": "string", "maxLength": 200 },
+        "modifiers": { "$ref": "#/$defs/modifiers" },
+        "special": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": { "enum": ["incinerate_swarms", "fuel_limit", "thunder_charge", "shield_block", "overheat_jam"] }
+        },
+        "sprite_id": { "$ref": "#/$defs/id" }
+      }
+    }
+  }
+}

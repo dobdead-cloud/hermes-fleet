@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wahagotchi.local/schema/achievements.schema.json",
+  "title": "Достижения",
+  "description": "Коллекция достижений. v1: 20 штук (карьера, Изъян, отсеки, реликвии, скрытые).",
+  "type": "array",
+  "items": { "$ref": "#/$defs/entry" },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "career_stage",
+            "mission_count",
+            "sector_clear",
+            "boss_defeated",
+            "relic_count",
+            "rage_reached",
+            "death_company",
+            "dreadnought",
+            "injury_count",
+            "last_stand"
+          ]
+        },
+        "target": { "$ref": "#/$defs/id" },
+        "value": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "condition"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 200 },
+        "hidden": { "type": "boolean" },
+        "condition": { "$ref": "#/$defs/condition" },
+        "icon_id": { "$ref": "#/$defs/id" }
+      }
+    }
+  }
+}

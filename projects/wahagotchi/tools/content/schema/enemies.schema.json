@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wahagotchi.local/schema/enemies.schema.json",
+  "title": "Противники",
+  "description": "Коллекция типов врагов. v1: ~10 типов (генокрады 4 вида, гибриды 3, Магус, Патриарх, демоническое). Боссы описываются отдельно в bosses.schema.json.",
+  "type": "array",
+  "items": { "$ref": "#/$defs/entry" },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "threat", "blip_kind", "attack_type", "armor", "xp", "requisition", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "kind": { "enum": ["genestealer", "hybrid", "daemon", "chaos_terminator"] },
+        "threat": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "blip_kind": {
+          "enum": ["contact", "stalker", "ceiling", "swarm", "ritual", "warp"],
+          "description": "Вид блипа, которым враг проявляется на радаре."
+        },
+        "reaction_window_sec": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 5,
+          "description": "Переопределение окна реакции (по умолчанию 5 с; 4 с на сложных/улье)."
+        },
+        "attack_type": { "enum": ["melee", "ranged", "hybrid"] },
+        "armor": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "attack_power": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "xp": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "requisition": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "description": { "type": "string", "maxLength": 200 },
+        "sprite_id": { "$ref": "#/$defs/id" }
+      }
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wahagotchi.local/schema/branches.schema.json",
+  "title": "Ветки карьеры",
+  "description": "Коллекция веток и ступеней карьеры: 4 ступени (Неофит → Тактический десантник → Штурмовик | Терминатор 1-й роты → Сангвинарная гвардия), плюс исходы Рубикона (Примарис/дредноуты).",
+  "type": "array",
+  "items": { "$ref": "#/$defs/entry" },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
+    "stage": {
+      "enum": [
+        "neophyte",
+        "tactical",
+        "stormtrooper",
+        "terminator",
+        "sanguinary_guard",
+        "dreadnought_furioso",
+        "dreadnought_librarian"
+      ]
+    },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "stat_min": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "strength": { "type": "integer", "minimum": 0, "maximum": 99 },
+            "agility": { "type": "integer", "minimum": 0, "maximum": 99 },
+            "will": { "type": "integer", "minimum": 0, "maximum": 99 },
+            "endurance": { "type": "integer", "minimum": 0, "maximum": 99 }
+          }
+        },
+        "injuries_min": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "injuries_max": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "requires_will_high": { "type": "boolean" }
+      }
+    },
+    "modifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "strength": { "type": "integer", "minimum": -10, "maximum": 10 },
+        "agility": { "type": "integer", "minimum": -10, "maximum": 10 },
+        "will": { "type": "integer", "minimum": -10, "maximum": 10 },
+        "endurance": { "type": "integer", "minimum": -10, "maximum": 10 },
+        "melee_multiplier": { "type": "number", "minimum": 0.5, "maximum": 3.0 },
+        "damage_multiplier": { "type": "number", "minimum": 0.5, "maximum": 3.0 },
+        "armor_bonus": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "blip_window_penalty_sec": { "type": "integer", "minimum": 0, "maximum": 2 }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "to_stage", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "kind": { "enum": ["career_step", "branch", "rubicon_outcome"] },
+        "from_stage": { "$ref": "#/$defs/stage" },
+        "to_stage": { "$ref": "#/$defs/stage" },
+        "branch_group": { "enum": ["step3_choice", "rubicon_outcome"] },
+        "exclusive_with": {
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "requirements": { "$ref": "#/$defs/requirements" },
+        "modifiers": { "$ref": "#/$defs/modifiers" },
+        "description": { "type": "string", "maxLength": 200 },
+        "flavor": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "type": "string", "minLength": 1, "maxLength": 38 }
+        }
+      }
+    }
+  }
+}
