@@ -8,4 +8,12 @@ mkdir -p "$OUT"
 cd "$ROOT"
 "$CC" -std=c99 -Wall -Wextra -Werror -pedantic -Icore \
     -c core/core.c -o "$OUT/core.o"
-echo "OK: core/core.c -> build/core.o ($("$CC" --version | head -1))"
+for src in core/*.c; do
+    base="$(basename "$src" .c)"
+    if [ "$base" = "core" ]; then
+        continue
+    fi
+    "$CC" -std=c99 -Wall -Wextra -Werror -pedantic -Icore \
+        -c "$src" -o "$OUT/$base.o"
+done
+echo "OK: core (*.c -> build/*.o), $("$CC" --version | head -1)"

@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define WAH_CORE_VERSION "0.0.0-stage0"
+#define WAH_CORE_VERSION "0.1.0-stage1"
 #define WAH_SCREEN_WIDTH 240
 #define WAH_SCREEN_HEIGHT 240
 #define WAH_SAVE_BLOB_MAX 2048

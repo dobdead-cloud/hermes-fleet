@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Тест-заглушка этапа 0: ядро линкуется с тестом и проходит проверки.
+# Прогон юнит-тестов ядра на хосте.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -W)"
 CC="${CC:-cc}"
-OUT="$ROOT/build"
+OUT="$ROOT/build/tests"
 mkdir -p "$OUT"
 cd "$ROOT"
-"$CC" -std=c99 -Wall -Wextra -Werror -pedantic -Icore \
-    tools/tests/test_stub.c core/core.c -o "$OUT/test_stub.exe"
-"$OUT/test_stub.exe"
-echo "OK: test_stub passed"
+PASS=0
+for t in tools/tests/test_*.c; do
+    name="$(basename "$t" .c)"
+    "$CC" -std=c99 -Wall -Wextra -Werror -pedantic -Icore \
+        "$t" core/*.c -o "$OUT/$name.exe"
+    "$OUT/$name.exe"
+    echo "PASS $name"
+    PASS=$((PASS + 1))
+done
+echo "OK: тестов пройдено $PASS"
