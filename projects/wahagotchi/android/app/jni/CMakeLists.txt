@@ -43,6 +43,7 @@ add_library(main SHARED
     ${WAH_ROOT}/tools/emu/emu_core.c
     ${WAH_ROOT}/tools/emu/emu_render.c
     ${WAH_ROOT}/tools/emu/font6x8.c
+    ${WAH_ROOT}/tools/emu/sound.c
     ${WAH_CORE_SOURCES}
 )
 

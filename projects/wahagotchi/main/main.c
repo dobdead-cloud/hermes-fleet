@@ -1,10 +1,143 @@
-/*
- * main/ — слой ESP-IDF (BSP платы, экран, кнопки, I2S, NVS, батарея/сон).
- * Этап 0: только заглушка точки входа. На хосте не собирается.
- */
-#include <stddef.h>
+/* main/ — слой ESP-IDF «Вахагочи» (этап 4): BSP платы xingzhi-cube-1.54tft-wifi
+ * + общий код этапа 3 (core/ и tools/emu/emu_core, emu_render, font6x8, sound).
+ * Главный цикл 30 FPS: кнопки → emu_update → звук → emu_render → ST7789,
+ * раз в секунду батарея/зарядка, раз в 5 с автосейв в NVS (/wah/save). */
+#include <stdio.h>
+#include <string.h>
+
+#include "bsp_wah.h"
+#include "emu.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "sound.h"
+
+static const char *TAG = "wahagotchi";
+
+static void wah_button_cb(void *ctx, int button, int down)
+{
+    Emu *e = (Emu *)ctx;
+    if (e == NULL) {
+        return;
+    }
+    if (down) {
+        emu_button_down(e, button);
+    } else {
+        emu_button_up(e, button);
+    }
+}
 
 void app_main(void)
 {
-    /* Этап 4: инициализация BSP и запуск ядра/UI. */
+    Emu *e;
+    WahSndTracker snd;
+    int64_t last_us;
+    int64_t last_save_us;
+    int64_t last_batt_us;
+    int64_t last_fps_us;
+    int64_t next_due_us;
+    int64_t t0_us;
+    uint32_t fps_frames = 0;
+
+    ESP_LOGI(TAG, "Wahagotchi ESP32-S3: старт BSP (плата xingzhi-cube-1.54tft-wifi)");
+    ESP_LOGI(TAG, "RAM internal free=%u total=%u, PSRAM free=%u",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_total_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+
+    bsp_nvs_init();
+    bsp_display_init();
+    bsp_buttons_init();
+    bsp_sound_init();
+    bsp_power_init();
+
+    /* Кадр 240x240x2 = 115 КБ — в PSRAM, внутренняя RAM остаётся под BSP/стек. */
+    e = (Emu *)heap_caps_calloc(1, sizeof(Emu), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (e == NULL) {
+        ESP_LOGE(TAG, "нет PSRAM под Emu (%u байт)", (unsigned)sizeof(Emu));
+        return;
+    }
+    emu_init(e, 20261216u, "/wah/save", 0);
+    e->setting_tick_rate_idx = 0;
+    e->tick_rate = 1.0 / 60.0; /* 1 игровая минута = 1 реальная минута (SPEC §4.3) */
+    e->setting_screen_sleep = 1;
+    e->battery_pct = bsp_battery_percent();
+    bsp_buttons_set_cb(wah_button_cb, e);
+    wah_snd_init(&snd, e);
+
+    t0_us = esp_timer_get_time();
+    last_us = t0_us;
+    last_save_us = t0_us;
+    last_batt_us = t0_us;
+    last_fps_us = t0_us;
+    next_due_us = t0_us + 33333;
+    ESP_LOGI(TAG, "Emu в PSRAM: %u байт, состояние=%u, сейв=%s", (unsigned)sizeof(Emu),
+             (unsigned)e->g.state, e->has_save ? "есть" : "нет");
+    if (e->g.fighter.name[0] != '\0') {
+        ESP_LOGI(TAG, "боец: %s, ступень=%u, тик=%u", e->g.fighter.name,
+                 (unsigned)e->g.fighter.career_stage, (unsigned)e->g.tick);
+    }
+
+    for (;;) {
+        int64_t now_us = esp_timer_get_time();
+        double dt = (double)(now_us - last_us) / 1000.0;
+        int ev;
+        int64_t rem;
+
+        last_us = now_us;
+        if (dt < 0.0) {
+            dt = 0.0;
+        }
+        if (dt > 100.0) {
+            dt = 100.0;
+        }
+
+        bsp_buttons_poll();
+        emu_update(e, dt);
+        ev = wah_snd_poll(&snd, e);
+        if (ev != WAH_SND_NONE) {
+            bsp_sound_play(ev);
+        }
+        emu_render(e);
+        bsp_display_flush(e->fb);
+
+        now_us = esp_timer_get_time();
+        if (now_us - last_batt_us >= 1000000) {
+            last_batt_us = now_us;
+            e->battery_pct = bsp_battery_percent();
+        }
+        if (now_us - last_save_us >= 5000000) {
+            last_save_us = now_us;
+            (void)emu_save(e);
+        }
+        /* ST_SLEEP — экран и подсветка выключены, тик стоит; будит любая кнопка. */
+        bsp_backlight_set(e->g.state == ST_SLEEP ? 0 : 100);
+
+        fps_frames++;
+        if (now_us - last_fps_us >= 5000000) {
+            ESP_LOGI(TAG, "fps=%.2f (%u кадров/5 с) state=%u internal_free=%u psram_free=%u batt=%d%%",
+                     (double)fps_frames * 1000000.0 / (double)(now_us - last_fps_us),
+                     (unsigned)fps_frames, (unsigned)e->g.state,
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), e->battery_pct);
+            fps_frames = 0;
+            last_fps_us = now_us;
+        }
+
+        /* Пейсер 30 FPS: абсолютные дедлайны, как в эмуляторе. */
+        rem = next_due_us - esp_timer_get_time();
+        if (rem > 2000) {
+            vTaskDelay(pdMS_TO_TICKS((rem - 1000) / 1000));
+        } else if (rem > 0) {
+            while (esp_timer_get_time() < next_due_us) {
+                /* короткий дожим */
+            }
+        }
+        next_due_us += 33333;
+        if (next_due_us < esp_timer_get_time() - 66666) {
+            next_due_us = esp_timer_get_time() + 33333;
+        }
+    }
 }

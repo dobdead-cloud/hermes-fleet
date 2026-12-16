@@ -13,3 +13,10 @@ android/local.properties
 android/.idea/
 *.keystore
 *.jks
+
+# ESP-IDF (этап 4): генерируемое и локальные сборочные файлы
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+build/

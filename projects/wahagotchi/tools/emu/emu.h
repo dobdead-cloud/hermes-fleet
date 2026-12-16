@@ -90,6 +90,7 @@ typedef struct Emu {
     int confirm_cursor;
     int last_blip_id;
     int flash_blip_id;
+    int battery_pct;       /* заряд батареи 0..100 (по умолчанию 100; на железе — BSP) */
     EmuCard card;
     int card_active;
     int pending_dc_card;

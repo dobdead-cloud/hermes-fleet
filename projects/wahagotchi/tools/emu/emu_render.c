@@ -861,10 +861,16 @@ static void render_topbar(Emu *e)
     }
     fb_text(e, 4, 13, status, status_col, 1);
 
-    /* Батарея — заглушка на 90 %. */
+    /* Батарея: e->battery_pct (по умолчанию 100 %, на железе обновляет BSP). */
     fb_frame(e, 212, 4, 20, 9, RGB565(200, 205, 210));
     fb_rect(e, 232, 6, 3, 5, RGB565(200, 205, 210));
-    batt = 16;
+    batt = (e->battery_pct * 16 + 50) / 100;
+    if (batt < 0) {
+        batt = 0;
+    }
+    if (batt > 16) {
+        batt = 16;
+    }
     for (i = 0; i < batt; i += 2) {
         fb_rect(e, 214 + i, 6, 1, 5, RGB565(120, 230, 140));
     }

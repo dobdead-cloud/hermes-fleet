@@ -20,6 +20,7 @@
 
 #include "emu.h"
 #include "font6x8.h"
+#include "sound.h"
 
 /* ==== Android (этап 3А): экранные кнопки, касания, ассеты из APK ==== */
 #if defined(__ANDROID__)
@@ -372,6 +373,83 @@ static void pace_frame(double *next_due, double target_ms)
     }
 }
 
+/* ==== Звук: трекер событий + SDL-аудио / запись WAV (этап 4) ==== */
+
+typedef struct {
+    SDL_AudioDeviceID dev;
+    WahSndTracker trk;
+    WahSndWav wav;
+    int wav_on;
+    int16_t pcm[WAH_SND_MAX_SAMPLES];
+} WahAudio;
+
+static WahAudio g_audio;
+static const char *g_sound_wav = "";
+
+static void audio_init(Emu *e, const char *wav_path, int open_dev)
+{
+    memset(&g_audio, 0, sizeof(g_audio));
+    wah_snd_init(&g_audio.trk, e);
+    if (wav_path != NULL && wav_path[0] != '\0') {
+        if (wah_snd_wav_open(&g_audio.wav, wav_path, WAH_SND_RATE) == 0) {
+            g_audio.wav_on = 1;
+        }
+    }
+    if (open_dev && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
+        SDL_AudioSpec want;
+        SDL_AudioSpec have;
+        SDL_zero(want);
+        SDL_zero(have);
+        want.freq = WAH_SND_RATE;
+        want.format = AUDIO_S16SYS;
+        want.channels = 1;
+        want.samples = 1024;
+        g_audio.dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+        if (g_audio.dev != 0) {
+            SDL_PauseAudioDevice(g_audio.dev, 0);
+#if defined(__ANDROID__)
+            WAH_AND_LOG("audio: SDL audio device opened, %d Hz mono S16", have.freq);
+#endif
+        } else {
+#if defined(__ANDROID__)
+            WAH_AND_LOG("audio: SDL audio device unavailable (%s)", SDL_GetError());
+#endif
+        }
+    }
+}
+
+static void audio_poll(Emu *e)
+{
+    int ev = wah_snd_poll(&g_audio.trk, e);
+    int n;
+
+    if (ev == WAH_SND_NONE) {
+        return;
+    }
+    n = wah_snd_render(ev, g_audio.pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
+    if (n <= 0) {
+        return;
+    }
+    if (g_audio.dev != 0) {
+        (void)SDL_QueueAudio(g_audio.dev, g_audio.pcm, (Uint32)(n * 2));
+    }
+    if (g_audio.wav_on) {
+        wah_snd_wav_append(&g_audio.wav, g_audio.pcm, n);
+    }
+}
+
+static void audio_finish(void)
+{
+    if (g_audio.wav_on) {
+        wah_snd_wav_close(&g_audio.wav);
+        g_audio.wav_on = 0;
+    }
+    if (g_audio.dev != 0) {
+        SDL_CloseAudioDevice(g_audio.dev);
+        g_audio.dev = 0;
+    }
+}
+
 /* ==== Самотест: полный цикл тремя кнопками через SDL-события клавиатуры ==== */
 
 typedef struct {
@@ -438,6 +516,7 @@ static void t_frames(TestCtx *t, int n, int do_render)
     for (i = 0; i < n; i++) {
         t_pump(t);
         emu_update(t->e, t->dt);
+        audio_poll(t->e);
         if (do_render) {
             emu_render(t->e);
         }
@@ -453,6 +532,7 @@ static void t_hold(TestCtx *t, SDL_Keycode key, double ms)
     for (i = 0; i < frames; i++) {
         t_pump(t);
         emu_update(t->e, t->dt);
+        audio_poll(t->e);
         emu_render(t->e);
     }
     t_push_key(key, 0);
@@ -522,6 +602,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
 
     emu_init(&e, seed, save_path[0] != '\0' ? save_path : NULL, 1);
+    audio_init(&e, g_sound_wav, 0);
     e.tick_rate = 1.0;      /* 1 игровая минута в секунду */
     e.radar_speed = 60.0;   /* ускорение виртуального времени радара для самотеста */
     e.setting_screen_sleep = 0;
@@ -610,6 +691,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     while (e.g.state == ST_RADAR && guard++ < 4000) {
         t_pump(&t);
         emu_update(&e, t.dt);
+        audio_poll(&e);
         emu_render(&e);
         if (e.g.state == ST_RADAR && e.g.mission.blip_active) {
             if (!shot_blip) {
@@ -635,6 +717,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 while (e.g.state == ST_AMBUSH && ag++ < 120) {
                     t_pump(&t);
                     emu_update(&e, t.dt);
+                    audio_poll(&e);
                     emu_render(&e);
                 }
             }
@@ -660,6 +743,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     guard = 0;
     while (!e.g.fighter.flag_black_rage && guard++ < 4000) {
         emu_update(&e, t.dt);
+        audio_poll(&e);
     }
     t_check(&t, e.g.fighter.flag_black_rage != 0u, "Ярость 100 -> Рота Смерти");
     t_check(&t, e.g.fighter.curse.rage == 100u, "Ярость 100");
@@ -714,6 +798,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 while (e.g.state == ST_RADAR && rg++ < 1500) {
                     t_pump(&t);
                     emu_update(&e, t.dt);
+                    audio_poll(&e);
                     emu_render(&e);
                     if (e.g.state == ST_RADAR && e.g.mission.blip_active) {
                         t_tap(&t, SDLK_SPACE); /* дозор, чтобы не копить травмы */
@@ -796,6 +881,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
 
     total_fails = t.fails;
+    WAH_PRINTF("selftest: sound ping=%d dozor=%d ambush=%d click=%d result=%d death=%d rage=%d low=%d wav_samples=%u\n",
+               g_audio.trk.events[WAH_SND_PING], g_audio.trk.events[WAH_SND_DOZOR],
+               g_audio.trk.events[WAH_SND_AMBUSH], g_audio.trk.events[WAH_SND_CLICK],
+               g_audio.trk.events[WAH_SND_RESULT], g_audio.trk.events[WAH_SND_DEATH],
+               g_audio.trk.events[WAH_SND_RAGE], g_audio.trk.events[WAH_SND_LOW],
+               (unsigned)g_audio.wav.samples);
+    audio_finish();
     WAH_PRINTF("selftest: %s (fails=%d, frames=%lu, screenshots=%d)\n",
            total_fails == 0 ? "PASS" : "FAIL", total_fails, e.frames, t.shot_no);
     SDL_Quit();
@@ -953,6 +1045,8 @@ int main(int argc, char **argv)
             do_selftest = 1;
         } else if (strcmp(argv[i], "--shots") == 0 && i + 1 < argc) {
             shots = argv[++i];
+        } else if (strcmp(argv[i], "--sound-wav") == 0 && i + 1 < argc) {
+            g_sound_wav = argv[++i];
         } else if (strcmp(argv[i], "--benchmark") == 0) {
             do_bench = 1;
             if (i + 1 < argc && argv[i + 1][0] != '-') {
@@ -1059,6 +1153,7 @@ int main(int argc, char **argv)
         }
 
         emu_init(&e, seed, save_path, fresh);
+        audio_init(&e, "", 1);
         if (speed > 0.0) {
             e.tick_rate = speed;
         }
@@ -1102,6 +1197,7 @@ int main(int argc, char **argv)
                     dt = 100.0;
                 }
                 emu_update(&e, dt);
+                audio_poll(&e);
                 emu_render(&e);
                 present(&e, ren, tex);
 #if defined(__ANDROID__)
@@ -1119,6 +1215,7 @@ int main(int argc, char **argv)
             }
         }
         (void)emu_save(&e);
+        audio_finish();
         SDL_DestroyTexture(tex);
         SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);

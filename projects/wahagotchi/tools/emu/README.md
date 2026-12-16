@@ -147,3 +147,19 @@ CC=".../llvm-mingw-.../bin/cc.exe" bash tools/emu/build_emu.sh
 ширину экрана, портрет, immersive, ассеты из APK, сейв во внутреннем
 каталоге. Подробности — `android/README.md`. Клавиатурный ввод и опции CLI
 для ПК не изменились.
+
+## Звук и батарея (этап 4)
+
+- `sound.h/.c` — общий звуковой слой: `wah_snd_poll` отслеживает события по
+  состоянию `Emu` (пинг нового блипа, дозор, засада, клик перехода, итоги,
+  гибель, Чёрная Ярость, мемориал/новый боец), `wah_snd_render` синтезирует
+  квадратный джингл (24 кГц, S16 mono, до 1.5 с), `wah_snd_wav_*` пишет WAV.
+  В интерактивном эмуляторе (ПК и Android) звук идёт через SDL-аудио
+  (`SDL_OpenAudioDevice` + `SDL_QueueAudio`); на ESP32 — через `bsp_sound.c`
+  (I2S). Если аудиоустройства нет — просто тишина, игра работает.
+- `--sound-wav PATH` — сохранить весь звук самотеста в WAV (для проверки без
+  динамика): `./build/wahagotchi_emu.exe --selftest --shots build/emu_shots
+  --sound-wav build/selftest_sound.wav`, проверка `python3 tools/emu/check_wav.py`.
+  Самотест печатает строку `selftest: sound ping=… dozor=… … wav_samples=…`.
+- `Emu.battery_pct` (0..100, по умолчанию 100) — заряд в верхней строке;
+  на железе его обновляет `bsp_power.c` (ADC2 ch6).

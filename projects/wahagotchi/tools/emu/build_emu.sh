@@ -17,7 +17,7 @@ fi
 "$CC" -std=c99 -Wall -Wextra -Werror -pedantic -Icore -Itools/emu \
     -I"$SDL2_DIR/include/SDL2" \
     tools/emu/emu_main.c tools/emu/emu_core.c tools/emu/emu_render.c \
-    tools/emu/font6x8.c core/*.c \
+    tools/emu/font6x8.c tools/emu/sound.c core/*.c \
     -L"$SDL2_DIR/lib" -lSDL2 -lm -o "$OUT/wahagotchi_emu.exe"
 cp -f "$SDL2_DIR/bin/SDL2.dll" "$OUT/SDL2.dll"
 echo "OK: build/wahagotchi_emu.exe (SDL2 $(basename "$SDL2_DIR"))"

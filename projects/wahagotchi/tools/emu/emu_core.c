@@ -142,6 +142,7 @@ void emu_init(Emu *e, uint64_t seed, const char *save_path, int fresh)
     e->setting_screen_sleep = 1;
     e->setting_tick_rate_idx = 1;
     e->tick_rate = EMU_TICK_RATES[1];
+    e->battery_pct = 100;
     e->radar_speed = 1.0;
     e->brief_duration_idx = 0;
     e->last_blip_id = 0;
