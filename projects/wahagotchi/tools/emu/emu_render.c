@@ -1079,24 +1079,37 @@ static void render_sub_train(Emu *e)
 
     render_sub_header(e, "ТРЕНИРОВКА");
     for (i = 0; i < 4; i++) {
-        int y = 48 + i * 26;
+        int y = 44 + i * 24;
         int sel = (i == e->sub_cursor);
         uint16_t fg;
         char buf[48];
         if (sel) {
-            fb_rect(e, 4, y - 1, 232, 24, RGB565(238, 228, 190));
+            fb_rect(e, 4, y - 1, 232, 22, RGB565(238, 228, 190));
             fg = RGB565(12, 14, 18);
         } else {
             fg = RGB565(220, 228, 235);
         }
         snprintf(buf, sizeof(buf), "%s: %u", wah_stat_name((uint8_t)i), (unsigned)vals[i]);
-        fb_text(e, 14, y + 5, buf, fg, 1);
-        fb_rect(e, 150, y + 6, 68, 6, RGB565(40, 46, 58));
-        fb_rect(e, 150, y + 6, (int)vals[i] * 68 / 99, 6, sel ? RGB565(120, 50, 30) : RGB565(200, 180, 90));
+        fb_text(e, 14, y + 4, buf, fg, 1);
+        fb_rect(e, 150, y + 5, 68, 6, RGB565(40, 46, 58));
+        fb_rect(e, 150, y + 5, (int)vals[i] * 68 / 99, 6, sel ? RGB565(120, 50, 30) : RGB565(200, 180, 90));
     }
-    fb_text_center(e, 166, "ЦЕНА: ЭНЕРГИЯ -15, ЖАЖДА +3.", RGB565(170, 185, 205), 1);
-    fb_text_center(e, 178, "ЕСЛИ ЭНЕРГИИ МЕНЬШЕ 15 - ОТКАЗ.", RGB565(130, 145, 165), 1);
-    render_hints(e, "BOOT - ТРЕНИРОВАТЬ", "VOL- ВВЕРХ", "VOL+ ВНИЗ", "ДОЛГО BOOT - НАЗАД");
+    for (i = 4; i < 6; i++) {
+        int y = 44 + i * 24;
+        int sel = (i == e->sub_cursor);
+        uint16_t fg;
+        if (sel) {
+            fb_rect(e, 4, y - 1, 232, 22, RGB565(238, 228, 190));
+            fg = RGB565(12, 14, 18);
+        } else {
+            fg = RGB565(200, 215, 230);
+        }
+        asset_px(e, &wah_assets_icons[i], 12, y + 1, 0, EMU_H - 1, 0);
+        fb_text(e, 34, y + 4, i == 4 ? "СТРЕЛЬБА (ПОЛИГОН)" : "БЛОК (СТОЙКА)",
+                fg, 1);
+    }
+    fb_text_center(e, 190, "ЦЕНА СТАТА: ЭНЕРГИЯ -15, ЖАЖДА +3.", RGB565(150, 165, 185), 1);
+    render_hints(e, "BOOT - ВЫБРАТЬ", "VOL- ВВЕРХ", "VOL+ ВНИЗ", "ДОЛГО BOOT - НАЗАД");
 }
 
 static void render_sub_unit_card(Emu *e)
@@ -2004,25 +2017,138 @@ static void render_new_recruit(Emu *e)
     render_hints(e, "BOOT - ПРИНЯТЬ", "VOL- ВВЕРХ", "VOL+ ВНИЗ", NULL);
 }
 
-/* ==== Заглушки прочих состояний ==== */
+/* ==== Этап 7: мини-игры и бой с боссом ==== */
 
-static void render_minigame_stub(Emu *e, const char *title, const char *line1,
-                                 const char *line2)
+static void render_minigame(Emu *e)
 {
-    fb_clear(e, RGB565(10, 15, 24));
-    render_topbar(e);
-    fb_text_center(e, 80, title, RGB565(235, 225, 190), 2);
-    fb_text_center(e, 116, line1, RGB565(180, 195, 215), 1);
-    fb_text_center(e, 130, line2, RGB565(140, 155, 175), 1);
-    render_hints(e, "ДОЛГО BOOT - НАЗАД", NULL, NULL, NULL);
-    (void)e;
+    EmuMini *m = &e->mini;
+    char buf[64];
+    int ax;
+    int i;
+
+    if (m->kind != EMU_MINI_BLOCK) {
+        int tleft = (int)(m->dur - m->t + 0.999);
+        if (tleft < 0) {
+            tleft = 0;
+        }
+        fb_clear(e, RGB565(10, 16, 26));
+        render_topbar(e);
+        fb_frame(e, 8, 28, 232, 178, RGB565(70, 96, 120));
+        snprintf(buf, sizeof(buf), "СТРЕЛЬБА  ЦЕЛИ %d/%d  %d С", m->hits, m->goal, tleft);
+        fb_text(e, 12, 32, buf, RGB565(235, 225, 190), 1);
+        /* цель-блип */
+        if (m->target_active) {
+            int tx = (int)m->target_x;
+            int ty = (int)m->target_y;
+            fb_circle(e, tx, ty, 9, RGB565(210, 40, 40));
+            fb_circle(e, tx, ty, 5, RGB565(250, 90, 70));
+            fb_rect(e, tx - 1, ty - 12, 2, 24, RGB565(250, 200, 90));
+            fb_rect(e, tx - 12, ty - 1, 24, 2, RGB565(250, 200, 90));
+        }
+        /* прицел */
+        ax = (int)m->aim_x;
+        fb_rect(e, ax - 1, 96, 3, 44, RGB565(255, 230, 120));
+        fb_rect(e, ax - 14, 116, 29, 2, RGB565(255, 230, 120));
+        /* перегрев */
+        fb_text(e, 12, 184, "ПЕРЕГРЕВ", RGB565(200, 180, 140), 1);
+        fb_rect(e, 74, 185, 150, 7, RGB565(40, 46, 58));
+        fb_rect(e, 74, 185, m->heat * 150 / 100, 7,
+                m->heat >= 80 ? RGB565(240, 70, 50) : RGB565(230, 170, 60));
+        /* заклинивание */
+        fb_text(e, 12, 193, "КЛИН", RGB565(200, 180, 140), 1);
+        fb_rect(e, 74, 194, 150, 5, RGB565(40, 46, 58));
+        fb_rect(e, 74, 194, m->jam * 150 / 100, 5, RGB565(130, 160, 200));
+        if (m->overheat_left > 0.0) {
+            fb_text_center(e, 152, "ПЕРЕГРЕВ! ЖДИ", RGB565(255, 90, 70), 2);
+        } else if (m->jam_left > 0.0) {
+            snprintf(buf, sizeof(buf), "ЗАКЛИНИЛО! ЖМИ BOOT %d/4", m->jam_taps);
+            fb_text_center(e, 156, buf, RGB565(255, 160, 60), 1);
+        }
+        render_hints(e, "BOOT - ОГОНЬ", "VOL- ВЛЕВО", "VOL+ ВПРАВО", "ДОЛГО BOOT - ВЫХОД");
+    } else {
+        static const char *const lanes[3] = { "УДАР СВЕРХУ", "УДАР СЛЕВА", "УДАР СПРАВА" };
+        static const char *const stances[3] = { "ВЕРХ", "СЛЕВА", "СПРАВА" };
+        fb_clear(e, RGB565(12, 16, 22));
+        render_topbar(e);
+        if (m->result != 0) {
+            snprintf(buf, sizeof(buf), "БЛОК  ИТОГ  ОТРАЖЕНО %d/%d", m->block_peer, m->goal);
+        } else {
+            snprintf(buf, sizeof(buf), "БЛОК  РАУНД %d/%d  ОТРАЖЕНО %d/%d",
+                     (m->block_round < m->block_total ? m->block_round + 1 : m->block_total),
+                     m->block_total, m->block_peer, m->goal);
+        }
+        fb_text(e, 8, 30, buf, RGB565(235, 225, 190), 1);
+        if (m->result != 0) {
+            /* итог рисуется модальным окном ниже */
+        } else if (m->block_shown) {
+            fb_rect(e, 16, 48, 208, 54, RGB565(70, 22, 22));
+            fb_frame(e, 16, 48, 208, 54, RGB565(230, 70, 60));
+            fb_text_center(e, 58, "ВХОДЯЩИЙ УДАР", RGB565(255, 200, 190), 1);
+            fb_text_center(e, 76, lanes[m->block_lane % 3], RGB565(255, 240, 200), 2);
+        } else {
+            fb_text_center(e, 70, "ЖДИ УДАР...", RGB565(160, 175, 195), 1);
+        }
+        if (m->result == 0) {
+            fb_text_center(e, 116, "ТВОЯ СТОЙКА:", RGB565(180, 195, 215), 1);
+            for (i = 0; i < 3; i++) {
+                int x = 10 + i * 76;
+                int sel = (i == m->block_stance);
+                fb_rect(e, x, 132, 68, 36, sel ? RGB565(238, 228, 190) : RGB565(28, 36, 48));
+                fb_frame(e, x, 132, 68, 36, sel ? RGB565(255, 255, 255) : RGB565(80, 100, 124));
+                fb_text(e, x + 8, 145, stances[i], sel ? RGB565(12, 14, 18) : RGB565(220, 228, 235), 1);
+            }
+        }
+        render_hints(e, "BOOT - ПОДТВЕРДИТЬ", "VOL- ВЛЕВО", "VOL+ ВПРАВО", "ДОЛГО BOOT - ВЫХОД");
+    }
+
+    if (m->result != 0) {
+        int win = (m->result == 1);
+        fb_rect(e, 20, 78, 200, 70, RGB565(8, 10, 16));
+        fb_frame(e, 20, 78, 200, 70, win ? RGB565(120, 220, 140) : RGB565(230, 70, 60));
+        fb_text_center(e, 90, win ? "ПОБЕДА" : "ПОРАЖЕНИЕ",
+                       win ? RGB565(140, 240, 160) : RGB565(255, 100, 80), 2);
+        snprintf(buf, sizeof(buf), "СЧЁТ: %d", m->score);
+        fb_text_center(e, 114, buf, RGB565(235, 225, 190), 1);
+        fb_text_center(e, 130, "BOOT - ДАЛЬШЕ", RGB565(180, 195, 215), 1);
+    }
 }
 
-static void render_boss_stub(Emu *e)
+static void render_boss(Emu *e)
 {
-    char line[64];
-    snprintf(line, sizeof(line), "БОСС: %s", combat_boss_name(0u));
-    render_minigame_stub(e, "БОЙ С БОССОМ", line, "ПОШАГОВЫЙ БОЙ - ЭТАП 7");
+    EmuBoss *b = &e->boss;
+    char buf[64];
+    int i;
+
+    fb_clear(e, RGB565(18, 8, 10));
+    render_topbar(e);
+    snprintf(buf, sizeof(buf), "БОСС: %s", combat_boss_name((uint8_t)b->boss_id));
+    fb_text(e, 8, 30, buf, RGB565(245, 205, 190), 1);
+    fb_text(e, 8, 44, "БРОНЯ БОССА", RGB565(190, 170, 160), 1);
+    fb_rect(e, 8, 56, 224, 8, RGB565(46, 30, 32));
+    fb_rect(e, 8, 56, b->boss_hp * 224 / (b->boss_hp_max > 0 ? b->boss_hp_max : 1), 8,
+            RGB565(210, 50, 44));
+    snprintf(buf, sizeof(buf), "%d / %d", b->boss_hp, b->boss_hp_max);
+    fb_text_right(e, 232, 44, buf, RGB565(245, 205, 190), 1);
+    fb_text(e, 8, 72, "ТВОЯ БРОНЯ", RGB565(190, 170, 160), 1);
+    fb_rect(e, 8, 84, 224, 8, RGB565(30, 36, 46));
+    fb_rect(e, 8, 84, b->integrity * 224 / (b->integrity_max > 0 ? b->integrity_max : 1), 8,
+            RGB565(80, 170, 220));
+    snprintf(buf, sizeof(buf), "%d / %d", b->integrity, b->integrity_max);
+    fb_text_right(e, 232, 72, buf, RGB565(220, 228, 235), 1);
+    snprintf(buf, sizeof(buf), "ХОД %d / %d", b->turn + 1, b->max_turns);
+    fb_text_right(e, 232, 98, buf, RGB565(200, 190, 170), 1);
+    for (i = 0; i < 3; i++) {
+        fb_text(e, 8, 100 + i * 11, b->log[i], RGB565(170, 185, 205), 1);
+    }
+    for (i = 0; i < 2; i++) {
+        int sel = (i == b->action_cursor);
+        int x = 20 + i * 104;
+        fb_rect(e, x, 142, 96, 40, sel ? RGB565(238, 228, 190) : RGB565(36, 22, 26));
+        fb_frame(e, x, 142, 96, 40, sel ? RGB565(255, 255, 255) : RGB565(110, 70, 70));
+        fb_text(e, x + 26, 157, i == 0 ? "УДАР" : "БЛОК",
+                sel ? RGB565(12, 14, 18) : RGB565(235, 220, 220), 1);
+    }
+    render_hints(e, "BOOT - ПОДТВЕРДИТЬ", "VOL- ВВЕРХ", "VOL+ ВНИЗ", "ДОЛГО BOOT - ВЫХОД");
 }
 
 static void render_boot(Emu *e)
@@ -2162,10 +2288,10 @@ void emu_render(Emu *e)
         render_new_recruit(e);
         break;
     case ST_MINIGAME:
-        render_minigame_stub(e, "МИНИ-ИГРА", "СТРЕЛЬБА / БЛОК", "ЭТАП 7");
+        render_minigame(e);
         break;
     case ST_BOSS:
-        render_boss_stub(e);
+        render_boss(e);
         break;
     case ST_SLEEP:
         fb_clear(e, RGB565(0, 0, 0));

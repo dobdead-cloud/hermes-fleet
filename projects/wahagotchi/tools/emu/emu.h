@@ -62,6 +62,65 @@ typedef struct {
     int action;
 } EmuCard;
 
+enum {
+    EMU_CARD_ACT_URGENT = 2
+};
+
+typedef enum {
+    EMU_MINI_NONE = 0,
+    EMU_MINI_SHOOT = 1,
+    EMU_MINI_BLOCK = 2
+} EmuMiniKind;
+
+typedef struct {
+    int kind;              /* EmuMiniKind */
+    int active;
+    int result;            /* 0 идёт, 1 победа, 2 поражение */
+    int score;
+    int goal;
+    double t;              /* прошло, с */
+    double dur;            /* лимит, с */
+    /* «Стрельба» */
+    double aim_x;
+    int target_active;
+    double target_x;
+    double target_y;
+    double next_target_t;
+    int heat;              /* 0..100 */
+    double overheat_left;  /* >0 — перегрев, стрелять нельзя */
+    int jam;               /* 0..100 заряд заклинивания */
+    double jam_left;       /* >0 — заклинило, нужны нажатия BOOT */
+    int jam_taps;
+    int shots;
+    int hits;
+    /* «Блок» */
+    int block_round;
+    int block_total;
+    int block_lane;        /* 0 верх, 1 слева, 2 справа — куда удар */
+    int block_stance;      /* выбор игрока 0..2 */
+    int block_peer;        /* сколько успел отразить */
+    double block_deadline; /* до какого now_ms нужно нажать BOOT */
+    double block_next_at;  /* когда показать следующий удар */
+    int block_shown;
+    uint32_t rng;
+} EmuMini;
+
+typedef struct {
+    int active;
+    int boss_id;           /* 0 Магус, 1 Патриарх */
+    int boss_hp;
+    int boss_hp_max;
+    int integrity;
+    int integrity_max;
+    int turn;
+    int max_turns;
+    int action_cursor;     /* 0 УДАР, 1 БЛОК */
+    int result;            /* 0 идёт, 1 победа, 2 поражение */
+    int heavy;             /* поражение: 1 — тяжёлая травма, 0 — смерть */
+    char log[3][48];
+    uint32_t rng;
+} EmuBoss;
+
 typedef struct Emu {
     uint16_t fb[EMU_W * EMU_H];
     wah_game g;
@@ -119,6 +178,13 @@ typedef struct Emu {
         int suppress;
     } btn[EMU_BTN_COUNT];
 
+    /* Этап 7: мини-игры, бой с боссом, срочные операции (не в сейве ядра). */
+    EmuMini mini;
+    EmuBoss boss;
+    uint32_t urgent_day_seen;
+    uint32_t urgent_shown_deadline;
+    int boss_offer_done;
+
     int boot_done;
     unsigned long frames;
 } Emu;
@@ -134,6 +200,15 @@ void emu_show_card(Emu *e, const char *title, const char *const *lines, int line
                    const char *const *choices, int choice_count, int action);
 void emu_to_main(Emu *e);
 void emu_render(Emu *e);
+
+/* Этап 7: мини-игры («Стрельба», «Блок»), бой с боссом. */
+void emu_minigame_start(Emu *e, int kind);
+void emu_minigame_update(Emu *e, double dt_ms);
+void emu_minigame_fire(Emu *e);
+void emu_minigame_confirm(Emu *e);
+void emu_boss_start(Emu *e, int boss_id);
+void emu_boss_update(Emu *e, double dt_ms);
+void emu_boss_action(Emu *e, int action);
 
 /* Отрисовка/утилиты (emu_render.c). */
 int emu_utf8_chars(const char *s);

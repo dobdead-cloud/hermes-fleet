@@ -169,6 +169,9 @@ void emu_init(Emu *e, uint64_t seed, const char *save_path, int fresh)
     e->g.state = ST_BOOT;
     e->boot_done = 0;
     e->dc_seen = e->g.fighter.flag_black_rage ? 1 : 0;
+    e->urgent_day_seen = e->g.day;
+    e->urgent_shown_deadline = 0;
+    e->boss_offer_done = 0;
 }
 
 void emu_reset_progress(Emu *e, uint64_t seed)
@@ -190,6 +193,11 @@ void emu_reset_progress(Emu *e, uint64_t seed)
     e->new_recruit_cursor = 0;
     e->sub_cursor = 0;
     e->sub_scroll = 0;
+    e->boss_offer_done = 0;
+    memset(&e->mini, 0, sizeof(e->mini));
+    memset(&e->boss, 0, sizeof(e->boss));
+    e->urgent_day_seen = e->g.day;
+    e->urgent_shown_deadline = 0;
     e->state_start_ms = e->now_ms;
 }
 
@@ -483,7 +491,7 @@ static void on_vol(Emu *e, int dir)
             e->sub_cursor = iwrap(e->sub_cursor + dir, 3);
             break;
         case EMU_SUB_TRAIN:
-            e->sub_cursor = iwrap(e->sub_cursor + dir, WAH_STAT_COUNT);
+            e->sub_cursor = iwrap(e->sub_cursor + dir, WAH_STAT_COUNT + 2);
             break;
         case EMU_SUB_UNIT_CARD:
             e->sub_scroll = iclamp(e->sub_scroll + dir, 0, 20);
@@ -539,6 +547,24 @@ static void on_vol(Emu *e, int dir)
             max = 0;
         }
         e->memorial_cursor = iclamp(e->memorial_cursor + dir, 0, max);
+        break;
+    case ST_MINIGAME:
+        if (e->mini.result == 0 && e->mini.kind == EMU_MINI_BLOCK) {
+            e->mini.block_stance = iwrap(e->mini.block_stance + dir, 3);
+        } else if (e->mini.result == 0 && e->mini.kind == EMU_MINI_SHOOT) {
+            e->mini.aim_x += (double)dir * 12.0;
+            if (e->mini.aim_x < 16.0) {
+                e->mini.aim_x = 16.0;
+            }
+            if (e->mini.aim_x > 224.0) {
+                e->mini.aim_x = 224.0;
+            }
+        }
+        break;
+    case ST_BOSS:
+        if (e->boss.active && e->boss.result == 0) {
+            e->boss.action_cursor = iwrap(e->boss.action_cursor + dir, 2);
+        }
         break;
     default:
         break;
@@ -596,8 +622,14 @@ static void on_boot_short(Emu *e)
             break;
         }
         case EMU_SUB_TRAIN:
-            rc = game_action_train(g, (uint8_t)e->sub_cursor);
-            action_card_train(e, rc, (uint8_t)e->sub_cursor);
+            if (e->sub_cursor >= WAH_STAT_COUNT) {
+                /* «Стрельба» и «Блок» — мини-игры этапа 7 */
+                emu_minigame_start(e, e->sub_cursor == WAH_STAT_COUNT ? EMU_MINI_SHOOT
+                                                                      : EMU_MINI_BLOCK);
+            } else {
+                rc = game_action_train(g, (uint8_t)e->sub_cursor);
+                action_card_train(e, rc, (uint8_t)e->sub_cursor);
+            }
             break;
         case EMU_SUB_UNIT_CARD:
         case EMU_SUB_RELIQUARY:
@@ -623,6 +655,7 @@ static void on_boot_short(Emu *e)
             e->radar_confirm = 0;
             e->last_blip_id = (int)g->mission.blips_spawned;
             e->flash_blip_id = -1;
+            e->boss_offer_done = 0;
             e->state_start_ms = e->now_ms;
             (void)emu_save(e);
         } else {
@@ -668,10 +701,33 @@ static void on_boot_short(Emu *e)
                     e->sub_mode = EMU_SUB_SETTINGS;
                     e->state_start_ms = e->now_ms;
                 }
+            } else if (action == EMU_CARD_ACT_URGENT) {
+                if (choice == 0) {
+                    if (events_urgent_ack(g)) {
+                        set_toast(e, "ОПЕРАЦИЯ ВЫПОЛНЕНА");
+                    }
+                }
+                emu_to_main(e);
             } else {
                 emu_to_main(e);
             }
             (void)emu_save(e);
+        }
+        break;
+    case ST_MINIGAME:
+        if (e->mini.result != 0) {
+            emu_to_main(e);
+        } else if (e->mini.kind == EMU_MINI_SHOOT) {
+            emu_minigame_fire(e);
+        } else {
+            emu_minigame_confirm(e);
+        }
+        break;
+    case ST_BOSS:
+        if (e->boss.active && e->boss.result == 0) {
+            emu_boss_action(e, e->boss.action_cursor);
+        } else {
+            emu_to_main(e);
         }
         break;
     case ST_ORDER:
@@ -710,8 +766,6 @@ static void on_boot_short(Emu *e)
         break;
     case ST_SLEEP:
     case ST_AMBUSH:
-    case ST_MINIGAME:
-    case ST_BOSS:
     default:
         break;
     }
@@ -772,6 +826,407 @@ static void on_boot_long(Emu *e)
     default:
         break;
     }
+}
+
+/* ==== Этап 7: мини-игры («Стрельба», «Блок») и бой с боссом ==== */
+
+static uint32_t mini_rand(EmuMini *m)
+{
+    uint32_t x = m->rng;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    m->rng = (x != 0u) ? x : 1u;
+    return m->rng;
+}
+
+static uint32_t boss_rand(EmuBoss *b)
+{
+    uint32_t x = b->rng;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    b->rng = (x != 0u) ? x : 1u;
+    return b->rng;
+}
+
+static void boss_log(EmuBoss *b, const char *line)
+{
+    snprintf(b->log[0], sizeof(b->log[0]), "%s", b->log[1]);
+    snprintf(b->log[1], sizeof(b->log[1]), "%s", b->log[2]);
+    snprintf(b->log[2], sizeof(b->log[2]), "%s", line);
+}
+
+static void mini_finish(Emu *e, int win)
+{
+    EmuMini *m = &e->mini;
+    wah_fighter *f = &e->g.fighter;
+
+    m->result = win ? 1 : 2;
+    m->score = (m->kind == EMU_MINI_SHOOT) ? m->hits : m->block_peer;
+    if (win) {
+        uint32_t xp = (m->kind == EMU_MINI_SHOOT) ? 12u : 10u;
+        progression_add_xp(&e->g, xp);
+        f->requisition += 8;
+        if (f->care.energy >= 5u) {
+            f->care.energy = (uint8_t)(f->care.energy - 5u);
+        }
+        game_chronicle_add(&e->g, WAH_CHRON_TRAIN, (int16_t)m->score, (int16_t)2);
+    } else {
+        game_chronicle_add(&e->g, WAH_CHRON_TRAIN, (int16_t)m->score, (int16_t)1);
+    }
+    e->state_start_ms = e->now_ms;
+    (void)emu_save(e);
+}
+
+void emu_minigame_start(Emu *e, int kind)
+{
+    EmuMini *m;
+
+    if (e == NULL) {
+        return;
+    }
+    m = &e->mini;
+    memset(m, 0, sizeof(*m));
+    m->kind = (kind == EMU_MINI_BLOCK) ? EMU_MINI_BLOCK : EMU_MINI_SHOOT;
+    m->active = 1;
+    m->result = 0;
+    m->rng = (uint32_t)(e->g.rng.s[0] ^ (e->g.tick * 2654435761u) ^ 0x9E3779B9u) | 1u;
+    if (m->kind == EMU_MINI_SHOOT) {
+        m->dur = 15.0;
+        m->goal = 6;
+        m->aim_x = 120.0;
+        m->next_target_t = 0.5;
+        m->heat = 0;
+        m->jam = 0;
+    } else {
+        m->dur = 15.0;
+        m->goal = 4;
+        m->block_total = 6;
+        m->block_round = 0;
+        m->block_peer = 0;
+        m->block_stance = 1;
+        m->block_shown = 0;
+        m->block_next_at = e->now_ms + 500.0;
+    }
+    e->g.state = ST_MINIGAME;
+    e->state_start_ms = e->now_ms;
+}
+
+void emu_minigame_fire(Emu *e)
+{
+    EmuMini *m;
+
+    if (e == NULL) {
+        return;
+    }
+    m = &e->mini;
+    if (!m->active || m->result != 0 || e->g.state != ST_MINIGAME ||
+        m->kind != EMU_MINI_SHOOT) {
+        return;
+    }
+    if (m->jam_left > 0.0) {
+        m->jam_taps++;
+        if (m->jam_taps >= 4) {
+            m->jam_left = 0.0;
+            m->jam_taps = 0;
+            m->jam = 20;
+        }
+        return;
+    }
+    if (m->overheat_left > 0.0) {
+        return;
+    }
+    m->shots++;
+    m->heat += 14;
+    m->jam += 18 + (m->heat / 10);
+    if (m->target_active) {
+        double dx = m->aim_x - m->target_x;
+        if (dx >= -16.0 && dx <= 16.0) {
+            m->hits++;
+            m->score = m->hits;
+            m->target_active = 0;
+            m->next_target_t = m->t + 0.35;
+        }
+    }
+    if (m->heat >= 100) {
+        m->heat = 100;
+        m->overheat_left = 1.8;
+    }
+    if (m->jam >= 100) {
+        m->jam = 100;
+        m->jam_left = 2.5;
+        m->jam_taps = 0;
+    }
+    if (m->hits >= m->goal) {
+        mini_finish(e, 1);
+    }
+}
+
+void emu_minigame_confirm(Emu *e)
+{
+    EmuMini *m;
+
+    if (e == NULL) {
+        return;
+    }
+    m = &e->mini;
+    if (!m->active || m->result != 0 || e->g.state != ST_MINIGAME ||
+        m->kind != EMU_MINI_BLOCK) {
+        return;
+    }
+    if (!m->block_shown) {
+        return;
+    }
+    if (m->block_stance == m->block_lane) {
+        m->block_peer++;
+    }
+    m->block_shown = 0;
+    m->block_round++;
+    m->score = m->block_peer;
+    m->block_next_at = e->now_ms + 600.0;
+    if (m->block_round >= m->block_total) {
+        mini_finish(e, m->block_peer >= m->goal);
+    }
+}
+
+void emu_minigame_update(Emu *e, double dt_ms)
+{
+    EmuMini *m;
+    double dt;
+
+    if (e == NULL) {
+        return;
+    }
+    m = &e->mini;
+    if (!m->active || m->result != 0 || e->g.state != ST_MINIGAME) {
+        return;
+    }
+    dt = dt_ms / 1000.0;
+    if (dt < 0.0) {
+        dt = 0.0;
+    }
+    m->t += dt;
+    if (m->kind == EMU_MINI_SHOOT) {
+        int cool;
+        if (e->btn[EMU_BTN_VOLM].down) {
+            m->aim_x -= 90.0 * dt;
+        }
+        if (e->btn[EMU_BTN_VOLP].down) {
+            m->aim_x += 90.0 * dt;
+        }
+        if (m->aim_x < 16.0) {
+            m->aim_x = 16.0;
+        }
+        if (m->aim_x > 224.0) {
+            m->aim_x = 224.0;
+        }
+        if (m->overheat_left > 0.0) {
+            m->overheat_left -= dt;
+            cool = (int)(60.0 * dt + 0.5);
+            if (cool < 1 && dt > 0.0) {
+                cool = 1;
+            }
+            m->heat -= cool;
+            if (m->heat < 0) {
+                m->heat = 0;
+            }
+            if (m->overheat_left <= 0.0) {
+                m->overheat_left = 0.0;
+            }
+        } else {
+            cool = (int)(20.0 * dt + 0.5);
+            m->heat -= cool;
+            if (m->heat < 0) {
+                m->heat = 0;
+            }
+        }
+        if (m->jam_left > 0.0) {
+            m->jam_left -= dt;
+            if (m->jam_left < 0.0) {
+                m->jam_left = 0.0;
+            }
+        }
+        if (!m->target_active) {
+            if (m->t >= m->next_target_t) {
+                m->target_active = 1;
+                m->target_x = 24.0 + (double)(mini_rand(m) % 192u);
+                m->target_y = 58.0 + (double)(mini_rand(m) % 72u);
+                m->next_target_t = m->t + 2.0;
+            }
+        } else if (m->t >= m->next_target_t) {
+            m->target_active = 0;
+            m->next_target_t = m->t + 0.35;
+        }
+        if (m->t >= m->dur) {
+            mini_finish(e, m->hits >= m->goal);
+        }
+    } else {
+        if (!m->block_shown) {
+            if (e->now_ms >= m->block_next_at) {
+                m->block_lane = (int)(mini_rand(m) % 3u);
+                m->block_deadline = e->now_ms + 1500.0;
+                m->block_shown = 1;
+            }
+        } else if (e->now_ms >= m->block_deadline) {
+            m->block_shown = 0;
+            m->block_round++;
+            m->block_next_at = e->now_ms + 600.0;
+            if (m->block_round >= m->block_total) {
+                mini_finish(e, m->block_peer >= m->goal);
+            }
+        }
+    }
+}
+
+static void boss_finish(Emu *e, int win)
+{
+    EmuBoss *b = &e->boss;
+    wah_game *g = &e->g;
+    wah_fighter *f = &g->fighter;
+
+    b->result = win ? 1 : 2;
+    if (win) {
+        uint32_t xp = (b->boss_id == 0) ? 80u : 180u;
+        int32_t req = (b->boss_id == 0) ? 100 : 220;
+        progression_add_xp(g, xp);
+        f->requisition += req;
+        game_chronicle_add(g, WAH_CHRON_MISSION, (int16_t)xp, (int16_t)req);
+        g->state = ST_RESULT;
+    } else {
+        int roll = (int)wah_rng_bounded(&g->rng, 100u) + (int)(f->stats.will / 2u);
+        if (roll < 55) {
+            b->heavy = 0;
+            progression_die(g, WAH_DEATH_CAUSE_BOSS);
+        } else {
+            b->heavy = 1;
+            (void)progression_add_injury(g,
+                                         (uint8_t)wah_rng_bounded(&g->rng, WAH_INJURY_KIND_COUNT),
+                                         WAH_SEVERITY_HEAVY);
+            f->pending_rubicon = 1;
+            g->state = ST_RUBICON;
+        }
+    }
+    b->active = 0;
+    e->state_start_ms = e->now_ms;
+    (void)emu_save(e);
+}
+
+void emu_boss_start(Emu *e, int boss_id)
+{
+    EmuBoss *b;
+    wah_fighter *f;
+    int equip;
+    static const uint8_t armor[3] = { 45, 40, 80 };
+    static const uint8_t block[3] = { 0, 0, 70 };
+
+    if (e == NULL) {
+        return;
+    }
+    b = &e->boss;
+    memset(b, 0, sizeof(*b));
+    if (boss_id < 0 || boss_id > 1) {
+        boss_id = 0;
+    }
+    b->boss_id = boss_id;
+    b->active = 1;
+    b->boss_hp = (boss_id == 0) ? 60 : 100;
+    b->boss_hp_max = b->boss_hp;
+    f = &e->g.fighter;
+    equip = (e->g.selected_equipment < 3) ? (int)e->g.selected_equipment : 0;
+    b->integrity = 50 + (int)f->stats.endurance + (int)armor[equip] / 5 +
+                   (int)block[equip] / 10;
+    b->integrity_max = b->integrity;
+    b->max_turns = 10;
+    b->turn = 0;
+    b->action_cursor = 0;
+    b->result = 0;
+    b->rng = (uint32_t)(e->g.tick * 2246822519u + 17u + (uint32_t)boss_id * 97u) | 1u;
+    snprintf(b->log[0], sizeof(b->log[0]), "БОЙ НАЧАТ.");
+    snprintf(b->log[1], sizeof(b->log[1]), "ВЫБЕРИ ДЕЙСТВИЕ.");
+    snprintf(b->log[2], sizeof(b->log[2]), "ХОД 1 ИЗ 10.");
+    e->g.state = ST_BOSS;
+    e->state_start_ms = e->now_ms;
+}
+
+void emu_boss_action(Emu *e, int action)
+{
+    EmuBoss *b;
+    wah_game *g;
+    wah_fighter *f;
+    int dmg;
+    int bd;
+    int boss_dmg_base;
+    char line[48];
+
+    if (e == NULL) {
+        return;
+    }
+    b = &e->boss;
+    g = &e->g;
+    if (!b->active || b->result != 0 || g->state != ST_BOSS) {
+        return;
+    }
+    if (action != 1) {
+        action = 0;
+    }
+    b->turn++;
+    f = &g->fighter;
+    boss_dmg_base = (b->boss_id == 0) ? 8 : 11;
+    dmg = 6 + (int)(f->stats.strength / 12u) + (int)(boss_rand(b) % 4u);
+    if (f->flag_black_rage) {
+        dmg = dmg * 3 / 2;
+    }
+    if (action == 1) {
+        dmg = dmg / 2;
+    }
+    if (dmg < 1) {
+        dmg = 1;
+    }
+    if (b->turn < 5 && dmg >= b->boss_hp) {
+        dmg = b->boss_hp - 1;
+    }
+    if (dmg < 1) {
+        dmg = 1;
+    }
+    b->boss_hp -= dmg;
+    if (b->boss_hp < 0) {
+        b->boss_hp = 0;
+    }
+    snprintf(line, sizeof(line), "Х%d: %s -%d. ОСТ. %d", b->turn,
+             action == 0 ? "УДАР" : "БЛОК", dmg, b->boss_hp);
+    boss_log(b, line);
+    if (b->boss_hp <= 0) {
+        boss_finish(e, 1);
+        return;
+    }
+    bd = boss_dmg_base + (int)(boss_rand(b) % 4u);
+    if (action == 1) {
+        bd = bd * 60 / 100;
+    }
+    if (bd < 1) {
+        bd = 1;
+    }
+    b->integrity -= bd;
+    if (b->integrity <= 0) {
+        if (b->turn < 5) {
+            b->integrity = 1;
+        } else {
+            snprintf(line, sizeof(line), "Х%d: ПРОБИТА БРОНЯ.", b->turn);
+            boss_log(b, line);
+            boss_finish(e, 0);
+            return;
+        }
+    }
+    if (b->turn >= b->max_turns) {
+        boss_finish(e, 0);
+    }
+}
+
+void emu_boss_update(Emu *e, double dt_ms)
+{
+    (void)dt_ms;
+    (void)e;
 }
 
 void emu_button_down(Emu *e, int button)
@@ -939,5 +1394,53 @@ void emu_update(Emu *e, double dt_ms)
     if (e->g.state == ST_MAIN && e->pending_dc_card && !e->card_active) {
         e->pending_dc_card = 0;
         show_dc_card(e);
+    }
+
+    /* Этап 7: обновление мини-игр и боя с боссом. */
+    if (e->g.state == ST_MINIGAME) {
+        emu_minigame_update(e, dt_ms);
+    } else if (e->g.state == ST_BOSS) {
+        emu_boss_update(e, dt_ms);
+    }
+
+    /* Этап 7: босс отсека после успешной зачистки (улей — Патриарх, мостик — Магус). */
+    if (e->g.state == ST_RESULT && e->g.mission.status == WAH_MISSION_DONE &&
+        e->g.mission.result_applied && e->g.mission.blips_dodged >= 3u &&
+        !e->boss_offer_done && !e->boss.active &&
+        (e->g.selected_sector == 1u || e->g.selected_sector == 4u)) {
+        e->boss_offer_done = 1;
+        emu_boss_start(e, e->g.selected_sector == 1u ? 1 : 0);
+    }
+
+    /* Этап 7: срочные операции — утром нового дня с шансом 40 %, окно 15–60 мин. */
+    if (e->g.day != e->urgent_day_seen) {
+        e->urgent_day_seen = e->g.day;
+        if (!e->g.urgent_active && e->g.state != ST_BOOT &&
+            wah_rng_bounded(&e->g.rng, 100u) < 40u) {
+            uint8_t kind = (uint8_t)wah_rng_bounded(&e->g.rng, WAH_URGENT_KIND_COUNT);
+            uint32_t win = 15u + (uint32_t)wah_rng_bounded(&e->g.rng, 46u);
+            events_urgent_start(&e->g, kind, win);
+            e->urgent_shown_deadline = 0;
+        }
+    }
+    if (e->g.state == ST_MAIN && !e->card_active && e->g.urgent_active &&
+        e->g.urgent_result == 0 && e->pending_dc_card == 0 &&
+        e->urgent_shown_deadline != e->g.urgent_deadline_tick) {
+        static const char *const choices[2] = { "ВЫПОЛНИТЬ", "ПРОПУСТИТЬ" };
+        const char *lines[EMU_CARD_LINES];
+        char l0[EMU_CARD_TEXT];
+        char l1[EMU_CARD_TEXT];
+        uint32_t left = (e->g.urgent_deadline_tick > (uint32_t)e->g.tick)
+                            ? (e->g.urgent_deadline_tick - (uint32_t)e->g.tick)
+                            : 0u;
+        int n = 0;
+        snprintf(l0, sizeof(l0), "СРОЧНО: %s", events_urgent_name(e->g.urgent_kind));
+        snprintf(l1, sizeof(l1), "ОКНО: %u МИН. ЖДЁМ ПРИКАЗА.", (unsigned)left);
+        lines[n++] = l0;
+        lines[n++] = l1;
+        lines[n++] = "ПРОПУСК: ШТРАФ.";
+        emu_show_card(e, "СРОЧНАЯ ОПЕРАЦИЯ", lines, n, choices, 2,
+                      EMU_CARD_ACT_URGENT);
+        e->urgent_shown_deadline = e->g.urgent_deadline_tick;
     }
 }

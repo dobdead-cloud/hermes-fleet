@@ -19,6 +19,7 @@
 #endif
 
 #include "emu.h"
+#include "events.h"
 #include "font6x8.h"
 #include "sound.h"
 
@@ -764,6 +765,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, fsm_menu_current_item(&e.g) == WAH_MENU_MISSION, "первый пункт Роты — Зачистка");
     t_shot(&t, "death_company_menu");
     t_hold(&t, SDLK_SPACE, 800.0); /* долгий BOOT из меню → ST_MAIN */
+    {
+        int g2 = 0;
+        while (e.g.state == ST_CARD && g2++ < 3) {
+            t_tap(&t, SDLK_SPACE); /* закрыть карточку (срочная операция/сцена) */
+        }
+    }
     t_check(&t, e.g.state == ST_MAIN, "выход из меню Роты в ST_MAIN");
 
     /* 7. Вылазки Роты Смерти до гибели. */
@@ -856,6 +863,188 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.pending_death == 0u, "флаг гибели сброшен");
     t_check(&t, e.g.memorial_count == (uint8_t)(mem_before + 1), "мемориал сохранён");
     t_shot(&t, "successor_main");
+
+    /* 10. Этап 7: мини-игры, перегрев/заклинивание, боссы, срочная операция. */
+    {
+        Emu m;
+        TestCtx tm;
+        int guard2;
+        int max_heat;
+        int jam_seen = 0;
+        int shoot_res;
+        int shoot_hits;
+        int block_res;
+        int boss_turn[2] = { 0, 0 };
+        int boss_win[2] = { 0, 0 };
+        int boss_id;
+        char path2[700];
+
+        tm.e = &m;
+        tm.dt = 1000.0 / 30.0;
+        tm.fails = 0;
+        tm.shots = NULL;
+        tm.shot_no = 0;
+
+        /* «Стрельба»: попадание, перегрев, заклинивание, выход из клина. */
+        emu_init(&m, 777u, NULL, 1);
+        emu_finish_boot(&m);
+        m.g.state = ST_MAIN;
+        m.g.order_pending = 0;
+        m.g.urgent_active = 0;
+        m.tick_rate = 0.0;
+        emu_minigame_start(&m, EMU_MINI_SHOOT);
+        t_check(&t, m.g.state == ST_MINIGAME && m.mini.kind == EMU_MINI_SHOOT,
+                "этап 7: «Стрельба» стартует");
+        guard2 = 0;
+        while (!m.mini.target_active && guard2++ < 120) {
+            emu_update(&m, tm.dt);
+        }
+        t_check(&t, m.mini.target_active, "этап 7: цель появилась");
+        if (shots_dir != NULL && shots_dir[0] != '\0') {
+            emu_render(&m);
+            snprintf(path2, sizeof(path2), "%s/%02d_minigame_shoot.bmp", shots_dir, t.shot_no++);
+            emu_save_bmp(&m, path2);
+        }
+        m.mini.aim_x = m.mini.target_x;
+        emu_minigame_fire(&m);
+        t_check(&t, m.mini.hits == 1, "этап 7: попадание по цели");
+        max_heat = 0;
+        guard2 = 0;
+        while (m.mini.overheat_left <= 0.0 && m.mini.result == 0 && guard2++ < 200) {
+            emu_minigame_fire(&m);
+            if (m.mini.heat > max_heat) {
+                max_heat = m.mini.heat;
+            }
+            emu_update(&m, tm.dt);
+        }
+        t_check(&t, m.mini.overheat_left > 0.0 && max_heat >= 100,
+                "этап 7: перегрев при 100");
+        if (shots_dir != NULL && shots_dir[0] != '\0') {
+            emu_render(&m);
+            snprintf(path2, sizeof(path2), "%s/%02d_minigame_overheat.bmp", shots_dir, t.shot_no++);
+            emu_save_bmp(&m, path2);
+        }
+        guard2 = 0;
+        while ((m.mini.overheat_left > 0.0 || m.mini.jam_left <= 0.0) &&
+               m.mini.result == 0 && guard2++ < 600) {
+            if (m.mini.overheat_left <= 0.0 && m.mini.jam_left <= 0.0) {
+                emu_minigame_fire(&m);
+            }
+            emu_update(&m, tm.dt);
+        }
+        jam_seen = (m.mini.jam_left > 0.0) ? 1 : 0;
+        t_check(&t, jam_seen, "этап 7: заклинивание");
+        if (shots_dir != NULL && shots_dir[0] != '\0' && jam_seen) {
+            emu_render(&m);
+            snprintf(path2, sizeof(path2), "%s/%02d_minigame_jam.bmp", shots_dir, t.shot_no++);
+            emu_save_bmp(&m, path2);
+        }
+        if (jam_seen) {
+            int jt;
+            for (jt = 0; jt < 4; jt++) {
+                emu_minigame_fire(&m);
+            }
+            t_check(&t, m.mini.jam_left <= 0.0, "этап 7: 4 нажатия снимают клин");
+        }
+        guard2 = 0;
+        while (m.mini.result == 0 && guard2++ < 800) {
+            emu_update(&m, tm.dt);
+        }
+        shoot_res = m.mini.result;
+        shoot_hits = m.mini.hits;
+        t_check(&t, shoot_res == 1 || shoot_res == 2, "этап 7: «Стрельба» завершается");
+        t_tap(&tm, SDLK_SPACE);
+        t_check(&t, m.g.state == ST_MAIN, "этап 7: выход из «Стрельбы» в ST_MAIN");
+
+        /* «Блок»: 6 раундов, все стойки угаданы → победа. */
+        emu_minigame_start(&m, EMU_MINI_BLOCK);
+        t_check(&t, m.g.state == ST_MINIGAME && m.mini.kind == EMU_MINI_BLOCK,
+                "этап 7: «Блок» стартует");
+        guard2 = 0;
+        while (m.mini.result == 0 && guard2++ < 400) {
+            emu_update(&m, tm.dt);
+            if (m.mini.block_shown) {
+                m.mini.block_stance = m.mini.block_lane;
+                t_tap(&tm, SDLK_SPACE);
+            }
+        }
+        block_res = m.mini.result;
+        t_check(&t, block_res == 1 && m.mini.block_peer >= 4, "этап 7: «Блок» — победа");
+        if (shots_dir != NULL && shots_dir[0] != '\0') {
+            emu_render(&m);
+            snprintf(path2, sizeof(path2), "%s/%02d_minigame_block.bmp", shots_dir, t.shot_no++);
+            emu_save_bmp(&m, path2);
+        }
+        t_tap(&tm, SDLK_SPACE);
+        t_check(&t, m.g.state == ST_MAIN, "этап 7: выход из «Блока» в ST_MAIN");
+
+        /* Боссы: Магус (0) и Патриарх (1) — бой 5–10 ходов, без зависаний. */
+        for (boss_id = 0; boss_id < 2; boss_id++) {
+            emu_init(&m, 4242u + (uint64_t)boss_id, NULL, 1);
+            emu_finish_boot(&m);
+            m.g.state = ST_MAIN;
+            m.g.order_pending = 0;
+            m.g.urgent_active = 0;
+            m.tick_rate = 0.0;
+            m.g.selected_equipment = 2;
+            m.g.fighter.stats.strength = 60;
+            m.g.fighter.stats.endurance = 60;
+            emu_boss_start(&m, boss_id);
+            t_check(&t, m.g.state == ST_BOSS && m.boss.active, "этап 7: бой с боссом стартует");
+            if (shots_dir != NULL && shots_dir[0] != '\0') {
+                emu_render(&m);
+                snprintf(path2, sizeof(path2), "%s/%02d_boss_%s.bmp", shots_dir, t.shot_no++,
+                         boss_id == 0 ? "magus" : "patriarch");
+                emu_save_bmp(&m, path2);
+            }
+            guard2 = 0;
+            while (m.boss.active && m.boss.result == 0 && guard2++ < 20) {
+                t_tap(&tm, SDLK_SPACE);
+            }
+            boss_turn[boss_id] = m.boss.turn;
+            boss_win[boss_id] = m.boss.result;
+            t_check(&t, m.boss.result != 0, "этап 7: бой с боссом завершён");
+            t_check(&t, m.boss.turn >= 5 && m.boss.turn <= 10,
+                    "этап 7: бой с боссом 5–10 ходов");
+            t_check(&t, m.g.state == ST_RESULT || m.g.state == ST_RUBICON ||
+                            m.g.state == ST_DEATH,
+                    "этап 7: исход боя с боссом");
+        }
+        t_check(&t, boss_win[0] == 1 && boss_win[1] == 1, "этап 7: оба босса побеждены");
+
+        /* Срочная операция: карточка в ST_MAIN, «ВЫПОЛНИТЬ» даёт реквизицию. */
+        emu_init(&m, 909u, NULL, 1);
+        emu_finish_boot(&m);
+        m.g.state = ST_MAIN;
+        m.g.order_pending = 0;
+        m.g.urgent_active = 0;
+        m.tick_rate = 0.0;
+        m.urgent_shown_deadline = 0;
+        events_urgent_start(&m.g, 2u, 30u);
+        emu_update(&m, tm.dt);
+        t_check(&t, m.g.state == ST_CARD && m.card.action == EMU_CARD_ACT_URGENT,
+                "этап 7: карточка срочной операции");
+        if (shots_dir != NULL && shots_dir[0] != '\0') {
+            emu_render(&m);
+            snprintf(path2, sizeof(path2), "%s/%02d_urgent.bmp", shots_dir, t.shot_no++);
+            emu_save_bmp(&m, path2);
+        }
+        {
+            int32_t req_before = m.g.fighter.requisition;
+            t_tap(&tm, SDLK_SPACE);
+            t_check(&t, m.g.state == ST_MAIN && m.g.urgent_active == 0u &&
+                            m.g.urgent_result == 2u,
+                    "этап 7: срочная операция выполнена");
+            t_check(&t, m.g.fighter.requisition == req_before + 15,
+                    "этап 7: награда за срочную операцию");
+        }
+
+        WAH_PRINTF("selftest: stage7 shoot result=%d hits=%d maxheat=%d jam=%d block=%d "
+                   "boss0 turn=%d win=%d boss1 turn=%d win=%d urgent=ok\n",
+                   shoot_res, shoot_hits, max_heat, jam_seen, block_res, boss_turn[0],
+                   boss_win[0], boss_turn[1], boss_win[1]);
+        t_check(&t, tm.fails == 0, "этап 7: вложенные проверки без провалов");
+    }
 
     /* 9. Дополнительные экраны (снимки через копию состояния). */
     if (shots_dir != NULL && shots_dir[0] != '\0') {
@@ -1011,6 +1200,7 @@ static void print_help(const char *argv0)
 int main(int argc, char **argv)
 {
     uint64_t seed = 20261216u;
+    (void)setvbuf(stdout, NULL, _IONBF, 0);
     const char *save_path = "wahagotchi_emu.sav";
     int fresh = 0;
     int do_selftest = 0;
