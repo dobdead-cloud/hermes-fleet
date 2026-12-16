@@ -147,8 +147,13 @@
 
 ---
 
-## home — домашний ПК владельца (Windows, RTX 4060 Ti 8 ГБ)
+## home — домашний ПК владельца (Windows 11, RTX 4060 Ti 8 ГБ)
 
-- **Не проверено: всё.** Доступа с ноутбука нет, машина включается по необходимости; Hermes на ней под парк не поднимался.
-- Известно со слов владельца: GPU-машина для батчей (обучение, рендер), в другой сети, включается вручную.
-- Задач `agent: home` в работе нет: T-0001 висит в `todo`.
+Проверено командами 2026-12-16 (T-0033). Локальное имя пользователя и пути с ним в репозиторий не выкладываются.
+
+- **Hermes:** v0.23.4 (git `8fc037444731`), Python 3.14.9, профиль `default`; гейтвей — задача планировщика Windows `Hermes_Gateway` (автозапуск при входе, `%LOCALAPPDATA%\hermes\gateway-service\Hermes_Gateway.cmd`), `hermes gateway status` — задача зарегистрирована, процесс жив. Сон при питании от сети отключён (`standby/hibernate/disk-timeout-ac 0`).
+- **Cron Hermes:** скилл `fleet-worker`, задача `fleet-worker-home` (id `970371ff4941`, каждые 5 мин, deliver/failure-deliver `local`, catch-up on) поллит issues `dobdead-cloud/hermes-fleet`: `agent:home`+`status:todo` → `doing` → исполнение в отдельной сессии `hermes chat --query-file … --oneshot -Q --in <папка проекта>` → отчёт 5 пунктов + `review` (или метка из issue). `approvals.cron_mode` и `single_query_mode` — `deny`. Логи: `%LOCALAPPDATA%\hermes\logs\`, `hermes cron runs`.
+- **Проекты:** локальная карта `%USERPROFILE%\projects\workers.md` — `esp32-xiaozhi`, `wahagotchi`, `default`; папки `%USERPROFILE%\projects\<имя>` созданы, исходников проектов на доме пока нет.
+- **Сеть:** Tailscale 1.106.4, имя `home`, IP `100.92.168.110`; пиров в tailnet нет (VM не подключена). Hiddify VPN после настройки запущен, Tailscale `Running`.
+- **SSH:** дом → VM по ключу работает (`hermes@…` exit 0); на доме поднят OpenSSH Server 9.5.6.5 — слушает только `100.92.168.110:22`, только ключи, firewall только `100.64.0.0/10`; в `authorized_keys` пользователя — публичный ключ VM (`/home/hermes/.ssh/id_ed25519.pub`, сгенерирован на VM 2026-12-16). С VM обратный вход не проверен: VM не в tailnet.
+- **GitHub:** gh 2.106.1, вход выполнен (аккаунт владельца, scope `repo`), git credential настроен; метки `agent:home|laptop|vm`, `status:todo|doing|review|changes|done` созданы (8 шт.).
