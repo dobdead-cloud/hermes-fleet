@@ -19,7 +19,7 @@
 
 | Файл | Сущность | Объём v1 (SPEC.md §5, T-0019) |
 |---|---|---|
-| `schema/orders.schema.json` | ордена/скины | 1 орден + 2 скина |
+| `schema/orders.schema.json` | ордена/скины | 1 орден + 3 скина |
 | `schema/sectors.schema.json` | отсеки | 6 |
 | `schema/enemies.schema.json` | враги | ~10 типов |
 | `schema/equipment.schema.json` | снаряжение | 3 набора |

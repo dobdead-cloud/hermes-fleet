@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://wahagotchi.local/schema/orders.schema.json",
   "title": "Ордена и скины",
-  "description": "Коллекция записей орденов и скинов-наследников. v1: 1 орден (kind=order) + 2 скина (kind=skin).",
+  "description": "Коллекция записей орденов и скинов-наследников. v1: 1 орден (kind=order) + 3 скина (kind=skin).",
   "type": "array",
   "items": { "$ref": "#/$defs/entry" },
   "$defs": {
