@@ -77,8 +77,8 @@ int main(void)
         CHECK(radar_press_dozor(&g) == 1);
         CHECK(g.mission.blips_dodged == 1u);
         CHECK(g.mission.blip_active == 0u);
-        CHECK(g.fighter.xp >= xp0 + 5u);
-        CHECK(g.fighter.requisition >= req0 + 3);
+        CHECK(g.fighter.xp >= xp0 + 3u);
+        CHECK(g.fighter.requisition >= req0 + 2);
         CHECK(radar_press_dozor(&g) == 0); /* пустой дозор — без штрафа */
         CHECK(g.mission.empty_dozors == 1u);
 

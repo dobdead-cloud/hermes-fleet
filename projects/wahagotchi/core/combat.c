@@ -97,26 +97,32 @@ void combat_apply_mission_result(wah_game *g, int retreated)
         if (factor < 1) {
             factor = 1;
         }
-        xp_f = (float)(15 * factor * danger);
+        xp_f = (float)(6 * factor * danger);
         xp_f *= 1.0f + ((float)WAH_EQUIP_MELEE[equip] - 50.0f) / 250.0f;
         xp_f *= 1.0f + ((float)WAH_EQUIP_RANGED[equip] - 50.0f) / 250.0f;
         xp_f *= mods.xp_multiplier;
         if (f->dreadnought != WAH_DREAD_NONE) {
             xp_f *= 1.15f;
         }
+        if (f->care.energy < 20u) {
+            xp_f *= 0.85f; /* усталость */
+        }
         if (xp_f < 0.0f) {
             xp_f = 0.0f;
         }
-        req_f = (float)(8 * factor * danger) * mods.requisition_multiplier;
+        req_f = (float)(5 * factor * danger) * mods.requisition_multiplier;
         if (req_f < 0.0f) {
             req_f = 0.0f;
         }
         gained_xp = (uint32_t)(xp_f + 0.5f);
         gained_req = (int32_t)(req_f + 0.5f);
 
-        chance = (float)(8 + 3 * factor) * WAH_SECTOR_INJURY[sector] *
+        chance = (float)(4 + factor) * WAH_SECTOR_INJURY[sector] *
                  mods.injury_risk_multiplier;
         chance *= 1.0f - (float)(WAH_EQUIP_ARMOR[equip] + WAH_EQUIP_MOBILITY[equip]) / 500.0f;
+        if (f->care.equipment < 30u) {
+            chance *= 1.25f; /* изношенное снаряжение */
+        }
         if (chance < 0.0f) {
             chance = 0.0f;
         }

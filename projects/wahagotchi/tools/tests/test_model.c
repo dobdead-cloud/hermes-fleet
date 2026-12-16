@@ -116,6 +116,11 @@ int main(void)
     CHECK(game_action_chalice(&g) == 0);
     CHECK(f->curse.rage <= 25u);
     CHECK(f->care.tradition >= 58u);
+    f->curse.rage = 90u;
+    CHECK(game_action_chalice(&g) == -1); /* кулдаун: чаша не чаще раза в сутки */
+    tick_advance(&g, WAH_CHALICE_COOLDOWN_MIN);
+    CHECK(game_action_chalice(&g) == 0);
+    CHECK(f->curse.rage <= 65u);
 
     /* Тренировка. */
     game_init(&g, 11u, WAH_SKIN_BLOOD_ANGELS);
@@ -128,7 +133,7 @@ int main(void)
         CHECK(game_action_train(&g, WAH_STAT_STRENGTH) == 0);
         CHECK(f->stats.strength == st0 + 1u);
         CHECK(f->curse.thirst >= 3u);
-        CHECK(f->care.energy < 60u);
+        CHECK(f->care.energy <= 60u);
     }
     CHECK(game_action_train(&g, 9u) == -3);
 

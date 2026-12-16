@@ -1,0 +1,690 @@
+[
+  {
+    "id": "skin_flesh_1",
+    "category": "career",
+    "text": [
+      "Красная пелена — не приговор.",
+      "Это способ видеть быстрее."
+    ],
+    "tags": [
+      "skin",
+      "flesh_tearers"
+    ]
+  },
+  {
+    "id": "skin_flesh_2",
+    "category": "career",
+    "text": [
+      "Брат, твоя броня слишком чистая.",
+      "Кровь смоет этот позор."
+    ],
+    "tags": [
+      "skin",
+      "flesh_tearers"
+    ]
+  },
+  {
+    "id": "skin_flesh_3",
+    "category": "career",
+    "text": [
+      "Я не жду прощения.",
+      "Я его вырываю."
+    ],
+    "tags": [
+      "skin",
+      "flesh_tearers"
+    ]
+  },
+  {
+    "id": "skin_verm_1",
+    "category": "career",
+    "text": [
+      "Вино и кровь одного цвета.",
+      "Но на вкус — разные."
+    ],
+    "tags": [
+      "skin",
+      "angels_vermillion"
+    ]
+  },
+  {
+    "id": "skin_verm_2",
+    "category": "career",
+    "text": [
+      "Наследники Сангвиния не спешат.",
+      "Спешка — удел смертных."
+    ],
+    "tags": [
+      "skin",
+      "angels_vermillion"
+    ]
+  },
+  {
+    "id": "skin_verm_3",
+    "category": "career",
+    "text": [
+      "Мой клинок помнит старые клятвы.",
+      "И старые долги."
+    ],
+    "tags": [
+      "skin",
+      "angels_vermillion"
+    ]
+  },
+  {
+    "id": "skin_lam_1",
+    "category": "career",
+    "text": [
+      "Клетка на наплечнике — не узор.",
+      "Это счёт, который мы ведём."
+    ],
+    "tags": [
+      "skin",
+      "lamenters"
+    ]
+  },
+  {
+    "id": "skin_lam_2",
+    "category": "career",
+    "text": [
+      "Нам не везёт. Это часть плана.",
+      "Чей план — вопрос открытый."
+    ],
+    "tags": [
+      "skin",
+      "lamenters"
+    ]
+  },
+  {
+    "id": "skin_lam_3",
+    "category": "career",
+    "text": [
+      "Жёлтый — цвет пепла.",
+      "Мы привыкли носить его с честью."
+    ],
+    "tags": [
+      "skin",
+      "lamenters"
+    ]
+  },
+  {
+    "id": "calm_1",
+    "category": "calm",
+    "text": [
+      "Сангвиний направляет мой клинок.",
+      "Дыхание ровное, броня тёплая."
+    ],
+    "tags": [
+      "calm"
+    ]
+  },
+  {
+    "id": "calm_2",
+    "category": "calm",
+    "text": [
+      "Здесь тихо.",
+      "Слышно, как поёт металл."
+    ],
+    "tags": [
+      "calm"
+    ]
+  },
+  {
+    "id": "calm_3",
+    "category": "calm",
+    "text": [
+      "Я не боюсь тени.",
+      "Тень тоже знает моё имя."
+    ],
+    "tags": [
+      "calm"
+    ]
+  },
+  {
+    "id": "calm_4",
+    "category": "calm",
+    "text": [
+      "Помни, зачем мы здесь.",
+      "Остальное — детали."
+    ],
+    "tags": [
+      "calm"
+    ]
+  },
+  {
+    "id": "calm_5",
+    "category": "calm",
+    "text": [
+      "Каждый вдох — молитва.",
+      "Каждый выдох — обещание."
+    ],
+    "tags": [
+      "calm"
+    ]
+  },
+  {
+    "id": "calm_6",
+    "category": "calm",
+    "text": [
+      "Ангел не спешит.",
+      "Ангел не прощает."
+    ],
+    "tags": [
+      "calm"
+    ]
+  },
+  {
+    "id": "thirst_1",
+    "category": "thirst",
+    "text": [
+      "Пить.",
+      "Просто пить. Почему вы медлите?"
+    ],
+    "tags": [
+      "thirst"
+    ]
+  },
+  {
+    "id": "thirst_2",
+    "category": "thirst",
+    "text": [
+      "Я слышу, как бьётся кровь",
+      "у тебя в горле, брат."
+    ],
+    "tags": [
+      "thirst"
+    ]
+  },
+  {
+    "id": "thirst_3",
+    "category": "thirst",
+    "text": [
+      "Чаша. Красная чаша.",
+      "Ну же."
+    ],
+    "tags": [
+      "thirst"
+    ]
+  },
+  {
+    "id": "thirst_4",
+    "category": "thirst",
+    "text": [
+      "Голод — это не слабость.",
+      "Это зов, и он всё громче."
+    ],
+    "tags": [
+      "thirst"
+    ]
+  },
+  {
+    "id": "thirst_5",
+    "category": "thirst",
+    "text": [
+      "Мои руки дрожат не от страха.",
+      "От предвкушения."
+    ],
+    "tags": [
+      "thirst"
+    ]
+  },
+  {
+    "id": "thirst_6",
+    "category": "thirst",
+    "text": [
+      "Ещё один залп.",
+      "Ещё немного. Я держусь."
+    ],
+    "tags": [
+      "thirst"
+    ]
+  },
+  {
+    "id": "rage_1",
+    "category": "rage",
+    "text": [
+      "Трон. Осада. Предатель.",
+      "Я слышу зов земли... чужой земли."
+    ],
+    "tags": [
+      "rage"
+    ]
+  },
+  {
+    "id": "rage_2",
+    "category": "rage",
+    "text": [
+      "Хорус? Ты пришёл сюда, Хорус?",
+      "Нет. Это не он. Не он."
+    ],
+    "tags": [
+      "rage"
+    ]
+  },
+  {
+    "id": "rage_3",
+    "category": "rage",
+    "text": [
+      "Сжечь. Всё сжечь.",
+      "И пепел развеять."
+    ],
+    "tags": [
+      "rage"
+    ]
+  },
+  {
+    "id": "rage_4",
+    "category": "rage",
+    "text": [
+      "Командир, это не наши.",
+      "Ничего. Я всё равно ударю."
+    ],
+    "tags": [
+      "rage"
+    ]
+  },
+  {
+    "id": "rage_5",
+    "category": "rage",
+    "text": [
+      "Стены шепчут.",
+      "Стены врут. Я знаю."
+    ],
+    "tags": [
+      "rage"
+    ]
+  },
+  {
+    "id": "rage_6",
+    "category": "rage",
+    "text": [
+      "Битва длится вечность.",
+      "Я не помню, где началась."
+    ],
+    "tags": [
+      "rage"
+    ]
+  },
+  {
+    "id": "dc_1",
+    "category": "death_company",
+    "text": [
+      "Чёрная броня. Красные кресты.",
+      "Так теперь."
+    ],
+    "conditions": {
+      "death_company": true
+    },
+    "tags": [
+      "death_company"
+    ]
+  },
+  {
+    "id": "dc_2",
+    "category": "death_company",
+    "text": [
+      "Не отдавайте приказов.",
+      "Я не услышу."
+    ],
+    "conditions": {
+      "death_company": true
+    },
+    "tags": [
+      "death_company"
+    ]
+  },
+  {
+    "id": "dc_3",
+    "category": "death_company",
+    "text": [
+      "Последний бой — не самый худший.",
+      "Худшее — ждать его."
+    ],
+    "conditions": {
+      "death_company": true
+    },
+    "tags": [
+      "death_company"
+    ]
+  },
+  {
+    "id": "dc_4",
+    "category": "death_company",
+    "text": [
+      "Сангвиний смотрит.",
+      "И, кажется, молчит."
+    ],
+    "conditions": {
+      "death_company": true
+    },
+    "tags": [
+      "death_company"
+    ]
+  },
+  {
+    "id": "dread_1",
+    "category": "dreadnought",
+    "text": [
+      "Я жив. Насколько — вопрос.",
+      "Саркофаг гудит, как сердце."
+    ],
+    "tags": [
+      "dreadnought"
+    ]
+  },
+  {
+    "id": "dread_2",
+    "category": "dreadnought",
+    "text": [
+      "Двести лет я сплю.",
+      "И просыпаюсь, чтобы убивать."
+    ],
+    "tags": [
+      "dreadnought"
+    ]
+  },
+  {
+    "id": "dread_3",
+    "category": "dreadnought",
+    "text": [
+      "Тело — железо.",
+      "Клятва — всё ещё плоть."
+    ],
+    "tags": [
+      "dreadnought"
+    ]
+  },
+  {
+    "id": "sector_reactor_1",
+    "category": "sector",
+    "text": [
+      "Реактор дышит в темноте.",
+      "Светится злой пылью."
+    ],
+    "conditions": {
+      "sector_id": "reactor"
+    },
+    "tags": [
+      "sector",
+      "reactor"
+    ]
+  },
+  {
+    "id": "sector_hive_1",
+    "category": "sector",
+    "text": [
+      "Улей не спит.",
+      "Улей ждёт, когда ты устанешь."
+    ],
+    "conditions": {
+      "sector_id": "hive"
+    },
+    "tags": [
+      "sector",
+      "hive"
+    ]
+  },
+  {
+    "id": "sector_cathedral_1",
+    "category": "sector",
+    "text": [
+      "Здесь молились.",
+      "Теперь молятся иначе."
+    ],
+    "conditions": {
+      "sector_id": "cathedral"
+    },
+    "tags": [
+      "sector",
+      "cathedral"
+    ]
+  },
+  {
+    "id": "sector_flooded_1",
+    "category": "sector",
+    "text": [
+      "Вода по колено.",
+      "И что-то кружит рядом."
+    ],
+    "conditions": {
+      "sector_id": "flooded"
+    },
+    "tags": [
+      "sector",
+      "flooded"
+    ]
+  },
+  {
+    "id": "sector_bridge_1",
+    "category": "sector",
+    "text": [
+      "Мостик пуст.",
+      "Капитан старается не смотреть на нас."
+    ],
+    "conditions": {
+      "sector_id": "bridge"
+    },
+    "tags": [
+      "sector",
+      "bridge"
+    ]
+  },
+  {
+    "id": "sector_warp_1",
+    "category": "sector",
+    "text": [
+      "Воздух пахнет фиолетовым.",
+      "Не дыши. Или дыши глубже."
+    ],
+    "conditions": {
+      "sector_id": "warp"
+    },
+    "tags": [
+      "sector",
+      "warp"
+    ]
+  },
+  {
+    "id": "boss_magus_1",
+    "category": "boss",
+    "text": [
+      "Ты видишь четыре глаза.",
+      "Он видит четыре когтя."
+    ],
+    "conditions": {
+      "boss_id": "magus_cult"
+    },
+    "tags": [
+      "boss",
+      "magus_cult"
+    ]
+  },
+  {
+    "id": "boss_magus_2",
+    "category": "boss",
+    "text": [
+      "Магус поёт о восхождении.",
+      "Я отвечу ему о падении."
+    ],
+    "conditions": {
+      "boss_id": "magus_cult"
+    },
+    "tags": [
+      "boss",
+      "magus_cult"
+    ]
+  },
+  {
+    "id": "boss_patriarch_1",
+    "category": "boss",
+    "text": [
+      "Столько ртов. Столько обещаний.",
+      "Ни одно не сдержит."
+    ],
+    "conditions": {
+      "boss_id": "patriarch"
+    },
+    "tags": [
+      "boss",
+      "patriarch"
+    ]
+  },
+  {
+    "id": "boss_patriarch_2",
+    "category": "boss",
+    "text": [
+      "Патриарх пробует мой разум.",
+      "Мой разум пробует его на вкус."
+    ],
+    "conditions": {
+      "boss_id": "patriarch"
+    },
+    "tags": [
+      "boss",
+      "patriarch"
+    ]
+  },
+  {
+    "id": "advice_1",
+    "category": "advice",
+    "text": [
+      "Сытость — не роскошь.",
+      "Голодный грызёт вреднее."
+    ],
+    "tags": [
+      "advice"
+    ]
+  },
+  {
+    "id": "advice_2",
+    "category": "advice",
+    "text": [
+      "Красная чаша спасает Ярость.",
+      "И искушает Жажду."
+    ],
+    "tags": [
+      "advice"
+    ]
+  },
+  {
+    "id": "advice_3",
+    "category": "advice",
+    "text": [
+      "Искусство — тоже оружие.",
+      "Тише Молота."
+    ],
+    "tags": [
+      "advice"
+    ]
+  },
+  {
+    "id": "advice_4",
+    "category": "advice",
+    "text": [
+      "Рота Смерти не слушает.",
+      "Не доводи Ярость до ста."
+    ],
+    "tags": [
+      "advice"
+    ]
+  },
+  {
+    "id": "advice_5",
+    "category": "advice",
+    "text": [
+      "Тренировка — это обет.",
+      "Сначала чаша, потом приказ."
+    ],
+    "tags": [
+      "advice"
+    ]
+  },
+  {
+    "id": "advice_6",
+    "category": "advice",
+    "text": [
+      "На главном — полоски.",
+      "Цифры живут в карточке."
+    ],
+    "tags": [
+      "advice"
+    ]
+  },
+  {
+    "id": "career_1",
+    "category": "career",
+    "text": [
+      "Неофит? Было.",
+      "Теперь я воюю как брат."
+    ],
+    "tags": [
+      "career"
+    ]
+  },
+  {
+    "id": "career_2",
+    "category": "career",
+    "text": [
+      "Третья ступень — выбор.",
+      "Штурмовик ближе, Терминатор тяжелее."
+    ],
+    "tags": [
+      "career"
+    ]
+  },
+  {
+    "id": "career_3",
+    "category": "career",
+    "text": [
+      "Золотой доспех — не награда.",
+      "Это долг."
+    ],
+    "tags": [
+      "career"
+    ]
+  },
+  {
+    "id": "event_1",
+    "category": "event",
+    "text": [
+      "Только не смотри в глаза.",
+      "В глазах — чужая зима."
+    ],
+    "tags": [
+      "event"
+    ]
+  },
+  {
+    "id": "event_2",
+    "category": "event",
+    "text": [
+      "Этот шум слышали ещё до нас.",
+      "Скиталец помнит."
+    ],
+    "tags": [
+      "event"
+    ]
+  },
+  {
+    "id": "event_3",
+    "category": "event",
+    "text": [
+      "Запах масла и старой крови.",
+      "Один из них недавно был здесь."
+    ],
+    "tags": [
+      "event"
+    ]
+  },
+  {
+    "id": "event_4",
+    "category": "event",
+    "text": [
+      "За переборкой шаги.",
+      "Медленные. Уверенные."
+    ],
+    "tags": [
+      "event"
+    ]
+  }
+]

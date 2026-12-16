@@ -1,0 +1,210 @@
+[
+  {
+    "id": "ach_first_sweep",
+    "name": "Первый радар",
+    "description": "Провести первую зачистку.",
+    "condition": {
+      "type": "mission_count",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sweep_5",
+    "name": "Пять вылазок",
+    "description": "Провести пять зачисток.",
+    "condition": {
+      "type": "mission_count",
+      "value": 5
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sweep_20",
+    "name": "Двадцатка",
+    "description": "Провести двадцать зачисток.",
+    "condition": {
+      "type": "mission_count",
+      "value": 20
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_career_tactical",
+    "name": "Полный доспех",
+    "description": "Достичь ступени Тактического десантника.",
+    "condition": {
+      "type": "career_stage",
+      "value": 2
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_career_branch",
+    "name": "Выбор ветки",
+    "description": "Достичь третьей ступени карьеры.",
+    "condition": {
+      "type": "career_stage",
+      "value": 3
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sanguinary_guard",
+    "name": "Золотой доспех",
+    "description": "Достичь Сангвинарной гвардии.",
+    "condition": {
+      "type": "career_stage",
+      "value": 4
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sector_reactor",
+    "name": "Реакторный",
+    "description": "Зачистить Реакторный отсек.",
+    "condition": {
+      "type": "sector_clear",
+      "target": "reactor",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sector_hive",
+    "name": "Ксено-улей",
+    "description": "Зачистить Ксено-улей.",
+    "condition": {
+      "type": "sector_clear",
+      "target": "hive",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sector_cathedral",
+    "name": "Собор-храм",
+    "description": "Зачистить Древний собор-храм.",
+    "condition": {
+      "type": "sector_clear",
+      "target": "cathedral",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sector_flooded",
+    "name": "Затопленный трюм",
+    "description": "Зачистить Затопленный трюм.",
+    "condition": {
+      "type": "sector_clear",
+      "target": "flooded",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sector_bridge",
+    "name": "Капитанский мостик",
+    "description": "Зачистить Капитанский мостик.",
+    "condition": {
+      "type": "sector_clear",
+      "target": "bridge",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_sector_warp",
+    "name": "Варп-разлом",
+    "description": "Зачистить Варп-разлом.",
+    "condition": {
+      "type": "sector_clear",
+      "target": "warp",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_boss_magus",
+    "name": "Магус пал",
+    "description": "Победить Магуса культа.",
+    "condition": {
+      "type": "boss_defeated",
+      "target": "magus_cult",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_boss_patriarch",
+    "name": "Патриарх пал",
+    "description": "Победить Патриарха.",
+    "condition": {
+      "type": "boss_defeated",
+      "target": "patriarch",
+      "value": 1
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_thirst_50",
+    "name": "Половина чаши",
+    "description": "Довести Жажду до 50.",
+    "condition": {
+      "type": "rage_reached",
+      "value": 50
+    },
+    "hidden": true
+  },
+  {
+    "id": "ach_rage_100",
+    "name": "Чёрная броня",
+    "description": "Вступить в Роту Смерти.",
+    "condition": {
+      "type": "death_company",
+      "value": 1
+    },
+    "hidden": true
+  },
+  {
+    "id": "ach_dreadnought",
+    "name": "Саркофаг",
+    "description": "Стать дредноутом.",
+    "condition": {
+      "type": "dreadnought",
+      "value": 1
+    },
+    "hidden": true
+  },
+  {
+    "id": "ach_injuries_5",
+    "name": "Шрамы и заплаты",
+    "description": "Получить пять травм.",
+    "condition": {
+      "type": "injury_count",
+      "value": 5
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_relics_10",
+    "name": "Реликварий",
+    "description": "Собрать десять реликвий.",
+    "condition": {
+      "type": "relic_count",
+      "value": 10
+    },
+    "hidden": false
+  },
+  {
+    "id": "ach_last_stand",
+    "name": "Последний бой",
+    "description": "Погибнуть в последнем бою Роты Смерти.",
+    "condition": {
+      "type": "last_stand",
+      "value": 1
+    },
+    "hidden": true
+  }
+]

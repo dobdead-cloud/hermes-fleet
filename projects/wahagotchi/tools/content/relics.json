@@ -1,0 +1,184 @@
+[
+  {
+    "id": "plate_reactor_log",
+    "name": "Журнал реакторной",
+    "kind": "infoplate",
+    "rarity": "common",
+    "sector_id": "reactor",
+    "summary": "Обрывки замеров радиации и чей-то почерк на полях.",
+    "passive": {
+      "xp_bonus": 0.05
+    },
+    "flavor": [
+      "Страница 47 обгорела.",
+      "Как и её автор."
+    ]
+  },
+  {
+    "id": "plate_hive_roster",
+    "name": "Список улья",
+    "kind": "infoplate",
+    "rarity": "common",
+    "sector_id": "hive",
+    "summary": "Перечень гнёзд и короткие пометки о выводке.",
+    "passive": {
+      "requisition_bonus": 0.05
+    },
+    "flavor": [
+      "Имена, имена, имена.",
+      "Все чужие."
+    ]
+  },
+  {
+    "id": "plate_cathedral_psalm",
+    "name": "Псалом собора",
+    "kind": "infoplate",
+    "rarity": "rare",
+    "sector_id": "cathedral",
+    "summary": "Молитва, переписанная чужими руками.",
+    "passive": {
+      "rage_reduction": 5
+    },
+    "flavor": [
+      "Слова знакомые.",
+      "Смысл — нет."
+    ]
+  },
+  {
+    "id": "plate_bridge_command",
+    "name": "Командный планшет",
+    "kind": "command_plate",
+    "rarity": "unique",
+    "sector_id": "bridge",
+    "summary": "Приказы капитана скитальца последних суток.",
+    "passive": {
+      "xp_bonus": 0.1,
+      "requisition_bonus": 0.1
+    },
+    "flavor": [
+      "Последняя запись:",
+      "«Не открывать трюм №4»."
+    ]
+  },
+  {
+    "id": "seed_patriarch",
+    "name": "Геносемя Патриарха",
+    "kind": "gene_seed",
+    "rarity": "unique",
+    "sector_id": "hive",
+    "summary": "Тяжёлая капсула с чужой жизнью внутри.",
+    "passive": {
+      "thirst_reduction": 5
+    },
+    "flavor": [
+      "Она тёплая.",
+      "Она ждёт."
+    ]
+  },
+  {
+    "id": "seed_fallen",
+    "name": "Геносемя павших",
+    "kind": "gene_seed",
+    "rarity": "rare",
+    "sector_id": "hive",
+    "summary": "Капсулы братьев, не дошедших до выхода.",
+    "passive": {
+      "xp_bonus": 0.05
+    },
+    "flavor": [
+      "Их путь окончен.",
+      "Наш — продолжается."
+    ]
+  },
+  {
+    "id": "fragment_reactor_plate",
+    "name": "Фрагмент брони реактора",
+    "kind": "armor_fragment",
+    "rarity": "common",
+    "sector_id": "reactor",
+    "summary": "Оплавившийся наплечник с оплавленным крестом.",
+    "passive": {
+      "armor_bonus": 5
+    },
+    "flavor": [
+      "Металл помнит удар.",
+      "И хочет ещё."
+    ]
+  },
+  {
+    "id": "fragment_bridge_gorget",
+    "name": "Горжет с мостика",
+    "kind": "armor_fragment",
+    "rarity": "rare",
+    "sector_id": "bridge",
+    "summary": "Целая пластина старого доспеха.",
+    "passive": {
+      "armor_bonus": 8
+    },
+    "flavor": [
+      "Капитан носил его.",
+      "Недолго."
+    ]
+  },
+  {
+    "id": "relic_sanguinius_feather",
+    "name": "Перо Сангвиния",
+    "kind": "relic",
+    "rarity": "unique",
+    "sector_id": "cathedral",
+    "summary": "Реликвия, которую нельзя доказать и нельзя потерять.",
+    "passive": {
+      "melee_bonus": 10
+    },
+    "flavor": [
+      "Оно не горит.",
+      "Проверяли."
+    ]
+  },
+  {
+    "id": "relic_blood_chalice",
+    "name": "Красная чаша",
+    "kind": "relic",
+    "rarity": "unique",
+    "sector_id": "warp",
+    "summary": "Чаша, полная независимо от того, сколько из неё пили.",
+    "passive": {
+      "rage_reduction": 8
+    },
+    "flavor": [
+      "Края тёплые.",
+      "Всегда."
+    ]
+  },
+  {
+    "id": "relic_ancient_blade",
+    "name": "Древний клинок",
+    "kind": "relic",
+    "rarity": "rare",
+    "sector_id": "flooded",
+    "summary": "Меч, переживший трюм и его хозяев.",
+    "passive": {
+      "melee_bonus": 8
+    },
+    "flavor": [
+      "На лезвии — соль.",
+      "И что-то ещё."
+    ]
+  },
+  {
+    "id": "relic_warp_gear",
+    "name": "Шестерня варпа",
+    "kind": "relic",
+    "rarity": "rare",
+    "sector_id": "warp",
+    "summary": "Шестерёнка, которая иногда крутится сама.",
+    "passive": {
+      "ranged_bonus": 8,
+      "blip_window_bonus_sec": 1
+    },
+    "flavor": [
+      "Она смотрит в ответ.",
+      "Вежливо."
+    ]
+  }
+]

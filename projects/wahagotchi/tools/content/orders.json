@@ -1,0 +1,129 @@
+[
+  {
+    "id": "blood_angels",
+    "kind": "order",
+    "name": "Кровавые Ангелы",
+    "palette": [
+      "#7A0A12",
+      "#B3121E",
+      "#E03A2F",
+      "#F2C14E",
+      "#1A1A1A",
+      "#2B2B2B",
+      "#3D3D3D",
+      "#D9C7A3",
+      "#8C1F28",
+      "#5E0B12",
+      "#C9A227",
+      "#6B6B6B",
+      "#A01822",
+      "#F5E6C8",
+      "#401014",
+      "#E8E8E8"
+    ],
+    "stat_shift": {},
+    "description": "Основной орден: алая броня, золото и дисциплина. Наследники Сангвиния."
+  },
+  {
+    "id": "flesh_tearers",
+    "kind": "skin",
+    "name": "Расчленители",
+    "base_order_id": "blood_angels",
+    "palette": [
+      "#5E0B12",
+      "#8C1F28",
+      "#1A1A1A",
+      "#2B2B2B",
+      "#D9C7A3",
+      "#B3121E",
+      "#3D3D3D",
+      "#E8E8E8",
+      "#401014",
+      "#6B6B6B",
+      "#7A0A12",
+      "#C9A227",
+      "#F5E6C8",
+      "#A01822",
+      "#524C42",
+      "#0E0E0E"
+    ],
+    "stat_shift": {
+      "strength": 5,
+      "will": -5
+    },
+    "line_ids": [
+      "skin_flesh_1",
+      "skin_flesh_2",
+      "skin_flesh_3"
+    ],
+    "description": "Бордовая броня и кость. Сильнее в ближнем бою, но Воля трещит быстрее."
+  },
+  {
+    "id": "angels_vermillion",
+    "kind": "skin",
+    "name": "Ангелы Вермиллион",
+    "base_order_id": "blood_angels",
+    "palette": [
+      "#6B1F2E",
+      "#8C2F3F",
+      "#F5E6C8",
+      "#D9C7A3",
+      "#C9A227",
+      "#1A1A1A",
+      "#2B2B2B",
+      "#A01822",
+      "#7A3B4A",
+      "#E8E8E8",
+      "#3D3D3D",
+      "#B3121E",
+      "#5E0B12",
+      "#401014",
+      "#F2C14E",
+      "#6B6B6B"
+    ],
+    "stat_shift": {
+      "will": 5,
+      "endurance": -5
+    },
+    "line_ids": [
+      "skin_verm_1",
+      "skin_verm_2",
+      "skin_verm_3"
+    ],
+    "description": "Винно-красный и кремовый. Крепкая Воля, но тело менее выносливо."
+  },
+  {
+    "id": "lamenters",
+    "kind": "skin",
+    "name": "Плакальщики",
+    "base_order_id": "blood_angels",
+    "palette": [
+      "#E0B020",
+      "#F2C14E",
+      "#1A1A1A",
+      "#E8E8E8",
+      "#B3121E",
+      "#D9C7A3",
+      "#2B2B2B",
+      "#3D3D3D",
+      "#C9A227",
+      "#5E0B12",
+      "#7A0A12",
+      "#F5E6C8",
+      "#6B6B6B",
+      "#401014",
+      "#A01822",
+      "#524C42"
+    ],
+    "stat_shift": {
+      "endurance": 5,
+      "agility": -5
+    },
+    "line_ids": [
+      "skin_lam_1",
+      "skin_lam_2",
+      "skin_lam_3"
+    ],
+    "description": "Жёлтая броня с клеткой и красной каплей. Выносливы, но медленнее."
+  }
+]

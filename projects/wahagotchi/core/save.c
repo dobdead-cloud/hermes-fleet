@@ -201,6 +201,7 @@ static void write_fighter(wr_t *w, const wah_fighter *f)
     w_u8(w, f->pending_rubicon);
     w_u32(w, f->achievement_bits);
     w_u32(w, f->flags);
+    w_u32(w, f->chalice_ready_tick);
     w_u8(w, f->stats.strength);
     w_u8(w, f->stats.agility);
     w_u8(w, f->stats.will);
@@ -245,6 +246,7 @@ static void read_fighter(rd_t *r, wah_fighter *f)
     f->pending_rubicon = r_u8(r);
     f->achievement_bits = r_u32(r);
     f->flags = r_u32(r);
+    f->chalice_ready_tick = r_u32(r);
     f->stats.strength = r_u8(r);
     f->stats.agility = r_u8(r);
     f->stats.will = r_u8(r);

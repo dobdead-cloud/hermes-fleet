@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define WAH_SAVE_VERSION 1u
+#define WAH_SAVE_VERSION 2u
 
 struct wah_game;
 

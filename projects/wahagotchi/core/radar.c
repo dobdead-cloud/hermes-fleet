@@ -202,14 +202,14 @@ int radar_press_dozor(wah_game *g)
     if (m->blip_active) {
         m->blip_active = 0;
         m->blips_dodged++;
-        m->xp_gained += 5u;
-        m->req_gained += 3;
+        m->xp_gained += 3u;
+        m->req_gained += 2;
         f = &g->fighter;
-        f->requisition += 3;
+        f->requisition += 2;
         if (f->requisition < 0) {
             f->requisition = 0;
         }
-        progression_add_xp(g, 5u);
+        progression_add_xp(g, 3u);
         if (wah_rng_bounded(&g->rng, 100u) < 12u && f->relic_count < WAH_MAX_RELICS) {
             f->relic_ids[f->relic_count] =
                 (uint16_t)(200u + (uint16_t)m->sector * 10u + (f->relic_count % 10u));

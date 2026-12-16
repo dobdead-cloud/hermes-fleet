@@ -23,26 +23,30 @@ int main(void)
     g.state = ST_MAIN;
     f = &g.fighter;
     CHECK(f->career_stage == 1u);
-    progression_add_xp(&g, 99u);
+    progression_add_xp(&g, 299u);
     CHECK(f->career_stage == 1u);
     progression_add_xp(&g, 1u);
     CHECK(f->career_stage == 2u);
     CHECK(progression_choose_branch(&g, WAH_BRANCH_STORMTROOPER) == -3);
-    progression_add_xp(&g, 200u);
+    progression_add_xp(&g, 599u);
     CHECK(f->career_stage == 2u);
+    CHECK(f->pending_branch == 0u);
+    progression_add_xp(&g, 1u);
     CHECK(f->pending_branch == 1u);
     CHECK(progression_choose_branch(&g, 9u) == -1);
     CHECK(progression_choose_branch(&g, WAH_BRANCH_STORMTROOPER) == 0);
     CHECK(f->career_stage == 3u);
     CHECK(f->branch == WAH_BRANCH_STORMTROOPER);
     CHECK(f->pending_branch == 0u);
-    progression_add_xp(&g, 400u);
+    progression_add_xp(&g, 899u);
+    CHECK(f->career_stage == 3u);
+    progression_add_xp(&g, 1u);
     CHECK(f->career_stage == 4u);
 
     /* Ветка Терминатор. */
     game_init(&g, 22u, WAH_SKIN_FLESH_TEARERS);
     g.state = ST_MAIN;
-    progression_add_xp(&g, 300u);
+    progression_add_xp(&g, 900u);
     CHECK(progression_choose_branch(&g, WAH_BRANCH_TERMINATOR) == 0);
     CHECK(g.fighter.branch == WAH_BRANCH_TERMINATOR);
     CHECK(g.fighter.career_stage == 3u);
@@ -54,11 +58,11 @@ int main(void)
     f->career_stage = 3u;
     f->branch = WAH_BRANCH_STORMTROOPER;
     f->flag_black_rage = 1u;
-    f->xp = 699u;
+    f->xp = 1799u;
     progression_add_xp(&g, 1u);
     CHECK(f->career_stage == 3u);
     f->career_stage = 2u; /* проверяем также запрет выбора ветки в Роте Смерти */
-    f->xp = 300u;
+    f->xp = 900u;
     CHECK(progression_choose_branch(&g, WAH_BRANCH_STORMTROOPER) == -2);
 
     /* Травмы: падение статов и стоимость лечения. */

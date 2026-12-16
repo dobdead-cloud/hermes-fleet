@@ -10,6 +10,7 @@
 #include "events.h"
 
 #define WAH_MAX_RELICS_PER_SAVE 40
+#define WAH_CHALICE_COOLDOWN_MIN 1440u /* Красная чаша — ритуал раз в сутки */
 
 typedef struct {
     uint32_t tick;

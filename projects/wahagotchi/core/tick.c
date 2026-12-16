@@ -34,16 +34,16 @@ void tick_advance(wah_game *g, uint32_t minutes)
         g->tick++;
         t = g->tick;
         if ((t % 10u) == 0u) {
-            dec_care(&g->fighter.care.satiety);
+            dec_care(&g->fighter.care.satiety); /* 6/ч */
         }
-        if ((t % 15u) == 0u) {
-            dec_care(&g->fighter.care.energy);
-        }
-        if ((t % 20u) == 0u) {
-            dec_care(&g->fighter.care.equipment);
+        if ((t % 90u) == 0u) {
+            dec_care(&g->fighter.care.energy); /* 1 за 90 мин */
         }
         if ((t % 30u) == 0u) {
-            dec_care(&g->fighter.care.tradition);
+            dec_care(&g->fighter.care.equipment); /* 2/ч */
+        }
+        if ((t % 30u) == 0u) {
+            dec_care(&g->fighter.care.tradition); /* 2/ч */
         }
         curse_tick(g);
         if ((t % 60u) == 0u) {

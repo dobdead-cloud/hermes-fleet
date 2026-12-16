@@ -117,6 +117,7 @@ int game_action_feed(wah_game *g)
     }
     f->requisition -= 10;
     f->care.satiety = clamp8_100((int)f->care.satiety + 25);
+    f->care.energy = clamp8_100((int)f->care.energy + 12);
     game_chronicle_add(g, WAH_CHRON_FEED, 10, (int16_t)f->care.satiety);
     return 0;
 }
@@ -164,6 +165,7 @@ int game_action_art(wah_game *g)
     curse_add_thirst(g, -20);
     curse_add_rage(g, -10);
     f->care.tradition = clamp8_100((int)f->care.tradition + 15);
+    f->care.equipment = clamp8_100((int)f->care.equipment + 12);
     game_chronicle_add(g, WAH_CHRON_ART, (int16_t)f->curse.thirst, (int16_t)f->curse.rage);
     tick_advance(g, 60);
     return 0;
@@ -181,9 +183,13 @@ int game_action_chalice(wah_game *g)
     if (f->flag_black_rage) {
         return -2;
     }
+    if (g->tick < (uint64_t)f->chalice_ready_tick) {
+        return -1; /* ритуал уже был менее суток назад */
+    }
     old_rage = f->curse.rage;
     curse_add_rage(g, -25);
     f->care.tradition = clamp8_100((int)f->care.tradition + 10);
+    f->chalice_ready_tick = (uint32_t)(g->tick + WAH_CHALICE_COOLDOWN_MIN);
     if (old_rage > 60 && wah_rng_bounded(&g->rng, 100) < 20) {
         progression_add_injury(g, (uint8_t)wah_rng_bounded(&g->rng, WAH_INJURY_KIND_COUNT),
                                WAH_SEVERITY_LIGHT);

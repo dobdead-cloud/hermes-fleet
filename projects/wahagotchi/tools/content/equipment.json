@@ -1,0 +1,57 @@
+[
+  {
+    "id": "stormbolter_fist",
+    "name": "Штурмболтер и силовой кулак",
+    "profile": "balanced",
+    "summary": "Базовый урон, средний перегрев, средний ближний бой.",
+    "modifiers": {
+      "ranged": 55,
+      "melee": 50,
+      "armor": 45,
+      "mobility": 55,
+      "heat_capacity": 60,
+      "block": 0
+    },
+    "special": [
+      "overheat_jam"
+    ]
+  },
+  {
+    "id": "heavy_flamer",
+    "name": "Тяжёлый огнемёт",
+    "profile": "flamer",
+    "summary": "Выжигает ульи и скопления; три залпа, слабый ближний бой.",
+    "modifiers": {
+      "ranged": 80,
+      "melee": 25,
+      "armor": 40,
+      "mobility": 45,
+      "heat_capacity": 40,
+      "fuel_shots": 3,
+      "block": 0
+    },
+    "special": [
+      "incinerate_swarms",
+      "fuel_limit"
+    ]
+  },
+  {
+    "id": "thunder_hammer",
+    "name": "Громовой молот и буря щита",
+    "profile": "hammer_shield",
+    "summary": "Максимальная выживаемость в ближнем, но медленный: окно блипа короче.",
+    "modifiers": {
+      "ranged": 20,
+      "melee": 85,
+      "armor": 80,
+      "mobility": 25,
+      "heat_capacity": 50,
+      "block": 70,
+      "blip_window_mod_sec": -1
+    },
+    "special": [
+      "thunder_charge",
+      "shield_block"
+    ]
+  }
+]

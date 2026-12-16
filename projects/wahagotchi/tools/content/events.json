@@ -1,0 +1,1389 @@
+[
+  {
+    "id": "e_sector_reactor_glow",
+    "title": "Излучение реактора",
+    "category": "sector",
+    "text": [
+      "Счётчик радиации трещит.",
+      "Дозиметр не врёт, а очень хочет."
+    ],
+    "choices": [
+      {
+        "id": "wait",
+        "label": "Переждать в тени",
+        "result_text": [
+          "Тень холоднее.",
+          "И, кажется, чище."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -5
+          },
+          {
+            "op": "scale_add",
+            "target": "equipment",
+            "delta": -3
+          }
+        ]
+      },
+      {
+        "id": "rush",
+        "label": "Рвануть через зал",
+        "result_text": [
+          "Броня тёплая.",
+          "Дышать труднее."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -12
+          },
+          {
+            "op": "stat_add",
+            "target": "agility",
+            "delta": 1
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "sector_id": "reactor"
+    }
+  },
+  {
+    "id": "e_sector_hive_stir",
+    "title": "Улей просыпается",
+    "category": "sector",
+    "text": [
+      "Стены шевелятся.",
+      "Это не тени."
+    ],
+    "choices": [
+      {
+        "id": "hold",
+        "label": "Занять вдовую позицию",
+        "result_text": [
+          "Спина к стене.",
+          "Впереди — коридор."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": 4
+          }
+        ]
+      },
+      {
+        "id": "retreat",
+        "label": "Отступить к шлюзу",
+        "result_text": [
+          "Шлюз далеко.",
+          "Но он есть."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -8
+          }
+        ]
+      },
+      {
+        "id": "fight",
+        "label": "Принять бой в коридоре",
+        "result_text": [
+          "Узко. Зато не обойти."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": 5
+          },
+          {
+            "op": "stat_add",
+            "target": "strength",
+            "delta": 1
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "sector_id": "hive"
+    }
+  },
+  {
+    "id": "e_sector_cathedral_choir",
+    "title": "Хор без ртов",
+    "category": "sector",
+    "text": [
+      "Хор поёт без ртов.",
+      "Мелодия застревает в ушах."
+    ],
+    "choices": [
+      {
+        "id": "ears",
+        "label": "Зажать уши и идти",
+        "result_text": [
+          "Гул не уходит.",
+          "Он просто становится тише."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 4
+          }
+        ]
+      },
+      {
+        "id": "sing",
+        "label": "Спеть в ответ",
+        "result_text": [
+          "Тишина.",
+          "Потом — аплодисменты из темноты."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": -3
+          },
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 5
+          }
+        ]
+      },
+      {
+        "id": "altar",
+        "label": "Осквернить алтарь",
+        "result_text": [
+          "Хор сбивается.",
+          "В этом есть что-то приятное."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 6
+          },
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "sector_id": "cathedral"
+    }
+  },
+  {
+    "id": "e_sector_flooded_shape",
+    "title": "Тень под водой",
+    "category": "sector",
+    "text": [
+      "Что-то плывёт вдоль борта.",
+      "Тихо. Слишком тихо."
+    ],
+    "choices": [
+      {
+        "id": "shoot",
+        "label": "Выстрелить в воду",
+        "result_text": [
+          "Всплеск.",
+          "Вода краснеет. Ненадолго."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -6
+          }
+        ]
+      },
+      {
+        "id": "ledge",
+        "label": "Встать на выступ",
+        "result_text": [
+          "Суше.",
+          "И видно дальше."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -4
+          },
+          {
+            "op": "stat_add",
+            "target": "agility",
+            "delta": 1
+          }
+        ]
+      },
+      {
+        "id": "go",
+        "label": "Идти дальше",
+        "result_text": [
+          "Вода не отвечает.",
+          "Пока."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 4
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "sector_id": "flooded"
+    }
+  },
+  {
+    "id": "e_sector_bridge_captain",
+    "title": "Пустой трон",
+    "category": "sector",
+    "text": [
+      "Капитанский трон пуст.",
+      "В кресле что-то дышит."
+    ],
+    "choices": [
+      {
+        "id": "inspect",
+        "label": "Осмотреть кресло",
+        "result_text": [
+          "Планшет под подлокотником.",
+          "Тёплый."
+        ],
+        "effects": [
+          {
+            "op": "relic_grant",
+            "relic_id": "plate_bridge_command"
+          }
+        ]
+      },
+      {
+        "id": "leave",
+        "label": "Не трогать",
+        "result_text": [
+          "Не будить.",
+          "Не сейчас."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 3
+          }
+        ]
+      },
+      {
+        "id": "sit",
+        "label": "Занять место капитана",
+        "result_text": [
+          "Спинка высокая.",
+          "Вид мрачный."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 5
+          },
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 20
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "sector_id": "bridge"
+    }
+  },
+  {
+    "id": "e_sector_warp_whisper",
+    "title": "Счёт до ста",
+    "category": "sector",
+    "text": [
+      "Голос считает до ста.",
+      "На сорока семи сбивается."
+    ],
+    "choices": [
+      {
+        "id": "listen",
+        "label": "Слушать",
+        "result_text": [
+          "На сорока семи — пауза.",
+          "Потом снова."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 6
+          },
+          {
+            "op": "stat_add",
+            "target": "will",
+            "delta": 1
+          }
+        ]
+      },
+      {
+        "id": "plug",
+        "label": "Заткнуть уши",
+        "result_text": [
+          "Тишина звенит.",
+          "Это лучше."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -5
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "sector_id": "warp"
+    }
+  },
+  {
+    "id": "e_curse_red_dream",
+    "title": "Красный сон",
+    "category": "curse",
+    "text": [
+      "Тебе снится чаша.",
+      "Она полна до краёв."
+    ],
+    "choices": [
+      {
+        "id": "wake",
+        "label": "Проснуться и умыться",
+        "result_text": [
+          "Вода ледяная.",
+          "Сон отступает."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": -6
+          },
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -3
+          }
+        ]
+      },
+      {
+        "id": "drink",
+        "label": "Выпить до дна",
+        "result_text": [
+          "Сон становится явью.",
+          "Ненадолго — легче."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": -12
+          },
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 4
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "min_thirst": 50
+    }
+  },
+  {
+    "id": "e_curse_black_hymn",
+    "title": "Гимн на языке ножей",
+    "category": "curse",
+    "text": [
+      "Гимн поют на языке ножей.",
+      "Слова ложатся на зубы."
+    ],
+    "choices": [
+      {
+        "id": "remember",
+        "label": "Вспомнить устав",
+        "result_text": [
+          "Слова не те.",
+          "Но ритм правильный."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": -5
+          },
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 4
+          }
+        ]
+      },
+      {
+        "id": "join",
+        "label": "Подпеть",
+        "result_text": [
+          "Голос чужой.",
+          "И всё-таки твой."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 8
+          },
+          {
+            "op": "stat_add",
+            "target": "strength",
+            "delta": 1
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "min_rage": 40
+    }
+  },
+  {
+    "id": "e_curse_hunger_pang",
+    "title": "Голод стучит",
+    "category": "curse",
+    "text": [
+      "Голод стучит в рёбра.",
+      "Аптекарь не отзывается."
+    ],
+    "choices": [
+      {
+        "id": "eat",
+        "label": "Съесть что есть",
+        "result_text": [
+          "Сухой паёк.",
+          "Вкуснее, чем кажется."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "satiety",
+            "delta": 10
+          },
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": -5
+          }
+        ]
+      },
+      {
+        "id": "endure",
+        "label": "Потерпеть",
+        "result_text": [
+          "Терпеть — тоже навык.",
+          "Пока."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": 5
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_curse_chalice_offer",
+    "title": "Чаша от брата",
+    "category": "curse",
+    "text": [
+      "Брат протягивает чашу.",
+      "Красное. Ещё тёплое."
+    ],
+    "choices": [
+      {
+        "id": "sip",
+        "label": "Отпить",
+        "result_text": [
+          "Ярость отступает.",
+          "Жажда — нет."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": -8
+          },
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": 5
+          }
+        ]
+      },
+      {
+        "id": "refuse",
+        "label": "Отказаться",
+        "result_text": [
+          "Брат пожимает плечами.",
+          "Он не обиделся."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 3
+          },
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 2
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_curse_mirror",
+    "title": "Чужое отражение",
+    "category": "curse",
+    "text": [
+      "В отражении — чужое лицо.",
+      "Оно улыбается первым."
+    ],
+    "choices": [
+      {
+        "id": "break",
+        "label": "Разбить отражение",
+        "result_text": [
+          "Осколки звенят.",
+          "Один — смотрит."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": -4
+          },
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -4
+          },
+          {
+            "op": "injury_roll",
+            "light_chance": 0.1,
+            "heavy_chance": 0.0
+          }
+        ]
+      },
+      {
+        "id": "remember",
+        "label": "Запомнить лицо",
+        "result_text": [
+          "Лицо молодое.",
+          "И очень знакомое."
+        ],
+        "effects": [
+          {
+            "op": "stat_add",
+            "target": "will",
+            "delta": 1
+          },
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": 3
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_career_promotion_offer",
+    "title": "Выбор пути",
+    "category": "career",
+    "text": [
+      "Командир смотрит на тебя.",
+      "Решение остаётся за тобой."
+    ],
+    "choices": [
+      {
+        "id": "patience",
+        "label": "Выбрать терпение",
+        "result_text": [
+          "Терпение — тоже доспех."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 4
+          }
+        ]
+      },
+      {
+        "id": "fury",
+        "label": "Выбрать ярость",
+        "result_text": [
+          "Ярость ближе.",
+          "И честнее."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 5
+          },
+          {
+            "op": "stat_add",
+            "target": "strength",
+            "delta": 1
+          }
+        ]
+      }
+    ],
+    "weight": 10,
+    "conditions": {
+      "min_career_stage": 2
+    }
+  },
+  {
+    "id": "e_career_rubicon_rumor",
+    "title": "Слух о Рубиконе",
+    "category": "career",
+    "text": [
+      "Слухи об апотекарии.",
+      "Обряд не для всех."
+    ],
+    "choices": [
+      {
+        "id": "sign",
+        "label": "Записаться",
+        "result_text": [
+          "Очередь длинна.",
+          "Но ты в ней."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 3
+          },
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": 3
+          }
+        ]
+      },
+      {
+        "id": "wait",
+        "label": "Подождать",
+        "result_text": [
+          "Ещё не время.",
+          "Наверное."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -4
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_career_veteran_tale",
+    "title": "Рассказ ветерана",
+    "category": "career",
+    "text": [
+      "Ветеран говорит о Рубиконе.",
+      "В его голосе нет страха."
+    ],
+    "choices": [
+      {
+        "id": "listen",
+        "label": "Слушать",
+        "result_text": [
+          "Он говорит долго.",
+          "Ты запоминаешь."
+        ],
+        "effects": [
+          {
+            "op": "stat_add",
+            "target": "will",
+            "delta": 1
+          },
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 3
+          }
+        ]
+      },
+      {
+        "id": "interrupt",
+        "label": "Перебить",
+        "result_text": [
+          "Он замолкает.",
+          "И больше не начинает."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 3
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_base_armory_missing",
+    "title": "Не хватает болтов",
+    "category": "base",
+    "text": [
+      "На складе не хватает болтов.",
+      "Кто-то уже взял своё."
+    ],
+    "choices": [
+      {
+        "id": "report",
+        "label": "Доложить",
+        "result_text": [
+          "Интендант хмурится.",
+          "Но выписывает."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 10
+          }
+        ]
+      },
+      {
+        "id": "silence",
+        "label": "Промолчать",
+        "result_text": [
+          "Тишина — тоже служба."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": -8
+          },
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 2
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_base_chaplain_visit",
+    "title": "Капеллан без приглашения",
+    "category": "base",
+    "text": [
+      "Капеллан пришёл без приглашения.",
+      "Он редко приходит просто так."
+    ],
+    "choices": [
+      {
+        "id": "confess",
+        "label": "Исповедаться",
+        "result_text": [
+          "Он слушает.",
+          "И не осуждает."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": -6
+          },
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 4
+          }
+        ]
+      },
+      {
+        "id": "silent",
+        "label": "Отмолчаться",
+        "result_text": [
+          "Он уходит.",
+          "Кажется, понял."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 2
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_base_gene_seed_found",
+    "title": "Капсула в нише",
+    "category": "base",
+    "text": [
+      "В нише — капсула с геносеменем.",
+      "Тёплая. Живая."
+    ],
+    "choices": [
+      {
+        "id": "take",
+        "label": "Забрать",
+        "result_text": [
+          "Капсула тяжёлая.",
+          "Хорошая тяжесть."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "gene_seed",
+            "delta": 1
+          }
+        ]
+      },
+      {
+        "id": "leave",
+        "label": "Оставить как есть",
+        "result_text": [
+          "Не твоё.",
+          "Пока не твоё."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 3
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_base_rats",
+    "title": "Крысы скитальца",
+    "category": "base",
+    "text": [
+      "По вентиляции бегут крысы.",
+      "Крупные. Слишком организованные."
+    ],
+    "choices": [
+      {
+        "id": "shoot",
+        "label": "Пустить очередь",
+        "result_text": [
+          "Пара не добежала.",
+          "Остальные исчезли."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -3
+          },
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 5
+          }
+        ]
+      },
+      {
+        "id": "pass",
+        "label": "Пропустить",
+        "result_text": [
+          "Они не оборачиваются.",
+          "Так даже лучше."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 2
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_base_letter_home",
+    "title": "Письмо домой",
+    "category": "base",
+    "text": [
+      "Письмо семье.",
+      "Ты не помнишь, где твой дом."
+    ],
+    "choices": [
+      {
+        "id": "write",
+        "label": "Написать",
+        "result_text": [
+          "Ты пишешь долго.",
+          "Потом кладёшь в ящик."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 4
+          },
+          {
+            "op": "scale_add",
+            "target": "energy",
+            "delta": -3
+          }
+        ]
+      },
+      {
+        "id": "burn",
+        "label": "Сжечь",
+        "result_text": [
+          "Бумага горит быстро.",
+          "Пепел — ещё быстрее."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": 3
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_base_blood_ritual",
+    "title": "Ритуал у алтаря",
+    "category": "base",
+    "text": [
+      "Братья ждут у алтаря.",
+      "Ритуал недолгий."
+    ],
+    "choices": [
+      {
+        "id": "attend",
+        "label": "Участвовать",
+        "result_text": [
+          "Кровь на ладонях.",
+          "Ярость в них молчит."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "rage",
+            "delta": -5
+          },
+          {
+            "op": "scale_add",
+            "target": "thirst",
+            "delta": 4
+          }
+        ]
+      },
+      {
+        "id": "watch",
+        "label": "Наблюдать",
+        "result_text": [
+          "Со стороны виднее.",
+          "И скучнее."
+        ],
+        "effects": [
+          {
+            "op": "scale_add",
+            "target": "tradition",
+            "delta": 2
+          }
+        ]
+      }
+    ],
+    "weight": 10
+  },
+  {
+    "id": "e_urgent_debris",
+    "title": "Зачистить завал",
+    "category": "urgent",
+    "text": [
+      "Проход завален обломками.",
+      "Медлить нельзя."
+    ],
+    "weight": 5,
+    "choices": [
+      {
+        "id": "act",
+        "label": "Взяться за дело",
+        "result_text": [
+          "Бревна поддаются.",
+          "Проход открыт."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      },
+      {
+        "id": "skip",
+        "label": "Оставить",
+        "result_text": [
+          "Завал остаётся.",
+          "Пусть висит."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": -25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "e_urgent_signal",
+    "title": "Подать сигнал",
+    "category": "urgent",
+    "text": [
+      "Связь на грани.",
+      "Нужен сигнал."
+    ],
+    "weight": 5,
+    "choices": [
+      {
+        "id": "act",
+        "label": "Взяться за дело",
+        "result_text": [
+          "Сигнал ушёл.",
+          "Ответ пришёл."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      },
+      {
+        "id": "skip",
+        "label": "Оставить",
+        "result_text": [
+          "Тишина.",
+          "И дорогое эхо."
+        ],
+        "effects": [
+          {
+            "op": "injury_roll",
+            "light_chance": 1.0,
+            "heavy_chance": 0.0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "e_urgent_airlock",
+    "title": "Осмотреть шлюз",
+    "category": "urgent",
+    "text": [
+      "Шлюз щёлкает сам.",
+      "Так быть не должно."
+    ],
+    "weight": 5,
+    "choices": [
+      {
+        "id": "act",
+        "label": "Взяться за дело",
+        "result_text": [
+          "Замок в норме.",
+          "Странно."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      },
+      {
+        "id": "skip",
+        "label": "Оставить",
+        "result_text": [
+          "Щелчки продолжаются."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": -25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "e_urgent_cover_patrol",
+    "title": "Прикрыть дозор",
+    "category": "urgent",
+    "text": [
+      "Дозор просит прикрытия.",
+      "Долго ждать они не могут."
+    ],
+    "weight": 5,
+    "choices": [
+      {
+        "id": "act",
+        "label": "Взяться за дело",
+        "result_text": [
+          "Выстрел в темноту.",
+          "Тень отступила."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      },
+      {
+        "id": "skip",
+        "label": "Оставить",
+        "result_text": [
+          "Дозор справляется сам.",
+          "Не совсем."
+        ],
+        "effects": [
+          {
+            "op": "injury_roll",
+            "light_chance": 1.0,
+            "heavy_chance": 0.0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "e_urgent_move_relic",
+    "title": "Перенести реликвию",
+    "category": "urgent",
+    "text": [
+      "Реликвия в опасной близости.",
+      "Её нужно унести."
+    ],
+    "weight": 5,
+    "choices": [
+      {
+        "id": "act",
+        "label": "Взяться за дело",
+        "result_text": [
+          "Реликвия в нише.",
+          "Надёжно."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      },
+      {
+        "id": "skip",
+        "label": "Оставить",
+        "result_text": [
+          "Тяжесть остаётся.",
+          "И соблазн."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": -25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "e_urgent_filters",
+    "title": "Проверить фильтры",
+    "category": "urgent",
+    "text": [
+      "Фильтры хрипят.",
+      "Воздух портится."
+    ],
+    "weight": 5,
+    "choices": [
+      {
+        "id": "act",
+        "label": "Взяться за дело",
+        "result_text": [
+          "Фильтр прочищен.",
+          "Дышать легче."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      },
+      {
+        "id": "skip",
+        "label": "Оставить",
+        "result_text": [
+          "Хрип продолжается."
+        ],
+        "effects": [
+          {
+            "op": "injury_roll",
+            "light_chance": 1.0,
+            "heavy_chance": 0.0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "e_urgent_defend_post",
+    "title": "Отбить пост",
+    "category": "urgent",
+    "text": [
+      "Пост атакуют.",
+      "Держатся они ещё?"
+    ],
+    "weight": 5,
+    "choices": [
+      {
+        "id": "act",
+        "label": "Взяться за дело",
+        "result_text": [
+          "Атака отбита.",
+          "Пост стоит."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      },
+      {
+        "id": "skip",
+        "label": "Оставить",
+        "result_text": [
+          "Пост пал.",
+          "Очень быстро."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": -25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "e_urgent_patch_hull",
+    "title": "Заварить пробоину",
+    "category": "urgent",
+    "text": [
+      "Пробоина в переборке.",
+      "Кислород уходит."
+    ],
+    "weight": 5,
+    "choices": [
+      {
+        "id": "act",
+        "label": "Взяться за дело",
+        "result_text": [
+          "Шов лёг ровно.",
+          "Свист стих."
+        ],
+        "effects": [
+          {
+            "op": "resource_add",
+            "target": "requisition",
+            "delta": 15
+          }
+        ]
+      },
+      {
+        "id": "skip",
+        "label": "Оставить",
+        "result_text": [
+          "Свист остаётся.",
+          "Вместе с холодом."
+        ],
+        "effects": [
+          {
+            "op": "injury_roll",
+            "light_chance": 1.0,
+            "heavy_chance": 0.0
+          }
+        ]
+      }
+    ]
+  }
+]

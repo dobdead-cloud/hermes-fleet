@@ -83,7 +83,7 @@ void curse_after_combat(wah_game *g, int intensity)
     }
     curse_add_thirst(g, intensity * 2);
     if (g->fighter.curse.thirst > 70) {
-        curse_add_rage(g, 1 + intensity / 3);
+        curse_add_rage(g, 2 + intensity / 2);
     }
     (void)curse_check_death_company(g);
 }

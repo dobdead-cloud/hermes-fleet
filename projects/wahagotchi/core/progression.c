@@ -28,11 +28,11 @@ uint32_t progression_next_stage_xp(uint8_t stage)
 {
     switch (stage) {
     case 1:
-        return 100u;
-    case 2:
         return 300u;
+    case 2:
+        return 900u;
     case 3:
-        return 700u;
+        return 1800u;
     default:
         return 0xFFFFFFFFu;
     }
@@ -60,19 +60,19 @@ void progression_check_promotion(wah_game *g)
         return;
     }
     while (guard++ < 4) {
-        if (f->career_stage == 1 && f->xp >= 100u) {
+        if (f->career_stage == 1 && f->xp >= 300u) {
             f->career_stage = 2;
             game_chronicle_add(g, WAH_CHRON_PROMOTION, (int16_t)f->career_stage, 0);
             continue;
         }
         if (f->career_stage == 2) {
-            if (f->xp >= 300u) {
+            if (f->xp >= 900u) {
                 f->pending_branch = 1;
             }
             break;
         }
         if (f->career_stage == 3) {
-            if (f->xp >= 700u && !f->flag_black_rage && f->branch != WAH_BRANCH_NONE &&
+            if (f->xp >= 1800u && !f->flag_black_rage && f->branch != WAH_BRANCH_NONE &&
                 f->dreadnought == WAH_DREAD_NONE) {
                 f->career_stage = 4;
                 game_chronicle_add(g, WAH_CHRON_PROMOTION, (int16_t)f->career_stage,
@@ -104,7 +104,7 @@ int progression_choose_branch(wah_game *g, uint8_t branch)
     if (branch != WAH_BRANCH_STORMTROOPER && branch != WAH_BRANCH_TERMINATOR) {
         return -1;
     }
-    if (f->career_stage != 2 || f->xp < 300u) {
+    if (f->career_stage != 2 || f->xp < 900u) {
         return -3;
     }
     if (f->flag_black_rage) {
@@ -147,8 +147,9 @@ int progression_add_injury(wah_game *g, uint8_t kind, uint8_t severity)
     drop = (severity == WAH_SEVERITY_HEAVY) ? 4 : 1;
     (void)wah_model_add_stat(f, stat_for_injury(kind), -drop);
     if (severity == WAH_SEVERITY_HEAVY) {
-        curse_add_rage(g, 15);
-        if (wah_model_heavy_injury_count(f) >= 2) {
+        curse_add_rage(g, 25);
+        if (wah_model_heavy_injury_count(f) >= 2 &&
+            f->dreadnought == WAH_DREAD_NONE) {
             f->pending_rubicon = 1;
         }
     }

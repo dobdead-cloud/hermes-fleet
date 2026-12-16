@@ -60,7 +60,7 @@ int main(void)
     g.memorial[1].missions = 3u;
     g.memorial[1].skin = WAH_SKIN_BLOOD_ANGELS;
     g.memorial[1].cause = WAH_DEATH_CAUSE_BOSS;
-    progression_add_xp(&g, 350u); /* стадия 2, ветка ждёт */
+    progression_add_xp(&g, 950u); /* стадия 2, ветка ждёт */
     CHECK(progression_choose_branch(&g, WAH_BRANCH_TERMINATOR) == 0);
     g.fighter.relic_count = 2u;
     g.fighter.relic_ids[0] = 123u;
@@ -69,6 +69,7 @@ int main(void)
     g.fighter.kills = 77u;
     g.fighter.missions = 5u;
     g.fighter.requisition = 345;
+    g.fighter.chalice_ready_tick = 12345u;
     (void)progression_add_injury(&g, WAH_INJURY_LOST_EYE, WAH_SEVERITY_LIGHT);
     (void)progression_add_injury(&g, WAH_INJURY_CRACKED_RIBS, WAH_SEVERITY_LIGHT);
     radar_start(&g, 2u, 1u, 15u);
@@ -97,6 +98,7 @@ int main(void)
     CHECK(loaded.fighter.injury_count == g.fighter.injury_count);
     CHECK(loaded.fighter.care.satiety == g.fighter.care.satiety);
     CHECK(loaded.fighter.curse.thirst == g.fighter.curse.thirst);
+    CHECK(loaded.fighter.chalice_ready_tick == 12345u);
     CHECK(loaded.chronicle_count == g.chronicle_count);
     CHECK(loaded.chronicle_head == g.chronicle_head);
     CHECK(loaded.memorial_count == 2u);

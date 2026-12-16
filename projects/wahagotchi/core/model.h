@@ -115,6 +115,7 @@ typedef struct {
     uint8_t pending_rubicon;
     uint32_t achievement_bits;
     uint32_t flags;
+    uint32_t chalice_ready_tick; /* тик, раньше которого чаша недоступна */
     wah_stats stats;
     wah_care care;
     wah_curse curse;

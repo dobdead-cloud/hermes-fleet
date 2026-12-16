@@ -1,0 +1,135 @@
+[
+  {
+    "id": "career_neophyte",
+    "name": "Неофит",
+    "kind": "career_step",
+    "to_stage": "neophyte",
+    "description": "Начало пути: скаут без полного доспеха.",
+    "flavor": [
+      "Ещё не брат.",
+      "Уже не ребёнок."
+    ]
+  },
+  {
+    "id": "career_tactical",
+    "name": "Тактический десантник",
+    "kind": "career_step",
+    "from_stage": "neophyte",
+    "to_stage": "tactical",
+    "requirements": {
+      "stat_min": {
+        "strength": 30
+      }
+    },
+    "description": "100 XP: полный доспех и место в строю.",
+    "flavor": [
+      "Броня села по плечу.",
+      "Теперь — держать линию."
+    ]
+  },
+  {
+    "id": "branch_stormtrooper",
+    "name": "Штурмовик",
+    "kind": "branch",
+    "branch_group": "step3_choice",
+    "from_stage": "tactical",
+    "to_stage": "stormtrooper",
+    "exclusive_with": [
+      "branch_terminator"
+    ],
+    "requirements": {
+      "stat_min": {
+        "agility": 32
+      }
+    },
+    "modifiers": {
+      "damage_multiplier": 1.1
+    },
+    "description": "300 XP: прыжковый ранец и скорость.",
+    "flavor": [
+      "Небо — тоже коридор.",
+      "Только короче."
+    ]
+  },
+  {
+    "id": "branch_terminator",
+    "name": "Терминатор 1-й роты",
+    "kind": "branch",
+    "branch_group": "step3_choice",
+    "from_stage": "tactical",
+    "to_stage": "terminator",
+    "exclusive_with": [
+      "branch_stormtrooper"
+    ],
+    "requirements": {
+      "stat_min": {
+        "endurance": 32
+      }
+    },
+    "modifiers": {
+      "armor_bonus": 10,
+      "blip_window_penalty_sec": 1
+    },
+    "description": "300 XP: тактический доспех и тяжёлый шаг.",
+    "flavor": [
+      "Шаг тяжёлый.",
+      "Зато не скрипит."
+    ]
+  },
+  {
+    "id": "career_sanguinary_guard",
+    "name": "Сангвинарная гвардия",
+    "kind": "career_step",
+    "to_stage": "sanguinary_guard",
+    "requirements": {
+      "stat_min": {
+        "will": 35
+      }
+    },
+    "modifiers": {
+      "armor_bonus": 5,
+      "melee_multiplier": 1.15
+    },
+    "description": "700 XP и любая ветка 3-й ступени: золотой доспех и крылья.",
+    "flavor": [
+      "Золото не греет.",
+      "Оно светит."
+    ]
+  },
+  {
+    "id": "rubicon_furioso",
+    "name": "Дредноут Фуриозо",
+    "kind": "rubicon_outcome",
+    "to_stage": "dreadnought_furioso",
+    "requirements": {
+      "injuries_min": 2,
+      "requires_will_high": false
+    },
+    "modifiers": {
+      "melee_multiplier": 1.3
+    },
+    "description": "Рубикон при Воле ниже 60: саркофаг Фуриозо.",
+    "flavor": [
+      "Ярость в железе.",
+      "Навсегда."
+    ]
+  },
+  {
+    "id": "rubicon_librarian",
+    "name": "Библиарий-дредноут",
+    "kind": "rubicon_outcome",
+    "to_stage": "dreadnought_librarian",
+    "requirements": {
+      "injuries_min": 2,
+      "requires_will_high": true
+    },
+    "modifiers": {
+      "melee_multiplier": 1.2
+    },
+    "description": "Рубикон при Воле 60 и выше: саркофаг Библиария.",
+    "flavor": [
+      "Разум в саркофаге.",
+      "Светится в темноте."
+    ]
+  }
+]

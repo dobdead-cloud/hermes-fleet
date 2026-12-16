@@ -1,0 +1,151 @@
+[
+  {
+    "id": "order_strict_review",
+    "title": "Строгий смотр",
+    "text": [
+      "Дисциплина важнее скорости.",
+      "Каждый шаг — по уставу."
+    ],
+    "modifiers": {
+      "xp_multiplier": 1.15,
+      "requisition_multiplier": 0.9,
+      "injury_risk_multiplier": 1.0,
+      "blip_rate_multiplier": 1.0
+    }
+  },
+  {
+    "id": "order_drills",
+    "title": "Учения в коридорах",
+    "text": [
+      "Больше опыта, больше усталости.",
+      "И больше жажды к вечеру."
+    ],
+    "modifiers": {
+      "xp_multiplier": 1.2,
+      "requisition_multiplier": 1.0,
+      "thirst_delta_per_hour": 1,
+      "injury_risk_multiplier": 1.15,
+      "blip_rate_multiplier": 1.0
+    }
+  },
+  {
+    "id": "order_watch",
+    "title": "Пост и бдение",
+    "text": [
+      "Служба приносит реквизицию.",
+      "И редкие контакты чаще."
+    ],
+    "modifiers": {
+      "xp_multiplier": 1.0,
+      "requisition_multiplier": 1.2,
+      "injury_risk_multiplier": 1.0,
+      "blip_rate_multiplier": 1.1
+    }
+  },
+  {
+    "id": "order_chalice_dawn",
+    "title": "Красная чаша на рассвете",
+    "text": [
+      "Ритуал гасит Ярость, но будит Жажду.",
+      "Пей медленно."
+    ],
+    "modifiers": {
+      "xp_multiplier": 1.0,
+      "requisition_multiplier": 1.0,
+      "thirst_delta_per_hour": 1,
+      "rage_delta_per_hour": -2,
+      "injury_risk_multiplier": 1.0,
+      "blip_rate_multiplier": 1.0
+    }
+  },
+  {
+    "id": "order_supply_sweep",
+    "title": "Зачистка складов",
+    "text": [
+      "Больше находок и реквизиции.",
+      "И больше блипов на радаре."
+    ],
+    "modifiers": {
+      "xp_multiplier": 1.0,
+      "requisition_multiplier": 1.25,
+      "loot_chance_delta": 0.1,
+      "injury_risk_multiplier": 1.0,
+      "blip_rate_multiplier": 1.15
+    }
+  },
+  {
+    "id": "order_quiet_hour",
+    "title": "Тихий час",
+    "text": [
+      "Отдых и молитва.",
+      "Ярость отступает на шаг."
+    ],
+    "modifiers": {
+      "xp_multiplier": 0.9,
+      "requisition_multiplier": 1.0,
+      "rage_delta_per_hour": -1,
+      "injury_risk_multiplier": 1.0,
+      "blip_rate_multiplier": 1.0
+    }
+  },
+  {
+    "id": "order_forge",
+    "title": "Кузнечный день",
+    "text": [
+      "Уход за бронёй и оружием.",
+      "Снаряжение благодарит."
+    ],
+    "modifiers": {
+      "xp_multiplier": 0.95,
+      "requisition_multiplier": 1.0,
+      "loot_chance_delta": 0.05,
+      "injury_risk_multiplier": 0.85,
+      "blip_rate_multiplier": 1.0
+    }
+  },
+  {
+    "id": "order_sermon",
+    "title": "Проповедь капеллана",
+    "text": [
+      "Слова о Сангвинии.",
+      "Голос твёрдый, как камень."
+    ],
+    "modifiers": {
+      "xp_multiplier": 1.0,
+      "requisition_multiplier": 1.0,
+      "rage_delta_per_hour": -2,
+      "injury_risk_multiplier": 1.0,
+      "blip_rate_multiplier": 1.0
+    }
+  },
+  {
+    "id": "order_recon",
+    "title": "Разведка боем",
+    "text": [
+      "Риск и добыча выше.",
+      "Блипы сыплются чаще."
+    ],
+    "modifiers": {
+      "xp_multiplier": 1.25,
+      "requisition_multiplier": 1.0,
+      "loot_chance_delta": 0.15,
+      "injury_risk_multiplier": 1.25,
+      "blip_rate_multiplier": 1.2
+    }
+  },
+  {
+    "id": "order_memory_day",
+    "title": "День памяти",
+    "text": [
+      "Служба павшим.",
+      "Скромная реквизиция, тихая Ярость."
+    ],
+    "modifiers": {
+      "xp_multiplier": 1.0,
+      "requisition_multiplier": 0.95,
+      "rage_delta_per_hour": -2,
+      "injury_risk_multiplier": 1.0,
+      "blip_rate_multiplier": 1.0
+    }
+  }
+]
