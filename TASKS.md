@@ -159,3 +159,11 @@
 Критерий приёмки: e209 onnx+json в out2 и на VM; WER/SECS/RTF для e199 и e209 одним протоколом; ab/e199 и ab/e209 на VM; sha256 в отчёте; reports/T-0016.md.
 
 Итог: e209 экспортирован (sha256 a28ec2f8…), WER e209 0.163 / SECS 0.553 против e199 0.179 / 0.561 и повтора e199 0.125 / 0.559 — разница внутри разброса повторов; на VM 2465 OK sha256, ab/ и отчёт доставлены — см. reports/T-0016.md.
+
+### T-0017 | agent: home | status: doing
+
+Что: третья ветка A/B — Silero 0.5.5 + RVC (G_2333333.pth), тест на testset.csv.
+
+Критерий приёмки: smoke-прогон RVC; 20 фраз Silero aidar → RVC с --index-rate 0; WER/SECS/RTF (GPU и CPU); общая таблица с piper e199/e209; отчёт reports/T-0017.md; TASKS.md → done/failed.
+
+Дедлайн: —
