@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets_data.h"
 #include "combat.h"
 #include "content.h"
 #include "events.h"
@@ -29,6 +30,41 @@ static void fb_px(Emu *e, int x, int y, uint16_t color)
         return;
     }
     e->fb[y * EMU_W + x] = color;
+}
+
+/* ==== Ассеты этапа 6: blit 4bpp-индексированных картинок из assets_data.c ==== */
+static void asset_px(Emu *e, const WahAssetImage *img, int dx, int dy, int clip_y0,
+                     int clip_y1, int dim)
+{
+    int x, y;
+    int stride = (img->w + 1) / 2;
+
+    for (y = 0; y < (int)img->h; y++) {
+        int py = dy + y;
+        const uint8_t *src;
+        if (py < clip_y0 || py > clip_y1 || py < 0 || py >= EMU_H) {
+            continue;
+        }
+        src = img->pixels + (size_t)y * (size_t)stride;
+        for (x = 0; x < (int)img->w; x++) {
+            int px = dx + x;
+            uint8_t idx;
+            uint16_t c;
+            if (px < 0 || px >= EMU_W) {
+                continue;
+            }
+            idx = (x & 1) ? (uint8_t)(src[x >> 1] & 0x0Fu) : (uint8_t)(src[x >> 1] >> 4);
+            if (idx == img->transparent) {
+                continue;
+            }
+            c = img->palette[idx];
+            if (dim) {
+                /* приглушение фона до ~25 % яркости, чтобы радар читался */
+                c = (uint16_t)((((c >> 1) & 0x7BEFu) >> 1) & 0x7BEFu);
+            }
+            e->fb[py * EMU_W + px] = c;
+        }
+    }
 }
 
 static void fb_rect(Emu *e, int x, int y, int w, int h, uint16_t color)
@@ -456,182 +492,49 @@ int emu_death_cause_name(uint8_t cause, char *out, int cap)
 
 /* ==== Заглушки спрайтов и иконок ==== */
 
-static uint16_t eye_color(const wah_fighter *f)
+/* ==== Спрайты бойца из assets (56 шт.: 4 скина x 14 вариантов) ==== */
+static int fighter_face_state(const wah_fighter *f)
 {
-    if (f->flag_black_rage) {
-        return RGB565(255, 40, 40);
-    }
-    if (f->curse.thirst >= 70u || f->curse.rage >= 60u) {
-        return RGB565(255, 140, 30);
+    if (f->curse.rage >= 60u || f->curse.thirst >= 70u) {
+        return 2;
     }
     if (f->curse.thirst >= 40u || f->curse.rage >= 40u) {
-        return RGB565(255, 210, 60);
+        return 1;
     }
-    return RGB565(110, 230, 140);
+    return 0;
 }
 
-static void skin_palette(const wah_fighter *f, uint16_t *armor, uint16_t *dark,
-                         uint16_t *trim)
+static const WahAssetImage *fighter_asset(const wah_fighter *f)
 {
-    uint16_t a;
-    uint16_t d;
-    uint16_t t;
+    int skin = (int)f->skin;
+    int var;
 
-    switch (f->skin) {
-    case WAH_SKIN_FLESH_TEARERS:
-        a = RGB565(120, 18, 22);
-        d = RGB565(48, 8, 10);
-        t = RGB565(25, 25, 28);
-        break;
-    case WAH_SKIN_ANGELS_VERMILLION:
-        a = RGB565(205, 82, 26);
-        d = RGB565(110, 32, 10);
-        t = RGB565(235, 215, 180);
-        break;
-    case WAH_SKIN_LAMENTERS:
-        a = RGB565(225, 195, 40);
-        d = RGB565(150, 120, 20);
-        t = RGB565(240, 240, 240);
-        break;
-    case WAH_SKIN_BLOOD_ANGELS:
-    default:
-        a = RGB565(172, 24, 28);
-        d = RGB565(92, 12, 16);
-        t = RGB565(230, 190, 70);
-        break;
+    if (skin < 0 || skin >= 4) {
+        skin = 0;
     }
-    if (f->career_stage == 4 && f->dreadnought == WAH_DREAD_NONE && !f->flag_black_rage) {
-        a = RGB565(215, 172, 52);
-        d = RGB565(140, 100, 22);
-        t = RGB565(248, 228, 150);
+    if (f->dreadnought != WAH_DREAD_NONE) {
+        var = 13;
+    } else if (f->flag_black_rage) {
+        var = 12;
+    } else {
+        int st = (int)f->career_stage;
+        if (st < 1) {
+            st = 1;
+        }
+        if (st > 4) {
+            st = 4;
+        }
+        var = (st - 1) * 3 + fighter_face_state(f);
     }
-    if (f->flag_black_rage) {
-        a = RGB565(22, 22, 26);
-        d = RGB565(8, 8, 10);
-        t = RGB565(205, 32, 36);
-    }
-    *armor = a;
-    *dark = d;
-    *trim = t;
-}
-
-static void draw_cross(Emu *e, int cx, int cy, int r, uint16_t color)
-{
-    int i;
-    for (i = -r; i <= r; i++) {
-        fb_rect(e, cx + i - 1, cy + i - 1, 2, 2, color);
-        fb_rect(e, cx + i - 1, cy - i - 1, 2, 2, color);
-    }
+    return &wah_assets_sprites[skin * WAH_SPRITE_VARIANTS + var];
 }
 
 static void draw_fighter_sprite(Emu *e, int x, int y)
 {
-    const wah_fighter *f = &e->g.fighter;
+    const WahAssetImage *img = fighter_asset(&e->g.fighter);
     int frame = (int)((e->now_ms / 350.0)) % 4;
     int dy = (frame == 1) ? -2 : ((frame == 3) ? 2 : 0);
-    int sx = x;
-    int sy = y + dy;
-    uint16_t armor;
-    uint16_t dark;
-    uint16_t trim;
-    uint16_t metal = RGB565(95, 98, 104);
-    uint16_t eye = (frame == 2) ? RGB565(30, 30, 30) : eye_color(f);
-
-    skin_palette(f, &armor, &dark, &trim);
-
-    if (f->dreadnought != WAH_DREAD_NONE) {
-        fb_rect(e, sx + 22, sy + 16, 52, 60, armor);
-        fb_rect(e, sx + 22, sy + 16, 52, 4, trim);
-        fb_rect(e, sx + 22, sy + 72, 52, 4, dark);
-        fb_rect(e, sx + 34, sy + 8, 28, 12, dark);
-        fb_rect(e, sx + 40, sy + 12, 16, 4, eye);
-        fb_rect(e, sx + 30, sy + 32, 36, 10, trim);
-        fb_rect(e, sx + 34, sy + 46, 28, 14, dark);
-        fb_rect(e, sx + 6, sy + 28, 16, 30, dark);
-        fb_rect(e, sx + 74, sy + 28, 16, 30, dark);
-        fb_rect(e, sx + 78, sy + 44, 18, 8, metal);
-        fb_rect(e, sx + 20, sy + 76, 22, 14, dark);
-        fb_rect(e, sx + 54, sy + 76, 22, 14, dark);
-        fb_rect(e, sx + 42, sy + 50, 12, 8, eye);
-        if (f->flag_black_rage) {
-            draw_cross(e, sx + 34, sy + 34, 7, trim);
-            draw_cross(e, sx + 62, sy + 34, 7, trim);
-        }
-        return;
-    }
-
-    if (f->career_stage == 4) {
-        /* Крылья Сангвинарной гвардии — заглушка. */
-        fb_rect(e, sx + 2, sy + 18, 24, 10, RGB565(240, 232, 200));
-        fb_rect(e, sx + 2, sy + 30, 28, 10, RGB565(220, 205, 160));
-        fb_rect(e, sx + 2, sy + 42, 20, 8, RGB565(190, 170, 120));
-        fb_rect(e, sx + 70, sy + 18, 24, 10, RGB565(240, 232, 200));
-        fb_rect(e, sx + 66, sy + 30, 28, 10, RGB565(220, 205, 160));
-        fb_rect(e, sx + 74, sy + 42, 20, 8, RGB565(190, 170, 120));
-    }
-
-    /* Ранец. */
-    fb_rect(e, sx + 30, sy + 18, 36, 26, dark);
-    fb_rect(e, sx + 34, sy + 20, 8, 18, trim);
-    fb_rect(e, sx + 54, sy + 20, 8, 18, trim);
-    if (f->career_stage == 3 && f->branch == WAH_BRANCH_STORMTROOPER) {
-        fb_rect(e, sx + 14, sy + 16, 14, 10, dark);
-        fb_rect(e, sx + 68, sy + 16, 14, 10, dark);
-        fb_rect(e, sx + 16, sy + 24, 10, 4, eye);
-        fb_rect(e, sx + 70, sy + 24, 10, 4, eye);
-    }
-
-    /* Ноги. */
-    fb_rect(e, sx + 30, sy + 62, 16, 26, armor);
-    fb_rect(e, sx + 50, sy + 62, 16, 26, armor);
-    fb_rect(e, sx + 30, sy + 70, 16, 4, trim);
-    fb_rect(e, sx + 50, sy + 70, 16, 4, trim);
-    fb_rect(e, sx + 28, sy + 84, 20, 8, dark);
-    fb_rect(e, sx + 48, sy + 84, 20, 8, dark);
-
-    /* Торс. */
-    fb_rect(e, sx + 28, sy + 34, 40, 30, armor);
-    fb_rect(e, sx + 32, sy + 38, 32, 8, trim);
-    fb_rect(e, sx + 36, sy + 48, 24, 10, dark);
-    if (!f->flag_black_rage) {
-        fb_rect(e, sx + 45, sy + 40, 6, 9, trim);
-    }
-
-    /* Наплечники. */
-    {
-        int sw = (f->career_stage == 3 && f->branch == WAH_BRANCH_TERMINATOR) ? 22 : 18;
-        int lx = sx + 28 - sw;
-        int rx = sx + 68;
-        fb_rect(e, lx, sy + 28, sw, 24, armor);
-        fb_rect(e, rx, sy + 28, sw, 24, armor);
-        fb_rect(e, lx, sy + 28, sw, 4, trim);
-        fb_rect(e, rx, sy + 48, sw, 4, trim);
-        if (f->skin == WAH_SKIN_LAMENTERS) {
-            fb_rect(e, lx + 2, sy + 34, 5, 5, RGB565(20, 20, 20));
-            fb_rect(e, lx + sw - 7, sy + 40, 5, 5, RGB565(245, 245, 245));
-            fb_rect(e, rx + 2, sy + 34, 5, 5, RGB565(245, 245, 245));
-            fb_rect(e, rx + sw - 7, sy + 40, 5, 5, RGB565(20, 20, 20));
-        }
-        if (f->flag_black_rage) {
-            draw_cross(e, lx + sw / 2, sy + 40, 7, trim);
-            draw_cross(e, rx + sw / 2, sy + 40, 7, trim);
-        }
-    }
-
-    /* Руки и болтер. */
-    fb_rect(e, sx + 12, sy + 52, 14, 18, dark);
-    fb_rect(e, sx + 70, sy + 52, 16, 18, dark);
-    fb_rect(e, sx + 66, sy + 58, 26, 8, metal);
-    fb_rect(e, sx + 88, sy + 56, 6, 12, metal);
-    fb_rect(e, sx + 72, sy + 66, 8, 10, dark);
-    fb_rect(e, sx + 80, sy + 66, 4, 6, trim);
-
-    /* Голова/шлем. */
-    fb_rect(e, sx + 38, sy + 16, 20, 20, armor);
-    fb_rect(e, sx + 40, sy + 14, 16, 4, armor);
-    fb_rect(e, sx + 40, sy + 24, 16, 5, dark);
-    fb_rect(e, sx + 42, sy + 25, 12, 3, eye);
-    fb_rect(e, sx + 42, sy + 31, 12, 4, trim);
+    asset_px(e, img, x, y + dy, 0, EMU_H - 1, 0);
 }
 
 static const char *const CARE_FOOD[8] = {
@@ -734,95 +637,22 @@ static void draw_care_icon(Emu *e, int idx, int x, int y, uint16_t color)
 
 static void draw_menu_icon(Emu *e, uint8_t item, int x, int y, uint16_t c)
 {
-    switch (item) {
-    case WAH_MENU_ORDER:
-        fb_frame(e, x + 3, y + 2, 10, 12, c);
-        fb_hline(e, x + 5, x + 10, y + 5, c);
-        fb_hline(e, x + 5, x + 10, y + 8, c);
-        fb_hline(e, x + 5, x + 8, y + 11, c);
-        break;
-    case WAH_MENU_MISSION:
-        fb_circle(e, x + 8, y + 8, 6, c);
-        fb_hline(e, x + 2, x + 14, y + 8, c);
-        fb_line(e, x + 8, y + 2, x + 8, y + 14, c);
-        break;
-    case WAH_MENU_FEED:
-        fb_frame(e, x + 2, y + 4, 12, 9, c);
-        fb_hline(e, x + 2, x + 13, y + 8, c);
-        fb_rect(e, x + 6, y + 2, 4, 2, c);
-        break;
-    case WAH_MENU_HEAL:
-        fb_rect(e, x + 6, y + 2, 4, 12, c);
-        fb_rect(e, x + 2, y + 6, 12, 4, c);
-        break;
-    case WAH_MENU_ART:
-        fb_frame(e, x + 2, y + 2, 12, 12, c);
-        fb_line(e, x + 4, y + 11, x + 11, y + 4, c);
-        fb_rect(e, x + 9, y + 3, 3, 3, c);
-        break;
-    case WAH_MENU_CHALICE:
-        fb_rect(e, x + 3, y + 3, 10, 5, c);
-        fb_rect(e, x + 5, y + 8, 6, 2, c);
-        fb_rect(e, x + 7, y + 10, 2, 4, c);
-        fb_rect(e, x + 4, y + 13, 8, 1, c);
-        break;
-    case WAH_MENU_TRAIN:
-        fb_rect(e, x + 2, y + 4, 3, 8, c);
-        fb_rect(e, x + 11, y + 4, 3, 8, c);
-        fb_rect(e, x + 5, y + 7, 6, 2, c);
-        break;
-    case WAH_MENU_UNIT_CARD:
-        fb_frame(e, x + 1, y + 3, 14, 10, c);
-        fb_circle(e, x + 5, y + 7, 2, c);
-        fb_hline(e, x + 8, x + 13, y + 6, c);
-        fb_hline(e, x + 8, x + 12, y + 9, c);
-        break;
-    case WAH_MENU_RELIQUARY:
-        fb_frame(e, x + 2, y + 4, 12, 9, c);
-        fb_hline(e, x + 2, x + 13, y + 8, c);
-        fb_rect(e, x + 7, y + 8, 2, 3, c);
-        break;
-    case WAH_MENU_CHRONICLE:
-        fb_frame(e, x + 1, y + 3, 6, 10, c);
-        fb_frame(e, x + 9, y + 3, 6, 10, c);
-        fb_hline(e, x + 3, x + 5, y + 6, c);
-        fb_hline(e, x + 10, x + 12, y + 6, c);
-        fb_hline(e, x + 3, x + 5, y + 9, c);
-        fb_hline(e, x + 10, x + 12, y + 9, c);
-        break;
-    case WAH_MENU_SETTINGS:
-        fb_circle(e, x + 8, y + 8, 4, c);
-        fb_rect(e, x + 7, y + 1, 2, 3, c);
-        fb_rect(e, x + 7, y + 12, 2, 3, c);
-        fb_rect(e, x + 1, y + 7, 3, 2, c);
-        fb_rect(e, x + 12, y + 7, 3, 2, c);
-        break;
-    case WAH_MENU_BACK:
-    default:
-        fb_rect(e, x + 3, y + 7, 10, 2, c);
-        fb_line(e, x + 7, y + 4, x + 3, y + 8, c);
-        fb_line(e, x + 3, y + 8, x + 7, y + 12, c);
-        fb_line(e, x + 4, y + 5, x + 3, y + 8, c);
-        fb_line(e, x + 4, y + 11, x + 3, y + 8, c);
-        break;
+    int idx = (int)item;
+    (void)c;
+    if (idx < 0 || idx >= 12) {
+        idx = 11;
     }
+    asset_px(e, &wah_assets_icons[idx], x, y, 0, EMU_H - 1, 0);
 }
 
 static void draw_equip_icon(Emu *e, uint8_t equip, int x, int y, uint16_t c)
 {
-    if (equip == 0u) {
-        fb_rect(e, x + 2, y + 5, 10, 4, c);
-        fb_rect(e, x + 11, y + 4, 3, 2, c);
-        fb_rect(e, x + 5, y + 9, 3, 4, c);
-    } else if (equip == 1u) {
-        fb_frame(e, x + 3, y + 4, 6, 9, c);
-        fb_rect(e, x + 9, y + 5, 5, 2, c);
-        fb_rect(e, x + 5, y + 2, 2, 2, c);
-    } else {
-        fb_rect(e, x + 7, y + 1, 2, 10, c);
-        fb_rect(e, x + 4, y + 2, 8, 3, c);
-        fb_frame(e, x + 8, y + 8, 6, 7, c);
+    int idx = 12 + (int)equip;
+    (void)c;
+    if (equip > 2u) {
+        idx = 12;
     }
+    asset_px(e, &wah_assets_icons[idx], x, y, 0, EMU_H - 1, 0);
 }
 
 /* ==== Общие элементы ==== */
@@ -1661,7 +1491,14 @@ static void draw_radar_field(Emu *e, int ox, int oy)
     double t = e->now_ms;
     double a;
 
-    fb_rect(e, 0, 24, EMU_W, 176, RGB565(4, 8, 12));
+    {
+        int sec = (int)m->sector;
+        if (sec < 0 || sec >= WAH_BG_COUNT) {
+            sec = 0;
+        }
+        /* Фон-панорама отсека 240x240 (полоса 32..207 -> поле 24..199), приглушён. */
+        asset_px(e, &wah_assets_backgrounds[sec], 0, 24 - 32, 24, 199, 1);
+    }
     for (i = 1; i <= 4; i++) {
         fb_circle(e, cx, cy, i * 20, i == 4 ? grid : grid_dim);
     }

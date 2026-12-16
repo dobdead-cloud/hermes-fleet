@@ -163,3 +163,18 @@ CC=".../llvm-mingw-.../bin/cc.exe" bash tools/emu/build_emu.sh
   Самотест печатает строку `selftest: sound ping=… dozor=… … wav_samples=…`.
 - `Emu.battery_pct` (0..100, по умолчанию 100) — заряд в верхней строке;
   на железе его обновляет `bsp_power.c` (ADC2 ch6).
+
+## Ассеты (этап 6)
+
+- `assets_data.h/.c` (генерируется `tools/art/pack_assets.py` из `assets/`):
+  56 спрайтов бойца 96×96 (4 скина × 14 вариантов), 16 иконок 16×16,
+  6 фонов отсеков 240×240 — всё 4bpp/16 цветов, палитры RGB565.
+- `emu_render.c`: `draw_fighter_sprite` выбирает спрайт по скину, ступени,
+  состоянию Изъяна, Роте Смерти/дредноуту; `draw_menu_icon` /
+  `draw_equip_icon` — иконки из ассетов; `draw_radar_field` рисует
+  приглушённый (~25 %) фон отсека под сеткой радара.
+- `scores_generated.h` (генерируется `tools/art/gen_scores.py` из
+  `assets/audio/*.json`): 8 джинглов + 8 SFX; `sound.c` играет их через
+  `wah_snd_render` / `wah_snd_render_sfx`.
+- QA ассетов: `python3 tools/art/qa_assets.py` (палитра, tRNS, якоря, шрифт,
+  партитуры, лимит 8 МБ).

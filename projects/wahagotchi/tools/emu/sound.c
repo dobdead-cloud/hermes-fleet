@@ -1,4 +1,5 @@
 #include "sound.h"
+#include "scores_generated.h"
 
 #include <string.h>
 
@@ -134,47 +135,57 @@ static int render_silence(int16_t *out, int pos, int max_samples, int sample_rat
     return pos;
 }
 
+static int wah_snd_render_score(int score, int16_t *out, int max_samples, int sample_rate);
+
 int wah_snd_render(int ev, int16_t *out, int max_samples, int sample_rate)
 {
-    int pos = 0;
+    int score = -1;
 
-    if (out == NULL || max_samples <= 0 || sample_rate <= 0) {
+    if (ev < WAH_SND_PING || ev > WAH_SND_LOW) {
         return 0;
     }
-    switch (ev) {
-    case WAH_SND_PING:
-        pos = render_tone(out, pos, max_samples, sample_rate, 1250.0, 1250.0, 70, 5200.0);
-        break;
-    case WAH_SND_DOZOR:
-        pos = render_tone(out, pos, max_samples, sample_rate, 880.0, 880.0, 60, 5200.0);
-        pos = render_silence(out, pos, max_samples, sample_rate, 15);
-        pos = render_tone(out, pos, max_samples, sample_rate, 1320.0, 1320.0, 90, 5200.0);
-        break;
-    case WAH_SND_AMBUSH:
-        pos = render_tone(out, pos, max_samples, sample_rate, 1800.0, 520.0, 300, 5600.0);
-        pos = render_silence(out, pos, max_samples, sample_rate, 40);
-        pos = render_tone(out, pos, max_samples, sample_rate, 1800.0, 520.0, 300, 5600.0);
-        break;
-    case WAH_SND_CLICK:
-        pos = render_tone(out, pos, max_samples, sample_rate, 620.0, 620.0, 25, 4200.0);
-        break;
-    case WAH_SND_RESULT:
-        pos = render_tone(out, pos, max_samples, sample_rate, 660.0, 660.0, 80, 5200.0);
-        pos = render_tone(out, pos, max_samples, sample_rate, 880.0, 880.0, 120, 5200.0);
-        break;
-    case WAH_SND_DEATH:
-        pos = render_tone(out, pos, max_samples, sample_rate, 330.0, 180.0, 500, 5400.0);
-        break;
-    case WAH_SND_RAGE:
-        pos = render_tone(out, pos, max_samples, sample_rate, 440.0, 440.0, 150, 5400.0);
-        pos = render_tone(out, pos, max_samples, sample_rate, 330.0, 330.0, 150, 5400.0);
-        pos = render_tone(out, pos, max_samples, sample_rate, 220.0, 220.0, 350, 5400.0);
-        break;
-    case WAH_SND_LOW:
-        pos = render_tone(out, pos, max_samples, sample_rate, 110.0, 110.0, 300, 5000.0);
-        break;
-    default:
-        break;
+    /* События трекера 1..8 = первые 8 партитур (джинглы) из assets/audio. */
+    score = ev - WAH_SND_PING;
+    if (score < 0 || score >= WAH_SCORE_JINGLES) {
+        return 0;
+    }
+    return wah_snd_render_score(score, out, max_samples, sample_rate);
+}
+
+int wah_snd_render_sfx(int idx, int16_t *out, int max_samples, int sample_rate)
+{
+    int score = WAH_SCORE_JINGLES + idx;
+    if (idx < 0 || idx >= WAH_SCORE_SFX) {
+        return 0;
+    }
+    return wah_snd_render_score(score, out, max_samples, sample_rate);
+}
+
+const char *wah_snd_score_name(int score)
+{
+    if (score < 0 || score >= WAH_SCORE_TOTAL) {
+        return "?";
+    }
+    return WAH_SCORE_NAMES[score];
+}
+
+static int wah_snd_render_score(int score, int16_t *out, int max_samples, int sample_rate)
+{
+    int pos = 0;
+    uint8_t i;
+    const WahScoreSeg *segs;
+
+    if (out == NULL || max_samples <= 0 || sample_rate <= 0 || score < 0 ||
+        score >= WAH_SCORE_TOTAL) {
+        return 0;
+    }
+    segs = WAH_SCORES[score];
+    for (i = 0; i < WAH_SCORE_COUNTS[score]; i++) {
+        pos = render_tone(out, pos, max_samples, sample_rate, (double)segs[i].f0,
+                          (double)segs[i].f1, (int)segs[i].ms, (double)segs[i].amp);
+        if (segs[i].gap > 0) {
+            pos = render_silence(out, pos, max_samples, sample_rate, (int)segs[i].gap);
+        }
     }
     return pos;
 }

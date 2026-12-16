@@ -12,6 +12,7 @@ idf_component_register(
          "${WAH_ROOT}/tools/emu/emu_render.c"
          "${WAH_ROOT}/tools/emu/font6x8.c"
          "${WAH_ROOT}/tools/emu/sound.c"
+         "${WAH_ROOT}/tools/emu/assets_data.c"
          "${WAH_ROOT}/core/combat.c"
          "${WAH_ROOT}/core/content_data.c"
          "${WAH_ROOT}/core/core.c"

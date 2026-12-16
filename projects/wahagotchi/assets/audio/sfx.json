@@ -1,0 +1,17 @@
+{
+ "rate": 24000,
+ "sfx": [
+  {"name": "ui_click", "segments": [{"f0": 700, "f1": 700, "ms": 20, "amp": 3600, "gap": 0}]},
+  {"name": "confirm", "segments": [{"f0": 880, "f1": 880, "ms": 35, "amp": 4200, "gap": 10},
+                                   {"f0": 1175, "f1": 1175, "ms": 45, "amp": 4200, "gap": 0}]},
+  {"name": "cancel", "segments": [{"f0": 520, "f1": 520, "ms": 35, "amp": 4200, "gap": 10},
+                                  {"f0": 390, "f1": 390, "ms": 45, "amp": 4200, "gap": 0}]},
+  {"name": "vol_up", "segments": [{"f0": 660, "f1": 660, "ms": 18, "amp": 3200, "gap": 0}]},
+  {"name": "vol_down", "segments": [{"f0": 440, "f1": 440, "ms": 18, "amp": 3200, "gap": 0}]},
+  {"name": "save", "segments": [{"f0": 990, "f1": 990, "ms": 25, "amp": 3600, "gap": 10},
+                                {"f0": 1480, "f1": 1480, "ms": 35, "amp": 3600, "gap": 0}]},
+  {"name": "sleep", "segments": [{"f0": 440, "f1": 220, "ms": 180, "amp": 4000, "gap": 0}]},
+  {"name": "error", "segments": [{"f0": 180, "f1": 180, "ms": 60, "amp": 4400, "gap": 15},
+                                 {"f0": 180, "f1": 180, "ms": 60, "amp": 4400, "gap": 0}]}
+ ]
+}

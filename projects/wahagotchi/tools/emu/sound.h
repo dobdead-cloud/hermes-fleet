@@ -46,8 +46,12 @@ int wah_snd_poll(WahSndTracker *st, const Emu *e);
 /* Имя события для логов/отчётов. */
 const char *wah_snd_name(int ev);
 
-/* Синтез события в PCM S16 mono: вернуть число сэмплов (<= max_samples). */
+/* Синтез события в PCM S16 mono: вернуть число сэмплов (<= max_samples).
+ * Партитуры (нотные последовательности) — assets/audio/{jingles,sfx}.json,
+ * сгенерированы в tools/emu/scores_generated.h. */
 int wah_snd_render(int ev, int16_t *out, int max_samples, int sample_rate);
+int wah_snd_render_sfx(int idx, int16_t *out, int max_samples, int sample_rate);
+const char *wah_snd_score_name(int score);
 
 /* Запись WAV (S16 mono) — для самотеста и проверки «звук играет» без железа. */
 typedef struct {

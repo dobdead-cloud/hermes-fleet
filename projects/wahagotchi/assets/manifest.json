@@ -1,0 +1,870 @@
+{
+ "version": 1,
+ "sprites": [
+  {
+   "file": "sprites/sp_blood_angels_stage1_0.png",
+   "skin": "blood_angels",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage1_1.png",
+   "skin": "blood_angels",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage1_2.png",
+   "skin": "blood_angels",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage2_0.png",
+   "skin": "blood_angels",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage2_1.png",
+   "skin": "blood_angels",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage2_2.png",
+   "skin": "blood_angels",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage3_0.png",
+   "skin": "blood_angels",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage3_1.png",
+   "skin": "blood_angels",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage3_2.png",
+   "skin": "blood_angels",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage4_0.png",
+   "skin": "blood_angels",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage4_1.png",
+   "skin": "blood_angels",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_stage4_2.png",
+   "skin": "blood_angels",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_dc.png",
+   "skin": "blood_angels",
+   "variant": "dc",
+   "stage": 0,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_blood_angels_dread.png",
+   "skin": "blood_angels",
+   "variant": "dread",
+   "stage": 0,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage1_0.png",
+   "skin": "flesh_tearers",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage1_1.png",
+   "skin": "flesh_tearers",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage1_2.png",
+   "skin": "flesh_tearers",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage2_0.png",
+   "skin": "flesh_tearers",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage2_1.png",
+   "skin": "flesh_tearers",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage2_2.png",
+   "skin": "flesh_tearers",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage3_0.png",
+   "skin": "flesh_tearers",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage3_1.png",
+   "skin": "flesh_tearers",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage3_2.png",
+   "skin": "flesh_tearers",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage4_0.png",
+   "skin": "flesh_tearers",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage4_1.png",
+   "skin": "flesh_tearers",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_stage4_2.png",
+   "skin": "flesh_tearers",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_dc.png",
+   "skin": "flesh_tearers",
+   "variant": "dc",
+   "stage": 0,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_flesh_tearers_dread.png",
+   "skin": "flesh_tearers",
+   "variant": "dread",
+   "stage": 0,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage1_0.png",
+   "skin": "angels_vermillion",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage1_1.png",
+   "skin": "angels_vermillion",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage1_2.png",
+   "skin": "angels_vermillion",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage2_0.png",
+   "skin": "angels_vermillion",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage2_1.png",
+   "skin": "angels_vermillion",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage2_2.png",
+   "skin": "angels_vermillion",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage3_0.png",
+   "skin": "angels_vermillion",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage3_1.png",
+   "skin": "angels_vermillion",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage3_2.png",
+   "skin": "angels_vermillion",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage4_0.png",
+   "skin": "angels_vermillion",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage4_1.png",
+   "skin": "angels_vermillion",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_stage4_2.png",
+   "skin": "angels_vermillion",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_dc.png",
+   "skin": "angels_vermillion",
+   "variant": "dc",
+   "stage": 0,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_angels_vermillion_dread.png",
+   "skin": "angels_vermillion",
+   "variant": "dread",
+   "stage": 0,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage1_0.png",
+   "skin": "lamenters",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage1_1.png",
+   "skin": "lamenters",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage1_2.png",
+   "skin": "lamenters",
+   "variant": "stage1",
+   "stage": 1,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage2_0.png",
+   "skin": "lamenters",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage2_1.png",
+   "skin": "lamenters",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage2_2.png",
+   "skin": "lamenters",
+   "variant": "stage2",
+   "stage": 2,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage3_0.png",
+   "skin": "lamenters",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage3_1.png",
+   "skin": "lamenters",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage3_2.png",
+   "skin": "lamenters",
+   "variant": "stage3",
+   "stage": 3,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage4_0.png",
+   "skin": "lamenters",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage4_1.png",
+   "skin": "lamenters",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 1,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_stage4_2.png",
+   "skin": "lamenters",
+   "variant": "stage4",
+   "stage": 4,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_dc.png",
+   "skin": "lamenters",
+   "variant": "dc",
+   "stage": 0,
+   "state": 2,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  },
+  {
+   "file": "sprites/sp_lamenters_dread.png",
+   "skin": "lamenters",
+   "variant": "dread",
+   "stage": 0,
+   "state": 0,
+   "w": 96,
+   "h": 96,
+   "anchor": [
+    48,
+    88
+   ]
+  }
+ ],
+ "icons": [
+  {
+   "file": "icons/ic_00_order.png",
+   "name": "order",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_01_mission.png",
+   "name": "mission",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_02_feed.png",
+   "name": "feed",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_03_heal.png",
+   "name": "heal",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_04_art.png",
+   "name": "art",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_05_chalice.png",
+   "name": "chalice",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_06_train.png",
+   "name": "train",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_07_unit_card.png",
+   "name": "unit_card",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_08_reliquary.png",
+   "name": "reliquary",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_09_chronicle.png",
+   "name": "chronicle",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_10_settings.png",
+   "name": "settings",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_11_back.png",
+   "name": "back",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_12_equip_bolter.png",
+   "name": "equip_bolter",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_13_equip_flamer.png",
+   "name": "equip_flamer",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_14_equip_hammer.png",
+   "name": "equip_hammer",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_15_blip.png",
+   "name": "blip",
+   "w": 16,
+   "h": 16
+  }
+ ],
+ "backgrounds": [
+  {
+   "file": "backgrounds/bg_reactor.png",
+   "sector": "reactor",
+   "w": 240,
+   "h": 240
+  },
+  {
+   "file": "backgrounds/bg_hive.png",
+   "sector": "hive",
+   "w": 240,
+   "h": 240
+  },
+  {
+   "file": "backgrounds/bg_cathedral.png",
+   "sector": "cathedral",
+   "w": 240,
+   "h": 240
+  },
+  {
+   "file": "backgrounds/bg_flooded.png",
+   "sector": "flooded",
+   "w": 240,
+   "h": 240
+  },
+  {
+   "file": "backgrounds/bg_bridge.png",
+   "sector": "bridge",
+   "w": 240,
+   "h": 240
+  },
+  {
+   "file": "backgrounds/bg_warp.png",
+   "sector": "warp",
+   "w": 240,
+   "h": 240
+  }
+ ],
+ "total_png_bytes": 82085
+}
