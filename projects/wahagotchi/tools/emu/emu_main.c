@@ -1,5 +1,11 @@
+#if defined(__ANDROID__)
+#include <SDL.h>
+#include <SDL_system.h>
+#include <android/log.h>
+#else
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#endif
 
 #include <math.h>
 #include <stdio.h>
@@ -13,6 +19,248 @@
 #endif
 
 #include "emu.h"
+#include "font6x8.h"
+
+/* ==== Android (этап 3А): экранные кнопки, касания, ассеты из APK ==== */
+#if defined(__ANDROID__)
+#define WAH_AND_LOG(...) __android_log_print(ANDROID_LOG_INFO, "Wahagotchi", __VA_ARGS__)
+#define WAH_PRINTF(...) WAH_AND_LOG(__VA_ARGS__)
+#define WAH_AND_MAX_FINGERS 10
+
+typedef struct {
+    SDL_FingerID id;
+    int active;
+    int btn;
+} WahAndFinger;
+
+static const int g_and_btn_order[EMU_BTN_COUNT] = { EMU_BTN_VOLM, EMU_BTN_BOOT, EMU_BTN_VOLP };
+static WahAndFinger g_and_fingers[WAH_AND_MAX_FINGERS];
+static int g_and_btn_pressed[EMU_BTN_COUNT];
+static int g_and_asset_bytes = -1;
+static int g_and_buttons = 0;
+static SDL_Renderer *g_and_ren = NULL;
+
+/* Раскладка трёх кнопок: слева VOL-, по центру BOOT, справа VOL+.
+ * Игровой квадрат 240x240 масштабируется по ширине и центрируется; в портрете
+ * под ним остаётся полоса, в которой и живут кнопки. */
+static void and_button_rects(int w, int h, SDL_Rect rects[EMU_BTN_COUNT])
+{
+    float aspect;
+    float margin, gap, bw, bh, x0, y0;
+    int i;
+
+    if (w <= 0) {
+        w = 720;
+    }
+    if (h <= 0) {
+        h = 720;
+    }
+    aspect = (float)w / (float)h;
+    if (aspect <= 1.0f) {
+        float sq = (float)w;
+        float bar = ((float)h - sq) * 0.5f;
+        margin = (float)w * 0.035f;
+        gap = (float)w * 0.025f;
+        bw = ((float)w - 2.0f * margin - 2.0f * gap) / 3.0f;
+        if (bar > sq * 0.30f) {
+            bh = sq * 0.30f;
+            y0 = ((float)h + sq) * 0.5f + (bar - bh) * 0.5f;
+        } else {
+            bh = bar * 0.72f;
+            y0 = ((float)h + sq) * 0.5f + bar * 0.14f;
+            if (bh < (float)h * 0.06f) {
+                bh = (float)h * 0.06f;
+            }
+        }
+        x0 = margin;
+    } else {
+        margin = (float)w * 0.02f;
+        gap = (float)w * 0.015f;
+        bw = ((float)w - 2.0f * margin - 2.0f * gap) / 3.0f;
+        bh = (float)h * 0.17f;
+        x0 = margin;
+        y0 = (float)h - margin - bh;
+        if (y0 < (float)h * 0.70f) {
+            y0 = (float)h * 0.70f;
+        }
+    }
+    for (i = 0; i < EMU_BTN_COUNT; i++) {
+        rects[i].x = (int)(x0 + (bw + gap) * (float)i + 0.5f);
+        rects[i].y = (int)(y0 + 0.5f);
+        rects[i].w = (int)(bw + 0.5f);
+        rects[i].h = (int)(bh + 0.5f);
+    }
+}
+
+static void and_draw_label(SDL_Renderer *ren, int cx, int cy, int scale, const char *s,
+                           Uint8 r, Uint8 g, Uint8 b)
+{
+    int n = (int)strlen(s);
+    int x0 = cx - (n * 6 * scale) / 2;
+    int y0 = cy - (8 * scale) / 2;
+    int i, row, col;
+    uint8_t rows[7];
+
+    SDL_SetRenderDrawColor(ren, r, g, b, 255);
+    for (i = 0; i < n; i++) {
+        font_glyph((uint32_t)(unsigned char)s[i], rows);
+        for (row = 0; row < 7; row++) {
+            for (col = 0; col < 5; col++) {
+                if ((rows[row] & (uint8_t)(1u << (4 - col))) != 0u) {
+                    SDL_Rect p;
+                    p.x = x0 + (i * 6 + col) * scale;
+                    p.y = y0 + row * scale;
+                    p.w = scale;
+                    p.h = scale;
+                    SDL_RenderFillRect(ren, &p);
+                }
+            }
+        }
+    }
+}
+
+static void and_draw_buttons(SDL_Renderer *ren)
+{
+    static const char *labels[EMU_BTN_COUNT] = { "VOL-", "BOOT", "VOL+" };
+    SDL_Rect rects[EMU_BTN_COUNT];
+    int ow = 0, oh = 0;
+    int i;
+
+    if (ren == NULL) {
+        return;
+    }
+    if (SDL_GetRendererOutputSize(ren, &ow, &oh) != 0 || ow <= 0 || oh <= 0) {
+        return;
+    }
+    and_button_rects(ow, oh, rects);
+    for (i = 0; i < EMU_BTN_COUNT; i++) {
+        SDL_Rect r = rects[i];
+        SDL_Rect inner;
+        int down = g_and_btn_pressed[g_and_btn_order[i]] > 0;
+        int scale;
+
+        SDL_SetRenderDrawColor(ren, (Uint8)(down ? 118 : 44), (Uint8)(down ? 100 : 42),
+                               (Uint8)(down ? 80 : 50), 255);
+        SDL_RenderFillRect(ren, &r);
+        SDL_SetRenderDrawColor(ren, (Uint8)(down ? 226 : 118), (Uint8)(down ? 196 : 114),
+                               (Uint8)(down ? 140 : 124), 255);
+        SDL_RenderDrawRect(ren, &r);
+        inner = r;
+        inner.x += 2;
+        inner.y += 2;
+        inner.w -= 4;
+        inner.h -= 4;
+        SDL_RenderDrawRect(ren, &inner);
+        scale = r.h / 22;
+        if (scale < 2) {
+            scale = 2;
+        }
+        if (scale > 5) {
+            scale = 5;
+        }
+        and_draw_label(ren, r.x + r.w / 2, r.y + r.h / 2, scale, labels[i],
+                       (Uint8)(down ? 255 : 226), (Uint8)(down ? 250 : 216),
+                       (Uint8)(down ? 230 : 196));
+    }
+}
+
+static void and_finger_down(Emu *e, const SDL_TouchFingerEvent *tf)
+{
+    int w = 0, h = 0, i, slot = -1;
+    SDL_Rect rects[EMU_BTN_COUNT];
+    int px, py, btn = -1;
+
+    if (e == NULL) {
+        return;
+    }
+    if (g_and_ren == NULL || SDL_GetRendererOutputSize(g_and_ren, &w, &h) != 0 || w <= 0 ||
+        h <= 0) {
+        w = 720;
+        h = 720;
+    }
+    and_button_rects(w, h, rects);
+    px = (int)(tf->x * (float)w);
+    py = (int)(tf->y * (float)h);
+    for (i = 0; i < EMU_BTN_COUNT; i++) {
+        if (px >= rects[i].x && px < rects[i].x + rects[i].w && py >= rects[i].y &&
+            py < rects[i].y + rects[i].h) {
+            btn = g_and_btn_order[i];
+            break;
+        }
+    }
+    for (i = 0; i < WAH_AND_MAX_FINGERS; i++) {
+        if (!g_and_fingers[i].active) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        return;
+    }
+    WAH_AND_LOG("touch down: x=%.3f y=%.3f px=%d py=%d btn=%d (screen %dx%d)",
+                (double)tf->x, (double)tf->y, px, py, btn, w, h);
+    g_and_fingers[slot].id = tf->fingerId;
+    g_and_fingers[slot].active = 1;
+    g_and_fingers[slot].btn = btn;
+    if (btn >= 0) {
+        g_and_btn_pressed[btn]++;
+        emu_button_down(e, btn);
+    }
+}
+
+static void and_finger_up(Emu *e, const SDL_TouchFingerEvent *tf)
+{
+    int i;
+
+    for (i = 0; i < WAH_AND_MAX_FINGERS; i++) {
+        if (g_and_fingers[i].active && g_and_fingers[i].id == tf->fingerId) {
+            int btn = g_and_fingers[i].btn;
+            g_and_fingers[i].active = 0;
+            g_and_fingers[i].btn = -1;
+            if (btn >= 0 && e != NULL) {
+                if (g_and_btn_pressed[btn] > 0) {
+                    g_and_btn_pressed[btn]--;
+                }
+                emu_button_up(e, btn);
+            }
+            return;
+        }
+    }
+}
+
+/* Ассеты из APK читаются через SDL_RWFromFile (AAssetManager). */
+static int and_probe_assets(void)
+{
+    static const char *names[] = { "wahagotchi/README.md", "wahagotchi/assets.txt", "README.md" };
+    size_t k;
+
+    for (k = 0; k < sizeof(names) / sizeof(names[0]); k++) {
+        SDL_RWops *rw = SDL_RWFromFile(names[k], "rb");
+        if (rw != NULL) {
+            Sint64 sz = SDL_RWsize(rw);
+            char head[80];
+            size_t n = SDL_RWread(rw, head, 1, sizeof(head) - 1);
+            size_t q;
+            head[n] = '\0';
+            for (q = 0; q < n; q++) {
+                if (head[q] == '\n' || head[q] == '\r') {
+                    head[q] = ' ';
+                }
+            }
+            SDL_RWclose(rw);
+            g_and_asset_bytes = (int)sz;
+            WAH_AND_LOG("asset %s: %d bytes, head=[%s]", names[k], g_and_asset_bytes, head);
+            return 0;
+        }
+    }
+    g_and_asset_bytes = -1;
+    WAH_AND_LOG("asset: NOT FOUND in APK (%s)", SDL_GetError());
+    return -1;
+}
+#endif /* __ANDROID__ */
+#if !defined(__ANDROID__)
+#define WAH_PRINTF(...) printf(__VA_ARGS__)
+#endif
 
 static double wall_ms(void)
 {
@@ -72,6 +320,12 @@ static void pump_events(Emu *e, int *quit)
             if (b >= 0 && e != NULL) {
                 emu_button_up(e, b);
             }
+#if defined(__ANDROID__)
+        } else if (ev.type == SDL_FINGERDOWN) {
+            and_finger_down(e, &ev.tfinger);
+        } else if (ev.type == SDL_FINGERUP) {
+            and_finger_up(e, &ev.tfinger);
+#endif
         }
     }
 }
@@ -79,8 +333,22 @@ static void pump_events(Emu *e, int *quit)
 static void present(Emu *e, SDL_Renderer *ren, SDL_Texture *tex)
 {
     SDL_UpdateTexture(tex, NULL, e->fb, EMU_W * (int)sizeof(uint16_t));
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
+#if defined(__ANDROID__)
+    /* Кадр 240x240 растягивается на ширину экрана (SDL_RenderSetLogicalSize),
+     * а экранные кнопки рисуются в пикселях окна под ним. Логический размер
+     * на время между кадрами сброшен, чтобы SDL отдавал касания в координатах
+     * всего окна, а не только квадрата 240x240. */
+    SDL_RenderSetLogicalSize(ren, EMU_W, EMU_H);
     SDL_RenderCopy(ren, tex, NULL, NULL);
+    SDL_RenderSetLogicalSize(ren, 0, 0);
+    if (g_and_buttons) {
+        and_draw_buttons(ren);
+    }
+#else
+    SDL_RenderCopy(ren, tex, NULL, NULL);
+#endif
     SDL_RenderPresent(ren);
 }
 
@@ -117,6 +385,11 @@ typedef struct {
 static void t_check(TestCtx *t, int cond, const char *msg)
 {
     if (!cond) {
+#if defined(__ANDROID__)
+        WAH_AND_LOG("SELFTEST FAIL: %s (state=%s day=%u tick=%llu)", msg,
+                    fsm_state_name(t->e->g.state), (unsigned)t->e->g.day,
+                    (unsigned long long)t->e->g.tick);
+#endif
         fprintf(stderr, "SELFTEST FAIL: %s (state=%s day=%u tick=%llu)\n", msg,
                 fsm_state_name(t->e->g.state), (unsigned)t->e->g.day,
                 (unsigned long long)t->e->g.tick);
@@ -259,6 +532,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_shot(&t, "boot");
     t_frames(&t, 30, 1);
     t_check(&t, e.g.state == ST_NEW_RECRUIT, "ST_BOOT -> ST_NEW_RECRUIT без сейва");
+#if defined(__ANDROID__)
+    t_check(&t, g_and_asset_bytes > 0, "ассет из APK прочитан");
+#endif
     t_shot(&t, "new_recruit");
 
     /* 2. Неофит. */
@@ -326,7 +602,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_shot(&t, "brief");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_RADAR, "брифинг -> ST_RADAR");
-    printf("selftest: mission seed=%llu dur=%u min next_blip=%u ms\n",
+    WAH_PRINTF("selftest: mission seed=%llu dur=%u min next_blip=%u ms\n",
            (unsigned long long)e.g.mission.seed, (unsigned)e.g.mission.duration_min,
            (unsigned)e.g.mission.next_blip_at_ms);
 
@@ -364,7 +640,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             }
         }
     }
-    printf("selftest: radar end state=%s spawned=%u dodged=%u missed=%u ambushes=%u caught_taps=%d ambush_screens=%d\n",
+    WAH_PRINTF("selftest: radar end state=%s spawned=%u dodged=%u missed=%u ambushes=%u caught_taps=%d ambush_screens=%d\n",
            fsm_state_name(e.g.state), (unsigned)e.g.mission.blips_spawned,
            (unsigned)e.g.mission.blips_dodged, (unsigned)e.g.mission.blips_missed,
            (unsigned)e.g.mission.ambushes, caught, ambush_shots);
@@ -465,7 +741,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             break;
         }
     }
-    printf("selftest: death company missions=%d death_cause=%u state=%s\n", missions_in_dc,
+    WAH_PRINTF("selftest: death company missions=%d death_cause=%u state=%s\n", missions_in_dc,
            (unsigned)e.g.death_cause, fsm_state_name(e.g.state));
     t_check(&t, e.g.state == ST_DEATH, "счётчик Роты довёл до ST_DEATH");
     t_check(&t, e.g.death_cause == WAH_DEATH_CAUSE_BLACK_RAGE, "гибель в Роте Смерти");
@@ -520,7 +796,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
 
     total_fails = t.fails;
-    printf("selftest: %s (fails=%d, frames=%lu, screenshots=%d)\n",
+    WAH_PRINTF("selftest: %s (fails=%d, frames=%lu, screenshots=%d)\n",
            total_fails == 0 ? "PASS" : "FAIL", total_fails, e.frames, t.shot_no);
     SDL_Quit();
     return total_fails == 0 ? 0 : 1;
@@ -605,7 +881,7 @@ static int run_benchmark(double seconds, uint64_t seed)
     }
     elapsed = wall_ms() - start;
     (void)SDL_GetRendererInfo(ren, &info);
-    printf("benchmark: screen=%dx%d x%d, renderer=%s, seconds=%.2f, frames=%lu, fps=%.2f, "
+    WAH_PRINTF("benchmark: screen=%dx%d x%d, renderer=%s, seconds=%.2f, frames=%lu, fps=%.2f, "
            "avg_frame_ms=%.3f, max_frame_ms=%.3f\n",
            EMU_W, EMU_H, EMU_SCALE, info.name != NULL ? info.name : "?", elapsed / 1000.0,
            frames, (double)frames * 1000.0 / elapsed,
@@ -653,6 +929,11 @@ int main(int argc, char **argv)
     const char *shots = "";
     int i;
     Emu e;
+#if defined(__ANDROID__)
+    char and_save[1024];
+    char and_shots[1024];
+    char and_flag[1024];
+#endif
 
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
@@ -683,6 +964,39 @@ int main(int argc, char **argv)
         }
     }
 
+#if defined(__ANDROID__)
+    {
+        const char *dir = SDL_AndroidGetInternalStoragePath();
+        FILE *fp;
+        if (dir == NULL || dir[0] == '\0') {
+            dir = ".";
+        }
+        snprintf(and_save, sizeof(and_save), "%s/wahagotchi_emu.sav", dir);
+        save_path = and_save;
+        snprintf(and_shots, sizeof(and_shots), "%s/shots", dir);
+        shots = and_shots;
+        snprintf(and_flag, sizeof(and_flag), "%s/selftest.flag", dir);
+        fp = fopen(and_flag, "rb");
+        if (fp != NULL) {
+            fclose(fp);
+            remove(and_flag);
+            do_selftest = 1;
+        }
+        snprintf(and_flag, sizeof(and_flag), "%s/benchmark.flag", dir);
+        fp = fopen(and_flag, "rb");
+        if (fp != NULL) {
+            fclose(fp);
+            remove(and_flag);
+            do_bench = 1;
+            bench_sec = 3.0;
+        }
+        WAH_AND_LOG("android start: dir=%s selftest=%d benchmark=%d", dir, do_selftest, do_bench);
+        if (and_probe_assets() != 0) {
+            WAH_AND_LOG("android: ассеты APK не прочитаны");
+        }
+    }
+#endif
+
     SDL_SetMainReady();
 
     if (do_selftest) {
@@ -711,9 +1025,14 @@ int main(int argc, char **argv)
         double last_wall;
         int quit = 0;
 
+#if defined(__ANDROID__)
+        win = SDL_CreateWindow("Wahagotchi", 0, 0, EMU_W * EMU_SCALE, EMU_H * EMU_SCALE,
+                               SDL_WINDOW_FULLSCREEN);
+#else
         win = SDL_CreateWindow("Wahagotchi emu 240x240 x3", SDL_WINDOWPOS_CENTERED,
                                SDL_WINDOWPOS_CENTERED, EMU_W * EMU_SCALE, EMU_H * EMU_SCALE,
                                SDL_WINDOW_SHOWN);
+#endif
         if (win == NULL) {
             fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
             SDL_Quit();
@@ -746,9 +1065,24 @@ int main(int argc, char **argv)
         if (radar_speed > 0.0) {
             e.radar_speed = radar_speed;
         }
+#if defined(__ANDROID__)
+        g_and_ren = ren;
+        g_and_buttons = 1;
+        {
+            SDL_RendererInfo ri;
+            SDL_memset(&ri, 0, sizeof(ri));
+            (void)SDL_GetRendererInfo(ren, &ri);
+            WAH_AND_LOG("renderer=%s, logical=240x240, save=%s",
+                        ri.name != NULL ? ri.name : "?", save_path);
+        }
+#endif
         last_wall = wall_ms();
         {
             double next_due = last_wall + 1000.0 / (double)EMU_FPS;
+#if defined(__ANDROID__)
+            double and_fps_t0 = last_wall;
+            int and_fps_frames = 0;
+#endif
             while (!quit) {
                 double frame_start = wall_ms();
                 double now;
@@ -770,6 +1104,16 @@ int main(int argc, char **argv)
                 emu_update(&e, dt);
                 emu_render(&e);
                 present(&e, ren, tex);
+#if defined(__ANDROID__)
+                and_fps_frames++;
+                if (now - and_fps_t0 >= 5000.0) {
+                    WAH_AND_LOG("fps: %.2f over %.1f s (%d frames)",
+                                (double)and_fps_frames * 1000.0 / (now - and_fps_t0),
+                                (now - and_fps_t0) / 1000.0, and_fps_frames);
+                    and_fps_frames = 0;
+                    and_fps_t0 = now;
+                }
+#endif
                 pace_frame(&next_due, 1000.0 / (double)EMU_FPS);
                 (void)frame_start;
             }

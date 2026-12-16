@@ -1,0 +1,15 @@
+build/
+__pycache__/
+*.pyc
+*.sav
+.DS_Store
+
+# Android (этап 3А): сборка и локальные файлы не коммитятся
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+android/.idea/
+*.keystore
+*.jks

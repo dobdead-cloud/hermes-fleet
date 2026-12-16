@@ -1,0 +1,23 @@
+// Корневая сборка Android-обёртки «Вахагочи» (этап 3А).
+// Шаблон — SDL2/android-project; Gradle 8.9, Android Gradle Plugin 8.7.3.
+
+buildscript {
+    repositories {
+        mavenCentral()
+        google()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.7.3'
+    }
+}
+
+allprojects {
+    repositories {
+        mavenCentral()
+        google()
+    }
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

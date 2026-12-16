@@ -1,7 +1,7 @@
 # wahagotchi — STATE (состояние проекта)
 
-Дата: 2026-12-16. Задача борда: T-0024 (этап 3). Статус: **этап 3 выполнен,
-стоп-точка — ждём «го» на этап 3А.**
+Дата: 2026-12-16. Задача борда: T-0025 (этап 3А). Статус: **этап 3А выполнен,
+стоп-точка — ждём «го» на этап 4.**
 
 ## Цель
 
@@ -13,7 +13,7 @@
 
 ## Текущее состояние
 
-**План:** этап 3А (тестовый APK Android, обёртка SDL2-эмулятора этапа 3) → этап 4 (прошивка) → 5–8.
+**План:** этап 4 (прошивка на железо) → 5–8 (этапы 0–3А закрыты).
 
 **Работает:**
 - этап 0: скелет, 11 JSON Schema Draft 2020-12, `tools/content/check_schemas.py`
@@ -57,7 +57,29 @@
     MinGW x86_64 из `build/sdl2/`), 12 юнит-тестов ядра 12/12 PASS,
     валидатор/пакер контента зелёные, `core/` не менялся.
 
-**Не сделано (по плану):** этап 3А (тестовый APK Android — обёртка SDL2-эмулятора этапа 3, до этапа 4), прошивка (4), контент v1
+- этап 3А (T-0025): тестовый APK Android `android/` — обёртка SDL2-эмулятора
+  этапа 3 поверх того же `core/` (C99) и `tools/emu/` (шаблон SDL2
+  `android-project`, Gradle 8.9 + AGP 8.7.3, JDK 17.0.21.1, compileSdk 34,
+  build-tools 34.0.0, NDK 27.2.12479018, CMake 3.22.1, SDL2 2.32.10 из
+  `build/sdl2-src/`); `./gradlew assembleDebug` → `app-debug.apk` 1 747 516
+  байт, ABIs arm64-v8a + x86_64 (sha256 `74b21faf…`); портрет, fullscreen +
+  immersive (MainActivity), `SDL_RenderSetLogicalSize(240,240)` на ширину
+  экрана, три экранные кнопки по `SDL_FINGERDOWN/UP` (VOL− | BOOT | VOL+,
+  удержание/автоповтор как у клавиш), ассеты из APK (`assets/wahagotchi/`
+  через SDL_RWFromFile/AAssetManager), сейв в `files/wahagotchi_emu.sav`,
+  флаг-файлы `selftest.flag` / `benchmark.flag` для прогона на устройстве,
+  лог FPS в logcat;
+  - проверено на эмуляторе Android 14 x86_64 (aosp_atd, WHPX): установка
+    `adb install` OK; самотест полного цикла на устройстве **PASS**
+    (fails=0, 1434 кадра, 26 BMP), ассет 418 байт прочитан; FPS 30.00
+    (150–151 кадр / 5 с), benchmark 3 с: 28.16 FPS, avg 15.1 мс, max 218 мс
+    (software GL swiftshader); сценарий касаний `adb input tap` по всем
+    экранам (неофит → приказ → меню → отсек → снаряжение → длительность →
+    брифинг → радар 4:59 → «пустой дозор» → «Отступить?» → итоги → карточка
+    бойца → реликварий → хроника → настройки → сон → пробуждение) — 22
+    скриншота в `android/screenshots/`.
+
+**Не сделано (по плану):** прошивка (4), контент v1
 ≥300 реплик и вычитка (5), арт/звук (6), мини-игры/боссы (7), полировка (8),
 Wi-Fi (9). Прошивка не заливалась, VM не трогались.
 
@@ -75,6 +97,14 @@ Wi-Fi (9). Прошивка не заливалась, VM не трогалис�
   `font6x8.h/.c`, `make_font.py`, `build_emu.sh`, `README.md`, скриншоты
   `tools/emu/screenshots/` (14 ключевых PNG + контактный лист); `STATE.md`,
   `DECISIONS.md` (строки этапа 3); `projects/wahagotchi.md`.
+- Этап 3А (T-0025): `android/` (Gradle 8.9 + AGP 8.7.3, `MainActivity.java`
+  immersive, `org/libsdl/app/*` из SDL2 2.32.10, `jni/CMakeLists.txt` —
+  `add_library(main SHARED ...)` + SDL2/SDL2main, `fetch_sdl2.sh`, `README.md`,
+  `screenshots/` 22 PNG + `stage3a_screens.png`); Android-код в
+  `tools/emu/emu_main.c` под `__ANDROID__` (кнопки touch, ассеты APK, сейв,
+  флаг-файлы, FPS-лог); `build_emu.sh` на ПК по-прежнему собирает без
+  изменений, самотест Windows PASS 1434 кадра; `STATE.md`, `DECISIONS.md`
+  (строки этапа 3А); `projects/wahagotchi.md`.
 
 ## Принятые решения
 
@@ -104,9 +134,11 @@ Space/Enter=BOOT (короткое на отпускании, долгое ≥70
 
 ## Следующий шаг (один)
 
-Ждём «го» владельца → этап 3А: тестовый APK Android — обёртка SDL2-эмулятора
-этапа 3 (NDK + Gradle), экранные кнопки, полный цикл на телефоне.
-Готовый промт этапа 3А — `STAGE_PROMPTS.md`; в конце этапа при закрытых
+Ждём «го» владельца → этап 4: порт на железо — BSP платы
+`xingzhi-cube-1.54tft-wifi` (ST7789, 3 кнопки, I2S, NVS, батарея/сон) и
+сборка прошивки ESP-IDF 6.1.1 на VM; если коробки нет — критерий этапа 4
+проверяется в эмуляторе по SPEC.md.
+Готовый промт этапа 4 — `STAGE_PROMPTS.md`; в конце этапа при закрытых
 вопросах агент сам напомнит про новый сеанс и вставит промт следующего этапа.
 
 ## Окружение
@@ -126,3 +158,15 @@ Space/Enter=BOOT (короткое на отпускании, долгое ≥70
   эмулятора `CC="<cc>" bash tools/emu/build_emu.sh` → `build/wahagotchi_emu.exe`
   + `build/SDL2.dll`; самотест `./build/wahagotchi_emu.exe --selftest --shots
   build/emu_shots`; бенчмарк `--benchmark 3`; окно 720×720 (240×240 ×3).
+- Android-тулчейн (этап 3А, на ноутбуке, вне репозитория): JDK Temurin
+  17.0.21.1+2 (`C:/Users/dobde/Android/jdk`), Android SDK
+  (`C:/Users/dobde/Android/sdk`: cmdline-tools, platform-tools 37.0.3,
+  platforms;android-34, build-tools;34.0.0, ndk;27.2.12479018, cmake;3.22.1,
+  emulator + system-images;android-34;aosp_atd;x86_64), Gradle 8.9
+  (`C:/Users/dobde/Android/gradle`). Исходник SDL2 2.32.10 —
+  `build/sdl2-src/SDL2-2.32.10` (`bash android/fetch_sdl2.sh`). Сборка:
+  `cd android && ./gradlew assembleDebug`; APK —
+  `android/app/build/outputs/apk/debug/app-debug.apk`.
+- AVD `wahagotchi` (x86_64, Android 14) в `~/.android/avd`; запуск
+  `emulator -avd wahagotchi -no-window -no-audio -no-boot-anim -gpu
+  swiftshader_indirect`; adb-установка и `adb shell input tap`.

@@ -1,0 +1,61 @@
+// android/app/build.gradle — приложение «Вахагочи» (этап 3А).
+// Исходник SDL2 2.32.10 не лежит в репозитории: build/sdl2-src/SDL2-2.32.10
+// (android/fetch_sdl2.sh), путь можно переопределить -Psdl2Src=<каталог>.
+
+apply plugin: 'com.android.application'
+
+def sdl2Src = project.findProperty('sdl2Src') ?: new File(project.rootDir.parentFile, 'build/sdl2-src/SDL2-2.32.10').absolutePath
+
+android {
+    namespace 'org.wahagotchi.emu'
+    compileSdk 34
+    buildToolsVersion '34.0.0'
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        applicationId 'org.wahagotchi.emu'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0-stage3a'
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DWAH_SDL2_SRC=${sdl2Src}"
+            }
+        }
+        ndk {
+            // arm64-v8a — телефон; x86_64 — эмулятор Android на ноутбуке.
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'jni/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+}
