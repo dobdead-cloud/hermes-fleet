@@ -98,6 +98,53 @@ int main(void)
     CHECK(loaded.fighter.injury_count == g.fighter.injury_count);
     CHECK(loaded.fighter.care.satiety == g.fighter.care.satiety);
     CHECK(loaded.fighter.curse.thirst == g.fighter.curse.thirst);
+
+    /* Миграция v1 → v2: блоб без поля chalice_ready_tick читается,
+     * поле получает 0, остальные данные совпадают. */
+    {
+        uint8_t v1[WAH_SAVE_BLOB_MAX];
+        uint8_t buf3[WAH_SAVE_BLOB_MAX];
+        uint8_t buf4[WAH_SAVE_BLOB_MAX];
+        size_t off_ch = 0;
+        size_t i2;
+        size_t v1_len;
+        uint32_t crc;
+        wah_game probe = g;
+        wah_game v1loaded;
+
+        probe.fighter.chalice_ready_tick = 0xA5B6C7D8u;
+        (void)save_serialize(&probe, buf3, sizeof(buf3));
+        for (i2 = 8u; i2 + 4u < sz; i2++) {
+            if (buf3[i2] == 0xD8u && buf3[i2 + 1] == 0xC7u && buf3[i2 + 2] == 0xB6u &&
+                buf3[i2 + 3] == 0xA5u) {
+                off_ch = i2;
+                break;
+            }
+        }
+        CHECK(off_ch != 0u);
+        memcpy(v1, buf, 8u);
+        memcpy(v1 + 8u, buf + 8u, off_ch - 8u);
+        memcpy(v1 + off_ch, buf + off_ch + 4u, sz - off_ch - 4u - 4u);
+        v1_len = sz - 4u;
+        v1[4] = 1u;
+        v1[6] = (uint8_t)((v1_len - 12u) & 0xFFu);
+        v1[7] = (uint8_t)(((v1_len - 12u) >> 8) & 0xFFu);
+        crc = save_crc32(v1, v1_len - 4u);
+        v1[v1_len - 4u] = (uint8_t)(crc & 0xFFu);
+        v1[v1_len - 3u] = (uint8_t)((crc >> 8) & 0xFFu);
+        v1[v1_len - 2u] = (uint8_t)((crc >> 16) & 0xFFu);
+        v1[v1_len - 1u] = (uint8_t)((crc >> 24) & 0xFFu);
+        memset(&v1loaded, 0xAA, sizeof(v1loaded));
+        CHECK(save_deserialize(&v1loaded, v1, v1_len) == 0);
+        CHECK(v1loaded.fighter.chalice_ready_tick == 0u);
+        CHECK(v1loaded.fighter.xp == g.fighter.xp);
+        CHECK(v1loaded.fighter.requisition == g.fighter.requisition);
+        CHECK(v1loaded.tick == g.tick);
+        CHECK(v1loaded.fighter.name[0] == g.fighter.name[0]);
+        /* Повторная запись уже идёт как v2. */
+        CHECK(save_serialize(&v1loaded, buf4, sizeof(buf4)) > 12u);
+        CHECK(buf4[4] == (uint8_t)WAH_SAVE_VERSION);
+    }
     CHECK(loaded.fighter.chalice_ready_tick == 12345u);
     CHECK(loaded.chronicle_count == g.chronicle_count);
     CHECK(loaded.chronicle_head == g.chronicle_head);

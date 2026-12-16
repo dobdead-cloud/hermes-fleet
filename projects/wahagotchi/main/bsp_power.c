@@ -8,6 +8,7 @@
 #include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 
 #define WAH_PIN_CHARGE 38
 #define WAH_ADC_UNIT ADC_UNIT_2
@@ -66,4 +67,16 @@ int bsp_battery_percent(void)
         pct = 100;
     }
     return pct;
+}
+
+void bsp_enter_deep_sleep(void)
+{
+    /* Кнопки BOOT=GPIO0, VOL-=GPIO39, VOL+=GPIO40 — active low с pull-up;
+     * в глубоком сне будит нажатие любой (уровень LOW). RTC нет — время
+     * стоит, при пробуждении обычный старт и загрузка сейва из NVS. */
+    const uint64_t mask = (1ULL << 0) | (1ULL << 39) | (1ULL << 40);
+    (void)esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(mask,
+                                                              ESP_GPIO_WAKEUP_GPIO_LOW);
+    ESP_LOGI(TAG, "глубокий сон: пробуждение кнопками GPIO0/39/40 (LOW)");
+    esp_deep_sleep_start();
 }

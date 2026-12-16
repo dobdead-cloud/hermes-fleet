@@ -17,6 +17,7 @@ typedef struct {
     size_t len;
     size_t off;
     int err;
+    int ver; /* версия блоба: 1 — без chalice_ready_tick (миграция в v2) */
 } rd_t;
 
 static void w_chk(wr_t *w, size_t n)
@@ -246,7 +247,11 @@ static void read_fighter(rd_t *r, wah_fighter *f)
     f->pending_rubicon = r_u8(r);
     f->achievement_bits = r_u32(r);
     f->flags = r_u32(r);
-    f->chalice_ready_tick = r_u32(r);
+    if (r->ver >= 2) {
+        f->chalice_ready_tick = r_u32(r);
+    } else {
+        f->chalice_ready_tick = 0u; /* миграция v1 → v2: чаша доступна сразу */
+    }
     f->stats.strength = r_u8(r);
     f->stats.agility = r_u8(r);
     f->stats.will = r_u8(r);
@@ -455,7 +460,7 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
         buf[3] != (uint8_t)'G') {
         return -3;
     }
-    if (buf[4] != (uint8_t)WAH_SAVE_VERSION) {
+    if (buf[4] != (uint8_t)WAH_SAVE_VERSION && buf[4] != 1u) {
         return -4;
     }
     payload_len = (uint16_t)((uint16_t)buf[6] | ((uint16_t)buf[7] << 8));
@@ -473,6 +478,7 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
     r.len = payload_len;
     r.off = 0;
     r.err = 0;
+    r.ver = (int)buf[4];
 
     tmp.tick = r_u64(&r);
     tmp.day = r_u32(&r);

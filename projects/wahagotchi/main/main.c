@@ -15,6 +15,7 @@
 #include "sound.h"
 
 static const char *TAG = "wahagotchi";
+static volatile int64_t s_last_input_us;
 
 static void wah_button_cb(void *ctx, int button, int down)
 {
@@ -22,6 +23,7 @@ static void wah_button_cb(void *ctx, int button, int down)
     if (e == NULL) {
         return;
     }
+    s_last_input_us = esp_timer_get_time();
     if (down) {
         emu_button_down(e, button);
     } else {
@@ -39,6 +41,7 @@ void app_main(void)
     int64_t last_fps_us;
     int64_t next_due_us;
     int64_t t0_us;
+    int64_t sleep_since_us = 0;
     uint32_t fps_frames = 0;
 
     ESP_LOGI(TAG, "Wahagotchi ESP32-S3: старт BSP (плата xingzhi-cube-1.54tft-wifi)");
@@ -68,6 +71,7 @@ void app_main(void)
     wah_snd_init(&snd, e);
 
     t0_us = esp_timer_get_time();
+    s_last_input_us = t0_us;
     last_us = t0_us;
     last_save_us = t0_us;
     last_batt_us = t0_us;
@@ -112,8 +116,28 @@ void app_main(void)
             last_save_us = now_us;
             (void)emu_save(e);
         }
-        /* ST_SLEEP — экран и подсветка выключены, тик стоит; будит любая кнопка. */
-        bsp_backlight_set(e->g.state == ST_SLEEP ? 0 : 100);
+        /* ST_SLEEP — экран и подсветка выключены, тик стоит; будит любая кнопка.
+         * Сон экрана (SPEC §4.3): через 30 с без нажатий подсветка 10 %,
+         * тик и радар не останавливаются; нажатие возвращает 100 %. */
+        if (e->g.state == ST_SLEEP) {
+            bsp_backlight_set(0);
+            if (sleep_since_us == 0) {
+                sleep_since_us = now_us;
+            }
+            if (now_us - sleep_since_us >= 3000000) {
+                (void)emu_save(e);
+                ESP_LOGI(TAG, "ST_SLEEP -> глубокий сон (пауза, сейв в NVS)");
+                bsp_enter_deep_sleep();
+            }
+        } else {
+            sleep_since_us = 0;
+            if (e->setting_screen_sleep && e->g.state != ST_BOOT &&
+                now_us - s_last_input_us >= 30000000) {
+                bsp_backlight_set(10);
+            } else {
+                bsp_backlight_set(100);
+            }
+        }
 
         fps_frames++;
         if (now_us - last_fps_us >= 5000000) {

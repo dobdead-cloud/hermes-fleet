@@ -29,6 +29,8 @@ void bsp_sound_play(int event);          /* событие WAH_SND_* (sound.h) *
 
 void bsp_power_init(void);
 int bsp_battery_percent(void);
+/* Глубокий сон: пробуждение любой из трёх кнопок (active low). */
+void bsp_enter_deep_sleep(void);
 int bsp_is_charging(void);
 
 #endif /* WAH_BSP_H */
