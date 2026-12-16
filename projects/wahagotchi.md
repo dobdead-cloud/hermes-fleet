@@ -10,8 +10,9 @@
 
 ## Текущее состояние (что работает, что нет)
 
-**Работает (этап 3А, T-0025; этап 3 — T-0024; этап 2 — T-0022; этап 1 — T-0021;
-этап 0 — T-0020; стоп-точка — ждём «го» на этап 4):**
+**Работает (этап 5, T-0027; этап 4 — T-0026; этап 3А — T-0025; этап 3 — T-0024;
+этап 2 — T-0022; этап 1 — T-0021; этап 0 — T-0020; идём дальше по общему «го»
+владельца, стоп-точки сняты им на время отъезда):**
 - этап 0: скелет `projects/wahagotchi/`, `STATE.md`, `DECISIONS.md`,
   `QUESTIONS.md`, 11 JSON Schema Draft 2020-12 (`tools/content/schema/`),
   `check_schemas.py` зелёный; ответы владельца §11 внесены; объём v1 —
@@ -77,9 +78,31 @@
 - `SPEC.md` на ноутбуке совпадает с `projects/wahagotchi/SPEC.md` (49 774 байта,
   sha256 `0861793b…`).
 
-**Не начато:** прошивка (4), контент v1 ≥300 реплик и вычитка
-(5), арт/звук (6), мини-игры/боссы (7), полировка (8), Wi-Fi (9).
-Железа в руках нет — коробка заказана.
+- этап 4 (T-0026): прошивка ESP-IDF 6.1.1 для платы `xingzhi-cube-1.54tft-wifi`:
+  `CMakeLists.txt`, `sdkconfig.defaults`, `partitions.csv` (nvs 24К, factory 4 МБ,
+  assets 8 МБ), `main/` — BSP ST7789 SPI3 80 МГц (`esp_lcd`, полосы 16 строк
+  DMA, LEDC-подсветка), кнопки GPIO0/40/39 (антидребезг 20 мс), I2S TX 24 кГц
+  mono, ADC2 ch6 + GPIO38 батарея, NVS + VFS `/wah/save` (слоты a/b + seq);
+  `Emu` в PSRAM, цикл 30 FPS, тик 1 игр. мин/мин, автосейв 5 с; общий код
+  этапа 3; звук `tools/emu/sound.c/.h` (трекер событий + квадратный синтез,
+  SDL-аудио в эмуляторе, WAV `--sound-wav` + `check_wav.py`, `Emu.battery_pct`);
+  сборка на VM: `wahagotchi.bin` 389 408 Б → после этапа 5 433 024 Б
+  (sha256 `fedd8ae8…`), DIRAM 74 822 Б + IRAM 16 384 Б; коробки нет —
+  критерии этапа проверены в эмуляторе: ПК selftest PASS + звук (ping=6 dozor=5
+  ambush=1, WAV 4,43 с), 30.00 FPS, 12/12 тестов; Android APK PASS;
+  заливка, старт ≤2 с, рантайм-RAM и ток в ST_RADAR не измерялись;
+- этап 5 (T-0027): контент v1 — `lines.json` 336 реплик (career 36, calm 46,
+  thirst 46, rage 46, death_company 26, dreadnought 18, sector 24, boss 20,
+  advice 46, event 28), `events.json` 23 обычных + 8 срочных, ачивок 20,
+  реликвий 12, приказов 10, отсеков 6, врагов 10, снаряжения 3, боссов 2,
+  веток 7; `validate.py --stage 5` — 0 ошибок, 0 предупреждений;
+  `test_validator.py` 35/35; `core/content.h/.c` перегенерированы (хэш
+  `0x91FD3892`), `test_content` обновлён, 12/12 тестов; Android APK 1 900 769 Б
+  (sha256 `f9eda111…`); вычитка владельцем не проведена (в отъезде) — остаётся
+  на его возвращение.
+
+**Не начато:** арт/звук (6), мини-игры/боссы (7), полировка (8), Wi-Fi (9);
+вычитка контента владельцем. Железа в руках нет — коробка заказана.
 
 ## Что сделано
 
@@ -97,6 +120,10 @@
 - Этап 3А (T-0025): `android/` (Gradle, `MainActivity.java`, `org/libsdl/app`,
   `jni/CMakeLists.txt`, `fetch_sdl2.sh`, `README.md`, `screenshots/`),
   Android-ветки в `tools/emu/emu_main.c`, `reports/T-0025.md`.
+- Этап 4 (T-0026): `main/` BSP + корневые `CMakeLists.txt`, `sdkconfig.defaults`,
+  `partitions.csv`, `tools/emu/sound.c/.h`, `check_wav.py`, `reports/T-0026.md`.
+- Этап 5 (T-0027): `tools/content/lines.json` (336), `events.json` (23+8),
+  перегенерированные `core/content.h/.c`, `reports/T-0027.md`.
 
 ## Принятые решения и почему
 
@@ -144,10 +171,9 @@
 
 ## Следующий шаг (один)
 
-Ждём «го» владельца → этап 4: порт на железо — BSP платы
-`xingzhi-cube-1.54tft-wifi` (ST7789, 3 кнопки, I2S, NVS, батарея/сон) и
-сборка прошивки ESP-IDF 6.1.1 на VM; если коробки нет — критерий этапа 4
-проверяется в эмуляторе по SPEC.md.
+Этап 6: арт и звук — ≥50 спрайтов 96×96 (4bpp, 16 цветов), 6 фонов, иконки
+16×16, шрифт, партитуры джинглов/SFX; QA-скрипт палитры/альфы/якорей зелёный;
+все экраны без заглушек; ассеты ≤ 8 МБ.
 
 ## Артефакты
 
@@ -172,7 +198,8 @@
   `org/libsdl/app/*`, `jni/CMakeLists.txt`, `fetch_sdl2.sh`, `README.md`,
   `screenshots/` — 22 PNG + `stage3a_screens.png`)
 - Отчёты: `reports/T-0020.md`, `reports/T-0021.md`, `reports/T-0022.md`,
-  `reports/T-0024.md`, `reports/T-0025.md`
+  `reports/T-0024.md`, `reports/T-0025.md`, `reports/T-0026.md`,
+  `reports/T-0027.md`
 - Тулчейн: ESP-IDF 6.1.1 на VM (`/opt/esp-idf`, сборка платы проверена T-0013);
   на ноутбуке — LLVM-MinGW UCRT clang 23.1.7 (winget user-scope);
   Python 3.14.9 stdlib (jsonschema нет).

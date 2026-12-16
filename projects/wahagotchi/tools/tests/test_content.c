@@ -89,9 +89,9 @@ int main(void)
     CHECK(idx->sectors_count == WCH_SECTORS_COUNT && WCH_SECTORS_COUNT == 6u);
     CHECK(idx->enemies_count == WCH_ENEMIES_COUNT && WCH_ENEMIES_COUNT == 10u);
     CHECK(idx->equipment_count == WCH_EQUIPMENT_COUNT && WCH_EQUIPMENT_COUNT == 3u);
-    CHECK(idx->events_count == WCH_EVENTS_COUNT && WCH_EVENTS_COUNT == 28u);
+    CHECK(idx->events_count == WCH_EVENTS_COUNT && WCH_EVENTS_COUNT == 31u);
     CHECK(idx->day_orders_count == WCH_DAY_ORDERS_COUNT && WCH_DAY_ORDERS_COUNT == 10u);
-    CHECK(idx->lines_count == WCH_LINES_COUNT && WCH_LINES_COUNT == 57u);
+    CHECK(idx->lines_count == WCH_LINES_COUNT && WCH_LINES_COUNT == 336u);
     CHECK(idx->relics_count == WCH_RELICS_COUNT && WCH_RELICS_COUNT == 12u);
     CHECK(idx->achievements_count == WCH_ACHIEVEMENTS_COUNT && WCH_ACHIEVEMENTS_COUNT == 20u);
     CHECK(idx->bosses_count == WCH_BOSSES_COUNT && WCH_BOSSES_COUNT == 2u);
@@ -193,7 +193,7 @@ int main(void)
         CHECK(d->modifiers.blip_milli >= 500 && d->modifiers.blip_milli <= 2000);
     }
 
-    /* События: 20 обычных + 8 срочных, варианты и ссылки целы. */
+    /* События: 23 обычных + 8 срочных, варианты и ссылки целы. */
     {
         size_t regular = 0, urgent = 0;
         for (i = 0; i < WCH_EVENTS_COUNT; i++) {
@@ -226,11 +226,11 @@ int main(void)
                 CHECK(sector_exists(e->conditions.sector_id));
             }
         }
-        CHECK(regular == 20u);
+        CHECK(regular == 23u);
         CHECK(urgent == 8u);
     }
 
-    /* Реплики: 57, лимит строк, условия на существующие отсеки/боссов. */
+    /* Реплики: 336, лимит строк, условия на существующие отсеки/боссов. */
     for (i = 0; i < WCH_LINES_COUNT; i++) {
         const wah_content_line *ln = &wch_lines[i];
         CHECK(ln->id != NULL && ln->text != NULL);
