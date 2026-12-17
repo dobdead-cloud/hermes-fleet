@@ -1,0 +1,558 @@
+{
+ "version": 3,
+ "task": "T-0050",
+ "palette": [
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   10,
+   31,
+   13
+  ],
+  [
+   22,
+   26,
+   32
+  ],
+  [
+   52,
+   60,
+   72
+  ],
+  [
+   46,
+   94,
+   154
+  ],
+  [
+   152,
+   164,
+   178
+  ],
+  [
+   232,
+   238,
+   240
+  ],
+  [
+   74,
+   12,
+   18
+  ],
+  [
+   142,
+   20,
+   28
+  ],
+  [
+   210,
+   36,
+   44
+  ],
+  [
+   255,
+   90,
+   90
+  ],
+  [
+   110,
+   82,
+   22
+  ],
+  [
+   200,
+   154,
+   52
+  ],
+  [
+   255,
+   224,
+   122
+  ],
+  [
+   0,
+   255,
+   65
+  ],
+  [
+   0,
+   122,
+   44
+  ]
+ ],
+ "anchor": [
+  48,
+  106
+ ],
+ "sprites": [
+  {
+   "file": "sprites/sp_scout_calm.png",
+   "rank": "scout",
+   "state": "calm",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_scout_repair.png",
+   "rank": "scout",
+   "state": "repair",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_scout_pray.png",
+   "rank": "scout",
+   "state": "pray",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_scout_thirst.png",
+   "rank": "scout",
+   "state": "thirst",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_scout_rage.png",
+   "rank": "scout",
+   "state": "rage",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_scout_wounded.png",
+   "rank": "scout",
+   "state": "wounded",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_devastator_calm.png",
+   "rank": "devastator",
+   "state": "calm",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_devastator_repair.png",
+   "rank": "devastator",
+   "state": "repair",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_devastator_pray.png",
+   "rank": "devastator",
+   "state": "pray",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_devastator_thirst.png",
+   "rank": "devastator",
+   "state": "thirst",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_devastator_rage.png",
+   "rank": "devastator",
+   "state": "rage",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_devastator_wounded.png",
+   "rank": "devastator",
+   "state": "wounded",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_stormtrooper_calm.png",
+   "rank": "stormtrooper",
+   "state": "calm",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_stormtrooper_repair.png",
+   "rank": "stormtrooper",
+   "state": "repair",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_stormtrooper_pray.png",
+   "rank": "stormtrooper",
+   "state": "pray",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_stormtrooper_thirst.png",
+   "rank": "stormtrooper",
+   "state": "thirst",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_stormtrooper_rage.png",
+   "rank": "stormtrooper",
+   "state": "rage",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_stormtrooper_wounded.png",
+   "rank": "stormtrooper",
+   "state": "wounded",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_tactical_calm.png",
+   "rank": "tactical",
+   "state": "calm",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_tactical_repair.png",
+   "rank": "tactical",
+   "state": "repair",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_tactical_pray.png",
+   "rank": "tactical",
+   "state": "pray",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_tactical_thirst.png",
+   "rank": "tactical",
+   "state": "thirst",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_tactical_rage.png",
+   "rank": "tactical",
+   "state": "rage",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_tactical_wounded.png",
+   "rank": "tactical",
+   "state": "wounded",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sergeant_calm.png",
+   "rank": "sergeant",
+   "state": "calm",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sergeant_repair.png",
+   "rank": "sergeant",
+   "state": "repair",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sergeant_pray.png",
+   "rank": "sergeant",
+   "state": "pray",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sergeant_thirst.png",
+   "rank": "sergeant",
+   "state": "thirst",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sergeant_rage.png",
+   "rank": "sergeant",
+   "state": "rage",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sergeant_wounded.png",
+   "rank": "sergeant",
+   "state": "wounded",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_terminator_calm.png",
+   "rank": "terminator",
+   "state": "calm",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_terminator_repair.png",
+   "rank": "terminator",
+   "state": "repair",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_terminator_pray.png",
+   "rank": "terminator",
+   "state": "pray",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_terminator_thirst.png",
+   "rank": "terminator",
+   "state": "thirst",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_terminator_rage.png",
+   "rank": "terminator",
+   "state": "rage",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_terminator_wounded.png",
+   "rank": "terminator",
+   "state": "wounded",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sanguinary_calm.png",
+   "rank": "sanguinary",
+   "state": "calm",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sanguinary_repair.png",
+   "rank": "sanguinary",
+   "state": "repair",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sanguinary_pray.png",
+   "rank": "sanguinary",
+   "state": "pray",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sanguinary_thirst.png",
+   "rank": "sanguinary",
+   "state": "thirst",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sanguinary_rage.png",
+   "rank": "sanguinary",
+   "state": "rage",
+   "w": 96,
+   "h": 112
+  },
+  {
+   "file": "sprites/sp_sanguinary_wounded.png",
+   "rank": "sanguinary",
+   "state": "wounded",
+   "w": 96,
+   "h": 112
+  }
+ ],
+ "icons": [
+  {
+   "file": "icons/ic_skull.png",
+   "name": "skull",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_heart.png",
+   "name": "heart",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_shield.png",
+   "name": "shield",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_drop.png",
+   "name": "drop",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_flame.png",
+   "name": "flame",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_star.png",
+   "name": "star",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_coin.png",
+   "name": "coin",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_relic.png",
+   "name": "relic",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_clock.png",
+   "name": "clock",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_mark.png",
+   "name": "mark",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_missed.png",
+   "name": "missed",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_damage.png",
+   "name": "damage",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_order.png",
+   "name": "order",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_sleep.png",
+   "name": "sleep",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_lock.png",
+   "name": "lock",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_trophy.png",
+   "name": "trophy",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_memorial.png",
+   "name": "memorial",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_page_bridge.png",
+   "name": "page_bridge",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_page_sortie.png",
+   "name": "page_sortie",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_page_ritual.png",
+   "name": "page_ritual",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_page_dossier.png",
+   "name": "page_dossier",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_page_reliquary.png",
+   "name": "page_reliquary",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_page_chronicle.png",
+   "name": "page_chronicle",
+   "w": 16,
+   "h": 16
+  },
+  {
+   "file": "icons/ic_page_cogitator.png",
+   "name": "page_cogitator",
+   "w": 16,
+   "h": 16
+  }
+ ],
+ "emblems": [
+  {
+   "file": "emblem/emblem_ba_64.png",
+   "name": "blood_angels",
+   "w": 64,
+   "h": 64
+  },
+  {
+   "file": "emblem/emblem_ba_96.png",
+   "name": "blood_angels",
+   "w": 96,
+   "h": 96
+  }
+ ],
+ "previews": [
+  {
+   "file": "preview_sheet.png",
+   "w": 672,
+   "h": 672
+  },
+  {
+   "file": "preview_icons.png",
+   "w": 768,
+   "h": 32
+  }
+ ]
+}
