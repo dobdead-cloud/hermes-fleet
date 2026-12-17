@@ -3,66 +3,105 @@
 
 #include <stdint.h>
 
-#define WAH_BLIP_WINDOW_MS 5000u
-#define WAH_BLIP_WINDOW_FAST_MS 4000u
+#define WAH_MAX_BLIPS 8
+#define WAH_RADAR_BEAM_MS 2500u
+#define WAH_CRIT_BASE_MS 300u
+#define WAH_PARRY_WINDOW_MS 400u
+#define WAH_EVAC_HOLD_MS 3000u
+#define WAH_AUSPEX_MS 3000u
+#define WAH_AUSPEX_CD_MS 45000u
+#define WAH_BLOCK_MS 1000u
+#define WAH_SPAWN_FIRST_MS 1000u
+#define WAH_SPAWN_INTERVAL_MS 4000u
+#define WAH_BOSS_SPAWN_BASE_MS 270000u
 
 typedef enum {
-    WAH_MISSION_NONE = 0,
-    WAH_MISSION_ACTIVE = 1,
-    WAH_MISSION_DONE = 2,
-    WAH_MISSION_RETREAT = 3
-} wah_mission_status;
+    WAH_RADAR_IDLE = 0,
+    WAH_RADAR_ACTIVE = 1,
+    WAH_RADAR_DONE = 2,
+    WAH_RADAR_EVAC = 3,
+    WAH_RADAR_DEAD = 4
+} wah_radar_status;
 
 typedef enum {
-    WAH_BLIP_CONTACT = 0,
-    WAH_BLIP_STALKER = 1,
-    WAH_BLIP_CEILING = 2,
-    WAH_BLIP_SWARM = 3,
-    WAH_BLIP_RITUAL = 4,
-    WAH_BLIP_WARP = 5,
-    WAH_BLIP_KIND_COUNT = 6
+    WAH_BLIP_SINGLE = 0,
+    WAH_BLIP_SWARM = 1,
+    WAH_BLIP_JUMPER = 2,
+    WAH_BLIP_SHOOTER = 3,
+    WAH_BLIP_PATRIARCH = 4,
+    WAH_BLIP_KIND_COUNT = 5
 } wah_blip_kind;
 
 typedef struct {
+    uint8_t active;
+    uint8_t kind;
+    uint8_t ring;         /* 0 = внешнее кольцо */
+    uint8_t phase;        /* у Патриарха: 1 или 2 */
+    uint8_t vent_used;
+    uint8_t venting;
+    uint8_t turns;        /* оборотов луча с момента появления */
+    uint16_t angle;       /* 0..359 градусов (для отрисовки) */
+    uint16_t hp;
+    uint16_t max_hp;
+    uint32_t next_move_ms;
+    uint32_t lit_age_ms;
+    uint8_t lit;
+} wah_blip;
+
+typedef struct {
     uint8_t status;
-    uint8_t sector;
-    uint8_t equipment;
     uint8_t duration_min;
-    uint8_t started_dc;
-    uint8_t result_applied;
-    uint8_t blip_rate_pct;
-    uint8_t fuel_shots;
-    uint64_t seed;
+    uint8_t rings;
+    uint8_t sector;
+    uint8_t scale;
+    uint8_t blip_count;
+    uint8_t boss_spawned;
+    uint8_t patriarch_killed;
+    uint8_t jammed;
+    uint8_t jam_clicks;
+    uint8_t jammed_any;
+    uint8_t parry_active;
+    int8_t parry_target;
+    uint8_t c_down;
+    uint8_t crit_streak;
+    uint16_t beam_angle;
+    uint16_t heat;
+    uint16_t kills;
+    uint16_t missed;
+    uint16_t ar_dmg;
+    uint16_t hp_dmg;
     uint32_t elapsed_ms;
     uint32_t duration_ms;
-    uint32_t next_blip_index;
-    uint32_t next_blip_at_ms;
-    uint8_t blip_active;
-    uint8_t blip_kind;
-    uint32_t blip_born_ms;
-    uint32_t blip_window_ms;
-    uint16_t blips_spawned;
-    uint16_t blips_dodged;
-    uint16_t blips_missed;
-    uint16_t empty_dozors;
-    uint16_t ambushes;
-    uint8_t ambush_pending;
-    uint32_t xp_gained;
-    int32_t req_gained;
-    uint16_t finds_gained;
-} wah_mission;
+    uint32_t beam_period_ms;
+    uint32_t fade_ms;
+    uint32_t next_spawn_ms;
+    uint32_t next_cool_ms;
+    uint32_t shoot_block_until_ms;
+    uint32_t auspex_ms;
+    uint32_t auspex_ready_ms;
+    uint32_t c_hold_ms;
+    uint32_t parry_deadline_ms;
+    uint32_t no_damage_ms;
+    uint32_t boss_at_ms;
+    uint32_t xp_frag;
+    uint32_t req_frag;
+    uint32_t crit_hits;
+    wah_blip blips[WAH_MAX_BLIPS];
+} wah_radar;
 
 struct wah_game;
 
-uint32_t radar_interval_ms(uint64_t seed, uint32_t blip_index, uint8_t rate_pct);
-uint32_t radar_window_ms(uint8_t sector, uint8_t equipment);
-uint8_t radar_sector_blip_kind(uint8_t sector, uint32_t blip_index, uint64_t seed);
-const char *radar_blip_kind_name(uint8_t kind);
-void radar_start(struct wah_game *g, uint8_t sector, uint8_t equipment, uint8_t duration_min);
-void radar_spawn_blip(struct wah_game *g);
-int radar_press_dozor(struct wah_game *g);
-void radar_resolve_ambush(struct wah_game *g);
-void radar_advance(struct wah_game *g, uint32_t ms);
-void radar_retreat(struct wah_game *g);
+void wah_radar_reset_state(wah_radar *r);
+void wah_radar_start(struct wah_game *g, uint8_t duration_min, uint32_t nowEpoch);
+void wah_radar_advance(struct wah_game *g, uint32_t ms);
+int wah_radar_press_a(struct wah_game *g);
+int wah_radar_press_b(struct wah_game *g);
+int wah_radar_press_c_short(struct wah_game *g);
+void wah_radar_press_c_hold_begin(struct wah_game *g);
+void wah_radar_press_c_hold_end(struct wah_game *g);
+void wah_radar_evacuate(struct wah_game *g);
+void wah_radar_finish(struct wah_game *g, uint8_t evac, uint8_t died);
+uint8_t wah_radar_visible_count(const struct wah_game *g);
+const wah_blip *wah_radar_first_visible(const struct wah_game *g);
 
 #endif /* WAH_RADAR_H */

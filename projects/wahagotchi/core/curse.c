@@ -1,110 +1,107 @@
 #include "curse.h"
 
+#include "content.h"
 #include "game.h"
 #include "progression.h"
 
-static uint8_t clamp_curse(int v)
+static uint8_t clamp_u8(int v, int lo, int hi)
 {
-    if (v < 0) {
-        return 0;
+    if (v < lo) {
+        return (uint8_t)lo;
     }
-    if (v > WAH_SCALE_MAX) {
-        return (uint8_t)WAH_SCALE_MAX;
+    if (v > hi) {
+        return (uint8_t)hi;
     }
     return (uint8_t)v;
 }
 
-void curse_add_thirst(wah_game *g, int delta)
+uint32_t wah_curse_floor_rage(const wah_game *g)
+{
+    if (g == NULL) {
+        return 0u;
+    }
+    return wah_min_rage(g->marine.level);
+}
+
+void wah_curse_add_thirst(wah_game *g, int delta)
 {
     if (g == NULL) {
         return;
     }
-    g->fighter.curse.thirst = clamp_curse((int)g->fighter.curse.thirst + delta);
+    g->marine.thirst = clamp_u8((int)g->marine.thirst + delta, 0, 100);
+    g->marine.thirstFrac = 0u;
 }
 
-void curse_add_rage(wah_game *g, int delta)
+void wah_curse_add_rage(wah_game *g, int delta)
 {
+    int floor_rage;
+    int v;
+
     if (g == NULL) {
         return;
     }
-    g->fighter.curse.rage = clamp_curse((int)g->fighter.curse.rage + delta);
+    floor_rage = (int)wah_min_rage(g->marine.level);
+    v = (int)g->marine.rage + delta;
+    if (v < floor_rage) {
+        v = floor_rage;
+    }
+    g->marine.rage = clamp_u8(v, floor_rage, 100);
+    g->marine.rageFrac = 0u;
 }
 
-int curse_check_death_company(wah_game *g)
+void wah_curse_enter_dc(wah_game *g)
 {
-    wah_fighter *f;
-
-    if (g == NULL) {
-        return 0;
+    if (g == NULL || g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return;
     }
-    f = &g->fighter;
-    if (f->flag_black_rage || f->curse.rage < 100) {
-        return 0;
-    }
-    f->flag_black_rage = 1;
-    f->curse.rage = 100;
-    f->dc_raids_total = (uint8_t)(3u + wah_rng_bounded(&g->rng, 3u)); /* 3..5, скрыто */
-    f->dc_raids_used = 0;
+    g->marine.rank = WAH_RANK_DEATH_COMPANY;
+    g->marine.deathCompanyRuns = 3u;
+    g->marine.rage = 100u;
+    g->marine.rageFrac = 0u;
     game_chronicle_add(g, WAH_CHRON_DEATH_COMPANY, 0, 0);
-    return 1;
 }
 
-void curse_tick(wah_game *g)
+int wah_curse_roll(wah_game *g)
 {
-    wah_fighter *f;
-    uint64_t t;
+    int chance;
+    int resist;
+    uint32_t roll;
 
     if (g == NULL) {
-        return;
+        return WAH_RAGE_CALM;
     }
-    f = &g->fighter;
-    t = g->tick;
-    if (f->flag_black_rage) {
-        return;
+    if (g->marine.rage < 100u) {
+        return WAH_RAGE_CALM;
     }
-    if (f->care.satiety == 0 && (t % 30u) == 0u) {
-        curse_add_thirst(g, 1);
-    } else if (f->care.satiety < 25 && (t % 60u) == 0u) {
-        curse_add_thirst(g, 1);
+    resist = wah_relic_param_sum(&g->progress, WCH_RP_FALL_RESIST_BONUS_PCT);
+    chance = 75 - resist;
+    if (chance < 0) {
+        chance = 0;
     }
-    if (f->curse.thirst > 70 && (t % 30u) == 0u) {
-        curse_add_rage(g, 1);
+    if (chance > 100) {
+        chance = 100;
     }
-    (void)curse_check_death_company(g);
+    roll = (chance >= 100) ? 0u : wah_rng_bounded(&g->rng, 100u);
+    if ((int)roll < chance) {
+        /* Провал сопротивления: Рота Смерти; у Дредноута второго спасения нет. */
+        if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+            g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+            wah_progression_kill_marine(g, WAH_DEATH_BLACK_RAGE);
+            return WAH_RAGE_DEATH;
+        }
+        wah_curse_enter_dc(g);
+        return WAH_RAGE_FELL;
+    }
+    g->marine.rage = 80u;
+    g->marine.rageFrac = 0u;
+    g->marine.hadBlackRage = 1u;
+    return WAH_RAGE_RESISTED;
 }
 
-void curse_after_combat(wah_game *g, int intensity)
+int wah_curse_on_rage(wah_game *g)
 {
-    if (g == NULL) {
-        return;
+    if (g == NULL || g->marine.rage < 100u) {
+        return WAH_RAGE_CALM;
     }
-    if (intensity < 1) {
-        intensity = 1;
-    }
-    curse_add_thirst(g, intensity * 2);
-    if (g->fighter.curse.thirst > 70) {
-        curse_add_rage(g, 2 + intensity / 2);
-    }
-    (void)curse_check_death_company(g);
-}
-
-int curse_mission_finished(wah_game *g)
-{
-    wah_fighter *f;
-
-    if (g == NULL) {
-        return 0;
-    }
-    f = &g->fighter;
-    if (!f->flag_black_rage) {
-        return 0;
-    }
-    if (f->dc_raids_used < 255) {
-        f->dc_raids_used++;
-    }
-    if (f->dc_raids_used >= f->dc_raids_total) {
-        progression_die(g, WAH_DEATH_CAUSE_BLACK_RAGE);
-        return 1;
-    }
-    return 0;
+    return wah_curse_roll(g);
 }

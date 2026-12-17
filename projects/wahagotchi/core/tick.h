@@ -3,12 +3,23 @@
 
 #include <stdint.h>
 
-#define WAH_CATCHUP_MAX_MIN 525600u
-
 struct wah_game;
 
-void tick_advance(struct wah_game *g, uint32_t minutes);
-void tick_catch_up(struct wah_game *g, uint64_t saved_abs_tick, uint64_t now_abs_tick);
-uint32_t tick_day(const struct wah_game *g);
+#define WAH_OFFLINE_CAP_SEC 259200u
+#define WAH_PASSIVE_TICK_SEC 1800u
+
+typedef struct {
+    uint32_t ticks;
+    uint8_t patrol_done;
+    uint8_t art_done;
+    uint8_t action_done;
+    uint8_t offline;
+} wah_tick_result;
+
+void wah_tick_advance(struct wah_game *g, uint32_t nowEpoch, wah_tick_result *res);
+void wah_tick_advance_ex(struct wah_game *g, uint32_t nowEpoch, uint8_t offline,
+                         wah_tick_result *res);
+void wah_tick_passive_one(struct wah_game *g, uint8_t offline);
+uint32_t wah_tick_interval_sec(const struct wah_game *g);
 
 #endif /* WAH_TICK_H */

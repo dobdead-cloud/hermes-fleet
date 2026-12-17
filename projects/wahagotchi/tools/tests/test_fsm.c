@@ -1,8 +1,11 @@
 #include <stdio.h>
+#include <string.h>
 
+#include "content.h"
 #include "game.h"
+#include "patrol.h"
 #include "progression.h"
-#include "tick.h"
+#include "radar.h"
 
 #define CHECK(cond)                                                          \
     do {                                                                     \
@@ -15,158 +18,132 @@
 int main(void)
 {
     wah_game g;
-    uint8_t s;
-    uint16_t mask;
-    uint16_t expected;
-    uint64_t t0;
+    char status[64];
+    int i;
 
-    /* Все состояния машины состояний §7 имеют имя. */
-    for (s = 0; s < ST_COUNT; s++) {
-        CHECK(fsm_state_name(s)[0] != '\0');
-        if (s < WAH_MENU_COUNT) {
-            CHECK(fsm_menu_item_name(s)[0] != '\0');
-        }
+    /* Имена состояний */
+    for (i = 0; i < (int)ST_COUNT; i++) {
+        CHECK(fsm_state_name((uint8_t)i) != NULL);
+        CHECK(strcmp(fsm_state_name((uint8_t)i), "?") != 0);
     }
-    CHECK(ST_COUNT >= 17u);
+    CHECK(strcmp(fsm_state_name(ST_TITLE), "TITLE") == 0);
+    CHECK(strcmp(fsm_state_name(ST_MAIN), "MAIN") == 0);
+    CHECK(strcmp(fsm_state_name(ST_PATROL_AWAY), "PATROL_AWAY") == 0);
+    CHECK(STATE_TITLE == ST_TITLE);
+    CHECK(STATE_BARGE == ST_MAIN);
 
-    /* ST_BOOT: нет сейва -> новый боец; идёт зачистка -> радар. */
-    game_init(&g, 101u, WAH_SKIN_BLOOD_ANGELS);
+    /* Загрузка → STATE_TITLE */
+    game_init(&g, 1u, 1000u);
+    CHECK(g.state == ST_TITLE);
+    g.state = ST_BOOT;
     fsm_boot(&g, 0);
-    CHECK(g.state == ST_NEW_RECRUIT);
+    CHECK(g.state == ST_TITLE);
+    g.state = ST_BOOT;
     fsm_boot(&g, 1);
+    CHECK(g.state == ST_TITLE);
+
+    /* [A]/[C] на заголовке заблокированы; [B] → рабочее состояние */
+    CHECK(fsm_title_input(&g, WAH_KEY_A) == -1);
+    CHECK(g.state == ST_TITLE);
+    CHECK(fsm_title_input(&g, WAH_KEY_C) == -1);
+    CHECK(g.state == ST_TITLE);
+    CHECK(fsm_title_input(&g, WAH_KEY_B) == ST_MAIN);
     CHECK(g.state == ST_MAIN);
-    fsm_set_state(&g, ST_RADAR);
-    radar_start(&g, 0u, 0u, 5u);
-    fsm_boot(&g, 1);
-    CHECK(g.state == ST_RADAR);
+    CHECK(g.marine.level == 1u); /* ресурсы не тратятся */
 
-    /* ST_ORDER как модалка при невыданном приказе. */
-    game_init(&g, 102u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    CHECK(g.order_pending == 1u);
-    fsm_to_main(&g);
-    CHECK(g.state == ST_ORDER);
-    CHECK(events_choose_day_order(&g, 0u) == 0);
-    fsm_to_main(&g);
+    /* Короткое [B] при активной вылазке → ST_SORTIE */
+    game_init(&g, 2u, 1000u);
+    CHECK(fsm_start_sortie(&g, 2u, 1000u) == 0);
+    CHECK(g.state == ST_SORTIE);
+    CHECK(g.marine.activeActionType == WAH_ACTION_SORTIE);
+    fsm_title_enter(&g);
+    CHECK(g.state == ST_TITLE);
+    CHECK(fsm_title_press_b(&g) == ST_SORTIE);
+    CHECK(g.state == ST_SORTIE);
+
+    /* Короткое [B] при идущем патруле → ST_MAIN (с таймером) */
+    game_init(&g, 3u, 1000u);
+    CHECK(fsm_start_patrol(&g, 1u, 1000u) == 0);
+    CHECK(g.state == ST_PATROL_AWAY);
+    CHECK(g.marine.activeActionType == WAH_ACTION_PATROL);
+    fsm_title_enter(&g);
+    CHECK(fsm_title_press_b(&g) == ST_MAIN);
     CHECK(g.state == ST_MAIN);
+    /* пока идёт патруль — новая вылазка недоступна */
+    CHECK(fsm_start_sortie(&g, 2u, 1000u) == -2);
+    CHECK(fsm_start_patrol(&g, 1u, 1000u) == -2);
 
-    /* Меню: обычный режим. */
-    fsm_open_menu(&g);
-    CHECK(g.state == ST_MENU);
-    mask = fsm_menu_visible_mask(&g);
-    CHECK((mask & (uint16_t)(1u << WAH_MENU_MISSION)) != 0u);
-    CHECK((mask & (uint16_t)(1u << WAH_MENU_BACK)) != 0u);
-    CHECK((mask & (uint16_t)(1u << WAH_MENU_ORDER)) == 0u); /* приказ на сегодня уже выдан */
-    CHECK(fsm_menu_visible_count(&g) == 11u);
-    CHECK(fsm_menu_item_at(&g, 0u) == WAH_MENU_MISSION);
-    {
-        uint8_t first = fsm_menu_current_item(&g);
-        (void)fsm_menu_move(&g, 1);
-        CHECK(fsm_menu_current_item(&g) != first);
-        (void)fsm_menu_move(&g, -1);
-        CHECK(fsm_menu_current_item(&g) == first);
-    }
-
-    /* Рота Смерти: меню урезано до Зачистки, Реликвария, Хроники, Настроек, Назад. */
-    g.fighter.flag_black_rage = 1u;
-    expected = (uint16_t)((1u << WAH_MENU_MISSION) | (1u << WAH_MENU_RELIQUARY) |
-                          (1u << WAH_MENU_CHRONICLE) | (1u << WAH_MENU_SETTINGS) |
-                          (1u << WAH_MENU_BACK));
-    CHECK(fsm_menu_visible_mask(&g) == expected);
-    CHECK(fsm_menu_visible_count(&g) == 5u);
-    CHECK(!fsm_menu_is_visible(&g, WAH_MENU_FEED));
-    CHECK(!fsm_menu_is_visible(&g, WAH_MENU_HEAL));
-    CHECK(!fsm_menu_is_visible(&g, WAH_MENU_ART));
-    CHECK(!fsm_menu_is_visible(&g, WAH_MENU_CHALICE));
-    CHECK(!fsm_menu_is_visible(&g, WAH_MENU_TRAIN));
-    CHECK(!fsm_menu_is_visible(&g, WAH_MENU_ORDER));
-    CHECK(!fsm_menu_is_visible(&g, WAH_MENU_UNIT_CARD));
-    CHECK(fsm_menu_current_item(&g) == WAH_MENU_MISSION);
-    fsm_enter_order(&g); /* в Роте Смерти приказ не открывается */
-    CHECK(g.state == ST_MENU);
-    (void)fsm_menu_move(&g, -1);
-    CHECK(fsm_menu_current_item(&g) == WAH_MENU_BACK);
-
-    /* Полный путь: меню -> подэкран -> брифинг -> радар -> дозор -> отступление -> результат -> главный. */
-    game_init(&g, 103u, WAH_SKIN_BLOOD_ANGELS);
-    events_choose_day_order(&g, 0u);
-    g.state = ST_MAIN;
-    CHECK(g.order_pending == 0u);
-    fsm_open_menu(&g);
-    CHECK(g.state == ST_MENU);
-    fsm_enter_sub(&g);
-    CHECK(g.state == ST_SUB);
-    fsm_enter_mission_brief(&g, 0u, 0u, 5u);
-    CHECK(g.state == ST_MISSION_BRIEF);
-    CHECK(fsm_launch_mission(&g) == 0);
-    CHECK(g.state == ST_RADAR);
-    CHECK(g.mission.status == WAH_MISSION_ACTIVE);
-    fsm_radar_advance(&g, g.mission.next_blip_at_ms);
-    CHECK(g.mission.blip_active == 1u);
-    CHECK(fsm_radar_dozor(&g) == 1);
-    fsm_radar_retreat(&g);
-    CHECK(g.mission.status == WAH_MISSION_RETREAT);
-    CHECK(g.state == ST_RESULT);
+    /* Патруль завершился оффлайн → [B] с заголовка ведёт в отчёт */
+    fsm_title_enter(&g);
+    fsm_sleep(&g, 1000u);
+    CHECK(g.state == ST_SLEEP);
+    CHECK(g.marine.lastUpdateEpoch == 1000u);
+    fsm_wake(&g, 1000u + 3601u);
+    CHECK(g.state == ST_TITLE);
+    CHECK(g.report.valid == 1u);
+    CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
+    CHECK(fsm_title_press_b(&g) == ST_RESULT);
     fsm_result_ack(&g);
     CHECK(g.state == ST_MAIN);
+    CHECK(g.report.valid == 0u);
+    CHECK(g.marine.activeActionType == WAH_ACTION_NONE);
 
-    /* Засада: ST_AMBUSH -> назад в радар, либо Рубикон/смерть. */
-    game_init(&g, 104u, WAH_SKIN_BLOOD_ANGELS);
-    events_choose_day_order(&g, 0u);
-    g.state = ST_MAIN;
-    radar_start(&g, 0u, 0u, 5u);
-    g.mission.ambush_pending = 1u;
-    g.state = ST_AMBUSH;
-    fsm_ambush_ack(&g);
-    CHECK(g.mission.ambush_pending == 0u);
-    CHECK(g.state == ST_RADAR);
-    g.state = ST_AMBUSH;
-    g.fighter.pending_rubicon = 1u;
-    fsm_ambush_ack(&g);
-    CHECK(g.state == ST_RUBICON);
-    g.fighter.pending_rubicon = 0u;
-    g.state = ST_AMBUSH;
-    g.pending_death = 1u;
-    fsm_ambush_ack(&g);
-    CHECK(g.state == ST_DEATH);
+    /* После любого сна — снова STATE_TITLE */
+    fsm_to_main(&g);
+    CHECK(g.state == ST_MAIN);
+    fsm_sleep(&g, 5000u);
+    CHECK(g.state == ST_SLEEP);
+    fsm_wake(&g, 5100u);
+    CHECK(g.state == ST_TITLE);
 
-    /* ST_DEATH -> ST_MEMORIAL -> ST_NEW_RECRUIT -> ST_MAIN (наследник). */
-    game_init(&g, 105u, WAH_SKIN_BLOOD_ANGELS);
-    events_choose_day_order(&g, 0u);
-    g.state = ST_MAIN;
-    progression_die(&g, WAH_DEATH_CAUSE_MISSION);
-    CHECK(g.state == ST_DEATH);
+    /* Ограничения длительностей по рангу */
+    game_init(&g, 4u, 1000u);
+    CHECK(fsm_start_sortie(&g, 5u, 1000u) == -1); /* Скауту 5 мин нельзя */
+    CHECK(fsm_start_sortie(&g, 3u, 1000u) == -1);
+    CHECK(fsm_start_sortie(&g, 2u, 1000u) == 0);
+    game_init(&g, 5u, 1000u);
+    g.marine.rank = WAH_RANK_DEVASTATOR;
+    g.marine.level = 3u;
+    CHECK(fsm_start_sortie(&g, 3u, 1000u) == 0);
+    game_init(&g, 6u, 1000u);
+    g.marine.rank = WAH_RANK_SERGEANT;
+    g.marine.level = 12u;
+    CHECK(fsm_start_sortie(&g, 5u, 1000u) == 0);
+    CHECK(g.radar.rings == 4u);
+    CHECK(g.radar.duration_ms == 300000u);
+
+    /* Цепочка смерти: MEMORIAL → NEW_RECRUIT → MAIN */
     fsm_death_ack(&g);
     CHECK(g.state == ST_MEMORIAL);
     fsm_memorial_successor(&g);
     CHECK(g.state == ST_NEW_RECRUIT);
-    fsm_confirm_recruit(&g, WAH_SKIN_LAMENTERS);
+    g.newRecruit = 1u;
+    fsm_new_recruit_ack(&g);
     CHECK(g.state == ST_MAIN);
-    CHECK(g.pending_death == 0u);
-    CHECK(g.fighter.skin == WAH_SKIN_LAMENTERS);
+    CHECK(g.newRecruit == 0u);
+    CHECK(g.pendingDeath == 0u);
 
-    /* ST_SLEEP: тик стоит, пробуждение возвращает в ST_MAIN. */
-    game_init(&g, 106u, WAH_SKIN_BLOOD_ANGELS);
-    events_choose_day_order(&g, 0u);
-    g.state = ST_MAIN;
-    fsm_sleep(&g);
-    CHECK(g.state == ST_SLEEP);
-    t0 = g.tick;
-    tick_advance(&g, 100u);
-    CHECK(g.tick == t0);
-    fsm_wake(&g);
-    CHECK(g.state == ST_MAIN);
+    /* Строка статуса на заголовке */
+    game_init(&g, 7u, 1000u);
+    fsm_title_status(&g, status, sizeof(status));
+    CHECK(strstr(status, g.marine.name) != NULL);
+    CHECK(strstr(status, "Ур. 1") != NULL);
+    g.newRecruit = 1u;
+    fsm_title_status(&g, status, sizeof(status));
+    CHECK(strcmp(status, "НОВЫЙ РЕКРУТ") == 0);
 
-    /* Очередь модалок: FIFO, максимум 3. */
-    game_init(&g, 107u, WAH_SKIN_BLOOD_ANGELS);
-    CHECK(fsm_push_modal(&g, ST_CARD) == 0);
-    CHECK(fsm_push_modal(&g, ST_ORDER) == 0);
-    CHECK(fsm_push_modal(&g, ST_CARD) == 0);
-    CHECK(fsm_push_modal(&g, ST_ORDER) == -1);
-    CHECK(fsm_pop_modal(&g) == ST_CARD);
-    CHECK(fsm_pop_modal(&g) == ST_ORDER);
-    CHECK(fsm_pop_modal(&g) == ST_CARD);
-    CHECK(fsm_pop_modal(&g) == 0);
+    /* Условие индикатора [60x] и переключение timeScale */
+    CHECK(fsm_indicator_60x(&g) == 0);
+    game_set_time_scale(&g, 60u, 9000u);
+    CHECK(fsm_indicator_60x(&g) == 1);
+    CHECK(g.marine.lastUpdateEpoch == 9000u);
+    game_set_time_scale(&g, 1u, 9500u);
+    CHECK(fsm_indicator_60x(&g) == 0);
+
+    /* sync_priorities: BOOT → TITLE */
+    g.state = ST_BOOT;
+    fsm_sync_priorities(&g);
+    CHECK(g.state == ST_TITLE);
 
     return 0;
 }

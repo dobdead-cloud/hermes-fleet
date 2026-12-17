@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "content.h"
+#include "curse.h"
 #include "game.h"
 #include "progression.h"
 
@@ -15,151 +17,197 @@
 int main(void)
 {
     wah_game g;
-    wah_fighter *f;
+    wah_game g2;
     int i;
+    int saved_yes = 0;
+    int saved_no = 0;
 
-    /* Карьера: Неофит → Тактический → (ветка) Штурмовик/Терминатор → Сангвинарная гвардия. */
-    game_init(&g, 21u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    f = &g.fighter;
-    CHECK(f->career_stage == 1u);
-    progression_add_xp(&g, 299u);
-    CHECK(f->career_stage == 1u);
-    progression_add_xp(&g, 1u);
-    CHECK(f->career_stage == 2u);
-    CHECK(progression_choose_branch(&g, WAH_BRANCH_STORMTROOPER) == -3);
-    progression_add_xp(&g, 599u);
-    CHECK(f->career_stage == 2u);
-    CHECK(f->pending_branch == 0u);
-    progression_add_xp(&g, 1u);
-    CHECK(f->pending_branch == 1u);
-    CHECK(progression_choose_branch(&g, 9u) == -1);
-    CHECK(progression_choose_branch(&g, WAH_BRANCH_STORMTROOPER) == 0);
-    CHECK(f->career_stage == 3u);
-    CHECK(f->branch == WAH_BRANCH_STORMTROOPER);
-    CHECK(f->pending_branch == 0u);
-    progression_add_xp(&g, 899u);
-    CHECK(f->career_stage == 3u);
-    progression_add_xp(&g, 1u);
-    CHECK(f->career_stage == 4u);
+    /* Пороги уровней и смена рангов */
+    game_init(&g, 1234u, 1000u);
+    CHECK(g.marine.level == 1u && g.marine.rank == WAH_RANK_SCOUT);
+    wah_progression_add_xp(&g, 124u);
+    CHECK(g.marine.level == 1u && g.marine.rank == WAH_RANK_SCOUT);
+    wah_progression_add_xp(&g, 1u); /* 125 */
+    CHECK(g.marine.level == 2u && g.marine.rank == WAH_RANK_SCOUT);
+    wah_progression_add_xp(&g, 125u); /* 250 */
+    CHECK(g.marine.level == 3u);
+    CHECK(g.marine.rank == WAH_RANK_DEVASTATOR);
+    CHECK(g.marine.armor == 100u);
+    CHECK(g.marine.xp == 250u);
+    wah_progression_add_xp(&g, 850u); /* 1100 */
+    CHECK(g.marine.level == 6u && g.marine.rank == WAH_RANK_STORMTROOPER);
+    wah_progression_add_xp(&g, 1500u); /* 2600 */
+    CHECK(g.marine.level == 9u && g.marine.rank == WAH_RANK_TACTICAL);
+    wah_progression_add_xp(&g, 5400u); /* 8000 */
+    CHECK(g.marine.level == 15u && g.marine.rank == WAH_RANK_TERMINATOR);
+    CHECK(!wah_progression_guard_eligible(&g));
 
-    /* Ветка Терминатор. */
-    game_init(&g, 22u, WAH_SKIN_FLESH_TEARERS);
-    g.state = ST_MAIN;
-    progression_add_xp(&g, 900u);
-    CHECK(progression_choose_branch(&g, WAH_BRANCH_TERMINATOR) == 0);
-    CHECK(g.fighter.branch == WAH_BRANCH_TERMINATOR);
-    CHECK(g.fighter.career_stage == 3u);
+    /* 12500 XP без условий: остаётся Терминатором, 18–20 */
+    (void)g;
+    game_init(&g, 1234u, 1000u);
+    wah_progression_add_xp(&g, 12500u);
+    CHECK(g.marine.level == 18u);
+    CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
+    CHECK(!wah_progression_guard_eligible(&g));
+    CHECK(wah_progression_guard_path_open(&g) == 1);
+    /* 2 реликвии IV — мало */
+    (void)wah_relic_unlock(&g.progress, 30u);
+    (void)wah_relic_unlock(&g.progress, 31u);
+    wah_progression_update_rank(&g);
+    CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
+    /* 3-я, но без Пера (#33) — мало */
+    (void)wah_relic_unlock(&g.progress, 33u);
+    wah_progression_update_rank(&g);
+    CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
+    CHECK(!wah_progression_guard_eligible(&g));
+    /* Перо (#33 index 32) → Гвардия */
+    wah_progression_add_relic(&g, 32u);
+    CHECK(wah_relic_has(&g.progress, 32u));
+    CHECK(wah_progression_guard_eligible(&g));
+    CHECK(g.marine.rank == WAH_RANK_SANGUINARY_GUARD);
+    CHECK(g.marine.level == 18u);
 
-    /* Рота Смерти не даёт стать Сангвинарной гвардией. */
-    game_init(&g, 23u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    f = &g.fighter;
-    f->career_stage = 3u;
-    f->branch = WAH_BRANCH_STORMTROOPER;
-    f->flag_black_rage = 1u;
-    f->xp = 1799u;
-    progression_add_xp(&g, 1u);
-    CHECK(f->career_stage == 3u);
-    f->career_stage = 2u; /* проверяем также запрет выбора ветки в Роте Смерти */
-    f->xp = 900u;
-    CHECK(progression_choose_branch(&g, WAH_BRANCH_STORMTROOPER) == -2);
+    /* Срыв (hadBlackRage) закрывает путь навсегда */
+    game_init(&g, 99u, 0u);
+    g.marine.hadBlackRage = 1u;
+    wah_progression_add_xp(&g, 12600u);
+    CHECK(wah_progression_guard_path_open(&g) == 0);
+    CHECK(!wah_progression_guard_eligible(&g));
+    (void)wah_relic_unlock(&g.progress, 30u);
+    (void)wah_relic_unlock(&g.progress, 31u);
+    (void)wah_relic_unlock(&g.progress, 32u);
+    wah_progression_update_rank(&g);
+    CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
+    CHECK(g.marine.level == 18u);
 
-    /* Травмы: падение статов и стоимость лечения. */
-    game_init(&g, 24u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    f = &g.fighter;
-    {
-        uint8_t will0 = f->stats.will;
-        CHECK(progression_add_injury(&g, WAH_INJURY_TBI, WAH_SEVERITY_LIGHT) == 0);
-        CHECK(f->stats.will == will0 - 1u);
-    }
-    (void)progression_add_injury(&g, WAH_INJURY_BURN, WAH_SEVERITY_HEAVY);
-    CHECK(f->injury_count == 2u);
-    CHECK(progression_heal_cost(f) == 70u);
-    progression_clear_injuries(f);
-    CHECK(f->injury_count == 0u);
-    CHECK(progression_heal_cost(f) == 10u);
-    CHECK(progression_add_injury(&g, 99u, 99u) >= 0); /* санитизация вида/тяжести */
+    /* XP: timeScale 60 → ×5; бонус реликвий */
+    game_init(&g, 5u, 0u);
+    CHECK(wah_progression_award_xp(&g, 10u) == 10u);
+    CHECK(g.marine.xp == 10u);
+    game_set_time_scale(&g, 60u, 100u);
+    CHECK(g.progress.timeScale == 60u);
+    CHECK(g.marine.lastUpdateEpoch == 100u);
+    CHECK(wah_progression_award_xp(&g, 10u) == 50u);
+    CHECK(g.marine.xp == 60u);
+    (void)wah_relic_unlock(&g.progress, 0u); /* #1 +2% XP */
+    CHECK(wah_progression_award_xp(&g, 10u) == 51u);
+    CHECK(g.marine.xp == 111u);
 
-    /* Рубикон: Примарис, дредноут (Фуриозо/Библиарий), смерть. */
-    {
-        int saw_primaris = 0;
-        int saw_death = 0;
-        for (i = 0; i < 40 && !(saw_primaris && saw_death); i++) {
-            game_init(&g, 500u + (uint32_t)i, WAH_SKIN_BLOOD_ANGELS);
-            g.state = ST_MAIN;
-            g.fighter.pending_rubicon = 1;
-            g.fighter.injury_count = 2;
-            g.fighter.stats.will = 30;
-            {
-                int out = progression_resolve_rubicon(&g, 0u);
-                if (out == WAH_RUBICON_PRIMARIS) {
-                    CHECK(g.fighter.primaris == 1u);
-                    CHECK(g.fighter.injury_count == 0u);
-                    CHECK(g.fighter.pending_rubicon == 0u);
-                    CHECK(g.fighter.stats.will == 35u);
-                    CHECK(g.state == ST_MAIN);
-                    saw_primaris = 1;
-                } else {
-                    CHECK(out == WAH_RUBICON_DEATH);
-                    CHECK(g.pending_death == 1u);
-                    CHECK(g.death_cause == WAH_DEATH_CAUSE_RUBICON);
-                    CHECK(g.state == ST_DEATH);
-                    saw_death = 1;
-                }
-            }
+    /* Рота Смерти: лечение/ранг/уровень заблокированы */
+    game_init(&g, 6u, 0u);
+    g.marine.level = 5u;
+    g.marine.xp = 300u;
+    g.marine.rank = WAH_RANK_DEATH_COMPANY;
+    g.marine.deathCompanyRuns = 3u;
+    g.marine.hp = 50u;
+    g.progress.requisitionPoints = 100u;
+    CHECK(game_ritual_repair(&g) == -1);
+    CHECK(game_ritual_apothecary(&g) == -1);
+    CHECK(game_ritual_chalice(&g) == -1);
+    CHECK(game_ritual_art_start(&g, 0u) == -1);
+    wah_progression_add_xp(&g, 5000u);
+    CHECK(g.marine.level == 5u);
+    CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+    CHECK(g.marine.xp == 5300u);
+    CHECK(g.marine.hp == 50u);
+    CHECK(g.progress.requisitionPoints == 100u);
+
+    /* Рота Смерти: 3 завершённые вылазки → героическая гибель и Мемориал */
+    game_init(&g, 7u, 0u);
+    (void)wah_relic_unlock(&g.progress, 5u);
+    g.progress.requisitionPoints = 77u;
+    g.marine.rank = WAH_RANK_DEATH_COMPANY;
+    g.marine.level = 5u;
+    g.marine.deathCompanyRuns = 3u;
+    strncpy(g.marine.name, "Брат Тест", WAH_NAME_MAX - 1);
+    CHECK(wah_progression_dc_complete_run(&g) == 0);
+    CHECK(g.marine.deathCompanyRuns == 2u);
+    CHECK(wah_progression_dc_complete_run(&g) == 0);
+    CHECK(g.marine.deathCompanyRuns == 1u);
+    CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+    CHECK(wah_progression_dc_complete_run(&g) == 1);
+    CHECK(g.newRecruit == 1u);
+    CHECK(g.marine.rank == WAH_RANK_SCOUT);
+    CHECK(g.marine.level == 1u);
+    CHECK(g.marine.xp == 0u);
+    CHECK(g.memorialCount == 1u);
+    CHECK(g.progress.deadMarinesCount == 1u);
+    CHECK(strcmp(g.memorial[0].name, "Брат Тест") == 0);
+    CHECK(wah_relic_has(&g.progress, 5u));
+    CHECK(g.progress.requisitionPoints == 77u);
+    CHECK(wah_achievement_has(&g.progress, 9u)); /* Клятва Роты Смерти */
+
+    /* Смерть на низком ранге: Мемориал → новый Скаут, прогресс сохранён */
+    game_init(&g, 8u, 0u);
+    (void)wah_relic_unlock(&g.progress, 12u);
+    g.progress.requisitionPoints = 55u;
+    g.marine.rank = WAH_RANK_STORMTROOPER;
+    g.marine.level = 6u;
+    g.marine.xp = 1200u;
+    g.marine.hp = 0u;
+    strncpy(g.marine.name, "Брат Павший", WAH_NAME_MAX - 1);
+    CHECK(wah_progression_handle_zero_hp(&g) == 2);
+    CHECK(g.newRecruit == 1u);
+    CHECK(g.memorialCount == 1u);
+    CHECK(g.progress.deadMarinesCount == 1u);
+    CHECK(strcmp(g.memorial[0].name, "Брат Павший") == 0);
+    CHECK(g.marine.rank == WAH_RANK_SCOUT);
+    CHECK(g.marine.level == 1u);
+    CHECK(g.marine.xp == 0u);
+    CHECK(g.marine.hp == 100u);
+    CHECK(g.marine.armor == 50u); /* 40 + 10 (#13 Наплечник Крыла Смерти) */
+    CHECK(wah_relic_has(&g.progress, 12u));
+    CHECK(g.progress.requisitionPoints == 55u);
+    CHECK(strcmp(g.marine.name, "Брат Павший") != 0);
+
+    /* Дредноут: гарантия Саркофага (#37 index 36), подтип по RG */
+    game_init(&g, 9u, 0u);
+    (void)wah_relic_unlock(&g.progress, 36u);
+    g.marine.rank = WAH_RANK_TERMINATOR;
+    g.marine.level = 15u;
+    g.marine.hp = 0u;
+    g.marine.rage = 60u;
+    CHECK(wah_progression_handle_zero_hp(&g) == 1);
+    CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO);
+    CHECK(g.marine.hp == 100u);
+    CHECK(g.marine.armor == 100u);
+    CHECK(g.newRecruit == 0u);
+    CHECK(wah_achievement_has(&g.progress, 8u)); /* Даже после смерти… */
+    /* Второго спасения нет */
+    g.marine.hp = 0u;
+    CHECK(wah_progression_handle_zero_hp(&g) == 2);
+    CHECK(g.newRecruit == 1u);
+    CHECK(g.progress.deadMarinesCount == 1u);
+
+    game_init(&g, 10u, 0u);
+    (void)wah_relic_unlock(&g.progress, 36u);
+    g.marine.rank = WAH_RANK_SANGUINARY_GUARD;
+    g.marine.level = 18u;
+    g.marine.hp = 0u;
+    g.marine.rage = 10u;
+    CHECK(wah_progression_handle_zero_hp(&g) == 1);
+    CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_LIB);
+
+    /* Базовый шанс спасения 15%: без реликвий есть и спасения, и гибели */
+    for (i = 1; i <= 400; i++) {
+        game_init(&g2, (uint64_t)i * 2654435761u, 0u);
+        g2.marine.rank = WAH_RANK_TERMINATOR;
+        g2.marine.level = 15u;
+        g2.marine.hp = 0u;
+        if (wah_progression_handle_zero_hp(&g2) == 1) {
+            saved_yes++;
+        } else {
+            saved_no++;
         }
-        CHECK(saw_primaris && saw_death);
     }
-    game_init(&g, 31u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    g.fighter.pending_rubicon = 1;
-    g.fighter.stats.will = 30;
-    CHECK(progression_resolve_rubicon(&g, 1u) == WAH_RUBICON_DREADNOUGHT);
-    CHECK(g.fighter.dreadnought == WAH_DREAD_FURIOSO);
-    CHECK(g.fighter.pending_rubicon == 0u);
-    CHECK(g.state == ST_MAIN);
+    CHECK(saved_yes > 20);
+    CHECK(saved_no > 200);
+    CHECK(saved_yes < 140);
 
-    game_init(&g, 32u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    g.fighter.pending_rubicon = 1;
-    g.fighter.stats.will = 70;
-    CHECK(progression_resolve_rubicon(&g, 1u) == WAH_RUBICON_DREADNOUGHT);
-    CHECK(g.fighter.dreadnought == WAH_DREAD_LIBRARIAN);
-    CHECK(progression_resolve_rubicon(&g, 0u) == -1); /* уже нет pending */
-
-    /* Гибель, мемориал, наследник с реликвией и геносеменем. */
-    game_init(&g, 33u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    f = &g.fighter;
-    f->missions = 7u;
-    f->gene_seed = 7u;
-    f->relic_count = 1u;
-    f->relic_ids[0] = 42u;
-    {
-        char old_name[WAH_NAME_MAX];
-        snprintf(old_name, sizeof(old_name), "%s", f->name);
-        progression_die(&g, WAH_DEATH_CAUSE_MISSION);
-        CHECK(g.pending_death == 1u);
-        CHECK(g.state == ST_DEATH);
-        CHECK(g.memorial_count == 1u);
-        CHECK(strcmp(g.memorial[0].name, old_name) == 0);
-        CHECK(g.memorial[0].missions == 7u);
-    }
-    progression_successor(&g, WAH_SKIN_ANGELS_VERMILLION);
-    CHECK(g.pending_death == 0u);
-    CHECK(g.state == ST_MAIN);
-    CHECK(g.fighter.skin == WAH_SKIN_ANGELS_VERMILLION);
-    CHECK(g.fighter.career_stage == 1u);
-    CHECK(g.fighter.gene_seed == 7u);
-    CHECK(g.fighter.relic_count == 1u);
-    CHECK(g.fighter.relic_ids[0] == 42u);
-    CHECK(g.fighter.stats.will == 37u);    /* 30 + 2 (реликвия) + 5 (скин) */
-    CHECK(g.fighter.stats.endurance == 27u); /* 30 + 2 - 5 */
-    CHECK(g.fighter.curse.thirst == 0u && g.fighter.curse.rage == 0u);
-    CHECK(g.fighter.injury_count == 0u);
-    CHECK(g.memorial_count == 1u);
+    /* Череп Литониуса (#22 index 21) добавляет +15% к шансу */
+    game_init(&g, 11u, 0u);
+    (void)wah_relic_unlock(&g.progress, 21u);
+    CHECK(wah_relic_param_sum(&g.progress, WCH_RP_DREAD_SAVE_BONUS_PCT) == 15);
 
     return 0;
 }

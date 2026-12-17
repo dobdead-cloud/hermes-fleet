@@ -1,0 +1,180 @@
+#include "patrol.h"
+
+#include <string.h>
+
+#include "content.h"
+#include "curse.h"
+#include "game.h"
+#include "progression.h"
+
+static uint32_t lerp_range_u(wah_rng *rng, uint32_t lo_pct, uint32_t hi_pct)
+{
+    return wah_rng_range(rng, lo_pct, hi_pct);
+}
+
+int wah_patrol_hours_allowed(const wah_game *g, uint8_t hours)
+{
+    uint8_t mask;
+
+    if (g == NULL || hours < 1u || hours > 3u) {
+        return 0;
+    }
+    mask = game_patrol_mask(g);
+    return (mask & (uint8_t)(1u << (hours - 1u))) != 0u;
+}
+
+int wah_patrol_start(wah_game *g, uint8_t hours, uint32_t nowEpoch)
+{
+    uint32_t dur;
+
+    if (g == NULL) {
+        return -1;
+    }
+    if (!wah_patrol_hours_allowed(g, hours)) {
+        return -1;
+    }
+    if (g->marine.activeActionType != WAH_ACTION_NONE) {
+        return -2;
+    }
+    dur = game_patrol_duration_sec(g, hours);
+    g->marine.activeActionType = WAH_ACTION_PATROL;
+    g->marine.actionParam = hours;
+    g->marine.lastUpdateEpoch = nowEpoch;
+    g->marine.actionEndEpoch = nowEpoch + dur;
+    return 0;
+}
+
+void wah_patrol_complete(wah_game *g)
+{
+    uint8_t r;
+    uint8_t h;
+    uint8_t level;
+    uint32_t rngv;
+    uint32_t kills;
+    uint32_t ar_dmg;
+    uint32_t hp_dmg;
+    uint32_t base_xp;
+    uint32_t xp_awarded;
+    uint32_t req;
+    int relic_idx = -1;
+    uint32_t chance_pct;
+    uint32_t chance_bp;
+    int loot_bonus;
+    int dead = 0;
+    uint8_t rank_before;
+
+    if (g == NULL) {
+        return;
+    }
+    h = g->marine.actionParam;
+    if (h < 1u) {
+        h = 1u;
+    }
+    if (h > 3u) {
+        h = 3u;
+    }
+    r = wah_marine_base_rank(&g->marine);
+    level = g->marine.level;
+    rank_before = g->marine.rank;
+
+    /* Фраги: round(h × (1.5 + 0.4 × ранг) × U(0.8; 1.2)) */
+    rngv = lerp_range_u(&g->rng, 80u, 120u);
+    kills = ((uint32_t)h * (1500u + 400u * (uint32_t)r) * rngv + 50000u) / 100000u;
+    /* Урон AR: round(h × 12 × (1 + 0.15 × ранг) × U(0.6; 1.3)) */
+    rngv = lerp_range_u(&g->rng, 60u, 130u);
+    ar_dmg = ((uint32_t)h * (1200u + 180u * (uint32_t)r) * rngv + 5000u) / 10000u;
+    /* Урон HP: round(урон AR × 0.25) */
+    hp_dmg = (ar_dmg * 25u + 50u) / 100u;
+
+    /* XP: floor(фраги × (12 + 3 × ранг) × 0.5 + 20 × h) */
+    base_xp = kills * (24u + 6u * (uint32_t)r) / 4u + 20u * (uint32_t)h;
+    xp_awarded = wah_progression_award_xp(g, base_xp);
+    req = kills + 10u * (uint32_t)h;
+    g->progress.requisitionPoints += req;
+    g->marine.killsTotal += kills;
+    g->marine.sortiesDone++;
+
+    /* Шанс реликвии: 10/12/15% × (100 + бонус)% */
+    loot_bonus = wah_relic_param_sum(&g->progress, WCH_RP_PATROL_LOOT_BONUS_PCT);
+    if (loot_bonus < 0) {
+        loot_bonus = 0;
+    }
+    chance_pct = (h == 1u) ? 10u : (h == 2u) ? 12u : 15u;
+    chance_bp = chance_pct * 100u;
+    chance_bp = chance_bp * (uint32_t)(100 + loot_bonus) / 100u;
+    if (wah_rng_bounded(&g->rng, 10000u) < chance_bp) {
+        uint8_t weights[4] = {0u, 0u, 0u, 0u};
+        uint8_t tier;
+        if (h == 1u) {
+            weights[0] = 100u;
+        } else if (h == 2u) {
+            weights[0] = 60u;
+            weights[1] = 40u;
+        } else {
+            weights[0] = 40u;
+            weights[1] = 40u;
+            weights[2] = 20u;
+        }
+        if (level >= 15u) {
+            int t4bonus = wah_relic_param_sum(&g->progress, WCH_RP_TIER4_LOOT_BONUS_PCT);
+            if (t4bonus < 0) {
+                t4bonus = 0;
+            }
+            weights[3] = (uint8_t)(15 + t4bonus);
+        }
+        tier = wah_progression_roll_tier(g, weights);
+        if (tier >= 1u) {
+            relic_idx = wah_progression_grant_relic_tier(g, tier);
+        }
+    }
+
+    /* Урон AR/HP и смерть */
+    {
+        int armor_red = wah_relic_param_sum(&g->progress, WCH_RP_ARMOR_DAMAGE_TAKEN_PCT);
+        uint32_t ar_eff = ar_dmg;
+        if (armor_red < 0) {
+            ar_eff = (ar_eff * (uint32_t)(100 + armor_red)) / 100u;
+            if (ar_eff == 0u && ar_dmg > 0u) {
+                ar_eff = 1u;
+            }
+        }
+        if (ar_eff >= (uint32_t)g->marine.armor) {
+            g->marine.armor = 0u;
+        } else {
+            g->marine.armor = (uint16_t)(g->marine.armor - (uint16_t)ar_eff);
+        }
+        if (hp_dmg >= (uint32_t)g->marine.hp) {
+            g->marine.hp = 0u;
+        } else {
+            g->marine.hp = (uint16_t)(g->marine.hp - (uint16_t)hp_dmg);
+        }
+    }
+    if (g->marine.hp == 0u) {
+        int out = wah_progression_handle_zero_hp(g);
+        if (out == 2) {
+            dead = 1;
+        }
+    }
+    if (!dead && rank_before == WAH_RANK_DEATH_COMPANY &&
+        g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        (void)wah_progression_dc_complete_run(g);
+    }
+
+    g->report.valid = 1u;
+    g->report.kind = WAH_REPORT_PATROL;
+    g->report.sector = game_pick_sector(g);
+    g->report.evac = 0u;
+    g->report.died = dead;
+    g->report.duration_h = h;
+    g->report.kills = (uint16_t)kills;
+    g->report.missed = 0u;
+    g->report.ar_dmg = (uint16_t)ar_dmg;
+    g->report.hp_dmg = (uint16_t)hp_dmg;
+    g->report.xp = xp_awarded;
+    g->report.req = req;
+    g->report.relic = (int16_t)relic_idx;
+    g->marine.activeActionType = WAH_ACTION_RESULT;
+    g->marine.actionParam = 0u;
+    g->marine.actionEndEpoch = g->marine.lastUpdateEpoch;
+    wah_progression_achievements_sync(g);
+}

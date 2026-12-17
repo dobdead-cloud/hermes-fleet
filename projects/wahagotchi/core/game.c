@@ -1,96 +1,89 @@
 #include "game.h"
 
+#include <stdio.h>
 #include <string.h>
 
+#include "content.h"
 #include "curse.h"
 #include "progression.h"
 #include "tick.h"
 
-static uint8_t clamp8_100(int v)
-{
-    if (v < 0) {
-        return 0;
-    }
-    if (v > WAH_SCALE_MAX) {
-        return (uint8_t)WAH_SCALE_MAX;
-    }
-    return (uint8_t)v;
-}
-
 void game_chronicle_add(wah_game *g, uint8_t kind, int16_t a, int16_t b)
 {
-    uint32_t idx;
+    wah_chronicle_entry *e;
+    uint16_t idx;
 
     if (g == NULL) {
         return;
     }
-    if (g->chronicle_count < WAH_CHRONICLE_MAX) {
-        idx = ((uint32_t)g->chronicle_head + g->chronicle_count) % WAH_CHRONICLE_MAX;
-        g->chronicle_count++;
+    if (g->chronicleCount < (uint16_t)WAH_CHRONICLE_MAX) {
+        idx = (uint16_t)((g->chronicleHead + g->chronicleCount) % (uint16_t)WAH_CHRONICLE_MAX);
+        g->chronicleCount++;
     } else {
-        idx = g->chronicle_head;
-        g->chronicle_head = (uint16_t)((g->chronicle_head + 1u) % WAH_CHRONICLE_MAX);
+        idx = g->chronicleHead;
+        g->chronicleHead = (uint16_t)((g->chronicleHead + 1u) % (uint16_t)WAH_CHRONICLE_MAX);
     }
-    g->chronicle[idx].tick = (uint32_t)g->tick;
-    g->chronicle[idx].kind = kind;
-    g->chronicle[idx].a = a;
-    g->chronicle[idx].b = b;
+    e = &g->chronicle[idx];
+    e->epoch = g->marine.lastUpdateEpoch;
+    e->kind = kind;
+    e->a = a;
+    e->b = b;
 }
 
-void game_init(wah_game *g, uint64_t seed, uint8_t skin)
+void game_init(wah_game *g, uint64_t seed, uint32_t nowEpoch)
 {
     if (g == NULL) {
         return;
     }
     memset(g, 0, sizeof(*g));
+    wah_progress_init(&g->progress);
     wah_rng_seed(&g->rng, seed);
-    g->tick = 0;
-    g->day = 1;
-    g->state = ST_MAIN;
-    g->selected_sector = 0;
-    g->selected_equipment = 0;
-    g->selected_duration_idx = 0;
-    g->menu_cursor = 0;
-    g->sub_cursor = 0;
-    g->day_order_id = WAH_DAY_ORDER_NONE;
-    g->order_day = 0;
-    g->order_pending = 0;
-    g->pending_death = 0;
-    g->death_cause = WAH_DEATH_CAUSE_NONE;
-    g->mission.status = WAH_MISSION_NONE;
-    g->chronicle_head = 0;
-    g->chronicle_count = 0;
-    g->memorial_count = 0;
-    wah_fighter_init(&g->fighter, skin, &g->rng);
-    events_offer_day_orders(g);
+    wah_marine_init_scout(&g->marine, &g->progress, &g->rng);
+    g->marine.lastUpdateEpoch = nowEpoch;
+    g->marine.actionEndEpoch = nowEpoch;
+    g->report.relic = -1;
+    g->report.valid = 0u;
+    g->state = ST_TITLE;
+    wah_radar_reset_state(&g->radar);
+    g->newRecruit = 0u;
+    g->pendingDeath = 0u;
+    g->sleepStartEpoch = nowEpoch;
 }
 
-uint8_t game_duration_minutes(uint8_t duration_idx)
+uint8_t game_time_scale(const wah_game *g)
 {
-    switch (duration_idx) {
-    case 0:
-        return 5;
-    case 1:
-        return 15;
-    case 2:
-        return 45;
-    default:
-        return 0;
+    if (g == NULL) {
+        return 1u;
     }
+    return (g->progress.timeScale == 60u) ? 60u : 1u;
 }
 
-uint8_t game_duration_index(uint8_t minutes)
+void game_set_time_scale(wah_game *g, uint8_t ts, uint32_t nowEpoch)
 {
-    switch (minutes) {
-    case 5:
-        return 0;
-    case 15:
-        return 1;
-    case 45:
-        return 2;
-    default:
-        return 0xFF;
+    if (g == NULL) {
+        return;
     }
+    if (ts != 1u && ts != 60u) {
+        return;
+    }
+    g->progress.timeScale = ts;
+    /* защита оффлайн-расчёта: не докручивать время в новом масштабе */
+    g->marine.lastUpdateEpoch = nowEpoch;
+}
+
+uint32_t game_scaled_seconds(const wah_game *g, uint32_t baseSec)
+{
+    uint32_t ts = game_time_scale(g);
+
+    if (baseSec == 0u) {
+        return 0u;
+    }
+    return baseSec / (uint32_t)ts;
+}
+
+uint32_t game_xp_mult(const wah_game *g)
+{
+    return (game_time_scale(g) == 60u) ? 5u : 1u;
 }
 
 int game_is_death_company(const wah_game *g)
@@ -98,128 +91,348 @@ int game_is_death_company(const wah_game *g)
     if (g == NULL) {
         return 0;
     }
-    return g->fighter.flag_black_rage != 0;
+    return g->marine.rank == WAH_RANK_DEATH_COMPANY;
 }
 
-int game_action_feed(wah_game *g)
+static uint8_t rank_mask_index(const wah_game *g)
 {
-    wah_fighter *f;
+    uint8_t r;
 
+    if (g->marine.rank <= WAH_RANK_SANGUINARY_GUARD) {
+        return g->marine.rank;
+    }
+    r = wah_marine_base_rank(&g->marine);
+    if (r > WAH_RANK_SANGUINARY_GUARD) {
+        r = WAH_RANK_TERMINATOR;
+    }
+    return r;
+}
+
+uint8_t game_active_mask(const wah_game *g)
+{
+    if (g == NULL) {
+        return 0u;
+    }
+    return (uint8_t)(wch_ranks[rank_mask_index(g)].active_mask & 7u);
+}
+
+uint8_t game_patrol_mask(const wah_game *g)
+{
+    if (g == NULL) {
+        return 0u;
+    }
+    return (uint8_t)(wch_ranks[rank_mask_index(g)].patrol_mask & 7u);
+}
+
+uint32_t game_sortie_duration_ms(const wah_game *g, uint8_t duration_min)
+{
+    uint32_t base = (uint32_t)duration_min * 60000u;
+    uint32_t ts = game_time_scale(g);
+
+    return base / (uint32_t)ts;
+}
+
+uint32_t game_patrol_duration_sec(const wah_game *g, uint8_t hours)
+{
+    uint32_t base;
+    int pct;
+    uint32_t ts = game_time_scale(g);
+
+    if (hours == 0u) {
+        return 0u;
+    }
+    base = (uint32_t)hours * 3600u;
+    pct = wah_relic_param_sum(&g->progress, WCH_RP_PATROL_DURATION_PCT);
+    if (pct != 0) {
+        int v = (int)base * (100 + pct) / 100;
+        if (v < 1) {
+            v = 1;
+        }
+        base = (uint32_t)v;
+    }
+    base = base / ts;
+    if (base < 1u) {
+        base = 1u;
+    }
+    return base;
+}
+
+uint8_t game_pick_sector(wah_game *g)
+{
+    if (g == NULL) {
+        return 0u;
+    }
+    return (uint8_t)wah_rng_bounded(&g->rng, (uint32_t)WCH_PLACES_COUNT);
+}
+
+static int ritual_check(wah_game *g)
+{
     if (g == NULL) {
         return -1;
     }
-    f = &g->fighter;
-    if (f->flag_black_rage) {
-        return -2; /* Рота Смерти: кормить нельзя */
-    }
-    if (f->requisition < 10) {
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         return -1;
     }
-    f->requisition -= 10;
-    f->care.satiety = clamp8_100((int)f->care.satiety + 25);
-    f->care.energy = clamp8_100((int)f->care.energy + 12);
-    game_chronicle_add(g, WAH_CHRON_FEED, 10, (int16_t)f->care.satiety);
+    if (g->marine.activeActionType == WAH_ACTION_SORTIE ||
+        g->marine.activeActionType == WAH_ACTION_PATROL ||
+        g->marine.activeActionType == WAH_ACTION_RITUAL_ART) {
+        return -4;
+    }
     return 0;
 }
 
-int game_action_heal(wah_game *g)
+int game_ritual_repair(wah_game *g)
 {
-    wah_fighter *f;
-    uint32_t cost;
-    uint8_t had_injuries;
+    int rc;
+    int all_bonus;
+    int cost_pct;
+    int amount;
+    int avail;
+    int cost;
+    uint16_t maxar;
 
-    if (g == NULL) {
-        return -1;
+    rc = ritual_check(g);
+    if (rc != 0) {
+        return rc;
     }
-    f = &g->fighter;
-    if (f->flag_black_rage) {
-        return -2;
-    }
-    cost = progression_heal_cost(f);
-    if (f->requisition < (int32_t)cost) {
-        return -1;
-    }
-    f->requisition -= (int32_t)cost;
-    had_injuries = f->injury_count;
-    if (had_injuries > 0) {
-        progression_clear_injuries(f);
-        f->care.satiety = clamp8_100((int)f->care.satiety + 10);
-    } else {
-        f->care.satiety = clamp8_100((int)f->care.satiety + 25);
-    }
-    game_chronicle_add(g, WAH_CHRON_HEAL, (int16_t)cost, (int16_t)had_injuries);
-    return 0;
-}
-
-int game_action_art(wah_game *g)
-{
-    wah_fighter *f;
-
-    if (g == NULL) {
-        return -1;
-    }
-    f = &g->fighter;
-    if (f->flag_black_rage) {
-        return -2;
-    }
-    curse_add_thirst(g, -20);
-    curse_add_rage(g, -10);
-    f->care.tradition = clamp8_100((int)f->care.tradition + 15);
-    f->care.equipment = clamp8_100((int)f->care.equipment + 12);
-    game_chronicle_add(g, WAH_CHRON_ART, (int16_t)f->curse.thirst, (int16_t)f->curse.rage);
-    tick_advance(g, 60);
-    return 0;
-}
-
-int game_action_chalice(wah_game *g)
-{
-    wah_fighter *f;
-    uint8_t old_rage;
-
-    if (g == NULL) {
-        return -1;
-    }
-    f = &g->fighter;
-    if (f->flag_black_rage) {
-        return -2;
-    }
-    if (g->tick < (uint64_t)f->chalice_ready_tick) {
-        return -1; /* ритуал уже был менее суток назад */
-    }
-    old_rage = f->curse.rage;
-    curse_add_rage(g, -25);
-    f->care.tradition = clamp8_100((int)f->care.tradition + 10);
-    f->chalice_ready_tick = (uint32_t)(g->tick + WAH_CHALICE_COOLDOWN_MIN);
-    if (old_rage > 60 && wah_rng_bounded(&g->rng, 100) < 20) {
-        progression_add_injury(g, (uint8_t)wah_rng_bounded(&g->rng, WAH_INJURY_KIND_COUNT),
-                               WAH_SEVERITY_LIGHT);
-    }
-    game_chronicle_add(g, WAH_CHRON_CUP, (int16_t)f->curse.rage, 0);
-    tick_advance(g, 30);
-    return 0;
-}
-
-int game_action_train(wah_game *g, uint8_t stat)
-{
-    wah_fighter *f;
-
-    if (g == NULL) {
-        return -1;
-    }
-    f = &g->fighter;
-    if (f->flag_black_rage) {
-        return -2;
-    }
-    if (stat >= WAH_STAT_COUNT) {
+    maxar = wah_max_armor(&g->progress, &g->marine);
+    if (g->marine.armor >= maxar) {
         return -3;
     }
-    if (f->care.energy < 15) {
+    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+    if (all_bonus < 0) {
+        all_bonus = 0;
+    }
+    amount = 10 * (100 + all_bonus) / 100;
+    if (amount < 1) {
+        amount = 1;
+    }
+    avail = (int)maxar - (int)g->marine.armor;
+    if (amount > avail) {
+        amount = avail;
+    }
+    cost_pct = wah_relic_param_sum(&g->progress, WCH_RP_REPAIR_COST_PCT);
+    cost = amount * (100 + cost_pct) / 100;
+    if (cost < 1) {
+        cost = 1;
+    }
+    if ((int)g->progress.requisitionPoints < cost) {
+        return -2;
+    }
+    g->progress.requisitionPoints -= (uint32_t)cost;
+    g->marine.armor = (uint16_t)(g->marine.armor + (uint16_t)amount);
+    if (g->marine.armor > maxar) {
+        g->marine.armor = maxar;
+    }
+    game_chronicle_add(g, WAH_CHRON_RITUAL, 1, (int16_t)amount);
+    return 0;
+}
+
+int game_ritual_apothecary(wah_game *g)
+{
+    int rc;
+    int heal_bonus;
+    int all_bonus;
+    int amount;
+    int avail;
+    int cost;
+    uint16_t maxhp;
+
+    rc = ritual_check(g);
+    if (rc != 0) {
+        return rc;
+    }
+    maxhp = wah_max_hp(&g->progress, &g->marine);
+    if (g->marine.hp >= maxhp) {
+        return -3;
+    }
+    heal_bonus = wah_relic_param_sum(&g->progress, WCH_RP_HEAL_BONUS_PCT);
+    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+    if (heal_bonus < 0) {
+        heal_bonus = 0;
+    }
+    if (all_bonus < 0) {
+        all_bonus = 0;
+    }
+    amount = 10 * (100 + heal_bonus) * (100 + all_bonus) / 10000;
+    if (amount < 1) {
+        amount = 1;
+    }
+    avail = (int)maxhp - (int)g->marine.hp;
+    if (amount > avail) {
+        amount = avail;
+    }
+    cost = amount * 2;
+    if ((int)g->progress.requisitionPoints < cost) {
+        return -2;
+    }
+    g->progress.requisitionPoints -= (uint32_t)cost;
+    g->marine.hp = (uint16_t)(g->marine.hp + (uint16_t)amount);
+    if (g->marine.hp > maxhp) {
+        g->marine.hp = maxhp;
+    }
+    game_chronicle_add(g, WAH_CHRON_RITUAL, 2, (int16_t)amount);
+    return 0;
+}
+
+int game_ritual_chalice(wah_game *g)
+{
+    int rc;
+    int all_bonus;
+    int drop;
+    const uint32_t cost = 20u;
+
+    rc = ritual_check(g);
+    if (rc != 0) {
+        return rc;
+    }
+    if (g->progress.requisitionPoints < cost) {
+        return -2;
+    }
+    g->progress.requisitionPoints -= cost;
+    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+    if (all_bonus < 0) {
+        all_bonus = 0;
+    }
+    drop = 20 * (100 + all_bonus) / 100;
+    wah_curse_add_thirst(g, -drop);
+    if (!wah_relic_param_has(&g->progress, WCH_RP_CHALICE_NO_RAGE)) {
+        wah_curse_add_rage(g, 5);
+        (void)wah_curse_on_rage(g);
+    }
+    game_chronicle_add(g, WAH_CHRON_RITUAL, 3, (int16_t)drop);
+    return 0;
+}
+
+int game_ritual_art_start(wah_game *g, uint32_t nowEpoch)
+{
+    int rc;
+    uint32_t base;
+    uint32_t dur;
+    uint32_t ts;
+
+    rc = ritual_check(g);
+    if (rc != 0) {
+        return rc;
+    }
+    ts = game_time_scale(g);
+    base = wah_rng_range(&g->rng, 900u, 1800u);
+    dur = base / ts;
+    if (dur < 1u) {
+        dur = 1u;
+    }
+    g->marine.activeActionType = WAH_ACTION_RITUAL_ART;
+    g->marine.actionParam = 0u;
+    g->marine.lastUpdateEpoch = nowEpoch;
+    g->marine.actionEndEpoch = nowEpoch + dur;
+    game_chronicle_add(g, WAH_CHRON_RITUAL, 4, (int16_t)dur);
+    return 0;
+}
+
+void game_art_complete(wah_game *g)
+{
+    int art_bonus;
+    int all_bonus;
+    int th_drop;
+    int rg_drop;
+    int floor_rage;
+    int new_rage;
+
+    if (g == NULL) {
+        return;
+    }
+    art_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ART_BONUS_PCT);
+    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+    if (art_bonus < 0) {
+        art_bonus = 0;
+    }
+    if (all_bonus < 0) {
+        all_bonus = 0;
+    }
+    th_drop = 15 * (100 + art_bonus + all_bonus) / 100;
+    rg_drop = 5 * (100 + art_bonus + all_bonus) / 100;
+    wah_curse_add_thirst(g, -th_drop);
+    floor_rage = (int)wah_curse_floor_rage(g);
+    new_rage = (int)g->marine.rage - rg_drop;
+    if (new_rage < floor_rage) {
+        new_rage = floor_rage;
+    }
+    if (new_rage < 0) {
+        new_rage = 0;
+    }
+    g->marine.rage = (uint8_t)new_rage;
+    g->marine.rageFrac = 0u;
+    g->progress.ritualArtCount++;
+    g->marine.activeActionType = WAH_ACTION_NONE;
+    g->marine.actionParam = 0u;
+    game_chronicle_add(g, WAH_CHRON_RITUAL, 5, (int16_t)th_drop);
+    wah_progression_achievements_sync(g);
+}
+
+void game_tick_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline)
+{
+    wah_tick_advance_ex(g, nowEpoch, offline, NULL);
+}
+
+void game_tick(wah_game *g, uint32_t nowEpoch)
+{
+    wah_tick_advance_ex(g, nowEpoch, 1u, NULL);
+}
+
+int game_daily_assign(wah_game *g, uint8_t type)
+{
+    if (g == NULL) {
         return -1;
     }
-    f->care.energy = (uint8_t)(f->care.energy - 15);
-    (void)wah_model_add_stat(f, stat, 1);
-    curse_add_thirst(g, 3);
-    game_chronicle_add(g, WAH_CHRON_TRAIN, (int16_t)stat, 1);
-    tick_advance(g, 60);
+    if (type >= (uint8_t)WCH_DAY_ORDERS_COUNT) {
+        type = (uint8_t)wah_rng_bounded(&g->rng, (uint32_t)WCH_DAY_ORDERS_COUNT);
+    }
+    g->progress.dailyQuestType = type;
+    g->progress.dailyQuestProgress = 0u;
+    g->progress.dailyQuestClaimed = 0u;
+    return 0;
+}
+
+void game_daily_progress(wah_game *g, uint16_t delta)
+{
+    uint32_t v;
+
+    if (g == NULL || g->progress.dailyQuestClaimed) {
+        return;
+    }
+    v = (uint32_t)g->progress.dailyQuestProgress + (uint32_t)delta;
+    if (v > 100u) {
+        v = 100u;
+    }
+    g->progress.dailyQuestProgress = (uint16_t)v;
+}
+
+int game_daily_claim(wah_game *g)
+{
+    int pct;
+    uint32_t base_xp;
+    uint32_t req;
+
+    if (g == NULL) {
+        return -1;
+    }
+    if (g->progress.dailyQuestClaimed) {
+        return -1;
+    }
+    if (g->progress.dailyQuestProgress == 0u) {
+        return -2;
+    }
+    g->progress.dailyQuestClaimed = 1u;
+    g->progress.dayOrdersDone++;
+    pct = wah_relic_param_sum(&g->progress, WCH_RP_DAY_ORDER_REWARD_PCT);
+    if (pct < 0) {
+        pct = 0;
+    }
+    base_xp = (uint32_t)(40 * (100 + pct) / 100);
+    (void)wah_progression_award_xp(g, base_xp);
+    req = (uint32_t)(15 * (100 + pct) / 100);
+    g->progress.requisitionPoints += req;
+    game_chronicle_add(g, WAH_CHRON_ORDER, (int16_t)g->progress.dailyQuestType, 0);
+    wah_progression_achievements_sync(g);
     return 0;
 }
