@@ -1,9 +1,11 @@
 #include <stdio.h>
+#include <string.h>
 
-#include "core.h"
+#include "content.h"
 #include "game.h"
 #include "progression.h"
-#include "save.h"
+#include "radar.h"
+#include "combat.h"
 
 #define CHECK(cond)                                                          \
     do {                                                                     \
@@ -16,164 +18,145 @@
 int main(void)
 {
     wah_game g;
-    wah_game a;
-    wah_game b;
-    uint8_t buf[WAH_SAVE_BLOB_MAX];
-    size_t sz;
-    uint32_t i;
-    static const uint8_t DURATIONS[3] = { 5, 15, 45 };
+    int i;
 
-    /* Расписание блипов: 4–10 мин после первого; первый не позже 2-й минуты. */
-    for (i = 0; i < 200u; i++) {
-        uint64_t seed = 1000u + (uint64_t)i;
-        uint32_t first = radar_interval_ms(seed, 0u, 100u);
-        uint32_t next = radar_interval_ms(seed, 1u, 100u);
-        CHECK(first >= 60000u && first <= 120000u);
-        CHECK(next >= 240000u && next <= 600000u);
-        CHECK(radar_interval_ms(seed, 0u, 100u) == first);
-        CHECK(radar_interval_ms(seed, 5u, 100u) == radar_interval_ms(seed, 5u, 100u));
-        CHECK(radar_interval_ms(seed, 1u, 200u) < next);
-    }
+    /* Старт: кольца 3 (2/3 мин) и 4 (5 мин), период луча 2–3 с */
+    game_init(&g, 1u, 1000u);
+    wah_radar_start(&g, 2u, 1000u);
+    CHECK(g.radar.status == WAH_RADAR_ACTIVE);
+    CHECK(g.radar.rings == 3u);
+    CHECK(g.radar.duration_ms == 120000u);
+    CHECK(g.radar.beam_period_ms >= 2000u && g.radar.beam_period_ms <= 3000u);
+    CHECK(g.radar.sector < WCH_PLACES_COUNT);
+    CHECK(g.marine.activeActionType == WAH_ACTION_SORTIE);
 
-    /* Окно реакции: 5 с; в улье 4 с; молот+щит короче. */
-    CHECK(radar_window_ms(0u, 0u) == 5000u);
-    CHECK(radar_window_ms(1u, 0u) == 4000u);
-    CHECK(radar_window_ms(0u, 2u) == 4000u);
-    CHECK(radar_window_ms(1u, 2u) == 3000u);
+    /* Первый спавн через 1 с; луч вращается (оборот 2.5 с) */
+    wah_radar_advance(&g, 1000u);
+    CHECK(g.radar.blip_count == 1u);
+    CHECK(g.radar.elapsed_ms == 1000u);
+    CHECK(g.radar.beam_angle == (uint16_t)((1000u % 2500u) * 360u / 2500u));
+    CHECK(g.radar.blips[0].active == 1u);
+    CHECK(g.radar.blips[0].lit == 1u);
+    CHECK(g.radar.blips[0].lit_age_ms == 0u);
+    CHECK(wah_radar_first_visible(&g) != NULL);
+    wah_radar_advance(&g, 1250u);
+    CHECK(g.radar.elapsed_ms == 2250u);
+    CHECK(g.radar.beam_angle == (uint16_t)((2250u % 2500u) * 360u / 2500u));
 
-    for (i = 0; i < 30u; i++) {
-        uint8_t k = radar_sector_blip_kind((uint8_t)(i % 6u), i, 99u);
-        CHECK(k < WAH_BLIP_KIND_COUNT);
-        CHECK(radar_blip_kind_name(k)[0] != '\0');
-    }
-
-    /* Сценарий: старт -> блип -> дозор -> пустой дозор -> пропуск -> засада. */
-    game_init(&g, 4242u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    events_choose_day_order(&g, 0u); /* без модификаторов блипов: проверим ниже */
-    game_init(&g, 4242u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    g.day_order_id = WAH_DAY_ORDER_NONE;
-    radar_start(&g, 0u, 0u, 15u);
-    CHECK(g.mission.status == WAH_MISSION_ACTIVE);
-    CHECK(g.state == ST_RADAR);
-    CHECK(g.mission.duration_ms == 900000u);
-    CHECK(g.mission.next_blip_at_ms >= 60000u && g.mission.next_blip_at_ms <= 120000u);
-    CHECK(g.mission.blip_window_ms == 5000u);
-
+    /* Подготовим детерминированный блип: сдвиг на кольцо за оборот и затухание ~1 с */
     {
-        uint32_t first_at = g.mission.next_blip_at_ms;
-        uint32_t xp0;
-        int32_t req0;
-
-        radar_advance(&g, first_at);
-        CHECK(g.mission.elapsed_ms == first_at);
-        CHECK(g.mission.blips_spawned == 1u);
-        CHECK(g.mission.blip_active == 1u);
-        CHECK(g.mission.blips_missed == 0u);
-
-        xp0 = g.fighter.xp;
-        req0 = g.fighter.requisition;
-        CHECK(radar_press_dozor(&g) == 1);
-        CHECK(g.mission.blips_dodged == 1u);
-        CHECK(g.mission.blip_active == 0u);
-        CHECK(g.fighter.xp >= xp0 + 3u);
-        CHECK(g.fighter.requisition >= req0 + 2);
-        CHECK(radar_press_dozor(&g) == 0); /* пустой дозор — без штрафа */
-        CHECK(g.mission.empty_dozors == 1u);
-
-        {
-            uint32_t until_next = g.mission.next_blip_at_ms - g.mission.elapsed_ms;
-            radar_advance(&g, until_next);
-            CHECK(g.mission.blips_spawned == 2u);
-            CHECK(g.mission.blip_active == 1u);
-            radar_advance(&g, g.mission.blip_window_ms);
-            CHECK(g.mission.blip_active == 0u);
-            CHECK(g.mission.blips_missed == 1u);
-            CHECK(g.mission.ambushes == 1u);
-            CHECK(g.mission.ambush_pending >= 1u);
+        wah_blip *b = &g.radar.blips[0];
+        for (i = 1; i < (int)WAH_MAX_BLIPS; i++) {
+            g.radar.blips[i].active = 0u;
         }
-        radar_advance(&g, g.mission.duration_ms - g.mission.elapsed_ms);
-        CHECK(g.mission.status == WAH_MISSION_DONE);
-        CHECK(g.mission.result_applied == 1u);
-        CHECK(g.mission.elapsed_ms == g.mission.duration_ms);
-        CHECK(g.mission.blips_spawned >= 2u);
+        g.radar.blip_count = 1u;
+        g.radar.next_spawn_ms = 100000000u;
+        g.radar.boss_at_ms = 0u;
+        g.radar.boss_spawned = 1u;
+        b->active = 1u;
+        b->kind = WAH_BLIP_SINGLE;
+        b->ring = 0u;
+        b->hp = 30u;
+        b->max_hp = 30u;
+        b->lit = 1u;
+        b->lit_age_ms = 0u;
+        b->next_move_ms = g.radar.elapsed_ms + g.radar.beam_period_ms;
+        b->turns = 0u;
     }
-    /* Автореакция: один блип пойман, зачистка 5 мин. */
-    game_init(&g, 500u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    g.day_order_id = WAH_DAY_ORDER_NONE;
-    radar_start(&g, 0u, 0u, 5u);
-    radar_advance(&g, g.mission.next_blip_at_ms);
-    CHECK(radar_press_dozor(&g) == 1);
-    radar_advance(&g, g.mission.duration_ms - g.mission.elapsed_ms);
-    CHECK(g.mission.status == WAH_MISSION_DONE);
-    CHECK(g.mission.blips_spawned == 1u);
-    CHECK(g.mission.blips_dodged == 1u);
-    CHECK(g.mission.blips_missed == 0u);
-    CHECK(g.state == ST_RESULT);
+    /* Один оборот: выживший блип сдвигается на кольцо ближе к центру */
+    wah_radar_advance(&g, 2500u);
+    CHECK(g.radar.blips[0].ring == 1u);
+    CHECK(g.radar.blips[0].lit == 1u);
+    CHECK(g.radar.blips[0].lit_age_ms < 200u);
+    CHECK(wah_radar_visible_count(&g) == 1u);
+    /* Через ~1 с блип гаснет */
+    wah_radar_advance(&g, 1500u);
+    CHECK(g.radar.blips[0].lit_age_ms >= g.radar.fade_ms);
+    CHECK(wah_radar_visible_count(&g) == 0u);
 
-    /* Ускоренная прокрутка зачисток 5/15/45 минут: блипы по расписанию. */
-    for (i = 0; i < 3u; i++) {
-        uint8_t dur = DURATIONS[i];
-        game_init(&g, 9000u + (uint32_t)i, WAH_SKIN_BLOOD_ANGELS);
-        g.state = ST_MAIN;
-        g.day_order_id = WAH_DAY_ORDER_NONE;
-        radar_start(&g, 0u, 0u, dur);
-        radar_advance(&g, g.mission.duration_ms);
-        CHECK(g.mission.status == WAH_MISSION_DONE);
-        CHECK(g.mission.result_applied == 1u);
-        CHECK(g.mission.elapsed_ms == g.mission.duration_ms);
-        CHECK(g.mission.blips_missed == g.mission.ambushes);
-        if (dur == 5u) {
-            CHECK(g.mission.blips_spawned == 1u);
-        } else if (dur == 15u) {
-            CHECK(g.mission.blips_spawned >= 2u && g.mission.blips_spawned <= 4u);
-        } else {
-            CHECK(g.mission.blips_spawned >= 5u && g.mission.blips_spawned <= 11u);
-        }
+    /* Блип доходит до центра и бьёт по AR; ПРОПУЩЕНО++ */
+    {
+        wah_blip *b = &g.radar.blips[0];
+        b->ring = 2u; /* внутреннее кольцо при 3 кольцах */
+        b->lit = 0u;
+        b->lit_age_ms = 9999u;
+        b->next_move_ms = g.radar.elapsed_ms + g.radar.beam_period_ms;
+        b->turns = 0u;
+    }
+    {
+        uint16_t armor_before = g.marine.armor;
+        uint8_t th_before = g.marine.thirst;
+        wah_radar_advance(&g, g.radar.beam_period_ms);
+        CHECK(g.radar.blips[0].active == 1u || g.radar.missed == 1u);
+        CHECK(g.radar.missed == 1u);
+        CHECK(g.marine.armor < armor_before);
+        CHECK(g.marine.thirst == (uint8_t)(th_before + 8u));
+        (void)g.radar.blips[0].active;
     }
 
-    /* Сохранение/загрузка посреди зачистки: расписание продолжается детерминированно. */
-    game_init(&a, 777u, WAH_SKIN_BLOOD_ANGELS);
-    a.state = ST_MAIN;
-    a.day_order_id = WAH_DAY_ORDER_NONE;
-    radar_start(&a, 0u, 0u, 15u);
-    radar_advance(&a, a.mission.next_blip_at_ms);
-    CHECK(a.mission.blip_active == 1u);
-    sz = save_serialize(&a, buf, sizeof(buf));
-    CHECK(sz > 12u && sz <= WAH_SAVE_BLOB_MAX);
-    CHECK(save_deserialize(&b, buf, sz) == 0);
-    CHECK(b.mission.seed == a.mission.seed);
-    CHECK(b.mission.elapsed_ms == a.mission.elapsed_ms);
-    CHECK(b.mission.next_blip_index == a.mission.next_blip_index);
-    CHECK(b.mission.blip_active == a.mission.blip_active);
-    radar_advance(&a, 200000u);
-    radar_advance(&b, 200000u);
-    CHECK(a.mission.status == b.mission.status);
-    CHECK(a.mission.elapsed_ms == b.mission.elapsed_ms);
-    CHECK(a.mission.blips_spawned == b.mission.blips_spawned);
-    CHECK(a.mission.next_blip_index == b.mission.next_blip_index);
-    CHECK(a.mission.next_blip_at_ms == b.mission.next_blip_at_ms);
-    CHECK(a.mission.blip_active == b.mission.blip_active);
-    CHECK(a.mission.blip_kind == b.mission.blip_kind);
-    CHECK(a.mission.blips_dodged == b.mission.blips_dodged);
-    CHECK(a.mission.blips_missed == b.mission.blips_missed);
-    CHECK(a.mission.ambushes == b.mission.ambushes);
+    /* Смерть от урона: HP 0 → Мемориал → новый Скаут, отчёт DEATH */
+    game_init(&g, 2u, 1000u);
+    g.marine.hp = 5u;
+    g.marine.armor = 0u;
+    wah_radar_start(&g, 2u, 1000u);
+    memset(&g.radar.blips[0], 0, sizeof(g.radar.blips[0]));
+    g.radar.next_spawn_ms = 100000000u;
+    g.radar.boss_at_ms = 0u;
+    g.radar.boss_spawned = 1u;
+    g.radar.blip_count = 1u;
+    g.radar.blips[0].active = 1u;
+    g.radar.blips[0].kind = WAH_BLIP_SINGLE;
+    g.radar.blips[0].ring = 2u;
+    g.radar.blips[0].hp = 30u;
+    g.radar.blips[0].max_hp = 30u;
+    g.radar.blips[0].lit = 0u;
+    g.radar.blips[0].lit_age_ms = 9999u;
+    g.radar.blips[0].next_move_ms = g.radar.elapsed_ms + g.radar.beam_period_ms;
+    wah_combat_center_attack(&g, 0u);
+    CHECK(g.radar.status == WAH_RADAR_DEAD);
+    CHECK(g.newRecruit == 1u);
+    CHECK(g.report.valid == 1u);
+    CHECK(g.report.kind == WAH_REPORT_DEATH);
+    CHECK(g.report.died == 1u);
+    CHECK(g.progress.deadMarinesCount == 1u);
+    CHECK(g.memorialCount == 1u);
+    CHECK(g.marine.rank == WAH_RANK_SCOUT);
+    CHECK(g.marine.level == 1u);
+    CHECK(g.marine.hp == 100u);
 
-    /* Отступление: штраф реквизицией, возможна травма, миссия завершена. */
-    game_init(&g, 321u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    g.day_order_id = WAH_DAY_ORDER_NONE;
-    radar_start(&g, 3u, 1u, 45u);
-    g.fighter.requisition = 100;
-    CHECK(g.mission.fuel_shots == 3u);
-    radar_retreat(&g);
-    CHECK(g.mission.status == WAH_MISSION_RETREAT);
-    CHECK(g.mission.result_applied == 1u);
-    CHECK(g.fighter.missions == 1u);
-    CHECK(g.fighter.requisition == 80);
-    CHECK(g.state == ST_RESULT);
+    /* Библиарий-дредноут: [C] сжигает все цели на радаре; Фуриозо — нет */
+    game_init(&g, 3u, 1000u);
+    g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
+    g.marine.level = 18u;
+    g.marine.hp = 100u;
+    g.marine.armor = 100u;
+    wah_radar_start(&g, 5u, 1000u);
+    memset(g.radar.blips, 0, sizeof(g.radar.blips));
+    g.radar.blip_count = 0u;
+    g.radar.next_spawn_ms = 100000000u;
+    g.radar.boss_at_ms = 0u;
+    g.radar.boss_spawned = 1u;
+    g.radar.blips[0].active = 1u;
+    g.radar.blips[0].kind = WAH_BLIP_SINGLE;
+    g.radar.blips[0].hp = 30u;
+    g.radar.blips[1].active = 1u;
+    g.radar.blips[1].kind = WAH_BLIP_SWARM;
+    g.radar.blips[1].hp = 50u;
+    g.radar.blip_count = 2u;
+    CHECK(wah_radar_press_c_short(&g) == 1);
+    CHECK(g.radar.kills == 2u);
+    CHECK(g.radar.blip_count == 0u);
+    CHECK(!g.radar.blips[0].active && !g.radar.blips[1].active);
+    CHECK(g.marine.killsTotal == 2u);
+    CHECK(g.radar.req_frag == 2u);
+    CHECK(g.radar.auspex_ready_ms == 45000u);
+
+    game_init(&g, 4u, 1000u);
+    g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+    g.marine.level = 18u;
+    wah_radar_start(&g, 5u, 1000u);
+    CHECK(g.radar.rings == 4u);
+    CHECK(wah_radar_press_c_short(&g) == 0);
 
     return 0;
 }

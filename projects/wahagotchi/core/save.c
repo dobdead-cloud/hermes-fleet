@@ -4,6 +4,7 @@
 
 #include "core.h"
 #include "game.h"
+#include "model.h"
 
 typedef struct {
     uint8_t *buf;
@@ -17,7 +18,6 @@ typedef struct {
     size_t len;
     size_t off;
     int err;
-    int ver; /* версия блоба: 1 — без chalice_ready_tick (миграция в v2) */
 } rd_t;
 
 static void w_chk(wr_t *w, size_t n)
@@ -58,16 +58,17 @@ static void w_u32(wr_t *w, uint32_t v)
     }
 }
 
-static void w_i32(wr_t *w, int32_t v)
+static void w_i16(wr_t *w, int16_t v)
 {
-    w_u32(w, (uint32_t)v);
+    w_u16(w, (uint16_t)v);
 }
 
 static void w_u64(wr_t *w, uint64_t v)
 {
+    int i;
+
     w_chk(w, 8);
     if (!w->err) {
-        int i;
         for (i = 0; i < 8; i++) {
             w->buf[w->off++] = (uint8_t)((v >> (8 * i)) & 0xFFu);
         }
@@ -85,9 +86,9 @@ static void w_bytes(wr_t *w, const uint8_t *p, size_t n)
 
 static uint8_t r_u8(rd_t *r)
 {
-    if (r->err || r->off + 1 > r->len) {
+    if (r->err || r->off + 1u > r->len) {
         r->err = 1;
-        return 0;
+        return 0u;
     }
     return r->buf[r->off++];
 }
@@ -96,9 +97,10 @@ static uint16_t r_u16(rd_t *r)
 {
     uint16_t a;
     uint16_t b;
-    if (r->err || r->off + 2 > r->len) {
+
+    if (r->err || r->off + 2u > r->len) {
         r->err = 1;
-        return 0;
+        return 0u;
     }
     a = r->buf[r->off++];
     b = r->buf[r->off++];
@@ -111,9 +113,10 @@ static uint32_t r_u32(rd_t *r)
     uint32_t b;
     uint32_t c;
     uint32_t d;
-    if (r->err || r->off + 4 > r->len) {
+
+    if (r->err || r->off + 4u > r->len) {
         r->err = 1;
-        return 0;
+        return 0u;
     }
     a = r->buf[r->off++];
     b = r->buf[r->off++];
@@ -122,18 +125,19 @@ static uint32_t r_u32(rd_t *r)
     return a | (b << 8) | (c << 16) | (d << 24);
 }
 
-static int32_t r_i32(rd_t *r)
+static int16_t r_i16(rd_t *r)
 {
-    return (int32_t)r_u32(r);
+    return (int16_t)r_u16(r);
 }
 
 static uint64_t r_u64(rd_t *r)
 {
     uint64_t v = 0;
     int i;
-    if (r->err || r->off + 8 > r->len) {
+
+    if (r->err || r->off + 8u > r->len) {
         r->err = 1;
-        return 0;
+        return 0u;
     }
     for (i = 0; i < 8; i++) {
         v |= ((uint64_t)r->buf[r->off++]) << (8 * i);
@@ -170,189 +174,273 @@ uint32_t save_crc32(const uint8_t *data, size_t len)
     return crc ^ 0xFFFFFFFFu;
 }
 
-static void write_fighter(wr_t *w, const wah_fighter *f)
+static void write_marine(wr_t *w, const wah_marine *m)
+{
+    w_bytes(w, (const uint8_t *)m->name, WAH_NAME_MAX);
+    w_u8(w, m->rank);
+    w_u8(w, m->level);
+    w_u32(w, m->xp);
+    w_u16(w, m->hp);
+    w_u16(w, m->armor);
+    w_u8(w, m->thirst);
+    w_u8(w, m->rage);
+    w_u8(w, m->hadBlackRage);
+    w_u32(w, m->killsTotal);
+    w_u32(w, m->sortiesDone);
+    w_u8(w, m->deathCompanyRuns);
+    w_u32(w, m->lastUpdateEpoch);
+    w_u32(w, m->actionEndEpoch);
+    w_u8(w, m->activeActionType);
+    w_u8(w, m->actionParam);
+    w_u8(w, m->thirstFrac);
+    w_u8(w, m->rageFrac);
+}
+
+static void read_marine(rd_t *r, wah_marine *m)
+{
+    r_bytes(r, (uint8_t *)m->name, WAH_NAME_MAX);
+    m->name[WAH_NAME_MAX - 1] = '\0';
+    m->rank = r_u8(r);
+    m->level = r_u8(r);
+    m->xp = r_u32(r);
+    m->hp = r_u16(r);
+    m->armor = r_u16(r);
+    m->thirst = r_u8(r);
+    m->rage = r_u8(r);
+    m->hadBlackRage = r_u8(r);
+    m->killsTotal = r_u32(r);
+    m->sortiesDone = r_u32(r);
+    m->deathCompanyRuns = r_u8(r);
+    m->lastUpdateEpoch = r_u32(r);
+    m->actionEndEpoch = r_u32(r);
+    m->activeActionType = r_u8(r);
+    m->actionParam = r_u8(r);
+    m->thirstFrac = r_u8(r);
+    m->rageFrac = r_u8(r);
+}
+
+static void write_progress(wr_t *w, const wah_progress *p)
 {
     uint8_t i;
 
-    w_bytes(w, (const uint8_t *)f->name, WAH_NAME_MAX);
-    w_u8(w, f->skin);
-    w_u8(w, f->career_stage);
-    w_u8(w, f->branch);
-    w_u8(w, f->primaris);
-    w_u8(w, f->dreadnought);
-    w_u8(w, f->pending_branch);
-    w_u8(w, f->flag_black_rage);
-    w_u8(w, f->dc_raids_total);
-    w_u8(w, f->dc_raids_used);
-    w_u8(w, f->injury_count);
-    for (i = 0; i < WAH_MAX_INJURIES; i++) {
-        w_u8(w, f->injuries[i].kind);
-        w_u8(w, f->injuries[i].severity);
-        w_u8(w, f->injuries[i].treated);
+    w_u8(w, p->saveVersion);
+    w_u8(w, p->lastNameIndex);
+    w_u8(w, p->timeScale);
+    for (i = 0u; i < (uint8_t)WAH_RELIC_BYTES; i++) {
+        w_u8(w, p->relicsUnlocked[i]);
     }
-    w_u8(w, f->relic_count);
-    for (i = 0; i < WAH_MAX_RELICS; i++) {
-        w_u16(w, f->relic_ids[i]);
-    }
-    w_u32(w, f->xp);
-    w_u32(w, f->missions);
-    w_u32(w, f->kills);
-    w_i32(w, f->requisition);
-    w_u16(w, f->gene_seed);
-    w_u8(w, f->pending_rubicon);
-    w_u32(w, f->achievement_bits);
-    w_u32(w, f->flags);
-    w_u32(w, f->chalice_ready_tick);
-    w_u8(w, f->stats.strength);
-    w_u8(w, f->stats.agility);
-    w_u8(w, f->stats.will);
-    w_u8(w, f->stats.endurance);
-    w_u8(w, f->care.satiety);
-    w_u8(w, f->care.energy);
-    w_u8(w, f->care.equipment);
-    w_u8(w, f->care.tradition);
-    w_u8(w, f->curse.thirst);
-    w_u8(w, f->curse.rage);
+    w_u16(w, p->achievementsUnlocked);
+    w_u32(w, p->requisitionPoints);
+    w_u8(w, p->dailyQuestType);
+    w_u16(w, p->dailyQuestProgress);
+    w_u8(w, p->dailyQuestClaimed);
+    w_u32(w, p->deadMarinesCount);
+    w_u16(w, p->ritualArtCount);
+    w_u16(w, p->dayOrdersDone);
 }
 
-static void read_fighter(rd_t *r, wah_fighter *f)
+static void read_progress(rd_t *r, wah_progress *p)
 {
     uint8_t i;
 
-    r_bytes(r, (uint8_t *)f->name, WAH_NAME_MAX);
-    f->skin = r_u8(r);
-    f->career_stage = r_u8(r);
-    f->branch = r_u8(r);
-    f->primaris = r_u8(r);
-    f->dreadnought = r_u8(r);
-    f->pending_branch = r_u8(r);
-    f->flag_black_rage = r_u8(r);
-    f->dc_raids_total = r_u8(r);
-    f->dc_raids_used = r_u8(r);
-    f->injury_count = r_u8(r);
-    for (i = 0; i < WAH_MAX_INJURIES; i++) {
-        f->injuries[i].kind = r_u8(r);
-        f->injuries[i].severity = r_u8(r);
-        f->injuries[i].treated = r_u8(r);
+    p->saveVersion = r_u8(r);
+    p->lastNameIndex = r_u8(r);
+    p->timeScale = r_u8(r);
+    for (i = 0u; i < (uint8_t)WAH_RELIC_BYTES; i++) {
+        p->relicsUnlocked[i] = r_u8(r);
     }
-    f->relic_count = r_u8(r);
-    for (i = 0; i < WAH_MAX_RELICS; i++) {
-        f->relic_ids[i] = r_u16(r);
-    }
-    f->xp = r_u32(r);
-    f->missions = r_u32(r);
-    f->kills = r_u32(r);
-    f->requisition = r_i32(r);
-    f->gene_seed = r_u16(r);
-    f->pending_rubicon = r_u8(r);
-    f->achievement_bits = r_u32(r);
-    f->flags = r_u32(r);
-    if (r->ver >= 2) {
-        f->chalice_ready_tick = r_u32(r);
-    } else {
-        f->chalice_ready_tick = 0u; /* миграция v1 → v2: чаша доступна сразу */
-    }
-    f->stats.strength = r_u8(r);
-    f->stats.agility = r_u8(r);
-    f->stats.will = r_u8(r);
-    f->stats.endurance = r_u8(r);
-    f->care.satiety = r_u8(r);
-    f->care.energy = r_u8(r);
-    f->care.equipment = r_u8(r);
-    f->care.tradition = r_u8(r);
-    f->curse.thirst = r_u8(r);
-    f->curse.rage = r_u8(r);
+    p->achievementsUnlocked = r_u16(r);
+    p->requisitionPoints = r_u32(r);
+    p->dailyQuestType = r_u8(r);
+    p->dailyQuestProgress = r_u16(r);
+    p->dailyQuestClaimed = r_u8(r);
+    p->deadMarinesCount = r_u32(r);
+    p->ritualArtCount = r_u16(r);
+    p->dayOrdersDone = r_u16(r);
 }
 
-static void write_mission(wr_t *w, const wah_mission *m)
+static void write_report(wr_t *w, const wah_report *rep)
 {
-    w_u8(w, m->status);
-    w_u8(w, m->sector);
-    w_u8(w, m->equipment);
-    w_u8(w, m->duration_min);
-    w_u8(w, m->started_dc);
-    w_u8(w, m->result_applied);
-    w_u8(w, m->blip_rate_pct);
-    w_u8(w, m->fuel_shots);
-    w_u64(w, m->seed);
-    w_u32(w, m->elapsed_ms);
-    w_u32(w, m->duration_ms);
-    w_u32(w, m->next_blip_index);
-    w_u32(w, m->next_blip_at_ms);
-    w_u8(w, m->blip_active);
-    w_u8(w, m->blip_kind);
-    w_u32(w, m->blip_born_ms);
-    w_u32(w, m->blip_window_ms);
-    w_u16(w, m->blips_spawned);
-    w_u16(w, m->blips_dodged);
-    w_u16(w, m->blips_missed);
-    w_u16(w, m->empty_dozors);
-    w_u16(w, m->ambushes);
-    w_u8(w, m->ambush_pending);
-    w_u32(w, m->xp_gained);
-    w_i32(w, m->req_gained);
-    w_u16(w, m->finds_gained);
+    w_u8(w, rep->valid);
+    w_u8(w, rep->kind);
+    w_u8(w, rep->sector);
+    w_u8(w, rep->evac);
+    w_u8(w, rep->died);
+    w_u8(w, rep->duration_h);
+    w_u16(w, rep->kills);
+    w_u16(w, rep->missed);
+    w_u16(w, rep->ar_dmg);
+    w_u16(w, rep->hp_dmg);
+    w_u32(w, rep->xp);
+    w_u32(w, rep->req);
+    w_i16(w, rep->relic);
 }
 
-static void read_mission(rd_t *r, wah_mission *m)
+static void read_report(rd_t *r, wah_report *rep)
 {
-    m->status = r_u8(r);
-    m->sector = r_u8(r);
-    m->equipment = r_u8(r);
-    m->duration_min = r_u8(r);
-    m->started_dc = r_u8(r);
-    m->result_applied = r_u8(r);
-    m->blip_rate_pct = r_u8(r);
-    m->fuel_shots = r_u8(r);
-    m->seed = r_u64(r);
-    m->elapsed_ms = r_u32(r);
-    m->duration_ms = r_u32(r);
-    m->next_blip_index = r_u32(r);
-    m->next_blip_at_ms = r_u32(r);
-    m->blip_active = r_u8(r);
-    m->blip_kind = r_u8(r);
-    m->blip_born_ms = r_u32(r);
-    m->blip_window_ms = r_u32(r);
-    m->blips_spawned = r_u16(r);
-    m->blips_dodged = r_u16(r);
-    m->blips_missed = r_u16(r);
-    m->empty_dozors = r_u16(r);
-    m->ambushes = r_u16(r);
-    m->ambush_pending = r_u8(r);
-    m->xp_gained = r_u32(r);
-    m->req_gained = r_i32(r);
-    m->finds_gained = r_u16(r);
+    rep->valid = r_u8(r);
+    rep->kind = r_u8(r);
+    rep->sector = r_u8(r);
+    rep->evac = r_u8(r);
+    rep->died = r_u8(r);
+    rep->duration_h = r_u8(r);
+    rep->kills = r_u16(r);
+    rep->missed = r_u16(r);
+    rep->ar_dmg = r_u16(r);
+    rep->hp_dmg = r_u16(r);
+    rep->xp = r_u32(r);
+    rep->req = r_u32(r);
+    rep->relic = r_i16(r);
+}
+
+static void write_radar(wr_t *w, const wah_radar *rd)
+{
+    uint8_t i;
+
+    w_u8(w, rd->status);
+    w_u8(w, rd->duration_min);
+    w_u8(w, rd->rings);
+    w_u8(w, rd->sector);
+    w_u8(w, rd->scale);
+    w_u8(w, rd->blip_count);
+    w_u8(w, rd->boss_spawned);
+    w_u8(w, rd->patriarch_killed);
+    w_u8(w, rd->jammed);
+    w_u8(w, rd->jam_clicks);
+    w_u8(w, rd->jammed_any);
+    w_u8(w, rd->parry_active);
+    w_u8(w, (uint8_t)rd->parry_target);
+    w_u8(w, rd->c_down);
+    w_u8(w, rd->crit_streak);
+    w_u16(w, rd->beam_angle);
+    w_u16(w, rd->heat);
+    w_u16(w, rd->kills);
+    w_u16(w, rd->missed);
+    w_u16(w, rd->ar_dmg);
+    w_u16(w, rd->hp_dmg);
+    w_u32(w, rd->elapsed_ms);
+    w_u32(w, rd->duration_ms);
+    w_u32(w, rd->beam_period_ms);
+    w_u32(w, rd->fade_ms);
+    w_u32(w, rd->next_spawn_ms);
+    w_u32(w, rd->next_cool_ms);
+    w_u32(w, rd->shoot_block_until_ms);
+    w_u32(w, rd->auspex_ms);
+    w_u32(w, rd->auspex_ready_ms);
+    w_u32(w, rd->c_hold_ms);
+    w_u32(w, rd->parry_deadline_ms);
+    w_u32(w, rd->no_damage_ms);
+    w_u32(w, rd->boss_at_ms);
+    w_u32(w, rd->xp_frag);
+    w_u32(w, rd->req_frag);
+    w_u32(w, rd->crit_hits);
+    for (i = 0u; i < (uint8_t)WAH_MAX_BLIPS; i++) {
+        const wah_blip *b = &rd->blips[i];
+        w_u8(w, b->active);
+        w_u8(w, b->kind);
+        w_u8(w, b->ring);
+        w_u8(w, b->phase);
+        w_u8(w, b->vent_used);
+        w_u8(w, b->venting);
+        w_u8(w, b->turns);
+        w_u16(w, b->angle);
+        w_u16(w, b->hp);
+        w_u16(w, b->max_hp);
+        w_u32(w, b->next_move_ms);
+        w_u32(w, b->lit_age_ms);
+        w_u8(w, b->lit);
+    }
+}
+
+static void read_radar(rd_t *r, wah_radar *rd)
+{
+    uint8_t i;
+
+    rd->status = r_u8(r);
+    rd->duration_min = r_u8(r);
+    rd->rings = r_u8(r);
+    rd->sector = r_u8(r);
+    rd->scale = r_u8(r);
+    rd->blip_count = r_u8(r);
+    rd->boss_spawned = r_u8(r);
+    rd->patriarch_killed = r_u8(r);
+    rd->jammed = r_u8(r);
+    rd->jam_clicks = r_u8(r);
+    rd->jammed_any = r_u8(r);
+    rd->parry_active = r_u8(r);
+    rd->parry_target = (int8_t)r_u8(r);
+    rd->c_down = r_u8(r);
+    rd->crit_streak = r_u8(r);
+    rd->beam_angle = r_u16(r);
+    rd->heat = r_u16(r);
+    rd->kills = r_u16(r);
+    rd->missed = r_u16(r);
+    rd->ar_dmg = r_u16(r);
+    rd->hp_dmg = r_u16(r);
+    rd->elapsed_ms = r_u32(r);
+    rd->duration_ms = r_u32(r);
+    rd->beam_period_ms = r_u32(r);
+    rd->fade_ms = r_u32(r);
+    rd->next_spawn_ms = r_u32(r);
+    rd->next_cool_ms = r_u32(r);
+    rd->shoot_block_until_ms = r_u32(r);
+    rd->auspex_ms = r_u32(r);
+    rd->auspex_ready_ms = r_u32(r);
+    rd->c_hold_ms = r_u32(r);
+    rd->parry_deadline_ms = r_u32(r);
+    rd->no_damage_ms = r_u32(r);
+    rd->boss_at_ms = r_u32(r);
+    rd->xp_frag = r_u32(r);
+    rd->req_frag = r_u32(r);
+    rd->crit_hits = r_u32(r);
+    for (i = 0u; i < (uint8_t)WAH_MAX_BLIPS; i++) {
+        wah_blip *b = &rd->blips[i];
+        b->active = r_u8(r);
+        b->kind = r_u8(r);
+        b->ring = r_u8(r);
+        b->phase = r_u8(r);
+        b->vent_used = r_u8(r);
+        b->venting = r_u8(r);
+        b->turns = r_u8(r);
+        b->angle = r_u16(r);
+        b->hp = r_u16(r);
+        b->max_hp = r_u16(r);
+        b->next_move_ms = r_u32(r);
+        b->lit_age_ms = r_u32(r);
+        b->lit = r_u8(r);
+    }
 }
 
 static void write_chronicle(wr_t *w, const wah_chronicle_entry *e)
 {
-    w_u32(w, e->tick);
+    w_u32(w, e->epoch);
     w_u8(w, e->kind);
-    w_u16(w, (uint16_t)e->a);
-    w_u16(w, (uint16_t)e->b);
+    w_i16(w, e->a);
+    w_i16(w, e->b);
 }
 
 static void read_chronicle(rd_t *r, wah_chronicle_entry *e)
 {
-    e->tick = r_u32(r);
+    e->epoch = r_u32(r);
     e->kind = r_u8(r);
-    e->a = (int16_t)r_u16(r);
-    e->b = (int16_t)r_u16(r);
+    e->a = r_i16(r);
+    e->b = r_i16(r);
 }
 
 static void write_memorial(wr_t *w, const wah_memorial_entry *m)
 {
     w_bytes(w, (const uint8_t *)m->name, WAH_NAME_MAX);
-    w_u32(w, m->missions);
-    w_u8(w, m->skin);
+    w_u32(w, m->kills);
+    w_u8(w, m->rank);
     w_u8(w, m->cause);
 }
 
 static void read_memorial(rd_t *r, wah_memorial_entry *m)
 {
     r_bytes(r, (uint8_t *)m->name, WAH_NAME_MAX);
-    m->missions = r_u32(r);
-    m->skin = r_u8(r);
+    m->name[WAH_NAME_MAX - 1] = '\0';
+    m->kills = r_u32(r);
+    m->rank = r_u8(r);
     m->cause = r_u8(r);
 }
 
@@ -360,85 +448,75 @@ size_t save_serialize(const wah_game *g, uint8_t *buf, size_t cap)
 {
     wr_t w;
     uint16_t payload_len;
-    size_t total;
     uint32_t crc;
     uint8_t i;
 
-    if (g == NULL || buf == NULL || cap < 12) {
-        return 0;
+    if (g == NULL || buf == NULL || cap < 12u) {
+        return 0u;
     }
     w.buf = buf;
     w.cap = cap;
-    w.off = 8; /* место под заголовок */
+    w.off = 8u;
     w.err = 0;
 
-    w_u64(&w, g->tick);
-    w_u32(&w, g->day);
-    w_u8(&w, g->state);
-    w_u8(&w, g->order_pending);
-    for (i = 0; i < 3; i++) {
-        w_u8(&w, g->order_offer[i]);
-    }
-    w_u8(&w, g->day_order_id);
-    w_u32(&w, g->order_day);
-    w_u8(&w, g->selected_sector);
-    w_u8(&w, g->selected_equipment);
-    w_u8(&w, g->selected_duration_idx);
-    w_u8(&w, g->menu_cursor);
-    w_u8(&w, g->sub_cursor);
-    w_u8(&w, g->modal_count);
-    for (i = 0; i < WAH_MODAL_QUEUE_MAX; i++) {
-        w_u8(&w, g->modal_queue[i]);
-    }
-    w_u8(&w, g->urgent_active);
-    w_u8(&w, g->urgent_kind);
-    w_u8(&w, g->urgent_result);
-    w_u32(&w, g->urgent_deadline_tick);
-    w_u8(&w, g->pending_death);
-    w_u8(&w, g->death_cause);
-    w_u32(&w, g->flags);
-    for (i = 0; i < 4; i++) {
+    w_u8(&w, g->newRecruit);
+    w_u8(&w, g->pendingDeath);
+    w_u8(&w, g->deathCause);
+    w_u8(&w, g->selectedSector);
+    w_u8(&w, g->selectedDurationIdx);
+    w_u8(&w, g->listCursor);
+    write_marine(&w, &g->marine);
+    write_progress(&w, &g->progress);
+    for (i = 0u; i < 4u; i++) {
         w_u64(&w, g->rng.s[i]);
     }
-    write_fighter(&w, &g->fighter);
-    write_mission(&w, &g->mission);
-    w_u16(&w, g->chronicle_head);
-    w_u16(&w, g->chronicle_count);
-    for (i = 0; i < WAH_CHRONICLE_MAX; i++) {
+    write_report(&w, &g->report);
+    write_radar(&w, &g->radar);
+    w_u16(&w, g->chronicleHead);
+    w_u16(&w, g->chronicleCount);
+    for (i = 0u; i < (uint8_t)WAH_CHRONICLE_MAX; i++) {
         write_chronicle(&w, &g->chronicle[i]);
     }
-    w_u8(&w, g->memorial_count);
-    for (i = 0; i < WAH_MEMORIAL_MAX; i++) {
+    w_u8(&w, g->memorialCount);
+    for (i = 0u; i < (uint8_t)WAH_MEMORIAL_MAX; i++) {
         write_memorial(&w, &g->memorial[i]);
     }
     if (w.err) {
-        return 0;
+        return 0u;
     }
-    if (w.off - 8 > 0xFFFFu) {
-        return 0;
+    if (w.off - 8u > 0xFFFFu || w.off + 4u > cap) {
+        return 0u;
     }
-    payload_len = (uint16_t)(w.off - 8);
+    payload_len = (uint16_t)(w.off - 8u);
     buf[0] = (uint8_t)'W';
     buf[1] = (uint8_t)'A';
     buf[2] = (uint8_t)'H';
     buf[3] = (uint8_t)'G';
     buf[4] = (uint8_t)WAH_SAVE_VERSION;
-    buf[5] = 0;
+    buf[5] = 0u;
     buf[6] = (uint8_t)(payload_len & 0xFFu);
     buf[7] = (uint8_t)((payload_len >> 8) & 0xFFu);
     crc = save_crc32(buf, w.off);
-    if (w.off + 4 > cap) {
-        return 0;
-    }
     buf[w.off++] = (uint8_t)(crc & 0xFFu);
     buf[w.off++] = (uint8_t)((crc >> 8) & 0xFFu);
     buf[w.off++] = (uint8_t)((crc >> 16) & 0xFFu);
     buf[w.off++] = (uint8_t)((crc >> 24) & 0xFFu);
-    total = w.off;
-    if (total > WAH_SAVE_BLOB_MAX) {
-        return 0;
+    if (w.off > WAH_SAVE_BLOB_MAX) {
+        return 0u;
     }
-    return total;
+    return w.off;
+}
+
+static void save_reset_game(wah_game *g)
+{
+    uint64_t seed;
+
+    seed = g->rng.s[0] ^ (g->rng.s[1] * 0x9E3779B97F4A7C15ULL);
+    if (seed == 0u) {
+        seed = 0xC0FFEEULL;
+    }
+    game_init(g, seed, 0u);
+    fsm_boot(g, 0);
 }
 
 int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
@@ -453,89 +531,89 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
     if (g == NULL || buf == NULL) {
         return -1;
     }
-    if (len < 12 || len > WAH_SAVE_BLOB_MAX) {
+    if (len < 12u || len > (size_t)WAH_SAVE_BLOB_MAX) {
+        save_reset_game(g);
         return -2;
     }
     if (buf[0] != (uint8_t)'W' || buf[1] != (uint8_t)'A' || buf[2] != (uint8_t)'H' ||
         buf[3] != (uint8_t)'G') {
+        save_reset_game(g);
         return -3;
     }
-    if (buf[4] != (uint8_t)WAH_SAVE_VERSION && buf[4] != 1u) {
+    if (buf[4] != (uint8_t)WAH_SAVE_VERSION) {
+        /* версия не 3 (в т.ч. v2): чистый сброс — новый Скаут */
+        save_reset_game(g);
         return -4;
     }
     payload_len = (uint16_t)((uint16_t)buf[6] | ((uint16_t)buf[7] << 8));
     if ((size_t)payload_len + 12u != len) {
+        save_reset_game(g);
         return -5;
     }
-    stored_crc = (uint32_t)buf[len - 4] | ((uint32_t)buf[len - 3] << 8) |
-                 ((uint32_t)buf[len - 2] << 16) | ((uint32_t)buf[len - 1] << 24);
-    calc_crc = save_crc32(buf, len - 4);
+    stored_crc = (uint32_t)buf[len - 4u] | ((uint32_t)buf[len - 3u] << 8) |
+                 ((uint32_t)buf[len - 2u] << 16) | ((uint32_t)buf[len - 1u] << 24);
+    calc_crc = save_crc32(buf, len - 4u);
     if (stored_crc != calc_crc) {
+        save_reset_game(g);
         return -6;
     }
     memset(&tmp, 0, sizeof(tmp));
-    r.buf = buf + 8;
+    r.buf = buf + 8u;
     r.len = payload_len;
-    r.off = 0;
+    r.off = 0u;
     r.err = 0;
-    r.ver = (int)buf[4];
 
-    tmp.tick = r_u64(&r);
-    tmp.day = r_u32(&r);
-    tmp.state = r_u8(&r);
-    tmp.order_pending = r_u8(&r);
-    for (i = 0; i < 3; i++) {
-        tmp.order_offer[i] = r_u8(&r);
-    }
-    tmp.day_order_id = r_u8(&r);
-    tmp.order_day = r_u32(&r);
-    tmp.selected_sector = r_u8(&r);
-    tmp.selected_equipment = r_u8(&r);
-    tmp.selected_duration_idx = r_u8(&r);
-    tmp.menu_cursor = r_u8(&r);
-    tmp.sub_cursor = r_u8(&r);
-    tmp.modal_count = r_u8(&r);
-    for (i = 0; i < WAH_MODAL_QUEUE_MAX; i++) {
-        tmp.modal_queue[i] = r_u8(&r);
-    }
-    tmp.urgent_active = r_u8(&r);
-    tmp.urgent_kind = r_u8(&r);
-    tmp.urgent_result = r_u8(&r);
-    tmp.urgent_deadline_tick = r_u32(&r);
-    tmp.pending_death = r_u8(&r);
-    tmp.death_cause = r_u8(&r);
-    tmp.flags = r_u32(&r);
-    for (i = 0; i < 4; i++) {
+    tmp.newRecruit = r_u8(&r);
+    tmp.pendingDeath = r_u8(&r);
+    tmp.deathCause = r_u8(&r);
+    tmp.selectedSector = r_u8(&r);
+    tmp.selectedDurationIdx = r_u8(&r);
+    tmp.listCursor = r_u8(&r);
+    read_marine(&r, &tmp.marine);
+    read_progress(&r, &tmp.progress);
+    for (i = 0u; i < 4u; i++) {
         tmp.rng.s[i] = r_u64(&r);
     }
-    read_fighter(&r, &tmp.fighter);
-    read_mission(&r, &tmp.mission);
-    tmp.chronicle_head = r_u16(&r);
-    tmp.chronicle_count = r_u16(&r);
-    for (i = 0; i < WAH_CHRONICLE_MAX; i++) {
+    read_report(&r, &tmp.report);
+    read_radar(&r, &tmp.radar);
+    tmp.chronicleHead = r_u16(&r);
+    tmp.chronicleCount = r_u16(&r);
+    for (i = 0u; i < (uint8_t)WAH_CHRONICLE_MAX; i++) {
         read_chronicle(&r, &tmp.chronicle[i]);
     }
-    tmp.memorial_count = r_u8(&r);
-    for (i = 0; i < WAH_MEMORIAL_MAX; i++) {
+    tmp.memorialCount = r_u8(&r);
+    for (i = 0u; i < (uint8_t)WAH_MEMORIAL_MAX; i++) {
         read_memorial(&r, &tmp.memorial[i]);
     }
     if (r.err || r.off != r.len) {
+        save_reset_game(g);
         return -7;
     }
-    /* Санитизация счётчиков, чтобы битый, но корректный по CRC блоб не ронял ядро. */
-    tmp.fighter.name[WAH_NAME_MAX - 1] = '\0';
-    if (tmp.fighter.injury_count > WAH_MAX_INJURIES ||
-        tmp.fighter.relic_count > WAH_MAX_RELICS ||
-        tmp.chronicle_count > WAH_CHRONICLE_MAX ||
-        tmp.chronicle_head >= WAH_CHRONICLE_MAX ||
-        tmp.memorial_count > WAH_MEMORIAL_MAX ||
-        tmp.modal_count > WAH_MODAL_QUEUE_MAX ||
-        tmp.state >= ST_COUNT || tmp.selected_sector >= 6u ||
-        tmp.selected_equipment >= 3u || tmp.selected_duration_idx >= 3u) {
-        return -8;
+    tmp.progress.saveVersion = (uint8_t)WAH_SAVE_VERSION;
+    if (tmp.progress.timeScale != 60u) {
+        tmp.progress.timeScale = 1u;
     }
-    for (i = 0; i < WAH_MEMORIAL_MAX; i++) {
-        tmp.memorial[i].name[WAH_NAME_MAX - 1] = '\0';
+    if (tmp.radar.parry_target < (int8_t)-1) {
+        tmp.radar.parry_target = -1;
+    }
+    if (tmp.memorialCount > (uint8_t)WAH_MEMORIAL_MAX) {
+        tmp.memorialCount = (uint8_t)WAH_MEMORIAL_MAX;
+    }
+    if (tmp.chronicleCount > (uint16_t)WAH_CHRONICLE_MAX) {
+        tmp.chronicleCount = (uint16_t)WAH_CHRONICLE_MAX;
+    }
+    if (tmp.chronicleHead >= (uint16_t)WAH_CHRONICLE_MAX) {
+        tmp.chronicleHead = 0u;
+    }
+    if (tmp.state >= (uint8_t)ST_COUNT) {
+        tmp.state = ST_TITLE;
+    }
+    tmp.marine.name[WAH_NAME_MAX - 1] = '\0';
+    tmp.memorial[0].name[WAH_NAME_MAX - 1] = '\0';
+    tmp.state = ST_TITLE;
+    wah_marine_clamp(&tmp.marine, &tmp.progress);
+    if (tmp.marine.name[0] == '\0') {
+        wah_marine_new_name(tmp.marine.name, &tmp.progress, &tmp.rng);
     }
     *g = tmp;
     return 0;

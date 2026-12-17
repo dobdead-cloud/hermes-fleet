@@ -1,8 +1,11 @@
 #include <stdio.h>
+#include <string.h>
 
+#include "content.h"
 #include "curse.h"
 #include "game.h"
 #include "progression.h"
+#include "tick.h"
 
 #define CHECK(cond)                                                          \
     do {                                                                     \
@@ -16,73 +19,110 @@ int main(void)
 {
     wah_game g;
     int i;
+    int fell = 0;
+    int resisted = 0;
+    int fell_relic = 0;
+    int found_death = 0;
+    int found_resist = 0;
 
-    game_init(&g, 1u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    curse_add_thirst(&g, 500);
-    curse_add_rage(&g, 500);
-    CHECK(g.fighter.curse.thirst == 100u);
-    CHECK(g.fighter.curse.rage == 100u);
-    curse_add_thirst(&g, -500);
-    curse_add_rage(&g, -500);
-    CHECK(g.fighter.curse.thirst == 0u);
-    CHECK(g.fighter.curse.rage == 0u);
+    /* Пол Ярости */
+    game_init(&g, 1u, 0u);
+    g.marine.level = 10u;
+    g.marine.rage = 20u;
+    CHECK(wah_curse_floor_rage(&g) == 18u);
+    wah_curse_add_rage(&g, -50);
+    CHECK(g.marine.rage == 18u);
+    wah_curse_add_rage(&g, 5);
+    CHECK(g.marine.rage == 23u);
+    g.marine.thirst = 10u;
+    wah_curse_add_thirst(&g, -50);
+    CHECK(g.marine.thirst == 0u);
+    wah_curse_add_thirst(&g, 500);
+    CHECK(g.marine.thirst == 100u);
 
-    /* Вход в Роту Смерти: счётчик 3..5, скрыт от игрока (в модели есть, в CLI нет). */
-    for (i = 0; i < 30; i++) {
-        game_init(&g, 100u + (uint32_t)i, WAH_SKIN_BLOOD_ANGELS);
-        g.state = ST_MAIN;
-        g.fighter.curse.rage = 100;
-        CHECK(curse_check_death_company(&g) == 1);
-        CHECK(g.fighter.flag_black_rage == 1u);
-        CHECK(g.fighter.dc_raids_total >= 3u && g.fighter.dc_raids_total <= 5u);
-        CHECK(g.fighter.dc_raids_used == 0u);
-        CHECK(curse_check_death_company(&g) == 0);
-    }
-
-    /* Гарантированная гибель ровно на N-й вылазке (N = скрытый счётчик). */
-    game_init(&g, 55u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    g.fighter.curse.rage = 100;
-    CHECK(curse_check_death_company(&g) == 1);
-    {
-        uint8_t total = g.fighter.dc_raids_total;
-        for (i = 1; i < (int)total; i++) {
-            CHECK(curse_mission_finished(&g) == 0);
-            CHECK(g.pending_death == 0u);
+    /* Срыв: базовый шанс 75% (статистика на 1000 сидах) */
+    for (i = 1; i <= 1000; i++) {
+        game_init(&g, (uint64_t)i * 7919u + 13u, 0u);
+        g.marine.level = 1u;
+        g.marine.rage = 100u;
+        {
+            int out = wah_curse_roll(&g);
+            CHECK(out == WAH_RAGE_FELL || out == WAH_RAGE_RESISTED);
+            if (out == WAH_RAGE_FELL) {
+                CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+                CHECK(g.marine.deathCompanyRuns == 3u);
+                fell++;
+            } else {
+                CHECK(g.marine.rage == 80u);
+                CHECK(g.marine.hadBlackRage == 1u);
+                resisted++;
+            }
         }
-        CHECK(curse_mission_finished(&g) == 1);
-        CHECK(g.pending_death == 1u);
-        CHECK(g.death_cause == WAH_DEATH_CAUSE_BLACK_RAGE);
-        CHECK(g.state == ST_DEATH);
     }
+    CHECK(fell > 660 && fell < 840);
+    CHECK(resisted > 160 && resisted < 340);
 
-    /* Голод → Жажда → Ярость на тике. */
-    game_init(&g, 77u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    g.fighter.care.satiety = 0;
-    g.fighter.curse.thirst = 90;
-    g.fighter.curse.rage = 95;
-    g.tick = 30;
-    curse_tick(&g);
-    CHECK(g.fighter.curse.thirst == 91u);
-    CHECK(g.fighter.curse.rage == 96u);
-    g.fighter.curse.rage = 100;
-    curse_tick(&g);
-    CHECK(g.fighter.flag_black_rage == 1u);
+    /* Фолиант Библиариума (#26 index 25): +12% к сопротивлению → срыв 63% */
+    for (i = 1; i <= 1000; i++) {
+        game_init(&g, (uint64_t)i * 104729u + 7u, 0u);
+        (void)wah_relic_unlock(&g.progress, 25u);
+        g.marine.level = 1u;
+        g.marine.rage = 100u;
+        if (wah_curse_roll(&g) == WAH_RAGE_FELL) {
+            fell_relic++;
+        }
+    }
+    CHECK(fell_relic > 540 && fell_relic < 720);
 
-    /* Тяжёлая травма добавляет Ярость; 2 тяжёлых — Рубикон. */
-    game_init(&g, 88u, WAH_SKIN_BLOOD_ANGELS);
-    g.state = ST_MAIN;
-    g.fighter.curse.rage = 0;
-    (void)progression_add_injury(&g, WAH_INJURY_BURN, WAH_SEVERITY_HEAVY);
-    CHECK(g.fighter.curse.rage >= 15u);
-    CHECK(g.fighter.pending_rubicon == 0u);
-    (void)progression_add_injury(&g, WAH_INJURY_TBI, WAH_SEVERITY_LIGHT);
-    CHECK(g.fighter.pending_rubicon == 0u);
-    (void)progression_add_injury(&g, WAH_INJURY_LOST_LIMB, WAH_SEVERITY_HEAVY);
-    CHECK(g.fighter.pending_rubicon == 1u);
-    CHECK(wah_model_heavy_injury_count(&g.fighter) == 2u);
+    /* Успех: RG=80, hadBlackRage=1; затем путь в Гвардию закрыт */
+    for (i = 1; i <= 200 && !found_resist; i++) {
+        game_init(&g, (uint64_t)i * 31337u, 0u);
+        g.marine.rage = 100u;
+        if (wah_curse_roll(&g) == WAH_RAGE_RESISTED) {
+            found_resist = 1;
+            CHECK(g.marine.rage == 80u);
+            CHECK(g.marine.hadBlackRage == 1u);
+            CHECK(g.marine.rank == WAH_RANK_SCOUT);
+        }
+    }
+    CHECK(found_resist == 1);
+
+    /* Дредноут при срыве: второго спасения нет — гибель */
+    for (i = 1; i <= 200 && !found_death; i++) {
+        game_init(&g, (uint64_t)i * 99991u + 3u, 0u);
+        g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        g.marine.level = 18u;
+        g.marine.rage = 100u;
+        {
+            int out = wah_curse_roll(&g);
+            if (out == WAH_RAGE_DEATH) {
+                found_death = 1;
+                CHECK(g.newRecruit == 1u);
+                CHECK(g.marine.rank == WAH_RANK_SCOUT);
+                CHECK(g.progress.deadMarinesCount == 1u);
+                CHECK(g.memorialCount == 1u);
+            } else {
+                CHECK(out == WAH_RAGE_RESISTED);
+                CHECK(g.marine.rage == 80u);
+                CHECK(g.marine.hadBlackRage == 1u);
+            }
+        }
+    }
+    CHECK(found_death == 1);
+
+    /* Рота Смерти: восстановление/лечение и ранг заблокированы */
+    game_init(&g, 55u, 0u);
+    g.marine.rage = 100u;
+    wah_curse_enter_dc(&g);
+    CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+    CHECK(g.marine.deathCompanyRuns == 3u);
+    wah_curse_enter_dc(&g);
+    CHECK(g.marine.deathCompanyRuns == 3u);
+    g.marine.level = 5u;
+    g.marine.xp = 300u;
+    wah_progression_add_xp(&g, 5000u);
+    CHECK(g.marine.level == 5u);
+    CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
 
     return 0;
 }

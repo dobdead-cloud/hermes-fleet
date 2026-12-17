@@ -3,23 +3,33 @@
 
 #include <stdint.h>
 
+#include "radar.h"
+
 struct wah_game;
 
-const char *combat_sector_name(uint8_t sector);
-const char *combat_equipment_name(uint8_t equipment);
-uint8_t combat_sector_danger(uint8_t sector);
-void combat_apply_mission_result(struct wah_game *g, int retreated);
-
 typedef struct {
-    uint8_t boss_id;
-    uint8_t win;
-    uint8_t turns;
-    uint8_t heavy_injury;
-    uint8_t died;
-    uint16_t damage_dealt;
-} wah_boss_result;
+    uint8_t damage;
+    uint8_t shots;
+    uint8_t heat;
+    uint8_t cooling;
+    uint16_t crit_ms;
+    uint8_t jam_clear;
+} wah_weapon;
 
-void combat_boss_fight(struct wah_game *g, uint8_t boss_id, wah_boss_result *out);
-const char *combat_boss_name(uint8_t boss_id);
+const wah_weapon *wah_combat_weapon(uint8_t base_rank);
+uint8_t wah_combat_jam_clear(const struct wah_game *g);
+uint16_t wah_combat_crit_window_ms(const struct wah_game *g);
+uint32_t wah_combat_beam_period_ms(const struct wah_game *g);
+uint32_t wah_combat_fade_ms(const struct wah_game *g);
+uint32_t wah_combat_cooling_pct(const struct wah_game *g);
+uint32_t wah_combat_th_gain(const struct wah_game *g, uint32_t base);
+void wah_combat_add_heat(struct wah_game *g, int delta);
+void wah_combat_damage_apply(struct wah_game *g, uint32_t dmg);
+void wah_combat_pass_event(struct wah_game *g, uint8_t idx);
+void wah_combat_center_attack(struct wah_game *g, uint8_t idx);
+void wah_combat_parry_timeout(struct wah_game *g);
+int wah_combat_press_b(struct wah_game *g);
+int wah_combat_parry(struct wah_game *g);
+void wah_combat_boss_hit(struct wah_game *g, uint8_t idx);
 
 #endif /* WAH_COMBAT_H */

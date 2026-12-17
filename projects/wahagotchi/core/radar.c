@@ -3,353 +3,661 @@
 #include <string.h>
 
 #include "combat.h"
+#include "content.h"
+#include "curse.h"
 #include "game.h"
 #include "progression.h"
 
-uint32_t radar_interval_ms(uint64_t seed, uint32_t blip_index, uint8_t rate_pct)
+static const wah_content_enemy *enemy_by_kind(uint8_t kind)
 {
-    uint64_t h;
-    uint32_t ms;
-    uint64_t mixed;
+    size_t i;
 
-    mixed = seed ^ (0x9E3779B97F4A7C15ULL * ((uint64_t)blip_index + 1u));
-    h = wah_rng_hash64(mixed);
-    if (blip_index == 0u) {
-        ms = 60000u + (uint32_t)(h % 60001u); /* первый блип: 1–2 игровые минуты */
+    for (i = 0; i < WCH_ENEMIES_COUNT; i++) {
+        if (wch_enemies[i].kind == kind) {
+            return &wch_enemies[i];
+        }
+    }
+    return &wch_enemies[0];
+}
+
+void wah_radar_reset_state(wah_radar *r)
+{
+    if (r == NULL) {
+        return;
+    }
+    memset(r, 0, sizeof(*r));
+    r->status = WAH_RADAR_IDLE;
+    r->parry_target = -1;
+}
+
+static int spawn_blip(wah_game *g, uint8_t kind, uint8_t ring)
+{
+    wah_radar *r = &g->radar;
+    const wah_content_enemy *e = enemy_by_kind(kind);
+    int i;
+
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        if (!r->blips[i].active) {
+            wah_blip *b = &r->blips[i];
+            memset(b, 0, sizeof(*b));
+            b->active = 1u;
+            b->kind = kind;
+            b->ring = ring;
+            b->hp = e->hp;
+            b->max_hp = e->hp;
+            b->phase = (kind == WAH_BLIP_PATRIARCH) ? 1u : 0u;
+            b->angle = (uint16_t)(((r->elapsed_ms % r->beam_period_ms) * 360u) /
+                                  r->beam_period_ms);
+            b->next_move_ms = r->elapsed_ms + r->beam_period_ms;
+            b->lit = 1u;
+            b->lit_age_ms = 0u;
+            r->blip_count++;
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void spawn_random(wah_game *g)
+{
+    uint8_t roll;
+    uint8_t kind;
+    uint8_t ring = 0u;
+
+    roll = (uint8_t)wah_rng_bounded(&g->rng, 100u);
+    if (roll < 45u) {
+        kind = WAH_BLIP_SINGLE;
+    } else if (roll < 65u) {
+        kind = WAH_BLIP_SWARM;
+    } else if (roll < 80u) {
+        kind = WAH_BLIP_JUMPER;
     } else {
-        ms = 240000u + (uint32_t)(h % 360001u); /* далее каждые 4–10 минут */
+        kind = WAH_BLIP_SHOOTER;
     }
-    if (rate_pct < 50u) {
-        rate_pct = 50u;
+    if (kind == WAH_BLIP_JUMPER || kind == WAH_BLIP_SHOOTER) {
+        ring = 1u;
     }
-    if (rate_pct > 200u) {
-        rate_pct = 200u;
-    }
-    ms = (uint32_t)(((uint64_t)ms * 100u) / (uint64_t)rate_pct);
-    if (ms < 10000u) {
-        ms = 10000u;
-    }
-    return ms;
+    (void)spawn_blip(g, kind, ring);
 }
 
-uint32_t radar_window_ms(uint8_t sector, uint8_t equipment)
+void wah_radar_start(wah_game *g, uint8_t duration_min, uint32_t nowEpoch)
 {
-    uint32_t w = WAH_BLIP_WINDOW_MS;
+    wah_radar *r;
 
-    if (sector == 1u) { /* Ксено-улей: окно 4 с */
-        w = WAH_BLIP_WINDOW_FAST_MS;
+    if (g == NULL) {
+        return;
     }
-    if (equipment == 2u) { /* молот+щит: медленный, окно короче на 1 с */
-        if (w > 3000u + 1000u) {
-            w -= 1000u;
-        } else if (w > 3000u) {
-            w = 3000u;
-        }
+    r = &g->radar;
+    wah_radar_reset_state(r);
+    r->status = WAH_RADAR_ACTIVE;
+    r->duration_min = duration_min;
+    r->rings = (duration_min == 5u) ? 4u : 3u;
+    r->scale = game_time_scale(g);
+    r->sector = game_pick_sector(g);
+    g->selectedSector = r->sector;
+    r->duration_ms = game_sortie_duration_ms(g, duration_min);
+    if (r->duration_ms < 500u) {
+        r->duration_ms = 500u;
     }
-    return w;
+    r->beam_period_ms = wah_combat_beam_period_ms(g);
+    r->fade_ms = wah_combat_fade_ms(g);
+    r->next_spawn_ms = WAH_SPAWN_FIRST_MS;
+    r->next_cool_ms = r->beam_period_ms;
+    r->boss_at_ms = (duration_min == 5u) ? (WAH_BOSS_SPAWN_BASE_MS / (uint32_t)r->scale) : 0u;
+    r->auspex_ready_ms = 0u;
+    r->parry_target = -1;
+    g->marine.activeActionType = WAH_ACTION_SORTIE;
+    g->marine.actionParam = 0u;
+    g->marine.lastUpdateEpoch = nowEpoch;
+    g->marine.actionEndEpoch = nowEpoch + (r->duration_ms + 999u) / 1000u;
+    g->report.valid = 0u;
+    g->report.relic = -1;
 }
 
-uint8_t radar_sector_blip_kind(uint8_t sector, uint32_t blip_index, uint64_t seed)
+static uint8_t rank_base(const wah_game *g)
 {
-    static const uint8_t kinds[6][2] = {
-        { WAH_BLIP_CONTACT, WAH_BLIP_CEILING },
-        { WAH_BLIP_SWARM, WAH_BLIP_CONTACT },
-        { WAH_BLIP_RITUAL, WAH_BLIP_CONTACT },
-        { WAH_BLIP_STALKER, WAH_BLIP_CEILING },
-        { WAH_BLIP_RITUAL, WAH_BLIP_SWARM },
-        { WAH_BLIP_WARP, WAH_BLIP_STALKER }
-    };
-    uint64_t h;
-    uint8_t s = (sector < 6u) ? sector : 0u;
-
-    h = wah_rng_hash64(seed ^ ((uint64_t)blip_index * 0xD1B54A32D192ED03ULL));
-    return kinds[s][(uint8_t)(h % 2u)];
-}
-
-const char *radar_blip_kind_name(uint8_t kind)
-{
-    switch (kind) {
-    case WAH_BLIP_CONTACT:
-        return "контакт";
-    case WAH_BLIP_STALKER:
-        return "скрытень";
-    case WAH_BLIP_CEILING:
-        return "с потолка";
-    case WAH_BLIP_SWARM:
-        return "рой";
-    case WAH_BLIP_RITUAL:
-        return "культ";
-    case WAH_BLIP_WARP:
-        return "варп";
-    default:
-        return "?";
+    uint8_t br = wah_marine_base_rank(&g->marine);
+    if (br > (uint8_t)WAH_RANK_SANGUINARY_GUARD) {
+        br = (uint8_t)WAH_RANK_SANGUINARY_GUARD;
     }
+    return br;
 }
 
-static void radar_finish(wah_game *g, int retreated)
+static void radar_complete_normal(wah_game *g)
 {
-    wah_mission *m = &g->mission;
+    wah_radar *r = &g->radar;
+    uint8_t br = rank_base(g);
+    uint32_t mult = game_xp_mult(g);
+    uint32_t pct = wah_progression_xp_bonus_pct(g);
+    uint32_t bonus;
+    uint32_t total_xp;
+    uint32_t req;
+    int relic_idx = -1;
+    uint8_t duration_min = r->duration_min;
+    uint8_t level = g->marine.level;
+    uint32_t kills = r->kills;
+    uint32_t missed = r->missed;
+    uint16_t ar_dmg = r->ar_dmg;
+    uint16_t hp_dmg = r->hp_dmg;
 
-    m->status = retreated ? WAH_MISSION_RETREAT : WAH_MISSION_DONE;
-    m->blip_active = 0;
-    combat_apply_mission_result(g, retreated);
-    if (g->pending_death) {
-        g->state = ST_DEATH;
-    } else if (g->fighter.pending_rubicon) {
-        g->state = ST_RUBICON;
+    r->status = WAH_RADAR_DONE;
+    bonus = (60u + 15u * (uint32_t)br) * mult;
+    if (pct > 0u) {
+        bonus = (bonus * (100u + pct) + 99u) / 100u;
     } else {
-        g->state = ST_RESULT;
+        bonus = (bonus * (100u + pct)) / 100u;
     }
-}
+    total_xp = r->xp_frag + bonus;
+    req = r->req_frag + 25u + 5u * (uint32_t)br;
+    wah_progression_add_xp(g, total_xp);
+    g->progress.requisitionPoints += req;
+    g->marine.sortiesDone++;
 
-void radar_start(wah_game *g, uint8_t sector, uint8_t equipment, uint8_t duration_min)
-{
-    wah_mission *m;
-    wah_order_modifiers mods;
-    int pct;
-
-    if (g == NULL) {
-        return;
-    }
-    if (sector >= 6u) {
-        sector = 0u;
-    }
-    if (equipment >= 3u) {
-        equipment = 0u;
-    }
-    if (duration_min != 5u && duration_min != 15u && duration_min != 45u) {
-        duration_min = 5u;
-    }
-    m = &g->mission;
-    memset(m, 0, sizeof(*m));
-    events_get_current_modifiers(g, &mods);
-    pct = (int)(mods.blip_rate_multiplier * 100.0f + 0.5f);
-    if (pct < 50) {
-        pct = 50;
-    }
-    if (pct > 200) {
-        pct = 200;
-    }
-    m->status = WAH_MISSION_ACTIVE;
-    m->sector = sector;
-    m->equipment = equipment;
-    m->duration_min = duration_min;
-    m->duration_ms = (uint32_t)duration_min * 60000u;
-    m->started_dc = g->fighter.flag_black_rage;
-    m->result_applied = 0;
-    m->blip_rate_pct = (uint8_t)pct;
-    m->fuel_shots = (equipment == 1u) ? 3u : 0u;
-    m->seed = wah_rng_next(&g->rng);
-    if (m->seed == 0u) {
-        m->seed = 1u;
-    }
-    m->elapsed_ms = 0;
-    m->next_blip_index = 0;
-    m->next_blip_at_ms = radar_interval_ms(m->seed, 0u, m->blip_rate_pct);
-    m->blip_active = 0;
-    m->blip_kind = 0;
-    m->blip_born_ms = 0;
-    m->blip_window_ms = radar_window_ms(sector, equipment);
-    m->blips_spawned = 0;
-    m->blips_dodged = 0;
-    m->blips_missed = 0;
-    m->empty_dozors = 0;
-    m->ambushes = 0;
-    m->ambush_pending = 0;
-    m->xp_gained = 0;
-    m->req_gained = 0;
-    m->finds_gained = 0;
-
-    g->selected_duration_idx = game_duration_index(duration_min);
-    g->selected_sector = sector;
-    g->selected_equipment = equipment;
-    g->state = ST_RADAR;
-}
-
-void radar_spawn_blip(wah_game *g)
-{
-    wah_mission *m;
-
-    if (g == NULL) {
-        return;
-    }
-    m = &g->mission;
-    if (m->status != WAH_MISSION_ACTIVE || m->blip_active) {
-        return;
-    }
-    m->blip_kind = radar_sector_blip_kind(m->sector, m->next_blip_index, m->seed);
-    m->blip_born_ms = m->elapsed_ms;
-    m->blip_window_ms = radar_window_ms(m->sector, m->equipment);
-    m->blip_active = 1;
-    m->blips_spawned++;
-    m->next_blip_index++;
-    m->next_blip_at_ms = m->elapsed_ms + radar_interval_ms(m->seed, m->next_blip_index,
-                                                            m->blip_rate_pct);
-}
-
-int radar_press_dozor(wah_game *g)
-{
-    wah_mission *m;
-    wah_fighter *f;
-
-    if (g == NULL) {
-        return -1;
-    }
-    m = &g->mission;
-    if (m->status != WAH_MISSION_ACTIVE) {
-        return -1;
-    }
-    if (m->blip_active) {
-        m->blip_active = 0;
-        m->blips_dodged++;
-        m->xp_gained += 3u;
-        m->req_gained += 2;
-        f = &g->fighter;
-        f->requisition += 2;
-        if (f->requisition < 0) {
-            f->requisition = 0;
-        }
-        progression_add_xp(g, 3u);
-        if (wah_rng_bounded(&g->rng, 100u) < 12u && f->relic_count < WAH_MAX_RELICS) {
-            f->relic_ids[f->relic_count] =
-                (uint16_t)(200u + (uint16_t)m->sector * 10u + (f->relic_count % 10u));
-            f->relic_count++;
-            m->finds_gained = (uint16_t)(m->finds_gained + 1u);
-        }
-        game_chronicle_add(g, WAH_CHRON_DOZOR, 1, 0);
-        return 1;
-    }
-    m->empty_dozors++;
-    game_chronicle_add(g, WAH_CHRON_DOZOR, 0, 0);
-    return 0;
-}
-
-void radar_resolve_ambush(wah_game *g)
-{
-    wah_mission *m;
-    uint32_t roll;
-    int apply = 0;
-    uint8_t sev = WAH_SEVERITY_LIGHT;
-
-    if (g == NULL) {
-        return;
-    }
-    m = &g->mission;
-    if (m->status != WAH_MISSION_ACTIVE) {
-        return;
-    }
-    roll = wah_rng_bounded(&g->rng, 100u);
-    if (g->fighter.curse.thirst > 60u) {
-        if (roll < 35u) {
-            apply = 1;
-            sev = WAH_SEVERITY_LIGHT;
-        } else if (roll < 75u) {
-            apply = 1;
-            sev = WAH_SEVERITY_HEAVY;
-        }
-    } else {
-        if (roll < 50u) {
-            apply = 1;
-            sev = WAH_SEVERITY_LIGHT;
-        } else if (roll < 75u) {
-            apply = 1;
-            sev = WAH_SEVERITY_HEAVY;
-        }
-    }
-    m->ambushes++;
-    m->blips_missed++;
-    if (m->ambush_pending < 255u) {
-        m->ambush_pending++;
-    }
-    if (apply) {
-        (void)progression_add_injury(g,
-                                     (uint8_t)wah_rng_bounded(&g->rng, WAH_INJURY_KIND_COUNT),
-                                     sev);
-    }
-}
-
-static void radar_advance_loop(wah_game *g, uint32_t ms)
-{
-    wah_mission *m = &g->mission;
-    uint64_t target64 = (uint64_t)m->elapsed_ms + (uint64_t)ms;
-    uint32_t target = (target64 > 0xFFFFFFFFull) ? 0xFFFFFFFFu : (uint32_t)target64;
-
-    while (m->status == WAH_MISSION_ACTIVE) {
-        if (m->blip_active) {
-            uint64_t expiry = (uint64_t)m->blip_born_ms + (uint64_t)m->blip_window_ms;
-            if (expiry <= (uint64_t)m->elapsed_ms) {
-                m->blip_active = 0;
-                radar_resolve_ambush(g);
-                continue;
-            }
-            if (expiry <= (uint64_t)target) {
-                if (expiry >= (uint64_t)m->duration_ms) {
-                    m->elapsed_ms = m->duration_ms;
-                    radar_finish(g, 0);
-                    break;
+    {
+        uint32_t chance_bp = (duration_min == 5u) ? 800u : 500u;
+        if (wah_rng_bounded(&g->rng, 10000u) < chance_bp) {
+            uint8_t weights[4] = {0u, 0u, 0u, 0u};
+            uint8_t open = wah_progression_relic_tier_open_level(level);
+            uint8_t tier;
+            if (open >= 4u) {
+                weights[0] = 28u;
+                weights[1] = 28u;
+                weights[2] = 29u;
+                weights[3] = 15u;
+            } else {
+                uint8_t i;
+                uint8_t share = (uint8_t)(100u / open);
+                for (i = 0u; i < open; i++) {
+                    weights[i] = share;
                 }
-                m->elapsed_ms = (uint32_t)expiry;
-                m->blip_active = 0;
-                radar_resolve_ambush(g);
+            }
+            tier = wah_progression_roll_tier(g, weights);
+            if (tier >= 1u) {
+                relic_idx = wah_progression_grant_relic_tier(g, tier);
+            }
+        }
+    }
+
+    if (!r->jammed_any) {
+        (void)wah_progression_unlock_trigger(g, WCH_ACH_SORTIE_NO_JAM);
+    }
+    if (r->no_damage_ms >= 300000u) {
+        (void)wah_progression_unlock_trigger(g, WCH_ACH_RADAR_NO_DAMAGE_SEC);
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        (void)wah_progression_dc_complete_run(g);
+    }
+    wah_progression_achievements_sync(g);
+
+    g->report.valid = 1u;
+    g->report.kind = WAH_REPORT_SORTIE;
+    g->report.sector = r->sector;
+    g->report.evac = 0u;
+    g->report.died = 0u;
+    g->report.duration_h = 0u;
+    g->report.kills = (uint16_t)kills;
+    g->report.missed = (uint16_t)missed;
+    g->report.ar_dmg = ar_dmg;
+    g->report.hp_dmg = hp_dmg;
+    g->report.xp = total_xp;
+    g->report.req = req;
+    g->report.relic = (int16_t)relic_idx;
+    g->marine.activeActionType = WAH_ACTION_RESULT;
+    g->marine.actionParam = 0u;
+    g->marine.actionEndEpoch = g->marine.lastUpdateEpoch;
+}
+
+static void radar_complete_evac(wah_game *g)
+{
+    wah_radar *r = &g->radar;
+    uint32_t xp = r->xp_frag * 30u / 100u;
+    uint16_t kills = r->kills;
+    uint16_t missed = r->missed;
+    uint16_t ar_dmg = r->ar_dmg;
+    uint16_t hp_dmg = r->hp_dmg;
+    int out;
+
+    r->status = WAH_RADAR_EVAC;
+    wah_progression_add_xp(g, xp);
+    wah_curse_add_rage(g, 15);
+    out = wah_curse_on_rage(g);
+    g->report.valid = 1u;
+    g->report.kind = WAH_REPORT_EVAC;
+    g->report.sector = r->sector;
+    g->report.evac = 1u;
+    g->report.died = (out == WAH_RAGE_DEATH) ? 1u : 0u;
+    g->report.duration_h = 0u;
+    g->report.kills = kills;
+    g->report.missed = missed;
+    g->report.ar_dmg = ar_dmg;
+    g->report.hp_dmg = hp_dmg;
+    g->report.xp = xp;
+    g->report.req = 0u;
+    g->report.relic = -1;
+    if (out == WAH_RAGE_DEATH) {
+        g->marine.activeActionType = WAH_ACTION_NONE;
+    } else {
+        g->marine.activeActionType = WAH_ACTION_RESULT;
+    }
+    g->marine.actionParam = 0u;
+    g->marine.actionEndEpoch = g->marine.lastUpdateEpoch;
+    game_chronicle_add(g, WAH_CHRON_EVAC, (int16_t)kills, (int16_t)(xp > 30000u ? 30000u : xp));
+}
+
+static void radar_complete_death(wah_game *g)
+{
+    wah_radar *r = &g->radar;
+    uint16_t kills = r->kills;
+
+    r->status = WAH_RADAR_DEAD;
+    g->report.valid = 1u;
+    g->report.kind = WAH_REPORT_DEATH;
+    g->report.sector = r->sector;
+    g->report.evac = 0u;
+    g->report.died = 1u;
+    g->report.duration_h = 0u;
+    g->report.kills = kills;
+    g->report.missed = r->missed;
+    g->report.ar_dmg = r->ar_dmg;
+    g->report.hp_dmg = r->hp_dmg;
+    g->report.xp = 0u;
+    g->report.req = 0u;
+    g->report.relic = -1;
+    g->marine.activeActionType = WAH_ACTION_NONE;
+    g->marine.actionParam = 0u;
+    g->marine.actionEndEpoch = g->marine.lastUpdateEpoch;
+}
+
+void wah_radar_finish(wah_game *g, uint8_t evac, uint8_t died)
+{
+    if (g == NULL || g->radar.status != WAH_RADAR_ACTIVE) {
+        return;
+    }
+    if (died) {
+        radar_complete_death(g);
+    } else if (evac) {
+        radar_complete_evac(g);
+    } else {
+        radar_complete_normal(g);
+    }
+}
+
+void wah_radar_evacuate(wah_game *g)
+{
+    if (g == NULL || g->radar.status != WAH_RADAR_ACTIVE) {
+        return;
+    }
+    wah_radar_finish(g, 1u, 0u);
+}
+
+static void do_cooling(wah_game *g)
+{
+    wah_radar *r = &g->radar;
+    uint32_t amt;
+
+    if (r->jammed) {
+        return;
+    }
+    amt = wah_combat_cooling_pct(g);
+    if (r->heat > amt) {
+        r->heat = (uint16_t)(r->heat - (uint16_t)amt);
+    } else {
+        r->heat = 0u;
+    }
+}
+
+static void process_due(wah_game *g)
+{
+    wah_radar *r = &g->radar;
+    int guard = 0;
+    int i;
+
+    while (r->status == WAH_RADAR_ACTIVE && guard++ < 512) {
+        int did = 0;
+
+        if (r->elapsed_ms >= r->duration_ms) {
+            wah_radar_finish(g, 0u, 0u);
+            return;
+        }
+        if (r->c_down && r->c_hold_ms >= WAH_EVAC_HOLD_MS) {
+            wah_radar_finish(g, 1u, 0u);
+            return;
+        }
+        if (r->elapsed_ms >= r->next_spawn_ms) {
+            if (r->blip_count < (uint8_t)(WAH_MAX_BLIPS - 2)) {
+                spawn_random(g);
+            }
+            r->next_spawn_ms += WAH_SPAWN_INTERVAL_MS;
+            if (r->next_spawn_ms <= r->elapsed_ms) {
+                r->next_spawn_ms = r->elapsed_ms + WAH_SPAWN_INTERVAL_MS;
+            }
+            did = 1;
+        }
+        if (r->boss_at_ms > 0u && !r->boss_spawned && r->elapsed_ms >= r->boss_at_ms) {
+            r->boss_spawned = 1u;
+            (void)spawn_blip(g, WAH_BLIP_PATRIARCH, 0u);
+            did = 1;
+        }
+        if (r->elapsed_ms >= r->next_cool_ms) {
+            do_cooling(g);
+            r->next_cool_ms += r->beam_period_ms;
+            if (r->next_cool_ms <= r->elapsed_ms) {
+                r->next_cool_ms = r->elapsed_ms + r->beam_period_ms;
+            }
+            did = 1;
+        }
+        if (r->parry_active && r->elapsed_ms >= r->parry_deadline_ms) {
+            wah_combat_parry_timeout(g);
+            if (r->status != WAH_RADAR_ACTIVE) {
+                return;
+            }
+            did = 1;
+        }
+        for (i = 0; i < (int)WAH_MAX_BLIPS && r->status == WAH_RADAR_ACTIVE; i++) {
+            wah_blip *b = &r->blips[i];
+            if (!b->active) {
                 continue;
             }
-            if (target > m->elapsed_ms) {
-                m->elapsed_ms = (target > m->duration_ms) ? m->duration_ms : target;
+            if (r->elapsed_ms >= b->next_move_ms) {
+                b->next_move_ms += r->beam_period_ms;
+                if (b->next_move_ms <= r->elapsed_ms) {
+                    b->next_move_ms = r->elapsed_ms + r->beam_period_ms;
+                }
+                if (r->status != WAH_RADAR_ACTIVE) {
+                    return;
+                }
+                wah_combat_pass_event(g, (uint8_t)i);
+                if (r->status != WAH_RADAR_ACTIVE) {
+                    return;
+                }
+                did = 1;
             }
-            if (m->elapsed_ms >= m->duration_ms) {
-                radar_finish(g, 0);
-            }
+        }
+        if (!did) {
             break;
         }
-        if ((uint64_t)m->next_blip_at_ms < (uint64_t)m->duration_ms &&
-            (uint64_t)m->next_blip_at_ms <= (uint64_t)target) {
-            if (m->next_blip_at_ms > m->elapsed_ms) {
-                m->elapsed_ms = m->next_blip_at_ms;
-            }
-            if (m->elapsed_ms >= m->duration_ms) {
-                radar_finish(g, 0);
-                break;
-            }
-            radar_spawn_blip(g);
-            continue;
-        }
-        if (target > m->elapsed_ms) {
-            m->elapsed_ms = (target > m->duration_ms) ? m->duration_ms : target;
-        }
-        if (m->elapsed_ms >= m->duration_ms) {
-            radar_finish(g, 0);
-        }
-        break;
     }
 }
 
-void radar_advance(wah_game *g, uint32_t ms)
+static uint32_t next_event_time(const wah_game *g)
 {
+    const wah_radar *r = &g->radar;
+    uint32_t next = r->duration_ms;
+    int i;
+
+    if (r->next_spawn_ms < next) {
+        next = r->next_spawn_ms;
+    }
+    if (r->next_cool_ms < next) {
+        next = r->next_cool_ms;
+    }
+    if (r->boss_at_ms > 0u && !r->boss_spawned && r->boss_at_ms < next) {
+        next = r->boss_at_ms;
+    }
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        if (r->blips[i].active && r->blips[i].next_move_ms < next) {
+            next = r->blips[i].next_move_ms;
+        }
+    }
+    if (r->parry_active && r->parry_deadline_ms < next) {
+        next = r->parry_deadline_ms;
+    }
+    if (r->c_down && r->status == WAH_RADAR_ACTIVE) {
+        uint32_t need = (r->c_hold_ms < WAH_EVAC_HOLD_MS) ?
+                        (WAH_EVAC_HOLD_MS - r->c_hold_ms) : 0u;
+        uint32_t cand = r->elapsed_ms + need;
+        if (cand < next) {
+            next = cand;
+        }
+    }
+    if (next <= r->elapsed_ms) {
+        next = r->elapsed_ms + 1u;
+    }
+    return next;
+}
+
+void wah_radar_advance(wah_game *g, uint32_t ms)
+{
+    wah_radar *r;
+    uint32_t remaining = ms;
+    int guard = 0;
+
     if (g == NULL || ms == 0u) {
         return;
     }
-    if (g->mission.status != WAH_MISSION_ACTIVE) {
+    r = &g->radar;
+    if (r->status != WAH_RADAR_ACTIVE) {
         return;
     }
-    radar_advance_loop(g, ms);
+    while (remaining > 0u && r->status == WAH_RADAR_ACTIVE && guard++ < 200000) {
+        uint32_t next;
+        uint32_t dt;
+        uint32_t elapsed_dt;
+        int i;
+
+        process_due(g);
+        if (r->status != WAH_RADAR_ACTIVE) {
+            return;
+        }
+        next = next_event_time(g);
+        if (next <= r->elapsed_ms) {
+            next = r->elapsed_ms + 1u;
+        }
+        dt = next - r->elapsed_ms;
+        if (dt > remaining) {
+            dt = remaining;
+        }
+        if (dt == 0u) {
+            dt = 1u;
+        }
+        elapsed_dt = dt;
+        r->elapsed_ms += elapsed_dt;
+        remaining -= elapsed_dt;
+        r->no_damage_ms += elapsed_dt;
+        if (r->auspex_ms > 0u) {
+            if (r->auspex_ms > elapsed_dt) {
+                r->auspex_ms -= elapsed_dt;
+            } else {
+                r->auspex_ms = 0u;
+            }
+        }
+        if (r->c_down) {
+            r->c_hold_ms += elapsed_dt;
+        }
+        for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+            wah_blip *b = &r->blips[i];
+            if (!b->active) {
+                continue;
+            }
+            if (b->lit_age_ms < 10000000u) {
+                b->lit_age_ms += elapsed_dt;
+            }
+        }
+        r->beam_angle = (uint16_t)(((r->elapsed_ms % r->beam_period_ms) * 360u) /
+                                   r->beam_period_ms);
+    }
+    process_due(g);
 }
 
-void radar_retreat(wah_game *g)
+int wah_radar_press_a(wah_game *g)
 {
-    wah_fighter *f;
+    wah_radar *r;
 
-    if (g == NULL || g->mission.status != WAH_MISSION_ACTIVE) {
+    if (g == NULL) {
+        return -1;
+    }
+    r = &g->radar;
+    if (r->status != WAH_RADAR_ACTIVE) {
+        return -1;
+    }
+    if (r->jammed) {
+        r->jam_clicks++;
+        if (r->jam_clicks >= wah_combat_jam_clear(g)) {
+            r->jammed = 0u;
+            r->jam_clicks = 0u;
+            r->heat = 0u;
+            return 2;
+        }
+        return 1;
+    }
+    if (r->heat > 0u) {
+        r->heat = (uint16_t)(r->heat / 2u);
+        r->shoot_block_until_ms = r->elapsed_ms + WAH_BLOCK_MS;
+        return 3;
+    }
+    return 0;
+}
+
+static void kill_all_blips(wah_game *g)
+{
+    int i;
+
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        wah_blip *b = &g->radar.blips[i];
+        uint8_t kind;
+        if (!b->active) {
+            continue;
+        }
+        kind = b->kind;
+        b->active = 0u;
+        if (g->radar.blip_count > 0u) {
+            g->radar.blip_count--;
+        }
+        g->radar.kills++;
+        if (kind == WAH_BLIP_PATRIARCH) {
+            g->radar.patriarch_killed = 1u;
+            (void)wah_progression_unlock_trigger(g, WCH_ACH_PATRIARCH_KILLED);
+        }
+        {
+            uint8_t br = rank_base(g);
+            uint32_t base_xp = 12u + 3u * (uint32_t)br;
+            uint32_t mult = game_xp_mult(g);
+            uint32_t pct = wah_progression_xp_bonus_pct(g);
+            uint32_t v = base_xp * mult;
+            if (pct > 0u) {
+                v = (v * (100u + pct) + 99u) / 100u;
+            } else {
+                v = (v * (100u + pct)) / 100u;
+            }
+            g->radar.xp_frag += v;
+            g->radar.req_frag += 1u;
+            g->marine.killsTotal++;
+            wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 2u));
+        }
+    }
+    wah_progression_achievements_sync(g);
+}
+
+int wah_radar_press_c_short(wah_game *g)
+{
+    wah_radar *r;
+    uint8_t br;
+    uint32_t cd;
+
+    if (g == NULL) {
+        return -1;
+    }
+    r = &g->radar;
+    if (r->status != WAH_RADAR_ACTIVE) {
+        return -1;
+    }
+    br = rank_base(g);
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO) {
+        return 0;
+    }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+        int pct;
+        if (r->elapsed_ms < r->auspex_ready_ms) {
+            return 0;
+        }
+        pct = wah_relic_param_sum(&g->progress, WCH_RP_AUSPEX_COOLDOWN_PCT);
+        if (pct < -90) {
+            pct = -90;
+        }
+        cd = WAH_AUSPEX_CD_MS * (uint32_t)(100 + pct) / 100u;
+        r->auspex_ready_ms = r->elapsed_ms + cd;
+        kill_all_blips(g);
+        return 1;
+    }
+    if (br < (uint8_t)WAH_RANK_SERGEANT) {
+        return 0;
+    }
+    if (r->elapsed_ms < r->auspex_ready_ms) {
+        return 0;
+    }
+    {
+        int pct = wah_relic_param_sum(&g->progress, WCH_RP_AUSPEX_COOLDOWN_PCT);
+        if (pct < -90) {
+            pct = -90;
+        }
+        cd = WAH_AUSPEX_CD_MS * (uint32_t)(100 + pct) / 100u;
+        r->auspex_ready_ms = r->elapsed_ms + cd;
+    }
+    r->auspex_ms = WAH_AUSPEX_MS;
+    return 1;
+}
+
+void wah_radar_press_c_hold_begin(wah_game *g)
+{
+    if (g == NULL) {
         return;
     }
-    f = &g->fighter;
-    f->requisition -= 20;
-    if (f->requisition < 0) {
-        f->requisition = 0;
+    if (g->radar.status == WAH_RADAR_ACTIVE) {
+        g->radar.c_down = 1u;
+        g->radar.c_hold_ms = 0u;
     }
-    if (wah_rng_bounded(&g->rng, 100u) < 25u) {
-        (void)progression_add_injury(g,
-                                     (uint8_t)wah_rng_bounded(&g->rng, WAH_INJURY_KIND_COUNT),
-                                     WAH_SEVERITY_LIGHT);
+}
+
+void wah_radar_press_c_hold_end(wah_game *g)
+{
+    if (g == NULL) {
+        return;
     }
-    radar_finish(g, 1);
+    if (!g->radar.c_down) {
+        return;
+    }
+    g->radar.c_down = 0u;
+    if (g->radar.status == WAH_RADAR_ACTIVE && g->radar.c_hold_ms < WAH_EVAC_HOLD_MS) {
+        (void)wah_radar_press_c_short(g);
+    }
+    g->radar.c_hold_ms = 0u;
+}
+
+uint8_t wah_radar_visible_count(const wah_game *g)
+{
+    uint8_t n = 0u;
+    int i;
+
+    if (g == NULL) {
+        return 0u;
+    }
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        const wah_blip *b = &g->radar.blips[i];
+        if (!b->active || b->venting) {
+            continue;
+        }
+        if ((b->lit && b->lit_age_ms < g->radar.fade_ms) || g->radar.auspex_ms > 0u) {
+            n++;
+        }
+    }
+    return n;
+}
+
+const wah_blip *wah_radar_first_visible(const wah_game *g)
+{
+    int i;
+
+    if (g == NULL) {
+        return NULL;
+    }
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        const wah_blip *b = &g->radar.blips[i];
+        if (!b->active || b->venting) {
+            continue;
+        }
+        if ((b->lit && b->lit_age_ms < g->radar.fade_ms) || g->radar.auspex_ms > 0u) {
+            return b;
+        }
+    }
+    return NULL;
 }

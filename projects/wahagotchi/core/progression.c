@@ -1,280 +1,417 @@
 #include "progression.h"
 
-#include <stdio.h>
 #include <string.h>
 
+#include "content.h"
 #include "curse.h"
-#include "events.h"
 #include "game.h"
+#include "radar.h"
 
-static uint8_t stat_for_injury(uint8_t kind)
+uint32_t wah_progression_xp_bonus_pct(const wah_game *g)
 {
-    switch (kind) {
-    case WAH_INJURY_LOST_LIMB:
-    case WAH_INJURY_LOST_EYE:
-    case WAH_INJURY_NERVE_DAMAGE:
-        return WAH_STAT_AGILITY;
-    case WAH_INJURY_TBI:
-        return WAH_STAT_WILL;
-    case WAH_INJURY_BURN:
-    case WAH_INJURY_GENE_INSTABILITY:
-    case WAH_INJURY_CRACKED_RIBS:
-    default:
-        return WAH_STAT_ENDURANCE;
+    int pct;
+
+    if (g == NULL) {
+        return 0u;
     }
+    pct = wah_relic_param_sum(&g->progress, WCH_RP_XP_BONUS_PCT);
+    if (pct < 0) {
+        pct = 0;
+    }
+    return (uint32_t)pct;
 }
 
-uint32_t progression_next_stage_xp(uint8_t stage)
+int wah_progression_guard_path_open(const wah_game *g)
 {
-    switch (stage) {
-    case 1:
-        return 300u;
-    case 2:
-        return 900u;
-    case 3:
-        return 1800u;
-    default:
-        return 0xFFFFFFFFu;
+    if (g == NULL) {
+        return 0;
     }
+    return g->marine.hadBlackRage == 0u;
 }
 
-void progression_clear_injuries(wah_fighter *f)
+int wah_progression_guard_eligible(const wah_game *g)
 {
-    if (f == NULL) {
-        return;
+    if (g == NULL) {
+        return 0;
     }
-    f->injury_count = 0;
-    memset(f->injuries, 0, sizeof(f->injuries));
+    if (g->marine.hadBlackRage) {
+        return 0;
+    }
+    if (wah_relic_count_tier(&g->progress, 4u) < 3u) {
+        return 0;
+    }
+    if (!wah_relic_param_has(&g->progress, WCH_RP_GUARD_KEY)) {
+        return 0;
+    }
+    return 1;
 }
 
-void progression_check_promotion(wah_game *g)
+void wah_progression_update_rank(wah_game *g)
 {
-    wah_fighter *f;
-    int guard = 0;
+    wah_marine *m;
+    uint8_t old_rank;
+    uint8_t lvl;
+    uint8_t cand;
 
     if (g == NULL) {
         return;
     }
-    f = &g->fighter;
-    if (f->dreadnought != WAH_DREAD_NONE) {
-        return;
+    m = &g->marine;
+    if (m->rank >= WAH_RANK_DEATH_COMPANY) {
+        return; /* Рота Смерти и Дредноут: ранг и уровень заморожены */
     }
-    while (guard++ < 4) {
-        if (f->career_stage == 1 && f->xp >= 300u) {
-            f->career_stage = 2;
-            game_chronicle_add(g, WAH_CHRON_PROMOTION, (int16_t)f->career_stage, 0);
-            continue;
-        }
-        if (f->career_stage == 2) {
-            if (f->xp >= 900u) {
-                f->pending_branch = 1;
-            }
-            break;
-        }
-        if (f->career_stage == 3) {
-            if (f->xp >= 1800u && !f->flag_black_rage && f->branch != WAH_BRANCH_NONE &&
-                f->dreadnought == WAH_DREAD_NONE) {
-                f->career_stage = 4;
-                game_chronicle_add(g, WAH_CHRON_PROMOTION, (int16_t)f->career_stage,
-                                   (int16_t)f->branch);
-            }
-            break;
-        }
-        break;
+    old_rank = m->rank;
+    lvl = wah_level_for_xp(m->xp);
+    if (lvl < 1u) {
+        lvl = 1u;
     }
+    m->level = lvl;
+    cand = wah_rank_for_level(lvl);
+    if (cand == WAH_RANK_SANGUINARY_GUARD && !wah_progression_guard_eligible(g)) {
+        cand = WAH_RANK_TERMINATOR;
+    }
+    if (cand > m->rank) {
+        m->rank = cand;
+    }
+    if (old_rank == WAH_RANK_SCOUT && m->rank >= WAH_RANK_DEVASTATOR) {
+        /* Силовой доспех: полная шкала AR и полный запас. */
+        m->armor = wah_max_armor(&g->progress, m);
+    }
+    if (m->rank != old_rank) {
+        game_chronicle_add(g, WAH_CHRON_PROMOTION, (int16_t)m->rank, (int16_t)m->level);
+    }
+    wah_progression_achievements_sync(g);
 }
 
-void progression_add_xp(wah_game *g, uint32_t xp)
+void wah_progression_add_xp(wah_game *g, uint32_t xp)
 {
     if (g == NULL) {
         return;
     }
-    g->fighter.xp += xp;
-    progression_check_promotion(g);
+    g->marine.xp += xp;
+    if (g->marine.xp > WAH_LEVEL_XP_CAP) {
+        g->marine.xp = WAH_LEVEL_XP_CAP;
+    }
+    if (g->marine.rank >= WAH_RANK_DEATH_COMPANY) {
+        return; /* повышение уровня/ранга заблокировано */
+    }
+    wah_progression_update_rank(g);
 }
 
-int progression_choose_branch(wah_game *g, uint8_t branch)
+uint32_t wah_progression_award_xp(wah_game *g, uint32_t base)
 {
-    wah_fighter *f;
+    uint32_t v;
+    uint32_t pct;
 
     if (g == NULL) {
-        return -1;
+        return 0u;
     }
-    f = &g->fighter;
-    if (branch != WAH_BRANCH_STORMTROOPER && branch != WAH_BRANCH_TERMINATOR) {
-        return -1;
+    v = base * game_xp_mult(g);
+    pct = wah_progression_xp_bonus_pct(g);
+    if (pct > 0u) {
+        v = (v * (100u + pct) + 99u) / 100u;
+    } else {
+        v = (v * (100u + pct)) / 100u;
     }
-    if (f->career_stage != 2 || f->xp < 900u) {
-        return -3;
+    wah_progression_add_xp(g, v);
+    return v;
+}
+
+int wah_progression_try_dread(wah_game *g)
+{
+    int chance;
+    int roll;
+    uint8_t subtype;
+    wah_marine *m;
+
+    if (g == NULL) {
+        return 0;
     }
-    if (f->flag_black_rage) {
-        return -2; /* Рота Смерти не слушается приказов */
+    m = &g->marine;
+    if (m->rank != WAH_RANK_TERMINATOR && m->rank != WAH_RANK_SANGUINARY_GUARD) {
+        return 0;
     }
-    if (f->dreadnought != WAH_DREAD_NONE) {
-        return -4;
+    chance = 15 + (int)wah_relic_param_sum(&g->progress, WCH_RP_DREAD_SAVE_BONUS_PCT);
+    if (wah_relic_param_has(&g->progress, WCH_RP_DREAD_SAVE_GUARANTEE)) {
+        chance = 100;
     }
-    f->branch = branch;
-    f->pending_branch = 0;
-    f->career_stage = 3;
-    game_chronicle_add(g, WAH_CHRON_PROMOTION, 3, (int16_t)branch);
-    progression_check_promotion(g);
+    if (chance < 0) {
+        chance = 0;
+    }
+    if (chance > 100) {
+        chance = 100;
+    }
+    roll = (chance >= 100) ? 0 : (int)wah_rng_bounded(&g->rng, 100u);
+    if (roll >= chance) {
+        return 0;
+    }
+    subtype = (m->rage >= 50u) ? WAH_RANK_DREADNOUGHT_FURIOSO : WAH_RANK_DREADNOUGHT_LIB;
+    m->rank = subtype;
+    m->deathCompanyRuns = 0u;
+    m->hp = wah_max_hp(&g->progress, m);
+    m->armor = wah_max_armor(&g->progress, m);
+    game_chronicle_add(g, WAH_CHRON_DREAD, (int16_t)subtype, (int16_t)m->rage);
+    (void)wah_progression_unlock_trigger(g, WCH_ACH_DREADNOUGHT);
+    wah_progression_achievements_sync(g);
+    return 1;
+}
+
+void wah_progression_new_scout(wah_game *g)
+{
+    uint32_t now;
+
+    if (g == NULL) {
+        return;
+    }
+    now = g->marine.lastUpdateEpoch;
+    wah_marine_init_scout(&g->marine, &g->progress, &g->rng);
+    g->marine.lastUpdateEpoch = now;
+    g->marine.actionEndEpoch = now;
+    g->marine.activeActionType = WAH_ACTION_NONE;
+    g->newRecruit = 1u;
+}
+
+void wah_progression_kill_marine(wah_game *g, uint8_t cause)
+{
+    uint32_t now;
+
+    if (g == NULL) {
+        return;
+    }
+    now = g->marine.lastUpdateEpoch;
+    if (g->memorialCount < (uint8_t)WAH_MEMORIAL_MAX) {
+        wah_memorial_entry *e = &g->memorial[g->memorialCount];
+        memset(e, 0, sizeof(*e));
+        strncpy(e->name, g->marine.name, WAH_NAME_MAX - 1u);
+        e->kills = g->marine.killsTotal;
+        e->rank = g->marine.rank;
+        e->cause = cause;
+        g->memorialCount++;
+    }
+    g->progress.deadMarinesCount++;
+    game_chronicle_add(g, WAH_CHRON_DEATH, (int16_t)g->marine.rank, (int16_t)cause);
+    g->pendingDeath = 1u;
+    g->deathCause = cause;
+    wah_progression_new_scout(g);
+    g->marine.lastUpdateEpoch = now;
+    g->marine.actionEndEpoch = now;
+}
+
+int wah_progression_handle_zero_hp(wah_game *g)
+{
+    uint8_t rank;
+
+    if (g == NULL || g->marine.hp > 0u) {
+        return 0;
+    }
+    rank = g->marine.rank;
+    if (rank == WAH_RANK_TERMINATOR || rank == WAH_RANK_SANGUINARY_GUARD) {
+        if (wah_progression_try_dread(g)) {
+            return 1;
+        }
+        wah_progression_kill_marine(g, WAH_DEATH_SORTIE);
+        return 2;
+    }
+    if (rank == WAH_RANK_DEATH_COMPANY) {
+        wah_progression_kill_marine(g, WAH_DEATH_DEATH_COMPANY);
+        return 2;
+    }
+    if (rank == WAH_RANK_DREADNOUGHT_FURIOSO || rank == WAH_RANK_DREADNOUGHT_LIB) {
+        wah_progression_kill_marine(g, WAH_DEATH_DREAD);
+        return 2;
+    }
+    wah_progression_kill_marine(g, WAH_DEATH_SORTIE);
+    return 2;
+}
+
+int wah_progression_dc_complete_run(wah_game *g)
+{
+    if (g == NULL || g->marine.rank != WAH_RANK_DEATH_COMPANY) {
+        return 0;
+    }
+    if (g->marine.deathCompanyRuns > 0u) {
+        g->marine.deathCompanyRuns--;
+    }
+    if (g->marine.deathCompanyRuns == 0u) {
+        (void)wah_progression_unlock_trigger(g, WCH_ACH_DEATH_COMPANY_RUNS);
+        wah_progression_kill_marine(g, WAH_DEATH_DEATH_COMPANY);
+        return 1;
+    }
     return 0;
 }
 
-int progression_add_injury(wah_game *g, uint8_t kind, uint8_t severity)
+static uint8_t tier_open_count(uint8_t level)
 {
-    wah_fighter *f;
-    int idx = -1;
-    int drop;
-
-    if (g == NULL) {
-        return -1;
+    if (level >= 15u) {
+        return 4u;
     }
-    if (kind >= WAH_INJURY_KIND_COUNT) {
-        kind = WAH_INJURY_LOST_LIMB;
+    if (level >= 9u) {
+        return 3u;
     }
-    if (severity != WAH_SEVERITY_HEAVY) {
-        severity = WAH_SEVERITY_LIGHT;
+    if (level >= 3u) {
+        return 2u;
     }
-    f = &g->fighter;
-    if (f->injury_count < WAH_MAX_INJURIES) {
-        idx = (int)f->injury_count;
-        f->injuries[f->injury_count].kind = kind;
-        f->injuries[f->injury_count].severity = severity;
-        f->injuries[f->injury_count].treated = 0;
-        f->injury_count++;
-    }
-    drop = (severity == WAH_SEVERITY_HEAVY) ? 4 : 1;
-    (void)wah_model_add_stat(f, stat_for_injury(kind), -drop);
-    if (severity == WAH_SEVERITY_HEAVY) {
-        curse_add_rage(g, 25);
-        if (wah_model_heavy_injury_count(f) >= 2 &&
-            f->dreadnought == WAH_DREAD_NONE) {
-            f->pending_rubicon = 1;
-        }
-    }
-    game_chronicle_add(g, WAH_CHRON_INJURY, (int16_t)kind, (int16_t)severity);
-    return idx;
+    return 1u;
 }
 
-uint32_t progression_heal_cost(const wah_fighter *f)
+uint8_t wah_progression_relic_tier_open_level(uint8_t level)
 {
-    uint32_t cost = 0;
+    return tier_open_count(level);
+}
+
+uint8_t wah_progression_roll_tier(wah_game *g, const uint8_t weights[4])
+{
+    int total = 0;
+    int r;
+    int acc = 0;
+    int i;
+
+    if (g == NULL || weights == NULL) {
+        return 0u;
+    }
+    for (i = 0; i < 4; i++) {
+        total += (int)weights[i];
+    }
+    if (total <= 0) {
+        return 0u;
+    }
+    r = (int)wah_rng_bounded(&g->rng, (uint32_t)total);
+    for (i = 0; i < 4; i++) {
+        acc += (int)weights[i];
+        if (r < acc) {
+            return (uint8_t)(i + 1);
+        }
+    }
+    return 4u;
+}
+
+int wah_progression_grant_relic_tier(wah_game *g, uint8_t tier)
+{
+    uint8_t t;
+    uint8_t pass;
+    uint8_t lo;
+    uint8_t hi;
     uint8_t i;
-
-    if (f == NULL) {
-        return 10u;
-    }
-    for (i = 0; i < f->injury_count && i < WAH_MAX_INJURIES; i++) {
-        cost += (f->injuries[i].severity >= WAH_SEVERITY_HEAVY) ? 50u : 20u;
-    }
-    if (f->injury_count == 0) {
-        return 10u;
-    }
-    return cost;
-}
-
-void progression_die(wah_game *g, uint8_t cause)
-{
-    wah_fighter *f;
-    wah_memorial_entry *m;
-
-    if (g == NULL || g->pending_death) {
-        return;
-    }
-    f = &g->fighter;
-    g->pending_death = 1;
-    g->death_cause = cause;
-    g->state = ST_DEATH;
-    if (g->memorial_count < WAH_MEMORIAL_MAX) {
-        m = &g->memorial[g->memorial_count];
-        memset(m, 0, sizeof(*m));
-        snprintf(m->name, WAH_NAME_MAX, "%s", f->name);
-        m->missions = f->missions;
-        m->skin = f->skin;
-        m->cause = cause;
-        g->memorial_count++;
-    }
-    game_chronicle_add(g, WAH_CHRON_DEATH, (int16_t)cause, 0);
-}
-
-int progression_resolve_rubicon(wah_game *g, uint8_t choice)
-{
-    wah_fighter *f;
-    int roll;
+    uint8_t count;
+    uint8_t pick;
+    uint8_t try_tier;
 
     if (g == NULL) {
         return -1;
     }
-    f = &g->fighter;
-    if (!f->pending_rubicon) {
-        return -1;
+    if (tier >= 1u && tier <= 4u) {
+        t = tier;
+    } else {
+        t = 1u;
     }
-    if (choice == 0) {
-        roll = (int)wah_rng_bounded(&g->rng, 100u) + (int)(f->stats.will / 2u);
-        if (roll >= 65) {
-            f->primaris = 1;
-            progression_clear_injuries(f);
-            f->pending_rubicon = 0;
-            (void)wah_model_add_stat(f, WAH_STAT_STRENGTH, 5);
-            (void)wah_model_add_stat(f, WAH_STAT_AGILITY, 5);
-            (void)wah_model_add_stat(f, WAH_STAT_WILL, 5);
-            (void)wah_model_add_stat(f, WAH_STAT_ENDURANCE, 5);
-            game_chronicle_add(g, WAH_CHRON_RUBICON, 0, f->career_stage);
-            g->state = ST_MAIN;
-            return WAH_RUBICON_PRIMARIS;
+    for (pass = 0u; pass < 4u; pass++) {
+        uint8_t open = tier_open_count(g->marine.level);
+        if (pass == 0u) {
+            try_tier = t;
+        } else {
+            try_tier = (uint8_t)(((t - 1u + pass) % 4u) + 1u);
         }
-        progression_die(g, WAH_DEATH_CAUSE_RUBICON);
-        return WAH_RUBICON_DEATH;
-    }
-    if (choice == 1) {
-        f->dreadnought = (f->stats.will >= 60u) ? WAH_DREAD_LIBRARIAN : WAH_DREAD_FURIOSO;
-        progression_clear_injuries(f);
-        f->pending_rubicon = 0;
-        (void)wah_model_add_stat(f, WAH_STAT_WILL, 5);
-        game_chronicle_add(g, WAH_CHRON_RUBICON, 1, (int16_t)f->dreadnought);
-        g->state = ST_MAIN;
-        return WAH_RUBICON_DREADNOUGHT;
+        if (try_tier > open) {
+            continue;
+        }
+        lo = (uint8_t)((try_tier - 1u) * 10u);
+        hi = (uint8_t)(lo + 10u);
+        count = 0u;
+        for (i = lo; i < hi; i++) {
+            if (!wah_relic_has(&g->progress, i)) {
+                count++;
+            }
+        }
+        if (count == 0u) {
+            continue;
+        }
+        pick = (uint8_t)wah_rng_bounded(&g->rng, count);
+        for (i = lo; i < hi; i++) {
+            if (wah_relic_has(&g->progress, i)) {
+                continue;
+            }
+            if (pick == 0u) {
+                wah_progression_add_relic(g, i);
+                return (int)i;
+            }
+            pick--;
+        }
     }
     return -1;
 }
 
-void progression_successor(wah_game *g, uint8_t skin)
+void wah_progression_add_relic(wah_game *g, uint8_t idx)
 {
-    uint16_t old_gene;
-    uint8_t old_relic_count;
-    uint16_t old_relic;
-    int i;
+    if (g == NULL) {
+        return;
+    }
+    if (!wah_relic_unlock(&g->progress, idx)) {
+        return;
+    }
+    game_chronicle_add(g, WAH_CHRON_RELIC, (int16_t)idx, 0);
+    wah_progression_achievements_sync(g);
+    if (g->marine.rank <= WAH_RANK_SANGUINARY_GUARD) {
+        wah_progression_update_rank(g);
+    }
+}
+
+int wah_progression_unlock_trigger(wah_game *g, uint8_t ach_trigger)
+{
+    int unlocked = 0;
+    size_t i;
+
+    if (g == NULL) {
+        return 0;
+    }
+    for (i = 0; i < WCH_ACHIEVEMENTS_COUNT; i++) {
+        if (wch_achievements[i].trigger == ach_trigger &&
+            !wah_achievement_has(&g->progress, (uint8_t)i)) {
+            if (wah_achievement_unlock(&g->progress, (uint8_t)i)) {
+                unlocked = 1;
+            }
+        }
+    }
+    return unlocked;
+}
+
+void wah_progression_achievements_sync(wah_game *g)
+{
+    size_t i;
 
     if (g == NULL) {
         return;
     }
-    old_gene = g->fighter.gene_seed;
-    old_relic_count = g->fighter.relic_count;
-    old_relic = (old_relic_count > 0) ? g->fighter.relic_ids[0] : 16u;
+    for (i = 0; i < WCH_ACHIEVEMENTS_COUNT; i++) {
+        const wah_content_achievement *a = &wch_achievements[i];
+        int hit = 0;
 
-    wah_fighter_init(&g->fighter, skin, &g->rng);
-    g->fighter.gene_seed = old_gene;
-    if (old_relic_count > 0) {
-        g->fighter.relic_count = 1;
-        g->fighter.relic_ids[0] = old_relic;
-        for (i = 0; i < WAH_STAT_COUNT; i++) {
-            (void)wah_model_add_stat(&g->fighter, (uint8_t)i, 2);
+        switch (a->trigger) {
+        case WCH_ACH_KILL_COUNT:
+            hit = g->marine.killsTotal >= a->value;
+            break;
+        case WCH_ACH_RELIC_COUNT:
+            hit = wah_relic_count(&g->progress) >= a->value;
+            break;
+        case WCH_ACH_RANK_REACHED:
+            hit = (g->marine.rank <= WAH_RANK_SANGUINARY_GUARD &&
+                   (uint16_t)(g->marine.rank + 1u) >= a->value);
+            break;
+        case WCH_ACH_DREADNOUGHT:
+            hit = (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+                   g->marine.rank == WAH_RANK_DREADNOUGHT_LIB);
+            break;
+        case WCH_ACH_RITUAL_ART_COUNT:
+            hit = g->progress.ritualArtCount >= a->value;
+            break;
+        case WCH_ACH_DAY_ORDERS_DONE:
+            hit = g->progress.dayOrdersDone >= a->value;
+            break;
+        default:
+            hit = 0;
+            break;
+        }
+        if (hit && !wah_achievement_has(&g->progress, (uint8_t)i)) {
+            (void)wah_achievement_unlock(&g->progress, (uint8_t)i);
         }
     }
-
-    g->pending_death = 0;
-    g->death_cause = WAH_DEATH_CAUSE_NONE;
-    memset(&g->mission, 0, sizeof(g->mission));
-    g->mission.status = WAH_MISSION_NONE;
-    g->urgent_active = 0;
-    g->urgent_kind = 0;
-    g->urgent_result = 0;
-    g->urgent_deadline_tick = 0;
-    g->day_order_id = WAH_DAY_ORDER_NONE;
-    g->order_day = 0;
-    g->order_pending = 1;
-    events_offer_day_orders(g);
-    g->state = ST_MAIN;
-    game_chronicle_add(g, WAH_CHRON_SUCCESSION, (int16_t)g->memorial_count, 0);
 }

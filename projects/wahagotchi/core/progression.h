@@ -7,21 +7,22 @@
 
 struct wah_game;
 
-typedef enum {
-    WAH_RUBICON_PRIMARIS = 0,
-    WAH_RUBICON_DREADNOUGHT = 1,
-    WAH_RUBICON_DEATH = 2
-} wah_rubicon_outcome;
-
-void progression_add_xp(struct wah_game *g, uint32_t xp);
-uint32_t progression_next_stage_xp(uint8_t stage);
-int progression_choose_branch(struct wah_game *g, uint8_t branch);
-void progression_check_promotion(struct wah_game *g);
-int progression_add_injury(struct wah_game *g, uint8_t kind, uint8_t severity);
-uint32_t progression_heal_cost(const wah_fighter *f);
-int progression_resolve_rubicon(struct wah_game *g, uint8_t choice);
-void progression_die(struct wah_game *g, uint8_t cause);
-void progression_successor(struct wah_game *g, uint8_t skin);
-void progression_clear_injuries(wah_fighter *f);
+int wah_progression_guard_eligible(const struct wah_game *g);
+int wah_progression_guard_path_open(const struct wah_game *g);
+void wah_progression_update_rank(struct wah_game *g);
+void wah_progression_add_xp(struct wah_game *g, uint32_t xp);
+uint32_t wah_progression_award_xp(struct wah_game *g, uint32_t base);
+uint32_t wah_progression_xp_bonus_pct(const struct wah_game *g);
+int wah_progression_dc_complete_run(struct wah_game *g);
+int wah_progression_handle_zero_hp(struct wah_game *g);
+int wah_progression_try_dread(struct wah_game *g);
+void wah_progression_kill_marine(struct wah_game *g, uint8_t cause);
+void wah_progression_new_scout(struct wah_game *g);
+void wah_progression_add_relic(struct wah_game *g, uint8_t idx);
+int wah_progression_grant_relic_tier(struct wah_game *g, uint8_t tier);
+uint8_t wah_progression_roll_tier(struct wah_game *g, const uint8_t weights[4]);
+void wah_progression_achievements_sync(struct wah_game *g);
+int wah_progression_unlock_trigger(struct wah_game *g, uint8_t ach_trigger);
+uint8_t wah_progression_relic_tier_open_level(uint8_t level);
 
 #endif /* WAH_PROGRESSION_H */

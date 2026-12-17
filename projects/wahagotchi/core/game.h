@@ -1,19 +1,16 @@
 #ifndef WAH_GAME_H
 #define WAH_GAME_H
 
+#include <stddef.h>
 #include <stdint.h>
 
-#include "model.h"
-#include "rng.h"
-#include "radar.h"
 #include "fsm.h"
-#include "events.h"
-
-#define WAH_MAX_RELICS_PER_SAVE 40
-#define WAH_CHALICE_COOLDOWN_MIN 1440u /* Красная чаша — ритуал раз в сутки */
+#include "model.h"
+#include "radar.h"
+#include "rng.h"
 
 typedef struct {
-    uint32_t tick;
+    uint32_t epoch;
     uint8_t kind;
     int16_t a;
     int16_t b;
@@ -21,79 +18,94 @@ typedef struct {
 
 typedef struct {
     char name[WAH_NAME_MAX];
-    uint32_t missions;
-    uint8_t skin;
+    uint32_t kills;
+    uint8_t rank;
     uint8_t cause;
 } wah_memorial_entry;
 
-typedef struct wah_game {
-    wah_fighter fighter;
-    wah_rng rng;
+typedef struct {
+    uint8_t valid;
+    uint8_t kind;
+    uint8_t sector;
+    uint8_t evac;
+    uint8_t died;
+    uint8_t duration_h;
+    uint16_t kills;
+    uint16_t missed;
+    uint16_t ar_dmg;
+    uint16_t hp_dmg;
+    uint32_t xp;
+    uint32_t req;
+    int16_t relic;
+} wah_report;
 
-    uint64_t tick;
-    uint32_t day;
-    uint8_t state;
-
-    uint8_t order_pending;
-    uint8_t order_offer[3];
-    uint8_t day_order_id;
-    uint32_t order_day;
-
-    uint8_t selected_sector;
-    uint8_t selected_equipment;
-    uint8_t selected_duration_idx;
-    uint8_t menu_cursor;
-    uint8_t sub_cursor;
-
-    uint8_t modal_queue[WAH_MODAL_QUEUE_MAX];
-    uint8_t modal_count;
-
-    uint8_t urgent_active;
-    uint8_t urgent_kind;
-    uint8_t urgent_result;
-    uint32_t urgent_deadline_tick;
-
-    uint8_t pending_death;
-    uint8_t death_cause;
-    uint32_t flags;
-
-    wah_mission mission;
-
-    uint16_t chronicle_head;
-    uint16_t chronicle_count;
-    wah_chronicle_entry chronicle[WAH_CHRONICLE_MAX];
-
-    uint8_t memorial_count;
-    wah_memorial_entry memorial[WAH_MEMORIAL_MAX];
-} wah_game;
+enum {
+    WAH_REPORT_NONE = 0,
+    WAH_REPORT_PATROL = 1,
+    WAH_REPORT_SORTIE = 2,
+    WAH_REPORT_EVAC = 3,
+    WAH_REPORT_DEATH = 4
+};
 
 enum {
     WAH_CHRON_MISSION = 1,
-    WAH_CHRON_DOZOR = 2,
-    WAH_CHRON_INJURY = 3,
-    WAH_CHRON_PROMOTION = 4,
-    WAH_CHRON_DEATH_COMPANY = 5,
-    WAH_CHRON_DEATH = 6,
-    WAH_CHRON_ORDER = 7,
-    WAH_CHRON_URGENT = 8,
-    WAH_CHRON_RUBICON = 9,
-    WAH_CHRON_FEED = 10,
-    WAH_CHRON_ART = 11,
-    WAH_CHRON_TRAIN = 12,
-    WAH_CHRON_CUP = 13,
-    WAH_CHRON_HEAL = 14,
-    WAH_CHRON_SUCCESSION = 15
+    WAH_CHRON_PATROL = 2,
+    WAH_CHRON_PROMOTION = 3,
+    WAH_CHRON_DEATH_COMPANY = 4,
+    WAH_CHRON_DEATH = 5,
+    WAH_CHRON_DREAD = 6,
+    WAH_CHRON_RELIC = 7,
+    WAH_CHRON_RITUAL = 8,
+    WAH_CHRON_EVAC = 9,
+    WAH_CHRON_ORDER = 10,
+    WAH_CHRON_NEW_RECRUIT = 11
 };
 
+typedef struct wah_game {
+    wah_marine marine;
+    wah_progress progress;
+    wah_rng rng;
+    uint8_t state;
+    uint8_t newRecruit;
+    uint8_t pendingDeath;
+    uint8_t deathCause;
+    uint8_t selectedSector;
+    uint8_t selectedDurationIdx;
+    uint8_t listCursor;
+    uint32_t sleepStartEpoch;
+    wah_report report;
+    wah_radar radar;
+    uint16_t chronicleHead;
+    uint16_t chronicleCount;
+    wah_chronicle_entry chronicle[WAH_CHRONICLE_MAX];
+    uint8_t memorialCount;
+    wah_memorial_entry memorial[WAH_MEMORIAL_MAX];
+} wah_game;
+
+void game_init(wah_game *g, uint64_t seed, uint32_t nowEpoch);
 void game_chronicle_add(wah_game *g, uint8_t kind, int16_t a, int16_t b);
-void game_init(wah_game *g, uint64_t seed, uint8_t skin);
-int game_action_feed(wah_game *g);
-int game_action_heal(wah_game *g);
-int game_action_art(wah_game *g);
-int game_action_chalice(wah_game *g);
-int game_action_train(wah_game *g, uint8_t stat);
+void game_tick(wah_game *g, uint32_t nowEpoch);
+void game_tick_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline);
+
+uint8_t game_time_scale(const wah_game *g);
+void game_set_time_scale(wah_game *g, uint8_t ts, uint32_t nowEpoch);
+uint32_t game_scaled_seconds(const wah_game *g, uint32_t baseSec);
+uint32_t game_xp_mult(const wah_game *g);
 int game_is_death_company(const wah_game *g);
-uint8_t game_duration_minutes(uint8_t duration_idx);
-uint8_t game_duration_index(uint8_t minutes);
+uint8_t game_active_mask(const wah_game *g);
+uint8_t game_patrol_mask(const wah_game *g);
+uint32_t game_sortie_duration_ms(const wah_game *g, uint8_t duration_min);
+uint32_t game_patrol_duration_sec(const wah_game *g, uint8_t hours);
+uint8_t game_pick_sector(wah_game *g);
+
+int game_ritual_repair(wah_game *g);
+int game_ritual_apothecary(wah_game *g);
+int game_ritual_chalice(wah_game *g);
+int game_ritual_art_start(wah_game *g, uint32_t nowEpoch);
+void game_art_complete(wah_game *g);
+
+int game_daily_assign(wah_game *g, uint8_t type);
+void game_daily_progress(wah_game *g, uint16_t delta);
+int game_daily_claim(wah_game *g);
 
 #endif /* WAH_GAME_H */

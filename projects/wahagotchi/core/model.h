@@ -6,128 +6,111 @@
 
 #include "rng.h"
 
-#define WAH_STAT_MAX 99
 #define WAH_SCALE_MAX 100
-#define WAH_NAME_MAX 40
-#define WAH_MAX_INJURIES 12
-#define WAH_MAX_RELICS 40
-#define WAH_CHRONICLE_MAX 60
-#define WAH_MEMORIAL_MAX 20
-#define WAH_STAGE_MAX 4
+#define WAH_NAME_MAX 32
+#define WAH_RELICS_MAX 40
+#define WAH_RELIC_BYTES 5
+#define WAH_ACHIEVEMENTS_MAX 12
+#define WAH_LEVEL_MAX 20
+#define WAH_LEVEL_XP_CAP 20000u
+#define WAH_RANKS_COUNT 7
+#define WAH_NAME_COUNT 24
+#define WAH_MEMORIAL_MAX 12
+#define WAH_CHRONICLE_MAX 24
+#define WAH_SAVE_VERSION 3u
 
 typedef enum {
-    WAH_STAT_STRENGTH = 0,
-    WAH_STAT_AGILITY = 1,
-    WAH_STAT_WILL = 2,
-    WAH_STAT_ENDURANCE = 3,
-    WAH_STAT_COUNT = 4
-} wah_stat;
+    WAH_RANK_SCOUT = 0,
+    WAH_RANK_DEVASTATOR = 1,
+    WAH_RANK_STORMTROOPER = 2,
+    WAH_RANK_TACTICAL = 3,
+    WAH_RANK_SERGEANT = 4,
+    WAH_RANK_TERMINATOR = 5,
+    WAH_RANK_SANGUINARY_GUARD = 6,
+    WAH_RANK_DEATH_COMPANY = 7,
+    WAH_RANK_DREADNOUGHT_FURIOSO = 8,
+    WAH_RANK_DREADNOUGHT_LIB = 9,
+    WAH_RANK_COUNT = 10
+} wah_rank;
 
 typedef enum {
-    WAH_SKIN_BLOOD_ANGELS = 0,
-    WAH_SKIN_FLESH_TEARERS = 1,
-    WAH_SKIN_ANGELS_VERMILLION = 2,
-    WAH_SKIN_LAMENTERS = 3,
-    WAH_SKIN_COUNT = 4
-} wah_skin;
+    WAH_ACTION_NONE = 0,
+    WAH_ACTION_SORTIE = 1,
+    WAH_ACTION_PATROL = 2,
+    WAH_ACTION_RITUAL_ART = 3,
+    WAH_ACTION_RESULT = 4
+} wah_action_type;
 
 typedef enum {
-    WAH_BRANCH_NONE = 0,
-    WAH_BRANCH_STORMTROOPER = 1,
-    WAH_BRANCH_TERMINATOR = 2
-} wah_branch;
-
-typedef enum {
-    WAH_DREAD_NONE = 0,
-    WAH_DREAD_FURIOSO = 1,
-    WAH_DREAD_LIBRARIAN = 2
-} wah_dreadnought;
-
-typedef enum {
-    WAH_INJURY_LOST_LIMB = 0,
-    WAH_INJURY_LOST_EYE = 1,
-    WAH_INJURY_BURN = 2,
-    WAH_INJURY_TBI = 3,
-    WAH_INJURY_GENE_INSTABILITY = 4,
-    WAH_INJURY_CRACKED_RIBS = 5,
-    WAH_INJURY_NERVE_DAMAGE = 6,
-    WAH_INJURY_KIND_COUNT = 7
-} wah_injury_kind;
-
-typedef enum {
-    WAH_SEVERITY_LIGHT = 1,
-    WAH_SEVERITY_HEAVY = 2
-} wah_severity;
-
-typedef enum {
-    WAH_DEATH_CAUSE_NONE = 0,
-    WAH_DEATH_CAUSE_BLACK_RAGE = 1,
-    WAH_DEATH_CAUSE_RUBICON = 2,
-    WAH_DEATH_CAUSE_BOSS = 3,
-    WAH_DEATH_CAUSE_MISSION = 4
+    WAH_DEATH_NONE = 0,
+    WAH_DEATH_BLACK_RAGE = 1,
+    WAH_DEATH_DEATH_COMPANY = 2,
+    WAH_DEATH_SORTIE = 3,
+    WAH_DEATH_PATROL = 4,
+    WAH_DEATH_DREAD = 5
 } wah_death_cause;
 
 typedef struct {
-    uint8_t strength;
-    uint8_t agility;
-    uint8_t will;
-    uint8_t endurance;
-} wah_stats;
-
-typedef struct {
-    uint8_t satiety;
-    uint8_t energy;
-    uint8_t equipment;
-    uint8_t tradition;
-} wah_care;
-
-typedef struct {
-    uint8_t thirst;
-    uint8_t rage;
-} wah_curse;
-
-typedef struct {
-    uint8_t kind;
-    uint8_t severity;
-    uint8_t treated;
-} wah_injury;
-
-typedef struct {
     char name[WAH_NAME_MAX];
-    uint8_t skin;
-    uint8_t career_stage;
-    uint8_t branch;
-    uint8_t primaris;
-    uint8_t dreadnought;
-    uint8_t pending_branch;
-    uint8_t flag_black_rage;
-    uint8_t dc_raids_total;
-    uint8_t dc_raids_used;
-    uint8_t injury_count;
-    wah_injury injuries[WAH_MAX_INJURIES];
-    uint8_t relic_count;
-    uint16_t relic_ids[WAH_MAX_RELICS];
-    uint32_t xp;
-    uint32_t missions;
-    uint32_t kills;
-    int32_t requisition;
-    uint16_t gene_seed;
-    uint8_t pending_rubicon;
-    uint32_t achievement_bits;
-    uint32_t flags;
-    uint32_t chalice_ready_tick; /* тик, раньше которого чаша недоступна */
-    wah_stats stats;
-    wah_care care;
-    wah_curse curse;
-} wah_fighter;
+    uint8_t rank;              /* 0..6 ступени, 7 Рота Смерти, 8/9 Дредноут */
+    uint8_t level;             /* 1..20 */
+    uint32_t xp;               /* 0..20000 */
+    uint16_t hp;
+    uint16_t armor;
+    uint8_t thirst;            /* TH 0..100 */
+    uint8_t rage;              /* RG 0..100 */
+    uint8_t hadBlackRage;      /* успешный бросок срыва (RG>=100) */
+    uint32_t killsTotal;
+    uint32_t sortiesDone;
+    uint8_t deathCompanyRuns;  /* 3 на старте Роты Смерти */
+    uint32_t lastUpdateEpoch;
+    uint32_t actionEndEpoch;
+    uint8_t activeActionType;  /* 0/1/2/3/4 */
+    uint8_t actionParam;       /* часы патруля (1..3) */
+    uint8_t thirstFrac;        /* дробная часть TH, сотые */
+    uint8_t rageFrac;          /* дробная часть RG, сотые */
+} wah_marine;
 
-void wah_generate_name(char out[WAH_NAME_MAX], wah_rng *rng);
-void wah_fighter_init(wah_fighter *f, uint8_t skin, wah_rng *rng);
-const char *wah_skin_name(uint8_t skin);
-const char *wah_stat_name(uint8_t stat);
-const char *wah_injury_name(uint8_t kind);
-void wah_model_apply_skin(wah_fighter *f);
-int wah_model_add_stat(wah_fighter *f, uint8_t stat, int delta);
-uint8_t wah_model_heavy_injury_count(const wah_fighter *f);
+typedef struct {
+    uint8_t saveVersion;
+    uint8_t lastNameIndex;
+    uint8_t timeScale;         /* 1 или 60 */
+    uint8_t relicsUnlocked[WAH_RELIC_BYTES];
+    uint16_t achievementsUnlocked; /* 12 бит */
+    uint32_t requisitionPoints;
+    uint8_t dailyQuestType;
+    uint16_t dailyQuestProgress;
+    uint8_t dailyQuestClaimed;
+    uint32_t deadMarinesCount;
+    uint16_t ritualArtCount;
+    uint16_t dayOrdersDone;
+} wah_progress;
+
+extern const uint32_t wah_level_xp[WAH_LEVEL_MAX];
+
+void wah_progress_init(wah_progress *p);
+const char *wah_rank_name(uint8_t rank);
+uint32_t wah_level_xp_for(uint8_t level);
+uint8_t wah_level_for_xp(uint32_t xp);
+uint8_t wah_rank_for_level(uint8_t level);
+uint8_t wah_marine_base_rank(const wah_marine *m);
+uint32_t wah_min_rage(uint8_t level);
+
+uint16_t wah_max_hp(const wah_progress *p, const wah_marine *m);
+uint16_t wah_max_armor(const wah_progress *p, const wah_marine *m);
+
+int wah_relic_has(const wah_progress *p, uint8_t idx);
+int wah_relic_unlock(wah_progress *p, uint8_t idx);
+uint8_t wah_relic_count(const wah_progress *p);
+uint8_t wah_relic_count_tier(const wah_progress *p, uint8_t tier);
+int16_t wah_relic_param_sum(const wah_progress *p, uint8_t key);
+int wah_relic_param_has(const wah_progress *p, uint8_t key);
+
+int wah_achievement_has(const wah_progress *p, uint8_t idx);
+int wah_achievement_unlock(wah_progress *p, uint8_t idx);
+
+void wah_marine_new_name(char out[WAH_NAME_MAX], wah_progress *p, wah_rng *rng);
+void wah_marine_init_scout(wah_marine *m, wah_progress *p, wah_rng *rng);
+void wah_marine_clamp(wah_marine *m, const wah_progress *p);
 
 #endif /* WAH_MODEL_H */
