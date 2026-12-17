@@ -367,3 +367,13 @@
 Дедлайн: —
 
 Итог: телеграм-канал Johnny получил `terminal` и `file` (прежние 9 тулсетов на месте; `code_execution`, `browser` и пр. по-прежнему выключены); gateway перезапущен дважды — после тулсета и после токена — `active running`, PID 48149, NRestarts=2. В .env Johnny строка `GITHUB_TOKEN` (была закомментирована заглушкой 24 символа) заменена рабочим токеном ноута (40 символов, значение не выводилось); бэкап `.env.bak-2026-12-17` 600, .env 600, прочие строки не тронуты (diff — только эта строка). С VM: `api.github.com/user` → 200, `repos/dobdead-cloud/hermes-fleet/issues/1` → 200. Скан утечек чистый, push прошёл — см. reports/T-0037.md.
+
+### T-0039 | agent: laptop | status: doing
+
+Что: перезапустить hermes-gateway на VM, чтобы поднялся Webapp (webapp.enabled=true, public_url `https://185-73-215-33.sslip.io`) и слушал 127.0.0.1:9120. Больше ничего не менять — владелец разрешил именно этот шаг.
+
+Критерий приёмки: в TASKS.md T-0039 с agent: laptop, status: doing до начала работы; `hermes gateway restart` на VM, пауза 5–10 с; `hermes gateway status` — active; `hermes webapp --status` — «Serving at http://127.0.0.1:9120»; с VM `curl -sI --max-time 15 https://185-73-215-33.sslip.io` — 200/302, не 502; если webapp всё ещё «started before the Webapp was turned on» — один повторный рестарт и зафиксировать вывод; отчёт reports/T-0039.md (5 пунктов), T-0039 → done, коммит, push.
+
+Ограничения: на VM больше ничего не менять (config.yaml, .env, юзеры — не трогать); секреты не печатать; после рестарта ничего не запускать заново.
+
+Дедлайн: —
