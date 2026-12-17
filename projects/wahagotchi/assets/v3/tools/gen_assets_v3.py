@@ -242,8 +242,8 @@ def pauldron_centers(rank):
 
 # ---------------------------------------------------------------- крылья
 
-def feather(c, cx, cy, a, L, wdt, col, shade, light, OL):
-    ell(c, cx, cy, L * 0.5, wdt, col, rot=a, oc=OL, o=1.15)
+def feather(c, cx, cy, a, L, wdt, col, shade, light, OL, os_=1.0):
+    ell(c, cx, cy, L * 0.5, wdt, col, rot=a, oc=OL, o=1.15 * os_)
     perp = (math.sin(a), -math.cos(a))
     if perp[1] < 0:
         perp = (-perp[0], -perp[1])
@@ -318,10 +318,10 @@ def draw_back(c, rank, R):
             ell(c, pcx, 41, 1.8, 3.6, R["GOLDH"])
             rect(c, pcx - 4.2, 52, pcx + 4.2, 58, R["SSH"], oc=OL)
             rect(c, pcx - 2.2, 55, pcx + 2.2, 58, R["OL"])
-        blade(c, [(15, 33), (2, 13), (8, 11), (24, 28)], R["TRIM"], oc=OL)
-        blade(c, [(81, 33), (94, 13), (88, 11), (72, 28)], R["TRIM"], oc=OL)
-        blade(c, [(17, 30), (7, 16), (10, 15), (22, 27)], R["GOLDH"])
-        blade(c, [(79, 30), (89, 16), (86, 15), (74, 27)], R["GOLDH"])
+        blade(c, [(15, 33), (4, 14), (10, 12), (24, 28)], R["TRIM"], oc=OL)
+        blade(c, [(81, 33), (92, 14), (86, 12), (72, 28)], R["TRIM"], oc=OL)
+        blade(c, [(17, 30), (8, 17), (11, 16), (22, 27)], R["GOLDH"])
+        blade(c, [(79, 30), (88, 17), (85, 16), (74, 27)], R["GOLDH"])
     elif rank == "sanguinary":
         rect(c, 38, 32, 58, 44, R["SSH"], oc=OL)
         draw_wing(c, -1, R)
@@ -412,8 +412,9 @@ def draw_torso(c, rank, R):
         drop(c, cxm, (py0 + py1) * 0.5 + 0.5, 3.4, 8.0, R["TRIM"])
         ell(c, cxm - 1.4, (py0 + py1) * 0.5 + 0.4, 1.2, 1.8, R["BLOODH"])
     else:
-        drop(c, cxm, (py0 + py1) * 0.5 + 0.5, 3.2, 7.6, R["BLOOD"])
+        drop(c, cxm, (py0 + py1) * 0.5 + 0.5, 3.2, 7.6, R["BLOODS"])
         ell(c, cxm - 1.2, (py0 + py1) * 0.5, 1.1, 1.6, R["BLOODH"])
+        ell(c, cxm + 1.0, (py0 + py1) * 0.5 + 1.6, 0.7, 1.0, R["BLOOD"])
     # ремень и подсумки
     by = y1 - 4.5
     rect(c, x0 - 1.0, by, x1 + 1.0, y1 + 1.0, R["SSH"], oc=OL)
@@ -564,7 +565,7 @@ def draw_weapon(c, rank, R):
         rect(c, 72, 76, 86, 81.5, R["SSH"], oc=OL)
         rect(c, 74, 77.2, 84, 78.4, R["STEEL"])
         rect(c, 71.5, 81.0, 76.0, 87.5, R["SSH"], oc=OL)
-        cap(c, 85, 78.6, 91, 78.6, 1.5, R["STEEL"], oc=OL)
+        cap(c, 85, 78.6, 90, 78.6, 1.5, R["STEEL"], oc=OL)
         cap(c, 88, 77.4, 88, 79.8, 0.7, R["OL"])
         # нож на поясе слева
         blade(c, [(34, 75), (28, 93), (31.5, 95), (38, 79)], R["STEEL"], oc=OL)
@@ -573,14 +574,14 @@ def draw_weapon(c, rank, R):
         return
     if rank == "devastator":
         # тяжёлый болтер
-        rect(c, 65, 70, 92, 83, R["SSH"], oc=OL)
-        rect(c, 67, 72, 90, 74.6, R["STEEL"])
-        rect(c, 68, 79.4, 88, 81.6, R["STEEL"])
-        rect(c, 92, 71, 95.6, 82, R["SSH"], oc=OL)
-        cap(c, 93, 74, 95.5, 74, 1.4, R["STEEL"])
-        cap(c, 93, 79, 95.5, 79, 1.4, R["STEEL"])
-        rect(c, 68, 82, 80, 91, R["TSH"], oc=OL)
-        rect(c, 70, 84, 78, 85.4, R["GOLDH"])
+        rect(c, 63, 70, 88, 83, R["SSH"], oc=OL)
+        rect(c, 65, 72, 86, 74.6, R["STEEL"])
+        rect(c, 66, 79.4, 84, 81.6, R["STEEL"])
+        rect(c, 88, 71.5, 92, 82.5, R["SSH"], oc=OL)
+        cap(c, 90, 74.4, 92.5, 74.4, 1.3, R["STEEL"])
+        cap(c, 90, 79.6, 92.5, 79.6, 1.3, R["STEEL"])
+        rect(c, 66, 82, 78, 91, R["TSH"], oc=OL)
+        rect(c, 68, 84, 76, 85.4, R["GOLDH"])
         # лента к ранцу
         cap(c, 61, 44, 66, 70, 2.2, R["TRIM"], oc=OL)
         for k in range(4):
@@ -606,26 +607,26 @@ def draw_weapon(c, rank, R):
         rect(c, 72, 83, 77.5, 84.4, R["STEEL"])
         return
     if rank == "tactical":
-        rect(c, 70, 72, 91, 81.5, R["SSH"], oc=OL)
-        rect(c, 72, 74, 89, 76.2, R["STEEL"])
-        rect(c, 72, 78.8, 87, 80.0, R["STEEL"])
-        rect(c, 78, 81.0, 85, 89.0, R["SSH"], oc=OL)
-        rect(c, 79.4, 83, 83.6, 84.4, R["STEEL"])
-        rect(c, 71.5, 69.0, 80.5, 72.4, R["SSH"], oc=OL)
-        rect(c, 73, 70.0, 79, 70.9, R["STEEL"])
-        cap(c, 89, 75.4, 95, 75.4, 1.7, R["STEEL"], oc=OL)
-        cap(c, 91.5, 74.2, 91.5, 78.0, 0.6, R["OL"])
+        rect(c, 68, 72, 88, 81.5, R["SSH"], oc=OL)
+        rect(c, 70, 74, 86, 76.2, R["STEEL"])
+        rect(c, 70, 78.8, 84, 80.0, R["STEEL"])
+        rect(c, 75, 81.0, 82, 89.0, R["SSH"], oc=OL)
+        rect(c, 76.4, 83, 80.6, 84.4, R["STEEL"])
+        rect(c, 69.5, 69.0, 78.5, 72.4, R["SSH"], oc=OL)
+        rect(c, 71, 70.0, 77, 70.9, R["STEEL"])
+        cap(c, 86, 75.4, 91.5, 75.4, 1.7, R["STEEL"], oc=OL)
+        cap(c, 88.5, 74.2, 88.5, 78.0, 0.6, R["OL"])
         return
     if rank == "sergeant":
         # штурмболтер
-        rect(c, 69, 71, 92, 82, R["SSH"], oc=OL)
-        rect(c, 71, 73, 90, 75.2, R["STEEL"])
-        rect(c, 71, 79.0, 88, 80.4, R["STEEL"])
-        cap(c, 89, 74.6, 95, 74.6, 1.6, R["STEEL"], oc=OL)
-        cap(c, 89, 79.2, 95, 79.2, 1.6, R["STEEL"], oc=OL)
-        rect(c, 77, 82, 88, 90, R["SSH"], oc=OL)
-        rect(c, 79, 84, 86, 85.4, R["TSH"])
-        rect(c, 73, 70, 81, 71.4, R["TRIM"])
+        rect(c, 67, 71, 89, 82, R["SSH"], oc=OL)
+        rect(c, 69, 73, 87, 75.2, R["STEEL"])
+        rect(c, 69, 79.0, 85, 80.4, R["STEEL"])
+        cap(c, 87, 74.6, 92, 74.6, 1.6, R["STEEL"], oc=OL)
+        cap(c, 87, 79.2, 92, 79.2, 1.6, R["STEEL"], oc=OL)
+        rect(c, 75, 82, 86, 90, R["SSH"], oc=OL)
+        rect(c, 77, 84, 84, 85.4, R["TSH"])
+        rect(c, 71, 70, 79, 71.4, R["TRIM"])
         # силовой меч в левой руке (вниз)
         cap(c, 22, 82, 17, 106, 2.5, R["STEEL"], oc=OL)
         cap(c, 21.6, 84, 17.6, 103, 1.1, R["BLUE"])
@@ -634,24 +635,24 @@ def draw_weapon(c, rank, R):
         return
     if rank == "terminator":
         # штурмболтер на правой руке + силовой кулак слева уже нарисован
-        rect(c, 72, 72, 94, 83, R["SSH"], oc=OL)
-        rect(c, 74, 74, 92, 76.4, R["STEEL"])
-        rect(c, 74, 79.6, 90, 81.2, R["STEEL"])
-        cap(c, 92, 75.4, 95.4, 75.4, 1.6, R["STEEL"], oc=OL)
-        cap(c, 92, 80.2, 95.4, 80.2, 1.6, R["STEEL"], oc=OL)
-        rect(c, 70, 80, 79, 90, R["SSH"], oc=OL)
-        rect(c, 72, 82, 77.5, 83.4, R["TSH"])
+        rect(c, 70, 72, 90, 83, R["SSH"], oc=OL)
+        rect(c, 72, 74, 88, 76.4, R["STEEL"])
+        rect(c, 72, 79.6, 86, 81.2, R["STEEL"])
+        cap(c, 89, 75.4, 92, 75.4, 1.6, R["STEEL"], oc=OL)
+        cap(c, 89, 80.2, 92, 80.2, 1.6, R["STEEL"], oc=OL)
+        rect(c, 68, 80, 77, 90, R["SSH"], oc=OL)
+        rect(c, 70, 82, 75.5, 83.4, R["TSH"])
         return
     if rank == "sanguinary":
         # глефа Энкармин (древко вертикально в правой руке)
-        cap(c, 78.5, 16, 78.5, 105, 1.9, R["GOLD"], oc=OL)
-        cap(c, 78.5, 18, 78.5, 100, 0.7, R["GOLDH"])
-        blade(c, [(78.5, 1.5), (87.5, 9.0), (89.0, 22.0), (82.0, 27.0),
-                  (74.0, 25.0), (70.0, 14.0)], R["BLOOD"], oc=OL)
-        blade(c, [(78.5, 5.0), (84.5, 10.5), (85.5, 20.0), (81.0, 23.0),
-                  (76.0, 21.5), (73.2, 14.0)], R["BLOODH"])
-        cap(c, 74.0, 25.0, 82.0, 27.0, 1.2, R["TRIM"], oc=OL)
-        ell(c, 78.5, 104.0, 2.4, 2.4, R["TRIM"], oc=OL)
+        cap(c, 77.0, 16, 77.0, 105, 1.9, R["GOLD"], oc=OL)
+        cap(c, 77.0, 18, 77.0, 100, 0.7, R["GOLDH"])
+        blade(c, [(77.0, 1.5), (86.0, 9.0), (87.5, 22.0), (80.5, 27.0),
+                  (72.5, 25.0), (68.5, 14.0)], R["BLOOD"], oc=OL)
+        blade(c, [(77.0, 5.0), (83.0, 10.5), (84.0, 20.0), (79.5, 23.0),
+                  (74.5, 21.5), (71.7, 14.0)], R["BLOODH"])
+        cap(c, 72.5, 25.0, 80.5, 27.0, 1.2, R["TRIM"], oc=OL)
+        ell(c, 77.0, 104.0, 2.4, 2.4, R["TRIM"], oc=OL)
 
 
 # ---------------------------------------------------------------- состояния
@@ -758,8 +759,8 @@ def draw_overlay(c, rank, state, R):
         cap(c, 20, 41, 30, 53, 0.6, R["SSH"])
         # бинт на левом предплечье
         for yy in (65, 69, 73):
-            rect(c, 18.6, yy, 29.0, yy + 2.0, R["BONE"], oc=OL)
-            rect(c, 20.6, yy + 0.6, 27.0, yy + 1.0, R["STEEL"])
+            rect(c, 21.0, yy, 27.8, yy + 1.9, R["BONE"], oc=OL)
+            rect(c, 22.4, yy + 0.6, 26.4, yy + 1.0, R["STEEL"])
         # лужа крови у ног
         ell(c, 48, 108.0, 17.0, 2.6, R["BLOOD"])
         ell(c, 42, 107.6, 7.0, 1.2, R["BLOODH"])
@@ -883,21 +884,18 @@ def draw_icon(name):
         rect(c, 4.0, 4.0, 12.0, 12.0, 6, oc=OL)
         rect(c, 2.8, 2.8, 13.2, 4.8, 5, oc=OL)
         rect(c, 2.8, 11.2, 13.2, 13.2, 5, oc=OL)
-        rect(c, 5.4, 5.6, 10.6, 6.4, 3)
-        rect(c, 5.4, 7.4, 10.6, 8.2, 3)
-        rect(c, 5.4, 9.2, 8.8, 10.0, 3)
+        rect(c, 5.4, 5.4, 10.6, 6.6, 3)
+        rect(c, 5.4, 7.3, 10.6, 8.5, 3)
+        rect(c, 5.4, 9.2, 8.8, 10.4, 3)
         ell(c, 10.4, 9.8, 2.0, 2.0, 9, oc=OL)
         ell(c, 10.4, 9.8, 0.9, 0.9, 10)
     elif name == "sleep":
-        ell(c, 8.2, 8.0, 5.6, 5.6, 5, oc=OL)
-        c.fill(p_ell(10.6, 6.4, 4.6, 4.6), 0)
-        ell(c, 8.2, 8.0, 5.0, 5.0, 0)
-        ell(c, 8.6, 8.4, 4.2, 4.2, 5, oc=OL, o=0.0)
-        ell(c, 8.0, 8.4, 3.6, 3.6, 5)
-        ell(c, 9.2, 9.6, 2.6, 2.6, 3)
-        ell(c, 12.4, 2.6, 1.0, 1.0, 14)
-        ell(c, 13.6, 5.8, 0.7, 0.7, 14)
-        ell(c, 2.8, 3.2, 0.8, 0.8, 14)
+        ell(c, 8.0, 8.0, 5.4, 5.4, 5, oc=OL)
+        c.fill(p_ell(11.0, 6.4, 4.9, 4.9), 0)
+        ell(c, 12.6, 2.6, 1.0, 1.0, 14)
+        ell(c, 13.8, 5.8, 0.7, 0.7, 14)
+        ell(c, 3.0, 3.6, 0.8, 0.8, 14)
+        ell(c, 13.4, 10.6, 0.6, 0.6, 14)
     elif name == "lock":
         ell(c, 8, 6.6, 3.6, 3.8, 5, oc=OL)
         c.fill(p_ell(8, 6.8, 2.0, 2.2), 0)
@@ -906,8 +904,10 @@ def draw_icon(name):
         ell(c, 8, 9.8, 1.4, 1.4, 13)
         rect(c, 7.5, 10.2, 8.5, 12.0, 13)
     elif name == "trophy":
-        ell(c, 3.2, 5.4, 1.8, 2.0, 12, oc=OL)
-        ell(c, 12.8, 5.4, 1.8, 2.0, 12, oc=OL)
+        ell(c, 3.6, 5.4, 1.7, 2.1, 12, oc=OL)
+        c.fill(p_ell(4.0, 5.4, 0.8, 1.1), 0)
+        ell(c, 12.4, 5.4, 1.7, 2.1, 12, oc=OL)
+        c.fill(p_ell(12.0, 5.4, 0.8, 1.1), 0)
         ell(c, 8, 5.8, 4.6, 3.8, 12, oc=OL)
         ell(c, 8, 5.2, 3.4, 2.2, 13)
         rect(c, 7.0, 8.8, 9.0, 11.6, 12, oc=OL)
@@ -951,9 +951,9 @@ def draw_icon(name):
     elif name == "page_dossier":
         rect(c, 2.6, 1.8, 13.4, 14.2, 3, oc=OL)
         rect(c, 4.2, 3.4, 11.8, 10.2, 1, oc=OL)
-        rect(c, 5.4, 4.6, 10.6, 5.4, 14)
-        rect(c, 5.4, 6.2, 9.4, 7.0, 14)
-        rect(c, 5.4, 7.8, 10.2, 8.6, 14)
+        rect(c, 5.3, 4.3, 10.7, 5.5, 14)
+        rect(c, 5.3, 6.1, 9.5, 7.3, 14)
+        rect(c, 5.3, 7.9, 10.3, 9.1, 14)
         rect(c, 5.2, 11.2, 6.8, 12.6, 12, oc=OL)
         rect(c, 7.6, 11.2, 9.2, 12.6, 12, oc=OL)
         rect(c, 10.0, 11.2, 11.6, 12.6, 12, oc=OL)
@@ -971,10 +971,10 @@ def draw_icon(name):
         rect(c, 2.8, 1.8, 5.0, 13.8, 7, oc=OL)
         rect(c, 5.6, 3.0, 12.4, 13.2, 6, oc=OL)
         rect(c, 5.6, 3.0, 12.4, 4.2, 5)
-        rect(c, 7.0, 4.8, 11.0, 5.4, 3)
-        rect(c, 7.0, 6.4, 10.2, 7.0, 3)
-        rect(c, 7.0, 8.0, 11.0, 8.6, 3)
-        rect(c, 7.0, 9.6, 9.4, 10.2, 3)
+        rect(c, 7.0, 4.7, 11.0, 5.8, 3)
+        rect(c, 7.0, 6.4, 10.2, 7.5, 3)
+        rect(c, 7.0, 8.1, 11.0, 9.2, 3)
+        rect(c, 7.0, 9.8, 9.4, 10.9, 3)
         rect(c, 9.6, 12.4, 10.8, 15.0, 10, oc=OL)
         for yy in (4.0, 7.2, 10.4):
             rect(c, 3.4, yy, 4.4, yy + 1.0, 12)
@@ -995,19 +995,24 @@ def draw_icon(name):
 def draw_emblem(size):
     c = Canvas(size, size, 96.0, 96.0)
     OL = 1
+    k = 96.0 / size          # толщина обводки в безразмерных единицах под размер
     R = dict(OL=OL, WING=12, WINGSH=11, WINGH=13)
     for side in (-1, 1):
-        for k in range(4, -1, -1):
-            t = math.radians(10.0 + k * 12.0)
+        for kk in range(4, -1, -1):
+            t = math.radians(6.0 + kk * 10.0)
             a = (math.pi + t) if side < 0 else (2.0 * math.pi - t)
-            bx = 48.0 + side * (3.0 + k * 1.5)
-            by = 47.0 + k * 2.0
-            L = 46.0 - k * 4.6
-            wdt = 6.8 - k * 0.35
+            bx = 48.0 + side * (3.0 + kk * 1.4)
+            by = 48.0 + kk * 1.3
+            L = 45.0 - kk * 4.2
+            wdt = 6.8 - kk * 0.35
             cx0 = bx + math.cos(a) * L * 0.46
             cy0 = by + math.sin(a) * L * 0.46
-            feather(c, cx0, cy0, a, L, wdt, R["WING"], R["WINGSH"], R["WINGH"], OL)
-    drop(c, 48, 53.0, 13.0, 37.0, 9, oc=OL, o=1.5)
+            feather(c, cx0, cy0, a, L, wdt, R["WING"], R["WINGSH"], R["WINGH"], OL, os_=k)
+        # плечо крыла: закрывает корни перьев
+        ell(c, 48.0 + side * 19.0, 48.0, 12.0, 7.2, R["WING"], rot=-side * 0.30, oc=OL, o=1.2 * k)
+        ell(c, 48.0 + side * 19.0, 46.6, 9.0, 3.6, R["WINGH"], rot=-side * 0.30)
+        ell(c, 48.0 + side * 19.0, 50.4, 10.0, 3.0, R["WINGSH"], rot=-side * 0.30)
+    drop(c, 48, 53.0, 13.0, 37.0, 9, oc=OL, o=1.5 * k)
     # тень слева и блик справа
     c.fill(p_drop(44.0, 55.0, 6.0, 18.0), 7)
     c.fill(p_drop(48, 53.0, 10.2, 29.0), 9)
