@@ -391,3 +391,24 @@
 Дедлайн: —
 
 Итог: гейтвей перезапущен с первого раза (PID 53425 → 55002, `NRestarts` 4, `active` с 11:42:19 MSK); `hermes webapp --status` → `Serving at http://127.0.0.1:9120` (слушает pid 55002); с VM `/` → 302 на `/auth/login?provider=nous`, `/api/status` → `auth_required: true`, `auth_providers: ["nous"]`. На VM ничего не менялось; повторный рестарт не понадобился. См. reports/T-0040.md.
+
+### T-0034 | agent: laptop | status: todo
+
+Issue: #2. Что: ноут как воркер очереди (по образцу дома, T-0033): Hermes gateway в автозапуске, Tailscale в тот же tailnet, gh, скилл fleet-worker, cron fleet-worker-laptop каждые 5 мин, смоук.
+Критерий приёмки: autostart active; tailscale status видит home; gh ок; cron жив; смоук pong ноутом сам за ≤5 мин; TASKS.md done; reports/T-0034.md; DECISIONS.md и INVENTORY.md (раздел laptop).
+Ограничения: ssh к VM не ломать; порты наружу не открывать; без локальных путей/токенов в public; чужие профили не трогать.
+Дедлайн: —
+
+### T-0035 | agent: laptop | status: todo
+
+Issue: #3. Что: аудит проекта колонки «Тело» (esp32-xiaozhi): задачи/статусы, docs, форк и сборки, железо (куб, донор), BOM; отдельно — анимации Джонни (сколько, формат, пути).
+Критерий приёмки: projects/esp32-xiaozhi/AUDIT-laptop.md в main (raw 200), раздел про анимации, ссылка в projects/esp32-xiaozhi.md; TASKS.md done; reports/T-0035.md.
+Ограничения: не собирать и не заливать; форк, доки и железо не менять; секреты не класть; VM не трогать.
+Дедлайн: —
+
+### T-0036 | agent: laptop | status: todo
+
+Issue: #4. Что: «Вахагочи» этап В0 — мокапы «когитатора» (before/after PNG), подбор бесплатных спрайтов с анимациями, проба 4–6 кадров 96×96; игру не менять (всё в projects/wahagotchi/visual/).
+Критерий приёмки: PNG до/после и GIF пробы в репе (raw 200); отчёт с лицензиями и планом В1/В2; T-0036 done; git diff по core/emu/assets/SPEC пуст.
+Ограничения: сторонние спрайты только локально вне public-репы; в репу только свои мокапы/проба/атрибуция; секретов не класть.
+Дедлайн: —

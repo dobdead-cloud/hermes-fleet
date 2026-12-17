@@ -29,8 +29,9 @@
   | `whisper-server.service` | whisper.cpp small, STT для обоих ботов | `127.0.0.1:8090` | enabled, running |
   | `fail2ban.service` | защита SSH | — | enabled |
   | `ssh.service` | sshd, вход по ключу (см. блок `sshd -T` ниже) | `22` | enabled |
+  | `caddy.service` | TLS-прокси Hermes Webapp (Caddy 2.6.2, LE на 185-73-215-33.sslip.io) | 80/443 → 127.0.0.1:9120 | enabled, running |
 
-  `ufw`: снаружи открыт только 22. Локального Telegram Bot API сервера нет (8081/8082 не слушаются) → потолок загрузки у ботов 20 МБ.
+  `ufw`: снаружи открыты 22, 80, 443 (80/443 — Caddy для Hermes Webapp). Локального Telegram Bot API сервера нет (8081/8082 не слушаются) → потолок загрузки у ботов 20 МБ.
 
   Фактическое состояние sshd (`sudo sshd -T`, снято с VM 14 дек):
 
@@ -42,6 +43,12 @@
   ```
 
   То есть по паролю не пускает вообще — только ключи; root только по ключу. В `sshd_config` ничего не менялось.
+
+- **Hermes Webapp и Hermes Mobile (2026-12-17):** `webapp.enabled=true`, `host=127.0.0.1`, `port=9120`, `public_url=https://185-73-215-33.sslip.io`; TLS — Caddy 2.6.2 (Let's Encrypt, sslip.io) → `127.0.0.1:9120`; вход — Nous Portal OAuth (`hermes auth status nous` → logged in; клиент в `~/.hermes/webapp/sign-in-registration.json`); `hermes webapp --status` → Serving at http://127.0.0.1:9120; `/api/status` → `auth_required: true`, `auth_providers: ["nous"]`, `auth_flows: ["cookie","native_pkce"]`; плагин `hermes-mobile-app-connector` 2.0.3 enabled; телефон владельца подключён, push-тест OK. Tailscale на VM не установлен; телефон в tailnet не вводится (Android — один VPN, конфликт с Hiddify).
+
+- **swap:** `/swapfile` 2 ГБ, в fstab (2026-12-17; без swap сборка Webapp падала: node OOM).
+
+- **Очередь задач:** GitHub Issues в hermes-fleet; воркеры-поллеры — `fleet-worker-home` (cron 5 мин); ноут — после T-0034.
 
 - **Боты и профили:**
 
