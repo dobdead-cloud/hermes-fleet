@@ -50,6 +50,8 @@
 
 - **Очередь задач:** GitHub Issues в hermes-fleet; воркеры-поллеры — `fleet-worker-home` (дом) и `fleet-worker-laptop` (ноут), cron каждые 5 мин.
 
+- **TTS (2026-12-17):** `tts.provider=johnny`; `tts.providers.johnny` — type command: `/home/hermes/bin/tts-johnny {input_path} {output_path}` (piper из `/home/hermes/tts-venv/bin/piper`, модель `models/ru_RU-johnny-medium.onnx` (e199) → ffmpeg OGG/Opus 48k mono 40k), `voice_compatible: true`, `output_format: ogg`; проверка `text_to_speech_tool` → success (19,46 КБ, 3,76 с). Штатные голосовые ответы в TG — команда `/voice on` (voice_only). Ветка Silero+RVC (T-0042) отклонена владельцем, файлы лежат в `/home/hermes/telo/voice/ab/tg-ab/rvc/` как архив.
+
 - **Боты и профили:**
 
   | | Johnny | Valentina |

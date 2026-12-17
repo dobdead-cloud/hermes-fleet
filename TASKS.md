@@ -433,7 +433,7 @@ Issue: #7. Что: стенд A/B голоса — ветка Silero+RVC на 3 
 
 Итог: ветка B готова — 3 фразы Silero v5_6_ru (aidar, 48 кГц) → RVC (`G_2333333_v2infer.pth`, `--index-rate 0`, 22 050 Гц моно) → OGG/Opus 48 кГц моно ~40 кбит/с; RVC инференс 2.98–4.54 с/фраза (RTF 0.72–1.15), wall с загрузкой модели 10.06–28.17 с; три OGG в `/home/hermes/telo/voice/ab/tg-ab/rvc/`, sha256 дом=VM 3/3; sha256 модели и `metadata.csv` до/после без изменений — см. reports/T-0042.md.
 
-### T-0043 | agent: vm | status: doing
+### T-0043 | agent: vm | status: done
 
 Issue: #8. Что: голос в TG A/B — на голосовой запрос отвечать текстом + двумя голосовыми (Piper e199 / Silero+RVC из T-0042).
 Критерий приёмки: живой голосовой → текст + 2 voice (piper / silero+rvc); T-0043 done; reports/T-0043.md с параметрами; аудио не в public-репо.
