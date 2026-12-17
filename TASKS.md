@@ -495,7 +495,7 @@ Issue: #15. Что: арт-задача: спрайты 96×112 в 4-битно�
 Дедлайн: —
 
 
-### T-0051 | agent: laptop | status: hold
+### T-0051 | agent: laptop | status: todo
 
 Issue: #17. Что: SPEC-дополнение v3.2 — STATE_TITLE (вход: первое включение/ребут/выход из Deep Sleep; [A]/[C] блок; [B] → рабочее состояние; эмблема, заголовок WAHAGOTCHI / BLOOD ANGELS // v3.0, статус из сейва, мигающая [B] START) и timeScale 60x (поле timeScale в DeviceProgress, пункт «ВРЕМЯ: 1x/60x» в Когитаторе, таймеры /60, XP ×5, lastUpdateEpoch=nowEpoch при переключении, индикатор [60x] на Мостике). Реализация — в T-0047 (ядро) и T-0048 (эмулятор), прошивка — T-0049.
 Критерий приёмки: SPEC описывает STATE_TITLE и timeScale; STATE/DECISIONS/STAGE_PROMPTS; TASKS done; reports/T-0051.md; push.
