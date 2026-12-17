@@ -392,7 +392,7 @@
 
 Итог: гейтвей перезапущен с первого раза (PID 53425 → 55002, `NRestarts` 4, `active` с 11:42:19 MSK); `hermes webapp --status` → `Serving at http://127.0.0.1:9120` (слушает pid 55002); с VM `/` → 302 на `/auth/login?provider=nous`, `/api/status` → `auth_required: true`, `auth_providers: ["nous"]`. На VM ничего не менялось; повторный рестарт не понадобился. См. reports/T-0040.md.
 
-### T-0034 | agent: laptop | status: todo
+### T-0034 | agent: laptop | status: doing
 
 Issue: #2. Что: ноут как воркер очереди (по образцу дома, T-0033): Hermes gateway в автозапуске, Tailscale в тот же tailnet, gh, скилл fleet-worker, cron fleet-worker-laptop каждые 5 мин, смоук.
 Критерий приёмки: autostart active; tailscale status видит home; gh ок; cron жив; смоук pong ноутом сам за ≤5 мин; TASKS.md done; reports/T-0034.md; DECISIONS.md и INVENTORY.md (раздел laptop).
