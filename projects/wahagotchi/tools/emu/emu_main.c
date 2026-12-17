@@ -1,11 +1,5 @@
-#if defined(__ANDROID__)
-#include <SDL.h>
-#include <SDL_system.h>
-#include <android/log.h>
-#else
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
-#endif
 
 #include <math.h>
 #include <stdio.h>
@@ -19,250 +13,15 @@
 #endif
 
 #include "emu.h"
-#include "events.h"
+#include "combat.h"
+#include "content.h"
+#include "curse.h"
 #include "font6x8.h"
-#include "sound.h"
+#include "patrol.h"
+#include "save.h"
+#include "tick.h"
 
-/* ==== Android (этап 3А): экранные кнопки, касания, ассеты из APK ==== */
-#if defined(__ANDROID__)
-#define WAH_AND_LOG(...) __android_log_print(ANDROID_LOG_INFO, "Wahagotchi", __VA_ARGS__)
-#define WAH_PRINTF(...) WAH_AND_LOG(__VA_ARGS__)
-#define WAH_AND_MAX_FINGERS 10
-
-typedef struct {
-    SDL_FingerID id;
-    int active;
-    int btn;
-} WahAndFinger;
-
-static const int g_and_btn_order[EMU_BTN_COUNT] = { EMU_BTN_VOLM, EMU_BTN_BOOT, EMU_BTN_VOLP };
-static WahAndFinger g_and_fingers[WAH_AND_MAX_FINGERS];
-static int g_and_btn_pressed[EMU_BTN_COUNT];
-static int g_and_asset_bytes = -1;
-static int g_and_buttons = 0;
-static SDL_Renderer *g_and_ren = NULL;
-
-/* Раскладка трёх кнопок: слева VOL-, по центру BOOT, справа VOL+.
- * Игровой квадрат 240x240 масштабируется по ширине и центрируется; в портрете
- * под ним остаётся полоса, в которой и живут кнопки. */
-static void and_button_rects(int w, int h, SDL_Rect rects[EMU_BTN_COUNT])
-{
-    float aspect;
-    float margin, gap, bw, bh, x0, y0;
-    int i;
-
-    if (w <= 0) {
-        w = 720;
-    }
-    if (h <= 0) {
-        h = 720;
-    }
-    aspect = (float)w / (float)h;
-    if (aspect <= 1.0f) {
-        float sq = (float)w;
-        float bar = ((float)h - sq) * 0.5f;
-        margin = (float)w * 0.035f;
-        gap = (float)w * 0.025f;
-        bw = ((float)w - 2.0f * margin - 2.0f * gap) / 3.0f;
-        if (bar > sq * 0.30f) {
-            bh = sq * 0.30f;
-            y0 = ((float)h + sq) * 0.5f + (bar - bh) * 0.5f;
-        } else {
-            bh = bar * 0.72f;
-            y0 = ((float)h + sq) * 0.5f + bar * 0.14f;
-            if (bh < (float)h * 0.06f) {
-                bh = (float)h * 0.06f;
-            }
-        }
-        x0 = margin;
-    } else {
-        margin = (float)w * 0.02f;
-        gap = (float)w * 0.015f;
-        bw = ((float)w - 2.0f * margin - 2.0f * gap) / 3.0f;
-        bh = (float)h * 0.17f;
-        x0 = margin;
-        y0 = (float)h - margin - bh;
-        if (y0 < (float)h * 0.70f) {
-            y0 = (float)h * 0.70f;
-        }
-    }
-    for (i = 0; i < EMU_BTN_COUNT; i++) {
-        rects[i].x = (int)(x0 + (bw + gap) * (float)i + 0.5f);
-        rects[i].y = (int)(y0 + 0.5f);
-        rects[i].w = (int)(bw + 0.5f);
-        rects[i].h = (int)(bh + 0.5f);
-    }
-}
-
-static void and_draw_label(SDL_Renderer *ren, int cx, int cy, int scale, const char *s,
-                           Uint8 r, Uint8 g, Uint8 b)
-{
-    int n = (int)strlen(s);
-    int x0 = cx - (n * 6 * scale) / 2;
-    int y0 = cy - (8 * scale) / 2;
-    int i, row, col;
-    uint8_t rows[7];
-
-    SDL_SetRenderDrawColor(ren, r, g, b, 255);
-    for (i = 0; i < n; i++) {
-        font_glyph((uint32_t)(unsigned char)s[i], rows);
-        for (row = 0; row < 7; row++) {
-            for (col = 0; col < 5; col++) {
-                if ((rows[row] & (uint8_t)(1u << (4 - col))) != 0u) {
-                    SDL_Rect p;
-                    p.x = x0 + (i * 6 + col) * scale;
-                    p.y = y0 + row * scale;
-                    p.w = scale;
-                    p.h = scale;
-                    SDL_RenderFillRect(ren, &p);
-                }
-            }
-        }
-    }
-}
-
-static void and_draw_buttons(SDL_Renderer *ren)
-{
-    static const char *labels[EMU_BTN_COUNT] = { "VOL-", "BOOT", "VOL+" };
-    SDL_Rect rects[EMU_BTN_COUNT];
-    int ow = 0, oh = 0;
-    int i;
-
-    if (ren == NULL) {
-        return;
-    }
-    if (SDL_GetRendererOutputSize(ren, &ow, &oh) != 0 || ow <= 0 || oh <= 0) {
-        return;
-    }
-    and_button_rects(ow, oh, rects);
-    for (i = 0; i < EMU_BTN_COUNT; i++) {
-        SDL_Rect r = rects[i];
-        SDL_Rect inner;
-        int down = g_and_btn_pressed[g_and_btn_order[i]] > 0;
-        int scale;
-
-        SDL_SetRenderDrawColor(ren, (Uint8)(down ? 118 : 44), (Uint8)(down ? 100 : 42),
-                               (Uint8)(down ? 80 : 50), 255);
-        SDL_RenderFillRect(ren, &r);
-        SDL_SetRenderDrawColor(ren, (Uint8)(down ? 226 : 118), (Uint8)(down ? 196 : 114),
-                               (Uint8)(down ? 140 : 124), 255);
-        SDL_RenderDrawRect(ren, &r);
-        inner = r;
-        inner.x += 2;
-        inner.y += 2;
-        inner.w -= 4;
-        inner.h -= 4;
-        SDL_RenderDrawRect(ren, &inner);
-        scale = r.h / 22;
-        if (scale < 2) {
-            scale = 2;
-        }
-        if (scale > 5) {
-            scale = 5;
-        }
-        and_draw_label(ren, r.x + r.w / 2, r.y + r.h / 2, scale, labels[i],
-                       (Uint8)(down ? 255 : 226), (Uint8)(down ? 250 : 216),
-                       (Uint8)(down ? 230 : 196));
-    }
-}
-
-static void and_finger_down(Emu *e, const SDL_TouchFingerEvent *tf)
-{
-    int w = 0, h = 0, i, slot = -1;
-    SDL_Rect rects[EMU_BTN_COUNT];
-    int px, py, btn = -1;
-
-    if (e == NULL) {
-        return;
-    }
-    if (g_and_ren == NULL || SDL_GetRendererOutputSize(g_and_ren, &w, &h) != 0 || w <= 0 ||
-        h <= 0) {
-        w = 720;
-        h = 720;
-    }
-    and_button_rects(w, h, rects);
-    px = (int)(tf->x * (float)w);
-    py = (int)(tf->y * (float)h);
-    for (i = 0; i < EMU_BTN_COUNT; i++) {
-        if (px >= rects[i].x && px < rects[i].x + rects[i].w && py >= rects[i].y &&
-            py < rects[i].y + rects[i].h) {
-            btn = g_and_btn_order[i];
-            break;
-        }
-    }
-    for (i = 0; i < WAH_AND_MAX_FINGERS; i++) {
-        if (!g_and_fingers[i].active) {
-            slot = i;
-            break;
-        }
-    }
-    if (slot < 0) {
-        return;
-    }
-    WAH_AND_LOG("touch down: x=%.3f y=%.3f px=%d py=%d btn=%d (screen %dx%d)",
-                (double)tf->x, (double)tf->y, px, py, btn, w, h);
-    g_and_fingers[slot].id = tf->fingerId;
-    g_and_fingers[slot].active = 1;
-    g_and_fingers[slot].btn = btn;
-    if (btn >= 0) {
-        g_and_btn_pressed[btn]++;
-        emu_button_down(e, btn);
-    }
-}
-
-static void and_finger_up(Emu *e, const SDL_TouchFingerEvent *tf)
-{
-    int i;
-
-    for (i = 0; i < WAH_AND_MAX_FINGERS; i++) {
-        if (g_and_fingers[i].active && g_and_fingers[i].id == tf->fingerId) {
-            int btn = g_and_fingers[i].btn;
-            g_and_fingers[i].active = 0;
-            g_and_fingers[i].btn = -1;
-            if (btn >= 0 && e != NULL) {
-                if (g_and_btn_pressed[btn] > 0) {
-                    g_and_btn_pressed[btn]--;
-                }
-                emu_button_up(e, btn);
-            }
-            return;
-        }
-    }
-}
-
-/* Ассеты из APK читаются через SDL_RWFromFile (AAssetManager). */
-static int and_probe_assets(void)
-{
-    static const char *names[] = { "wahagotchi/README.md", "wahagotchi/assets.txt", "README.md" };
-    size_t k;
-
-    for (k = 0; k < sizeof(names) / sizeof(names[0]); k++) {
-        SDL_RWops *rw = SDL_RWFromFile(names[k], "rb");
-        if (rw != NULL) {
-            Sint64 sz = SDL_RWsize(rw);
-            char head[80];
-            size_t n = SDL_RWread(rw, head, 1, sizeof(head) - 1);
-            size_t q;
-            head[n] = '\0';
-            for (q = 0; q < n; q++) {
-                if (head[q] == '\n' || head[q] == '\r') {
-                    head[q] = ' ';
-                }
-            }
-            SDL_RWclose(rw);
-            g_and_asset_bytes = (int)sz;
-            WAH_AND_LOG("asset %s: %d bytes, head=[%s]", names[k], g_and_asset_bytes, head);
-            return 0;
-        }
-    }
-    g_and_asset_bytes = -1;
-    WAH_AND_LOG("asset: NOT FOUND in APK (%s)", SDL_GetError());
-    return -1;
-}
-#endif /* __ANDROID__ */
-#if !defined(__ANDROID__)
 #define WAH_PRINTF(...) printf(__VA_ARGS__)
-#endif
 
 static double wall_ms(void)
 {
@@ -281,14 +40,14 @@ static int key_to_button(SDL_Keycode k)
     switch (k) {
     case SDLK_UP:
     case SDLK_LEFT:
-        return EMU_BTN_VOLM;
+        return EMU_BTN_A;
     case SDLK_DOWN:
     case SDLK_RIGHT:
-        return EMU_BTN_VOLP;
+        return EMU_BTN_C;
     case SDLK_SPACE:
     case SDLK_RETURN:
     case SDLK_KP_ENTER:
-        return EMU_BTN_BOOT;
+        return EMU_BTN_B;
     default:
         return -1;
     }
@@ -322,12 +81,6 @@ static void pump_events(Emu *e, int *quit)
             if (b >= 0 && e != NULL) {
                 emu_button_up(e, b);
             }
-#if defined(__ANDROID__)
-        } else if (ev.type == SDL_FINGERDOWN) {
-            and_finger_down(e, &ev.tfinger);
-        } else if (ev.type == SDL_FINGERUP) {
-            and_finger_up(e, &ev.tfinger);
-#endif
         }
     }
 }
@@ -337,24 +90,10 @@ static void present(Emu *e, SDL_Renderer *ren, SDL_Texture *tex)
     SDL_UpdateTexture(tex, NULL, e->fb, EMU_W * (int)sizeof(uint16_t));
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
-#if defined(__ANDROID__)
-    /* Кадр 240x240 растягивается на ширину экрана (SDL_RenderSetLogicalSize),
-     * а экранные кнопки рисуются в пикселях окна под ним. Логический размер
-     * на время между кадрами сброшен, чтобы SDL отдавал касания в координатах
-     * всего окна, а не только квадрата 240x240. */
-    SDL_RenderSetLogicalSize(ren, EMU_W, EMU_H);
     SDL_RenderCopy(ren, tex, NULL, NULL);
-    SDL_RenderSetLogicalSize(ren, 0, 0);
-    if (g_and_buttons) {
-        and_draw_buttons(ren);
-    }
-#else
-    SDL_RenderCopy(ren, tex, NULL, NULL);
-#endif
     SDL_RenderPresent(ren);
 }
 
-/* Держит ровно 30 FPS: абсолютные дедлайны, грубый сон + короткий дожим. */
 static void pace_frame(double *next_due, double target_ms)
 {
     double now = wall_ms();
@@ -374,117 +113,42 @@ static void pace_frame(double *next_due, double target_ms)
     }
 }
 
-/* ==== Звук: трекер событий + SDL-аудио / запись WAV (этап 4) ==== */
-
-typedef struct {
-    SDL_AudioDeviceID dev;
-    WahSndTracker trk;
-    WahSndWav wav;
-    int wav_on;
-    int16_t pcm[WAH_SND_MAX_SAMPLES];
-} WahAudio;
-
-static WahAudio g_audio;
-static const char *g_sound_wav = "";
-
-static void audio_init(Emu *e, const char *wav_path, int open_dev)
-{
-    memset(&g_audio, 0, sizeof(g_audio));
-    wah_snd_init(&g_audio.trk, e);
-    if (wav_path != NULL && wav_path[0] != '\0') {
-        if (wah_snd_wav_open(&g_audio.wav, wav_path, WAH_SND_RATE) == 0) {
-            g_audio.wav_on = 1;
-        }
-    }
-    if (open_dev && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
-        SDL_AudioSpec want;
-        SDL_AudioSpec have;
-        SDL_zero(want);
-        SDL_zero(have);
-        want.freq = WAH_SND_RATE;
-        want.format = AUDIO_S16SYS;
-        want.channels = 1;
-        want.samples = 1024;
-        g_audio.dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
-        if (g_audio.dev != 0) {
-            SDL_PauseAudioDevice(g_audio.dev, 0);
-#if defined(__ANDROID__)
-            WAH_AND_LOG("audio: SDL audio device opened, %d Hz mono S16", have.freq);
-#endif
-        } else {
-#if defined(__ANDROID__)
-            WAH_AND_LOG("audio: SDL audio device unavailable (%s)", SDL_GetError());
-#endif
-        }
-    }
-}
-
-static void audio_poll(Emu *e)
-{
-    int ev = wah_snd_poll(&g_audio.trk, e);
-    int n;
-
-    if (ev == WAH_SND_NONE) {
-        return;
-    }
-    n = wah_snd_render(ev, g_audio.pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
-    if (n <= 0) {
-        return;
-    }
-    if (g_audio.dev != 0) {
-        (void)SDL_QueueAudio(g_audio.dev, g_audio.pcm, (Uint32)(n * 2));
-    }
-    if (g_audio.wav_on) {
-        wah_snd_wav_append(&g_audio.wav, g_audio.pcm, n);
-    }
-}
-
-static void audio_finish(void)
-{
-    if (g_audio.wav_on) {
-        wah_snd_wav_close(&g_audio.wav);
-        g_audio.wav_on = 0;
-    }
-    if (g_audio.dev != 0) {
-        SDL_CloseAudioDevice(g_audio.dev);
-        g_audio.dev = 0;
-    }
-}
-
-/* ==== Самотест: полный цикл тремя кнопками через SDL-события клавиатуры ==== */
+/* ==== Самотест v3 (через те же SDL-события клавиатуры) ==== */
 
 typedef struct {
     Emu *e;
     double dt;
     int fails;
+    int checks;
+    unsigned long frames;
     const char *shots;
     int shot_no;
 } TestCtx;
 
 static void t_check(TestCtx *t, int cond, const char *msg)
 {
+    t->checks++;
     if (!cond) {
-#if defined(__ANDROID__)
-        WAH_AND_LOG("SELFTEST FAIL: %s (state=%s day=%u tick=%llu)", msg,
-                    fsm_state_name(t->e->g.state), (unsigned)t->e->g.day,
-                    (unsigned long long)t->e->g.tick);
-#endif
-        fprintf(stderr, "SELFTEST FAIL: %s (state=%s day=%u tick=%llu)\n", msg,
-                fsm_state_name(t->e->g.state), (unsigned)t->e->g.day,
-                (unsigned long long)t->e->g.tick);
+        fprintf(stderr, "SELFTEST FAIL: %s (state=%s page=%d)\n", msg,
+                fsm_state_name(t->e->g.state), t->e->page);
         t->fails++;
     }
 }
 
-static void t_shot(TestCtx *t, const char *name)
+static void shot_emu(TestCtx *t, Emu *e, const char *name)
 {
     char path[700];
     if (t->shots == NULL || t->shots[0] == '\0') {
         return;
     }
-    emu_render(t->e);
+    emu_render(e);
     snprintf(path, sizeof(path), "%s/%02d_%s.bmp", t->shots, t->shot_no++, name);
-    emu_save_bmp(t->e, path);
+    emu_save_bmp(e, path);
+}
+
+static void t_shot(TestCtx *t, const char *name)
+{
+    shot_emu(t, t->e, name);
 }
 
 static void t_push_key(SDL_Keycode key, int down)
@@ -517,7 +181,7 @@ static void t_frames(TestCtx *t, int n, int do_render)
     for (i = 0; i < n; i++) {
         t_pump(t);
         emu_update(t->e, t->dt);
-        audio_poll(t->e);
+        t->frames++;
         if (do_render) {
             emu_render(t->e);
         }
@@ -526,64 +190,119 @@ static void t_frames(TestCtx *t, int n, int do_render)
 
 static void t_hold(TestCtx *t, SDL_Keycode key, double ms)
 {
-    int frames = (int)(ms / t->dt) + 1;
+    int frames = (int)(ms / t->dt) + 2;
     int i;
     t_push_key(key, 1);
     t_pump(t);
     for (i = 0; i < frames; i++) {
         t_pump(t);
         emu_update(t->e, t->dt);
-        audio_poll(t->e);
-        emu_render(t->e);
+        t->frames++;
     }
     t_push_key(key, 0);
     t_pump(t);
 }
 
-static void t_open_menu_item(TestCtx *t, uint8_t item)
+static void clear_radar_blips(wah_game *g)
 {
-    int guard = 0;
-    t_check(t, t->e->g.state == ST_MAIN, "ожидался ST_MAIN перед меню");
-    if (t->e->g.state != ST_MAIN) {
-        return;
+    int i;
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        memset(&g->radar.blips[i], 0, sizeof(g->radar.blips[i]));
     }
-    t_tap(t, SDLK_SPACE);
-    t_check(t, t->e->g.state == ST_MENU, "BOOT на главном должен открыть меню");
-    while (fsm_menu_current_item(&t->e->g) != item && guard++ < 30) {
-        t_tap(t, SDLK_DOWN);
-    }
-    t_check(t, fsm_menu_current_item(&t->e->g) == item, "пункт меню не найден");
-    t_tap(t, SDLK_SPACE);
+    g->radar.blip_count = 0u;
+    g->radar.next_spawn_ms = 100000000u;
+    g->radar.boss_at_ms = 0u;
+    g->radar.boss_spawned = 1u;
 }
 
-static void t_leave_sub(TestCtx *t)
+static void set_blip(wah_game *g, int idx, uint8_t kind, uint8_t ring, uint16_t hp,
+                     uint16_t angle, uint8_t lit, uint32_t lit_age)
 {
-    t_hold(t, SDLK_SPACE, 800.0);
-    t_hold(t, SDLK_SPACE, 800.0);
-    t_check(t, t->e->g.state == ST_MAIN, "возврат долгим BOOT в ST_MAIN");
+    wah_blip *b = &g->radar.blips[idx];
+    memset(b, 0, sizeof(*b));
+    b->active = 1u;
+    b->kind = kind;
+    b->ring = ring;
+    b->phase = (kind == WAH_BLIP_PATRIARCH) ? 1u : 0u;
+    b->hp = hp;
+    b->max_hp = hp;
+    b->angle = angle;
+    b->lit = lit;
+    b->lit_age_ms = lit_age;
+    b->next_move_ms = g->radar.elapsed_ms + 100000000u;
+}
+
+static void save_and_reload_check(TestCtx *t, const char *save_path)
+{
+    Emu e;
+    Emu e2;
+    char status[64];
+    char path[700];
+    TestCtx tt;
+
+    memset(&tt, 0, sizeof(tt));
+    tt.e = &e;
+    tt.dt = t->dt;
+    tt.shots = t->shots;
+    tt.shot_no = t->shot_no;
+
+    emu_init(&e, 4242u, save_path, 1);
+    t_frames(&tt, 20, 0);
+    t_check(t, e.g.state == ST_TITLE, "save/load: после загрузки ST_TITLE");
+    t_tap(&tt, SDLK_SPACE);
+    t_check(t, e.g.state == ST_MAIN, "save/load: заголовок -> MAIN");
+    e.page = EMU_PAGE_SORTIE;
+    game_set_time_scale(&e.g, 60u, e.epoch);
+    t_tap(&tt, SDLK_SPACE);
+    t_tap(&tt, SDLK_SPACE);
+    t_check(t, e.g.state == ST_SORTIE, "save/load: вылазка запущена");
+    {
+        int guard = 0;
+        while (e.g.state == ST_SORTIE && guard++ < 400) {
+            t_frames(&tt, 1, 0);
+        }
+    }
+    t_check(t, e.g.state == ST_RESULT, "save/load: вылазка завершена");
+    t_tap(&tt, SDLK_SPACE);
+    t_check(t, e.g.state == ST_MAIN, "save/load: итоги закрыты");
+    (void)emu_save(&e);
+    t_check(t, e.had_save != 0, "save/load: сейв записан");
+    emu_init(&e2, 1u, save_path, 0);
+    t_check(t, e2.had_save != 0, "save/load: сейв прочитан");
+    fsm_title_status(&e2.g, status, sizeof(status));
+    t_check(t, strstr(status, "Ур.") != NULL, "save/load: статус заголовка с уровнем");
+    emu_finish_boot(&e2);
+    t_check(t, e2.g.state == ST_TITLE, "save/load: TITLE после чтения сейва");
+    t_push_key(SDLK_LEFT, 1);
+    t_push_key(SDLK_LEFT, 0);
+    t_push_key(SDLK_RIGHT, 1);
+    t_push_key(SDLK_RIGHT, 0);
+    t_pump(&tt);
+    t_check(t, e2.g.state == ST_TITLE, "save/load: A/C на заголовке заблокированы");
+    e2.now_ms = 100.0;
+    emu_render(&e2);
+    if (t->shots != NULL && t->shots[0] != '\0') {
+        snprintf(path, sizeof(path), "%s/%02d_title_saved.bmp", t->shots, tt.shot_no++);
+        emu_save_bmp(&e2, path);
+    }
+    t->shot_no = tt.shot_no;
+    t->frames += tt.frames;
 }
 
 static int run_selftest(const char *shots_dir, uint64_t seed)
 {
-    Emu e;
     TestCtx t;
+    Emu e;
     char save_path[700];
-    char old_name[WAH_NAME_MAX];
-    uint8_t old_skin;
-    int caught = 0;
-    int ambush_shots = 0;
-    int shot_blip = 0;
-    int shot_dozor = 0;
-    int guard = 0;
-    int missions_in_dc = 0;
-    int mem_before;
-    int total_fails;
-    char path[700];
+    char buf[256];
 
     memset(&t, 0, sizeof(t));
     t.e = &e;
     t.dt = 1000.0 / 30.0;
     t.shots = shots_dir;
+    t.shot_no = 0;
+    t.fails = 0;
+    t.checks = 0;
 
     if (shots_dir != NULL && shots_dir[0] != '\0') {
 #if defined(_WIN32)
@@ -602,485 +321,595 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         return 1;
     }
 
+    /* ==== A. STATE_TITLE, карусель, 7 страниц, подэкраны, timeScale 60x ==== */
     emu_init(&e, seed, save_path[0] != '\0' ? save_path : NULL, 1);
-    audio_init(&e, g_sound_wav, 0);
-    e.tick_rate = 1.0;      /* 1 игровая минута в секунду */
-    e.radar_speed = 60.0;   /* ускорение виртуального времени радара для самотеста */
-    e.setting_screen_sleep = 0;
-
-    /* 1. Загрузка. */
-    t_check(&t, e.g.state == ST_BOOT, "старт в ST_BOOT");
-    t_frames(&t, 12, 1);
-    t_shot(&t, "boot");
-    t_frames(&t, 30, 1);
-    t_check(&t, e.g.state == ST_NEW_RECRUIT, "ST_BOOT -> ST_NEW_RECRUIT без сейва");
-#if defined(__ANDROID__)
-    t_check(&t, g_and_asset_bytes > 0, "ассет из APK прочитан");
-#endif
-    t_shot(&t, "new_recruit");
-
-    /* 2. Неофит. */
+    t_check(&t, e.g.state == ST_BOOT, "A: старт в ST_BOOT");
+    t_frames(&t, 22, 1);
+    t_check(&t, e.g.state == ST_TITLE, "A: ST_BOOT -> STATE_TITLE");
+    t_shot(&t, "title");
+    t_tap(&t, SDLK_LEFT);
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.g.state == ST_TITLE, "A: [A]/[C] на заголовке заблокированы");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MAIN, "новый боец -> ST_MAIN");
-    t_check(&t, e.g.fighter.career_stage == 1u && !e.g.fighter.flag_black_rage,
-            "карьера начинается с неофита");
-    t_shot(&t, "main");
-    if (save_path[0] != '\0') {
-        FILE *fp = fopen(save_path, "rb");
-        t_check(&t, fp != NULL, "сейв создан после зачисления");
-        if (fp != NULL) {
-            fclose(fp);
-        }
-    }
+    t_check(&t, e.g.state == ST_MAIN, "A: [B] на заголовке -> ST_MAIN");
+    t_check(&t, e.page == 0, "A: старт карусели на 1/7");
+    t_shot(&t, "bridge");
 
-    /* 3. Приказ дня как модалка из меню. */
+    /* Тумблер % <-> точные числа */
+    t_check(&t, e.bridge_exact == 0, "A: Мостик старт в процентах");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MENU, "BOOT -> меню");
-    t_check(&t, fsm_menu_current_item(&e.g) == WAH_MENU_ORDER, "первый пункт — приказ дня");
+    t_check(&t, e.bridge_exact == 1, "A: короткое [B] -> точные числа");
+    t_shot(&t, "bridge_exact");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_ORDER, "выбор приказа открывает ST_ORDER");
+    t_check(&t, e.bridge_exact == 0, "A: короткое [B] -> обратно %");
+
+    /* Долгое B на Мостике: Приказ дня (активен) -> назад -> сон */
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_ORDER, "A: долгое [B] -> карточка Приказ дня");
+    e.g.progress.dailyQuestProgress = 40u;
+    t_frames(&t, 2, 0);
     t_shot(&t, "order");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] из приказа -> ST_MAIN");
+    e.g.progress.dailyQuestClaimed = 1u;
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_SLEEP, "A: долгое [B] (приказ сдан) -> сон");
+    t_shot(&t, "sleep");
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.g.state == ST_TITLE, "A: любое нажатие в сне -> STATE_TITLE");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MAIN, "приказ выбран -> ST_MAIN");
+    t_check(&t, e.g.state == ST_MAIN, "A: заголовок снова -> ST_MAIN");
 
-    /* 4. Подэкраны §6: карточка, реликварий, хроника, настройки. */
-    t_open_menu_item(&t, WAH_MENU_UNIT_CARD);
-    t_check(&t, e.g.state == ST_SUB && e.sub_mode == EMU_SUB_UNIT_CARD, "карточка бойца");
-    t_shot(&t, "unit_card");
-    t_leave_sub(&t);
-
-    t_open_menu_item(&t, WAH_MENU_RELIQUARY);
-    t_check(&t, e.g.state == ST_SUB && e.sub_mode == EMU_SUB_RELIQUARY, "реликварий");
-    t_shot(&t, "reliquary");
-    t_leave_sub(&t);
-
-    t_open_menu_item(&t, WAH_MENU_CHRONICLE);
-    t_check(&t, e.g.state == ST_SUB && e.sub_mode == EMU_SUB_CHRONICLE, "хроника");
-    t_shot(&t, "chronicle");
-    t_leave_sub(&t);
-
-    t_open_menu_item(&t, WAH_MENU_SETTINGS);
-    t_check(&t, e.g.state == ST_SUB && e.sub_mode == EMU_SUB_SETTINGS, "настройки");
-    t_shot(&t, "settings");
-    t_leave_sub(&t);
-
-    /* 5. Зачистка 15 минут → 3 блипа → засада. */
-    e.tick_rate = 1.0;
-    t_open_menu_item(&t, WAH_MENU_MISSION);
-    t_check(&t, e.g.state == ST_SUB && e.sub_mode == EMU_SUB_SECTOR, "выбор отсека");
-    t_shot(&t, "sector");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.sub_mode == EMU_SUB_EQUIPMENT, "выбор снаряжения");
-    t_shot(&t, "equipment");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.sub_mode == EMU_SUB_DURATION, "выбор длительности");
-    while (e.sub_cursor != 1) {
-        t_tap(&t, SDLK_DOWN);
-    }
-    t_shot(&t, "duration");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MISSION_BRIEF, "брифинг");
-    t_check(&t, e.g.selected_duration_idx == 1u, "длительность 15 мин");
-    t_shot(&t, "brief");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_RADAR, "брифинг -> ST_RADAR");
-    WAH_PRINTF("selftest: mission seed=%llu dur=%u min next_blip=%u ms\n",
-           (unsigned long long)e.g.mission.seed, (unsigned)e.g.mission.duration_min,
-           (unsigned)e.g.mission.next_blip_at_ms);
-
-    guard = 0;
-    while (e.g.state == ST_RADAR && guard++ < 4000) {
-        t_pump(&t);
-        emu_update(&e, t.dt);
-        audio_poll(&e);
-        emu_render(&e);
-        if (e.g.state == ST_RADAR && e.g.mission.blip_active) {
-            if (!shot_blip) {
-                t_shot(&t, "radar_blip");
-                shot_blip = 1;
-            }
-            if (e.g.mission.blips_spawned <= 2u) {
-                t_tap(&t, SDLK_SPACE);
-                caught++;
-                if (!shot_dozor) {
-                    t_shot(&t, "radar_dozor");
-                    shot_dozor = 1;
-                }
-            }
+    /* 7 страниц по кругу */
+    {
+        int p;
+        static const char *const PAGE_SHOTS[EMU_PAGE_COUNT] = {
+            "bridge_page", "sortie", "ritual", "dossier",
+            "reliquary", "chronicle", "cogitator"
+        };
+        t_check(&t, e.page == 0, "A: снова 1/7");
+        for (p = 1; p < EMU_PAGE_COUNT; p++) {
+            t_tap(&t, SDLK_RIGHT);
+            t_check(&t, e.page == p, "A: [C] листает карусель вперёд");
+            t_shot(&t, PAGE_SHOTS[p]);
         }
-        if (e.g.state == ST_AMBUSH) {
-            if (ambush_shots == 0) {
-                t_shot(&t, "ambush");
-            }
-            ambush_shots++;
-            {
-                int ag = 0;
-                while (e.g.state == ST_AMBUSH && ag++ < 120) {
-                    t_pump(&t);
-                    emu_update(&e, t.dt);
-                    audio_poll(&e);
-                    emu_render(&e);
-                }
-            }
-        }
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.page == 0, "A: 7/7 -> 1/7 по кругу");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 1/7 -> 7/7 по кругу");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.page == EMU_PAGE_COUNT - 2, "A: [A] листает назад");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 6/7 -> 7/7");
     }
-    WAH_PRINTF("selftest: radar end state=%s spawned=%u dodged=%u missed=%u ambushes=%u caught_taps=%d ambush_screens=%d\n",
-           fsm_state_name(e.g.state), (unsigned)e.g.mission.blips_spawned,
-           (unsigned)e.g.mission.blips_dodged, (unsigned)e.g.mission.blips_missed,
-           (unsigned)e.g.mission.ambushes, caught, ambush_shots);
-    t_check(&t, e.g.mission.blips_spawned >= 3u, "на зачистке не менее 3 блипов");
-    t_check(&t, e.g.mission.blips_dodged >= 2u, "два блипа пойманы дозором");
-    t_check(&t, e.g.mission.ambushes >= 1u && ambush_shots >= 1, "пропуск блипа дал засаду");
-    t_check(&t, e.g.state == ST_RESULT, "зачистка завершена экраном итогов");
-    t_shot(&t, "result");
+
+    /* Когитатор: timeScale 1x -> 60x, индикатор [60x] на Мостике */
     t_tap(&t, SDLK_SPACE);
-    if (e.g.state == ST_ORDER) {
+    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_COGITATOR,
+            "A: 7/7 Когитатор -> список");
+    t_tap(&t, SDLK_RIGHT);
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.cog_cursor == 2, "A: курсор на ВРЕМЯ");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, game_time_scale(&e.g) == 60u, "A: ВРЕМЯ переключено на 60x");
+    t_check(&t, fsm_indicator_60x(&e.g) == 1, "A: fsm_indicator_60x == 1");
+    t_shot(&t, "cogitator_60x");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_COGITATOR,
+            "A: долгое [B] из списка -> карусель");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.page == 0, "A: 7/7 -> 1/7");
+    t_frames(&t, 2, 0);
+    t_shot(&t, "bridge_60x");
+    /* обратно 1x */
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.page == EMU_PAGE_COGITATOR, "A: 1/7 -> 7/7 (A)");
+    t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, game_time_scale(&e.g) == 1u, "A: ВРЕМЯ переключено на 1x");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_MAIN, "A: назад в карусель");
+
+    /* Подэкраны: Вылазка, Ритуал, Реликварий, Хроника, сброс */
+    t_tap(&t, SDLK_LEFT); /* на 1/7 через 7/7? page=6 -> left = 5? проверим ниже */
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE, "A: Вылазка -> список");
+    t_shot(&t, "sortie_list");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] назад из Вылазки");
+
+    e.page = EMU_PAGE_RITUAL;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_RITUAL, "A: Ритуал -> список");
+    t_shot(&t, "ritual_list");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] назад из Ритуала");
+
+    e.page = EMU_PAGE_RELIQUARY;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_RELIQUARY,
+            "A: Реликварий -> список");
+    t_check(&t, e.relic_cursor == 0 && e.relic_tab == 0, "A: Реликварий старт курсора");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.relic_cursor == 1, "A: Реликварий [C] курсор");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.relic_tab == 1 && e.relic_cursor == 0, "A: Реликварий [B] вкладка II");
+    t_shot(&t, "reliquary_list");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] выход из Реликвария");
+
+    e.page = EMU_PAGE_CHRONICLE;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_CHRONICLE,
+            "A: Хроника -> список");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.chron_tab == 1, "A: Хроника -> Мемориал");
+    t_shot(&t, "chronicle_memorial");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.chron_tab == 2, "A: Хроника -> Достижения");
+    t_shot(&t, "chronicle_achievements");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.chron_tab == 0, "A: Хроника -> Лог (цикл)");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] выход из Хроники");
+
+    /* Когитатор: сброс (два B) */
+    {
+        Emu r;
+        TestCtx rt;
+        memset(&rt, 0, sizeof(rt));
+        rt.e = &r;
+        rt.dt = t.dt;
+        rt.shots = NULL;
+        emu_init(&r, seed + 9u, NULL, 1);
+        t_frames(&rt, 22, 0);
+        t_check(&t, r.g.state == ST_TITLE, "A: сброс-сцена TITLE");
+        t_tap(&rt, SDLK_SPACE);
+        t_check(&t, r.g.state == ST_MAIN, "A: сброс-сцена MAIN");
+        r.g.progress.requisitionPoints = 123u;
+        r.page = EMU_PAGE_COGITATOR;
+        t_tap(&rt, SDLK_SPACE);
+        t_check(&t, r.g.state == ST_LIST, "A: сброс: Когитатор список");
+        t_tap(&rt, SDLK_LEFT); /* 0 -> 3 (СБРОС) */
+        t_check(&t, r.cog_cursor == 3, "A: сброс: курсор на СБРОС");
+        t_tap(&rt, SDLK_SPACE);
+        t_check(&t, r.g.progress.requisitionPoints == 123u, "A: сброс: первое B - подтверждение");
+        t_tap(&rt, SDLK_SPACE);
+        t_check(&t, r.g.progress.requisitionPoints == 0u, "A: сброс: прогресс обнулён");
+        t_check(&t, r.g.state == ST_TITLE && r.had_save == 0, "A: сброс -> TITLE");
+    }
+
+    WAH_PRINTF("selftest: A pages=7 title=ok timescale=ok reset=ok shots=%d\n", t.shot_no);
+
+    /* ==== B. Активная вылазка: крит, попадание, промах, клин, прочистка, эвакуация, итоги ==== */
+    emu_init(&e, seed + 1u, NULL, 1);
+    emu_finish_boot(&e);
+    t_check(&t, e.g.state == ST_TITLE, "B: TITLE");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN, "B: MAIN");
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST, "B: список Вылазки");
+    t_check(&t, emu_sortie_option_count(&e) == 2, "B: Скауту доступны актив 2 мин и патруль 1 ч");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
+            "B: вылазка стартовала");
+    t_check(&t, e.g.radar.duration_ms == 120000u, "B: длительность 2 мин = 120000 мс");
+    clear_radar_blips(&e.g);
+    e.g.radar.elapsed_ms = 400u;
+    e.g.radar.heat = 25u;
+    e.g.radar.beam_angle = 65u;
+    set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 25u, 1u, 0u);
+    set_blip(&e.g, 1, WAH_BLIP_SWARM, 1u, 50u, 120u, 1u, 300u);
+    set_blip(&e.g, 2, WAH_BLIP_JUMPER, 1u, 25u, 200u, 1u, 500u);
+    set_blip(&e.g, 3, WAH_BLIP_SHOOTER, 1u, 25u, 300u, 1u, 700u);
+    e.g.radar.blip_count = 4u;
+    t_frames(&t, 1, 0);
+    t_shot(&t, "radar");
+
+    /* Патриарх: крупный красный блип, фаза 2, полоса HP босса */
+    clear_radar_blips(&e.g);
+    set_blip(&e.g, 0, WAH_BLIP_PATRIARCH, 0u, 100u, 150u, 1u, 0u);
+    e.g.radar.blips[0].phase = 2u;
+    e.g.radar.blips[0].hp = 70u;
+    e.g.radar.blip_count = 1u;
+    e.g.radar.heat = 55u;
+    t_frames(&t, 1, 0);
+    t_check(&t, e.g.radar.blips[0].kind == WAH_BLIP_PATRIARCH &&
+                  e.g.radar.blips[0].phase == 2u &&
+                  wah_radar_visible_count(&e.g) >= 1u,
+            "B: Патриарх (фаза 2) видим на радаре");
+    t_shot(&t, "radar_patriarch");
+
+    /* Крит: свежий блип в окне крита */
+    clear_radar_blips(&e.g);
+    set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 25u, 1u, 0u);
+    e.g.radar.blip_count = 1u;
+    e.g.radar.heat = 0u;
+    {
+        uint16_t kills_before = e.g.radar.kills;
         t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.kills == (uint16_t)(kills_before + 1u), "B: крит убил одиночку");
+        t_check(&t, strstr(e.flash_text, "КРИТ") != NULL, "B: вспышка КРИТ");
     }
-    t_check(&t, e.g.state == ST_MAIN, "итоги -> ST_MAIN");
+    t_shot(&t, "radar_crit");
 
-    /* 6. Голод доводит Ярость до 100 → Рота Смерти. */
-    e.tick_rate = 600.0;
-    guard = 0;
-    while (!e.g.fighter.flag_black_rage && guard++ < 4000) {
-        emu_update(&e, t.dt);
-        audio_poll(&e);
-    }
-    t_check(&t, e.g.fighter.flag_black_rage != 0u, "Ярость 100 -> Рота Смерти");
-    t_check(&t, e.g.fighter.curse.rage == 100u, "Ярость 100");
-    t_frames(&t, 1, 1);
-    if (e.g.state == ST_MAIN) {
-        t_frames(&t, 1, 1);
-    }
-    t_check(&t, e.g.state == ST_CARD, "ключевая сцена Роты Смерти (ST_CARD)");
-    t_shot(&t, "death_company_card");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MAIN, "после сцены -> ST_MAIN");
-    t_shot(&t, "death_company_main");
-
-    /* Меню Роты Смерти урезано. */
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MENU, "меню в Роте Смерти");
-    t_check(&t, fsm_menu_visible_count(&e.g) == 5u, "в Роте Смерти 5 пунктов меню");
-    t_check(&t, fsm_menu_current_item(&e.g) == WAH_MENU_MISSION, "первый пункт Роты — Зачистка");
-    t_shot(&t, "death_company_menu");
-    t_hold(&t, SDLK_SPACE, 800.0); /* долгий BOOT из меню → ST_MAIN */
+    /* Обычное попадание (вне окна крита, но видим) */
+    clear_radar_blips(&e.g);
+    set_blip(&e.g, 0, WAH_BLIP_SWARM, 0u, 50u, 25u, 1u, 500u);
+    e.g.radar.blip_count = 1u;
+    e.g.radar.heat = 0u;
     {
-        int g2 = 0;
-        while (e.g.state == ST_CARD && g2++ < 3) {
-            t_tap(&t, SDLK_SPACE); /* закрыть карточку (срочная операция/сцена) */
-        }
+        uint16_t kills_before = e.g.radar.kills;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].hp < 50u,
+                "B: обычное попадание ранило стаю");
+        t_check(&t, e.g.radar.kills == kills_before, "B: стая ещё жива");
+        t_check(&t, strstr(e.flash_text, "ПОПАДАНИЕ") != NULL, "B: вспышка ПОПАДАНИЕ");
     }
-    t_check(&t, e.g.state == ST_MAIN, "выход из меню Роты в ST_MAIN");
 
-    /* 7. Вылазки Роты Смерти до гибели. */
-    e.tick_rate = 1.0;
-    snprintf(old_name, sizeof(old_name), "%s", e.g.fighter.name);
-    old_skin = e.g.fighter.skin;
-    mem_before = (int)e.g.memorial_count;
-    missions_in_dc = 0;
-    guard = 0;
-    while (e.g.state != ST_DEATH && guard++ < 40) {
-        if (e.g.state == ST_MAIN) {
-            int mg = 0;
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.g.state == ST_MENU, "меню перед вылазкой Роты");
-            while (fsm_menu_current_item(&e.g) != WAH_MENU_MISSION && mg++ < 20) {
-                t_tap(&t, SDLK_DOWN);
-            }
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.sub_mode == EMU_SUB_SECTOR, "выбор отсека в Роте");
-            t_tap(&t, SDLK_SPACE);
-            t_tap(&t, SDLK_SPACE);
-            while (e.sub_cursor != 0 && mg++ < 40) {
-                t_tap(&t, SDLK_UP);
-            }
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.g.state == ST_MISSION_BRIEF, "брифинг Роты");
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.g.state == ST_RADAR, "радар Роты");
-            missions_in_dc++;
-            {
-                int rg = 0;
-                while (e.g.state == ST_RADAR && rg++ < 1500) {
-                    t_pump(&t);
-                    emu_update(&e, t.dt);
-                    audio_poll(&e);
-                    emu_render(&e);
-                    if (e.g.state == ST_RADAR && e.g.mission.blip_active) {
-                        t_tap(&t, SDLK_SPACE); /* дозор, чтобы не копить травмы */
-                    }
-                }
-            }
-        } else if (e.g.state == ST_AMBUSH) {
-            t_frames(&t, 40, 1);
-        } else if (e.g.state == ST_RESULT) {
-            t_tap(&t, SDLK_SPACE);
-        } else if (e.g.state == ST_RUBICON) {
-            if (e.rubicon_cursor == 0) {
-                t_tap(&t, SDLK_DOWN);
-            }
-            t_tap(&t, SDLK_SPACE); /* саркофаг */
-        } else if (e.g.state == ST_CARD) {
-            t_tap(&t, SDLK_SPACE);
-        } else if (e.g.state == ST_ORDER) {
-            t_tap(&t, SDLK_SPACE);
-        } else if (e.g.state == ST_DEATH) {
-            break;
-        } else if (e.g.state == ST_MEMORIAL) {
-            break;
-        } else {
-            break;
-        }
-    }
-    WAH_PRINTF("selftest: death company missions=%d death_cause=%u state=%s\n", missions_in_dc,
-           (unsigned)e.g.death_cause, fsm_state_name(e.g.state));
-    t_check(&t, e.g.state == ST_DEATH, "счётчик Роты довёл до ST_DEATH");
-    t_check(&t, e.g.death_cause == WAH_DEATH_CAUSE_BLACK_RAGE, "гибель в Роте Смерти");
-    t_check(&t, e.g.memorial_count == (uint8_t)(mem_before + 1), "запись в мемориале");
-    t_shot(&t, "death");
-
-    /* 8. Мемориал → наследник. */
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MEMORIAL, "ST_DEATH -> ST_MEMORIAL");
-    t_check(&t, e.g.memorial_count >= 1u, "мемориал не пуст");
-    t_check(&t, strcmp(e.g.memorial[e.g.memorial_count - 1u].name, old_name) == 0,
-            "имя павшего в мемориале");
-    t_check(&t, e.g.memorial[e.g.memorial_count - 1u].skin == old_skin, "скин павшего");
-    t_shot(&t, "memorial");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_NEW_RECRUIT, "мемориал -> ST_NEW_RECRUIT");
-    t_shot(&t, "successor");
-    t_tap(&t, SDLK_DOWN);
-    t_tap(&t, SDLK_DOWN);
-    t_tap(&t, SDLK_DOWN);
-    t_check(&t, e.new_recruit_cursor == 3, "выбор ордена Плакальщики");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MAIN, "наследник зачислен -> ST_MAIN");
-    t_check(&t, e.g.fighter.skin == WAH_SKIN_LAMENTERS, "новый боец — Плакальщик");
-    t_check(&t, e.g.fighter.flag_black_rage == 0u, "новый боец не в Роте Смерти");
-    t_check(&t, e.g.fighter.missions == 0u && e.g.fighter.xp == 0u, "новый боец чистый");
-    t_check(&t, e.g.pending_death == 0u, "флаг гибели сброшен");
-    t_check(&t, e.g.memorial_count == (uint8_t)(mem_before + 1), "мемориал сохранён");
-    t_shot(&t, "successor_main");
-
-    /* 10. Этап 7: мини-игры, перегрев/заклинивание, боссы, срочная операция. */
+    /* Промах: нет видимых блипов -> нагрев +10, RG +3 */
+    clear_radar_blips(&e.g);
+    e.g.radar.auspex_ms = 0u;
     {
-        Emu m;
-        TestCtx tm;
-        int guard2;
-        int max_heat;
-        int jam_seen = 0;
-        int shoot_res;
-        int shoot_hits;
-        int block_res;
-        int boss_turn[2] = { 0, 0 };
-        int boss_win[2] = { 0, 0 };
-        int boss_id;
-        char path2[700];
-
-        tm.e = &m;
-        tm.dt = 1000.0 / 30.0;
-        tm.fails = 0;
-        tm.shots = NULL;
-        tm.shot_no = 0;
-
-        /* «Стрельба»: попадание, перегрев, заклинивание, выход из клина. */
-        emu_init(&m, 777u, NULL, 1);
-        emu_finish_boot(&m);
-        m.g.state = ST_MAIN;
-        m.g.order_pending = 0;
-        m.g.urgent_active = 0;
-        m.tick_rate = 0.0;
-        emu_minigame_start(&m, EMU_MINI_SHOOT);
-        t_check(&t, m.g.state == ST_MINIGAME && m.mini.kind == EMU_MINI_SHOOT,
-                "этап 7: «Стрельба» стартует");
-        guard2 = 0;
-        while (!m.mini.target_active && guard2++ < 120) {
-            emu_update(&m, tm.dt);
-        }
-        t_check(&t, m.mini.target_active, "этап 7: цель появилась");
-        if (shots_dir != NULL && shots_dir[0] != '\0') {
-            emu_render(&m);
-            snprintf(path2, sizeof(path2), "%s/%02d_minigame_shoot.bmp", shots_dir, t.shot_no++);
-            emu_save_bmp(&m, path2);
-        }
-        m.mini.aim_x = m.mini.target_x;
-        emu_minigame_fire(&m);
-        t_check(&t, m.mini.hits == 1, "этап 7: попадание по цели");
-        max_heat = 0;
-        guard2 = 0;
-        while (m.mini.overheat_left <= 0.0 && m.mini.result == 0 && guard2++ < 200) {
-            emu_minigame_fire(&m);
-            if (m.mini.heat > max_heat) {
-                max_heat = m.mini.heat;
-            }
-            emu_update(&m, tm.dt);
-        }
-        t_check(&t, m.mini.overheat_left > 0.0 && max_heat >= 100,
-                "этап 7: перегрев при 100");
-        if (shots_dir != NULL && shots_dir[0] != '\0') {
-            emu_render(&m);
-            snprintf(path2, sizeof(path2), "%s/%02d_minigame_overheat.bmp", shots_dir, t.shot_no++);
-            emu_save_bmp(&m, path2);
-        }
-        guard2 = 0;
-        while ((m.mini.overheat_left > 0.0 || m.mini.jam_left <= 0.0) &&
-               m.mini.result == 0 && guard2++ < 600) {
-            if (m.mini.overheat_left <= 0.0 && m.mini.jam_left <= 0.0) {
-                emu_minigame_fire(&m);
-            }
-            emu_update(&m, tm.dt);
-        }
-        jam_seen = (m.mini.jam_left > 0.0) ? 1 : 0;
-        t_check(&t, jam_seen, "этап 7: заклинивание");
-        if (shots_dir != NULL && shots_dir[0] != '\0' && jam_seen) {
-            emu_render(&m);
-            snprintf(path2, sizeof(path2), "%s/%02d_minigame_jam.bmp", shots_dir, t.shot_no++);
-            emu_save_bmp(&m, path2);
-        }
-        if (jam_seen) {
-            int jt;
-            for (jt = 0; jt < 4; jt++) {
-                emu_minigame_fire(&m);
-            }
-            t_check(&t, m.mini.jam_left <= 0.0, "этап 7: 4 нажатия снимают клин");
-        }
-        guard2 = 0;
-        while (m.mini.result == 0 && guard2++ < 800) {
-            emu_update(&m, tm.dt);
-        }
-        shoot_res = m.mini.result;
-        shoot_hits = m.mini.hits;
-        t_check(&t, shoot_res == 1 || shoot_res == 2, "этап 7: «Стрельба» завершается");
-        t_tap(&tm, SDLK_SPACE);
-        t_check(&t, m.g.state == ST_MAIN, "этап 7: выход из «Стрельбы» в ST_MAIN");
-
-        /* «Блок»: 6 раундов, все стойки угаданы → победа. */
-        emu_minigame_start(&m, EMU_MINI_BLOCK);
-        t_check(&t, m.g.state == ST_MINIGAME && m.mini.kind == EMU_MINI_BLOCK,
-                "этап 7: «Блок» стартует");
-        guard2 = 0;
-        while (m.mini.result == 0 && guard2++ < 400) {
-            emu_update(&m, tm.dt);
-            if (m.mini.block_shown) {
-                m.mini.block_stance = m.mini.block_lane;
-                t_tap(&tm, SDLK_SPACE);
-            }
-        }
-        block_res = m.mini.result;
-        t_check(&t, block_res == 1 && m.mini.block_peer >= 4, "этап 7: «Блок» — победа");
-        if (shots_dir != NULL && shots_dir[0] != '\0') {
-            emu_render(&m);
-            snprintf(path2, sizeof(path2), "%s/%02d_minigame_block.bmp", shots_dir, t.shot_no++);
-            emu_save_bmp(&m, path2);
-        }
-        t_tap(&tm, SDLK_SPACE);
-        t_check(&t, m.g.state == ST_MAIN, "этап 7: выход из «Блока» в ST_MAIN");
-
-        /* Боссы: Магус (0) и Патриарх (1) — бой 5–10 ходов, без зависаний. */
-        for (boss_id = 0; boss_id < 2; boss_id++) {
-            emu_init(&m, 4242u + (uint64_t)boss_id, NULL, 1);
-            emu_finish_boot(&m);
-            m.g.state = ST_MAIN;
-            m.g.order_pending = 0;
-            m.g.urgent_active = 0;
-            m.tick_rate = 0.0;
-            m.g.selected_equipment = 2;
-            m.g.fighter.stats.strength = 60;
-            m.g.fighter.stats.endurance = 60;
-            emu_boss_start(&m, boss_id);
-            t_check(&t, m.g.state == ST_BOSS && m.boss.active, "этап 7: бой с боссом стартует");
-            if (shots_dir != NULL && shots_dir[0] != '\0') {
-                emu_render(&m);
-                snprintf(path2, sizeof(path2), "%s/%02d_boss_%s.bmp", shots_dir, t.shot_no++,
-                         boss_id == 0 ? "magus" : "patriarch");
-                emu_save_bmp(&m, path2);
-            }
-            guard2 = 0;
-            while (m.boss.active && m.boss.result == 0 && guard2++ < 20) {
-                t_tap(&tm, SDLK_SPACE);
-            }
-            boss_turn[boss_id] = m.boss.turn;
-            boss_win[boss_id] = m.boss.result;
-            t_check(&t, m.boss.result != 0, "этап 7: бой с боссом завершён");
-            t_check(&t, m.boss.turn >= 5 && m.boss.turn <= 10,
-                    "этап 7: бой с боссом 5–10 ходов");
-            t_check(&t, m.g.state == ST_RESULT || m.g.state == ST_RUBICON ||
-                            m.g.state == ST_DEATH,
-                    "этап 7: исход боя с боссом");
-        }
-        t_check(&t, boss_win[0] == 1 && boss_win[1] == 1, "этап 7: оба босса побеждены");
-
-        /* Срочная операция: карточка в ST_MAIN, «ВЫПОЛНИТЬ» даёт реквизицию. */
-        emu_init(&m, 909u, NULL, 1);
-        emu_finish_boot(&m);
-        m.g.state = ST_MAIN;
-        m.g.order_pending = 0;
-        m.g.urgent_active = 0;
-        m.tick_rate = 0.0;
-        m.urgent_shown_deadline = 0;
-        events_urgent_start(&m.g, 2u, 30u);
-        emu_update(&m, tm.dt);
-        t_check(&t, m.g.state == ST_CARD && m.card.action == EMU_CARD_ACT_URGENT,
-                "этап 7: карточка срочной операции");
-        if (shots_dir != NULL && shots_dir[0] != '\0') {
-            emu_render(&m);
-            snprintf(path2, sizeof(path2), "%s/%02d_urgent.bmp", shots_dir, t.shot_no++);
-            emu_save_bmp(&m, path2);
-        }
-        {
-            int32_t req_before = m.g.fighter.requisition;
-            t_tap(&tm, SDLK_SPACE);
-            t_check(&t, m.g.state == ST_MAIN && m.g.urgent_active == 0u &&
-                            m.g.urgent_result == 2u,
-                    "этап 7: срочная операция выполнена");
-            t_check(&t, m.g.fighter.requisition == req_before + 15,
-                    "этап 7: награда за срочную операцию");
-        }
-
-        WAH_PRINTF("selftest: stage7 shoot result=%d hits=%d maxheat=%d jam=%d block=%d "
-                   "boss0 turn=%d win=%d boss1 turn=%d win=%d urgent=ok\n",
-                   shoot_res, shoot_hits, max_heat, jam_seen, block_res, boss_turn[0],
-                   boss_win[0], boss_turn[1], boss_win[1]);
-        t_check(&t, tm.fails == 0, "этап 7: вложенные проверки без провалов");
+        uint16_t heat_before = e.g.radar.heat;
+        uint8_t rage_before = e.g.marine.rage;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.heat == (uint16_t)(heat_before + 10u), "B: промах: нагрев +10");
+        t_check(&t, e.g.marine.rage >= (uint8_t)(rage_before + 3u), "B: промах: RG +3");
+        t_check(&t, strstr(e.flash_text, "ПРОМАХ") != NULL, "B: вспышка ПРОМАХ");
     }
 
-    /* 9. Дополнительные экраны (снимки через копию состояния). */
-    if (shots_dir != NULL && shots_dir[0] != '\0') {
-        Emu tmp;
-        tmp = e;
-        tmp.g.state = ST_RUBICON;
-        tmp.g.fighter.pending_rubicon = 1;
-        emu_render(&tmp);
-        snprintf(path, sizeof(path), "%s/%02d_extra_rubicon.bmp", shots_dir, t.shot_no++);
-        emu_save_bmp(&tmp, path);
-
-        tmp = e;
-        tmp.g.state = ST_SLEEP;
-        emu_render(&tmp);
-        snprintf(path, sizeof(path), "%s/%02d_extra_sleep.bmp", shots_dir, t.shot_no++);
-        emu_save_bmp(&tmp, path);
-
-        tmp = e;
-        tmp.g.state = ST_MINIGAME;
-        emu_render(&tmp);
-        snprintf(path, sizeof(path), "%s/%02d_extra_minigame.bmp", shots_dir, t.shot_no++);
-        emu_save_bmp(&tmp, path);
+    /* Клин: доводим нагрев до 100 промахами */
+    {
+        int guard = 0;
+        while (!e.g.radar.jammed && guard++ < 20) {
+            t_tap(&t, SDLK_SPACE);
+        }
+        t_check(&t, e.g.radar.jammed == 1u && e.g.radar.heat == 100u,
+                "B: нагрев 100 -> клин JAM");
+        t_frames(&t, 15, 0);
+        t_shot(&t, "radar_jam");
+        /* 3x [A] — прочистка клина у Скаута */
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.g.radar.jammed == 1u && e.g.radar.jam_clicks == 1u,
+                "B: [A] 1/3 клина");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.g.radar.jammed == 1u && e.g.radar.jam_clicks == 2u,
+                "B: [A] 2/3 клина");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.g.radar.jammed == 0u && e.g.radar.heat == 0u,
+                "B: 3x[A] прочистили клин");
+        t_check(&t, strstr(e.flash_text, "КЛИН") != NULL, "B: вспышка КЛИН ПРОЧИЩЕН");
     }
 
-    total_fails = t.fails;
-    WAH_PRINTF("selftest: sound ping=%d dozor=%d ambush=%d click=%d result=%d death=%d rage=%d low=%d wav_samples=%u\n",
-               g_audio.trk.events[WAH_SND_PING], g_audio.trk.events[WAH_SND_DOZOR],
-               g_audio.trk.events[WAH_SND_AMBUSH], g_audio.trk.events[WAH_SND_CLICK],
-               g_audio.trk.events[WAH_SND_RESULT], g_audio.trk.events[WAH_SND_DEATH],
-               g_audio.trk.events[WAH_SND_RAGE], g_audio.trk.events[WAH_SND_LOW],
-               (unsigned)g_audio.wav.samples);
-    audio_finish();
-    WAH_PRINTF("selftest: %s (fails=%d, frames=%lu, screenshots=%d)\n",
-           total_fails == 0 ? "PASS" : "FAIL", total_fails, e.frames, t.shot_no);
+    /* [A] при перегреве: -50% тепла, блок 1 с */
+    e.g.radar.heat = 60u;
+    e.g.radar.shoot_block_until_ms = 0u;
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.g.radar.heat == 30u, "B: [A] сброс тепла -50%");
+    t_check(&t, e.g.radar.shoot_block_until_ms > e.g.radar.elapsed_ms, "B: [A] блок стрельбы");
+    e.g.radar.heat = 0u;
+
+    /* Эвакуация: удержание [C] 3 с */
+    {
+        double t0 = e.now_ms;
+        t_hold(&t, SDLK_RIGHT, 3200.0);
+        (void)t0;
+        t_check(&t, e.g.state == ST_RESULT, "B: эвакуация -> ST_RESULT");
+        t_check(&t, e.g.report.kind == WAH_REPORT_EVAC && e.g.report.evac == 1u,
+                "B: отчёт EVAC");
+        t_check(&t, e.g.report.req == 0u, "B: эвакуация без реквизиции");
+        t_check(&t, e.g.report.xp > 0u, "B: эвакуация 30% XP");
+        t_shot(&t, "result_evac");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN && e.g.report.valid == 0u,
+                "B: итоги эвакуации закрыты");
+    }
+
+    /* Обычное завершение (timeScale 60: 2 мин = 2 с) -> ИТОГИ ЗАЧИСТКИ */
+    game_set_time_scale(&e.g, 60u, e.epoch);
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_SORTIE, "B: вторая вылазка (60x)");
+    t_check(&t, e.g.radar.duration_ms == 2000u, "B: 60x: вылазка 2 с");
+    {
+        int guard = 0;
+        while (e.g.state == ST_SORTIE && guard++ < 300) {
+            t_frames(&t, 1, 0);
+        }
+        t_check(&t, e.g.state == ST_RESULT, "B: вылазка -> ST_RESULT");
+        t_check(&t, e.g.report.kind == WAH_REPORT_SORTIE && e.g.report.evac == 0u,
+                "B: отчёт SORTIE");
+        t_check(&t, e.g.report.req > 0u && e.g.report.xp > 0u,
+                "B: XP и реквизиция начислены");
+        t_shot(&t, "result_sortie");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "B: итоги -> ST_MAIN");
+    }
+    WAH_PRINTF("selftest: B radar crit/miss/jam/clear/evac/sortie=ok\n");
+
+    /* ==== C. Патруль 1 ч + оффлайн-симуляция ==== */
+    emu_init(&e, seed + 2u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN, "C: MAIN");
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.sortie_cursor == 1, "C: выбор патруля 1 ч");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_PATROL_AWAY, "C: патруль стартовал");
+    t_check(&t, e.g.marine.activeActionType == WAH_ACTION_PATROL &&
+                  e.g.marine.actionParam == 1u, "C: активный патруль 1 ч");
+    t_shot(&t, "patrol_away");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN && e.page == 0, "C: [B] с патруля -> Мостик");
+    e.g.progress.dailyQuestClaimed = 1u;
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_SLEEP, "C: долгое [B] -> сон (оффлайн)");
+    {
+        uint8_t thirst_before = e.g.marine.thirst;
+        emu_advance_offline(&e, 3601u);
+        t_check(&t, e.g.report.valid == 1u && e.g.report.kind == WAH_REPORT_PATROL,
+                "C: оффлайн завершил патруль");
+        t_check(&t, e.g.marine.thirst > thirst_before, "C: оффлайн-тик TH +2%/30 мин");
+        t_check(&t, e.g.marine.activeActionType == WAH_ACTION_RESULT,
+                "C: отчёт о патруле активен");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.g.state == ST_TITLE, "C: пробуждение -> STATE_TITLE");
+        t_shot(&t, "title_after_patrol");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_RESULT, "C: [B] с заголовка -> отчёт патруля");
+        t_check(&t, e.g.report.duration_h == 1u && e.g.report.kills >= 1u,
+                "C: отчёт патруля 1 ч, фраги");
+        t_check(&t, e.g.report.req > 0u && e.g.report.xp > 0u,
+                "C: патруль дал XP и реквизицию");
+        t_shot(&t, "result_patrol");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "C: патруль итоги -> ST_MAIN");
+    }
+    WAH_PRINTF("selftest: C patrol offline=ok xp=%u req=%u\n", (unsigned)e.g.report.xp,
+               (unsigned)e.g.report.req);
+
+    /* ==== D. Ритуал (4 пункта) ==== */
+    emu_init(&e, seed + 3u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    e.g.progress.requisitionPoints = 100u;
+    e.g.marine.hp = 50u;
+    e.g.marine.armor = 20u;
+    e.g.marine.thirst = 60u;
+    e.g.marine.rage = 5u;
+    e.page = EMU_PAGE_RITUAL;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST, "D: Ритуал список");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.marine.armor == 30u && e.g.progress.requisitionPoints == 90u,
+            "D: Ремонт +10 AR за 10 рекв.");
+    t_tap(&t, SDLK_RIGHT);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.marine.hp == 60u && e.g.progress.requisitionPoints == 70u,
+            "D: Апотекарион +10 HP за 20 рекв.");
+    t_tap(&t, SDLK_RIGHT);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.marine.thirst == 40u && e.g.progress.requisitionPoints == 50u &&
+                  e.g.marine.rage == 10u, "D: Красная чаша TH-20, RG+5, 20 рекв.");
+    t_tap(&t, SDLK_RIGHT);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART,
+            "D: Искусство/Молитва — таймер пошёл");
+    {
+        uint8_t th_before = e.g.marine.thirst;
+        emu_advance_offline(&e, 1900u);
+        t_check(&t, e.g.marine.activeActionType == WAH_ACTION_NONE,
+                "D: молитва завершилась по таймеру");
+        t_check(&t, e.g.progress.ritualArtCount == 1u, "D: счётчик молитв = 1");
+        t_check(&t, e.g.marine.thirst < th_before, "D: молитва снизила TH");
+    }
+    t_shot(&t, "ritual_list");
+    WAH_PRINTF("selftest: D ritual 4/4=ok\n");
+
+    /* ==== E. Уровни/ранги, условие Сангвинарной гвардии, Дредноут ==== */
+    emu_init(&e, seed + 4u, NULL, 1);
+    emu_finish_boot(&e);
+    wah_progression_add_xp(&e.g, 250u);
+    t_check(&t, e.g.marine.level == 3u && e.g.marine.rank == WAH_RANK_DEVASTATOR,
+            "E: 250 XP -> уровень 3, Опустошитель");
+    t_check(&t, e.g.marine.armor == 100u, "E: Опустошитель — полная шкала AR");
+    wah_progression_add_xp(&e.g, 12500u - 250u);
+    t_check(&t, e.g.marine.level == 18u, "E: 12500 XP -> уровень 18");
+    t_check(&t, e.g.marine.rank == WAH_RANK_TERMINATOR,
+            "E: без реликвий IV тира на 12500 XP остаётся Терминатор");
+    (void)wah_relic_unlock(&e.g.progress, 30u);
+    (void)wah_relic_unlock(&e.g.progress, 31u);
+    (void)wah_relic_unlock(&e.g.progress, 32u); /* Перо из крыла Примарха #33 */
+    t_check(&t, wah_progression_guard_eligible(&e.g) == 1,
+            "E: 3 реликвии IV тира + Перо — условие Гвардии выполнено");
+    wah_progression_update_rank(&e.g);
+    t_check(&t, e.g.marine.rank == WAH_RANK_SANGUINARY_GUARD,
+            "E: переход в Сангвинарную гвардию");
+    e.g.state = ST_MAIN;
+    e.page = EMU_PAGE_BRIDGE;
+    e.now_ms = 100.0;
+    t_shot(&t, "sanguinary_guard");
+    {
+        Emu b;
+        emu_init(&b, seed + 5u, NULL, 1);
+        b.g.marine.hadBlackRage = 1u;
+        (void)wah_relic_unlock(&b.g.progress, 30u);
+        (void)wah_relic_unlock(&b.g.progress, 31u);
+        (void)wah_relic_unlock(&b.g.progress, 32u);
+        t_check(&t, wah_progression_guard_path_open(&b.g) == 0 &&
+                      wah_progression_guard_eligible(&b.g) == 0,
+                "E: после срыва путь в Гвардию закрыт навсегда");
+        wah_progression_add_xp(&b.g, 12500u);
+        t_check(&t, b.g.marine.rank == WAH_RANK_TERMINATOR,
+                "E: с hadBlackRage Гвардия недостижима");
+    }
+
+    /* Дредноут на Терминаторе (Саркофаг Фуриозо — 100%) */
+    emu_init(&e, seed + 6u, NULL, 1);
+    e.g.marine.rank = WAH_RANK_TERMINATOR;
+    e.g.marine.level = 15u;
+    e.g.marine.xp = 8000u;
+    e.g.marine.hp = 100u;
+    e.g.marine.armor = 100u;
+    e.g.marine.rage = 60u;
+    (void)wah_relic_unlock(&e.g.progress, 36u); /* #37 Саркофаг Фуриозо */
+    emu_finish_boot(&e);
+    t_hold(&t, SDLK_SPACE, 1100.0); /* TITLE: долгое B не действует, остаёмся TITLE */
+    t_check(&t, e.g.state == ST_TITLE, "E: долгое B на заголовке не действует");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN, "E: TITLE -> MAIN (Терминатор)");
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST, "E: список Вылазки (Терминатор)");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_SORTIE, "E: вылазка Терминатора стартовала");
+    clear_radar_blips(&e.g);
+    e.g.marine.hp = 5u;
+    e.g.marine.armor = 0u;
+    set_blip(&e.g, 0, WAH_BLIP_SINGLE, 2u, 30u, 90u, 0u, 9999u);
+    e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms;
+    e.g.radar.blip_count = 1u;
+    {
+        int guard = 0;
+        while (e.g.marine.rank != WAH_RANK_DREADNOUGHT_FURIOSO && guard++ < 120) {
+            t_frames(&t, 1, 0);
+        }
+        t_check(&t, e.g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO,
+                "E: HP 0 на Терминаторе -> Дредноут Фуриозо (RG>=50)");
+        t_check(&t, e.g.marine.hp == 100u && e.g.marine.armor == 100u,
+                "E: Дредноут восстановил HP/AR до 100%");
+        t_check(&t, e.g.pendingDeath == 0u, "E: спасение в Дредноута — не смерть");
+    }
+    e.g.state = ST_MAIN;
+    e.page = EMU_PAGE_BRIDGE;
+    e.g.marine.activeActionType = WAH_ACTION_NONE;
+    e.now_ms = 100.0;
+    t_shot(&t, "dreadnought");
+    WAH_PRINTF("selftest: E levels/ranks/guard/dreadnought=ok\n");
+
+    /* ==== F. Срыв -> Рота Смерти -> 3 вылазки -> смерть -> Мемориал -> новый Скаут ==== */
+    emu_init(&e, seed + 7u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN, "F: MAIN");
+    {
+        char old_name[WAH_NAME_MAX];
+        uint8_t mem_before = e.g.memorialCount;
+        uint32_t dead_before = e.g.progress.deadMarinesCount;
+        int result = WAH_RAGE_CALM;
+        int guard = 0;
+        int run;
+        snprintf(old_name, sizeof(old_name), "%s", e.g.marine.name);
+        while (result != WAH_RAGE_FELL && guard++ < 100) {
+            e.g.marine.rage = 100u;
+            result = wah_curse_on_rage(&e.g);
+        }
+        t_check(&t, result == WAH_RAGE_FELL, "F: срыв при RG 100 -> Рота Смерти");
+        t_check(&t, e.g.marine.rank == WAH_RANK_DEATH_COMPANY &&
+                      e.g.marine.deathCompanyRuns == 3u, "F: Рота Смерти, счётчик 3");
+        t_check(&t, game_ritual_repair(&e.g) == -1, "F: в Роте Смерти лечение заблокировано");
+        e.now_ms = 100.0;
+        e.page = EMU_PAGE_BRIDGE;
+        t_shot(&t, "death_company");
+        game_set_time_scale(&e.g, 60u, e.epoch);
+        for (run = 0; run < 3; run++) {
+            int fg = 0;
+            e.page = EMU_PAGE_SORTIE;
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.g.state == ST_LIST, "F: список Вылазки в Роте");
+            e.sortie_cursor = 0;
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.g.state == ST_SORTIE, "F: вылазка Роты стартовала");
+            while (e.g.state == ST_SORTIE && fg++ < 300) {
+                t_frames(&t, 1, 0);
+            }
+            if (run < 2) {
+                t_check(&t, e.g.state == ST_RESULT, "F: вылазка Роты завершена (отчёт)");
+                t_check(&t, e.g.marine.rank == WAH_RANK_DEATH_COMPANY,
+                        "F: после вылазки всё ещё Рота Смерти");
+                t_check(&t, e.g.marine.deathCompanyRuns == (uint8_t)(2 - run),
+                        "F: счётчик вылазок Роты уменьшается");
+                t_tap(&t, SDLK_SPACE);
+                t_check(&t, e.g.state == ST_MAIN, "F: отчёт Роты закрыт");
+            }
+        }
+        t_check(&t, e.g.state == ST_DEATH, "F: 3-я вылазка -> ST_DEATH");
+        t_check(&t, e.g.pendingDeath == 1u && e.g.deathCause == WAH_DEATH_DEATH_COMPANY,
+                "F: причина гибели — Рота Смерти");
+        t_check(&t, e.g.memorialCount == (uint8_t)(mem_before + 1u),
+                "F: запись в Мемориале");
+        t_check(&t, e.g.progress.deadMarinesCount == dead_before + 1u,
+                "F: счётчик павших увеличен");
+        if (e.g.memorialCount > 0u) {
+            const wah_memorial_entry *me = &e.g.memorial[e.g.memorialCount - 1u];
+            t_check(&t, strcmp(me->name, old_name) == 0, "F: в Мемориале имя павшего");
+        }
+        t_check(&t, e.g.marine.rank == WAH_RANK_SCOUT && e.g.marine.level == 1u &&
+                      e.g.marine.xp == 0u, "F: новый Скаут создан");
+        t_shot(&t, "death");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MEMORIAL, "F: ST_DEATH -> ST_MEMORIAL");
+        t_shot(&t, "memorial");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_NEW_RECRUIT, "F: Мемориал -> ST_NEW_RECRUIT");
+        t_shot(&t, "new_recruit");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN && e.g.newRecruit == 0u &&
+                      e.g.pendingDeath == 0u, "F: новый Скаут -> ST_MAIN");
+        t_shot(&t, "new_scout_main");
+        snprintf(buf, sizeof(buf), "F: old=%s new=%s", old_name, e.g.marine.name);
+        (void)buf;
+    }
+    WAH_PRINTF("selftest: F death-company 3-runs -> death -> memorial -> scout=ok\n");
+
+    /* ==== G. Парирование Штурмовика (окно 0.4 с, [B]) ==== */
+    emu_init(&e, seed + 8u, NULL, 1);
+    e.g.marine.rank = WAH_RANK_STORMTROOPER;
+    e.g.marine.level = 6u;
+    e.g.marine.xp = 1100u;
+    e.g.marine.hp = 100u;
+    e.g.marine.armor = 100u;
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_SORTIE, "G: вылазка Штурмовика");
+    clear_radar_blips(&e.g);
+    set_blip(&e.g, 0, WAH_BLIP_SINGLE, 2u, 30u, 90u, 0u, 9999u);
+    e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms;
+    e.g.radar.blip_count = 1u;
+    {
+        int guard = 0;
+        while (!e.g.radar.parry_active && guard++ < 150) {
+            t_frames(&t, 1, 0);
+        }
+        t_check(&t, e.g.radar.parry_active == 1u, "G: касание центра -> окно парирования");
+        t_shot(&t, "radar_parry");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.parry_active == 0u && e.g.radar.kills >= 1u,
+                "G: [B] в окне 0.4 с — парирование");
+        t_check(&t, strstr(e.flash_text, "ПАРИРОВАНИЕ") != NULL, "G: вспышка ПАРИРОВАНИЕ");
+    }
+    WAH_PRINTF("selftest: G stormtrooper parry=ok\n");
+
+    /* ==== H. Сейв/загрузка и статус заголовка ==== */
+    if (save_path[0] != '\0') {
+        (void)remove(save_path);
+        save_and_reload_check(&t, save_path);
+    }
+    WAH_PRINTF("selftest: H save/load title-status=ok\n");
+
+    WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
+               t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();
-    return total_fails == 0 ? 0 : 1;
+    return t.fails == 0 ? 0 : 1;
 }
 
 /* ==== Замер FPS ==== */
@@ -1099,6 +928,7 @@ static int run_benchmark(double seconds, uint64_t seed)
     double elapsed;
     unsigned long frames = 0;
     double target = 1000.0 / (double)EMU_FPS;
+    int i;
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
         fprintf(stderr, "benchmark: SDL_Init: %s\n", SDL_GetError());
@@ -1134,14 +964,21 @@ static int run_benchmark(double seconds, uint64_t seed)
     }
 
     emu_init(&e, seed, NULL, 1);
-    e.tick_rate = 1.0;
-    e.setting_screen_sleep = 0;
-    emu_finish_boot(&e); /* -> ST_NEW_RECRUIT */
-    e.g.state = ST_MAIN;
-    radar_start(&e.g, 0u, 0u, 15u);
-    e.boot_done = 1;
-    e.last_activity_ms = e.now_ms;
-    e.dim_radar = 0;
+    emu_finish_boot(&e);
+    e.g.state = ST_SORTIE;
+    e.page = EMU_PAGE_SORTIE;
+    wah_radar_start(&e.g, 5u, e.epoch);
+    clear_radar_blips(&e.g);
+    for (i = 0; i < 5; i++) {
+        uint8_t kind = (uint8_t)i;
+        uint8_t ring = (i == 2 || i == 3) ? 1u : 0u;
+        set_blip(&e.g, i, kind, ring, (kind == WAH_BLIP_PATRIARCH) ? 100u : 30u,
+                 (uint16_t)(i * 65 + 15), 1u, (uint32_t)(i * 120));
+    }
+    e.g.radar.blip_count = 5u;
+    e.g.radar.auspex_ms = 1000000u;
+    e.g.radar.heat = 40u;
+    e.g.radar.beam_angle = 40u;
 
     start = wall_ms();
     {
@@ -1163,10 +1000,10 @@ static int run_benchmark(double seconds, uint64_t seed)
     elapsed = wall_ms() - start;
     (void)SDL_GetRendererInfo(ren, &info);
     WAH_PRINTF("benchmark: screen=%dx%d x%d, renderer=%s, seconds=%.2f, frames=%lu, fps=%.2f, "
-           "avg_frame_ms=%.3f, max_frame_ms=%.3f\n",
-           EMU_W, EMU_H, EMU_SCALE, info.name != NULL ? info.name : "?", elapsed / 1000.0,
-           frames, (double)frames * 1000.0 / elapsed,
-           frames > 0 ? cpu_sum / (double)frames : 0.0, cpu_max);
+               "avg_frame_ms=%.3f, max_frame_ms=%.3f\n",
+               EMU_W, EMU_H, EMU_SCALE, info.name != NULL ? info.name : "?", elapsed / 1000.0,
+               frames, (double)frames * 1000.0 / elapsed,
+               frames > 0 ? cpu_sum / (double)frames : 0.0, cpu_max);
 
     SDL_DestroyTexture(tex);
     SDL_DestroyRenderer(ren);
@@ -1175,48 +1012,42 @@ static int run_benchmark(double seconds, uint64_t seed)
     return 0;
 }
 
-/* ==== Основной цикл и CLI ==== */
+/* ==== CLI и основной цикл ==== */
 
 static void print_help(const char *argv0)
 {
-    printf("Вахагочи — SDL2-эмулятор экрана 240x240 x3 (этап 3)\n");
+    printf("Вахагочи — SDL2-эмулятор v3 (240x240 x3, 7 страниц, радар v3)\n");
     printf("Запуск: %s [опции]\n", argv0);
     printf("Опции:\n");
-    printf("  --seed N          зерно генератора (по умолчанию 20261216)\n");
+    printf("  --seed N          зерно генератора (по умолчанию 20261217)\n");
     printf("  --save PATH       файл сейва (по умолчанию wahagotchi_emu.sav)\n");
     printf("  --reset           начать без сейва (старый сейв удаляется)\n");
-    printf("  --speed X         темп тика, игровых минут в секунду (по умолчанию 1.0)\n");
-    printf("  --radar-speed X   множитель времени радара (по умолчанию 1.0)\n");
-    printf("  --selftest        автотест полного цикла через SDL-события клавиатуры\n");
+    printf("  --speed X         множитель игрового времени (по умолчанию 1.0)\n");
+    printf("  --selftest        автотест v3 через SDL-события клавиатуры\n");
     printf("  --shots DIR       папка для снимков BMP в самотесте\n");
     printf("  --benchmark SEC   замер FPS (скрытое окно 720x720)\n");
     printf("  --help            эта справка\n");
     printf("Клавиши (три кнопки):\n");
-    printf("  VOL- / VOL+  : Up/Left и Down/Right (в меню — вверх/вниз)\n");
-    printf("  BOOT         : Space или Enter (короткое — действие, долгое >=700 мс — назад/сон)\n");
-    printf("  Esc          : выход из эмулятора\n");
+    printf("  [A] VOL-  : Left / Up   (карусель назад, в списке влево/вверх, сброс тепла на радаре)\n");
+    printf("  [B] BOOT  : Space/Enter (выбор/действие/выстрел; долгое >=1 c — Приказ дня/сон/назад)\n");
+    printf("  [C] VOL+  : Right/Down  (карусель вперёд, в списке вправо/вниз, Ауспекс/эвакуация на радаре)\n");
+    printf("  Esc       : выход из эмулятора\n");
 }
 
 int main(int argc, char **argv)
 {
-    uint64_t seed = 20261216u;
-    (void)setvbuf(stdout, NULL, _IONBF, 0);
+    uint64_t seed = 20261217u;
     const char *save_path = "wahagotchi_emu.sav";
     int fresh = 0;
     int do_selftest = 0;
     int do_bench = 0;
-    double bench_sec = 2.0;
+    double bench_sec = 3.0;
     double speed = -1.0;
-    double radar_speed = -1.0;
     const char *shots = "";
     int i;
     Emu e;
-#if defined(__ANDROID__)
-    char and_save[1024];
-    char and_shots[1024];
-    char and_flag[1024];
-#endif
 
+    (void)setvbuf(stdout, NULL, _IONBF, 0);
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
             print_help(argv[0]);
@@ -1229,14 +1060,10 @@ int main(int argc, char **argv)
             fresh = 1;
         } else if (strcmp(argv[i], "--speed") == 0 && i + 1 < argc) {
             speed = strtod(argv[++i], NULL);
-        } else if (strcmp(argv[i], "--radar-speed") == 0 && i + 1 < argc) {
-            radar_speed = strtod(argv[++i], NULL);
         } else if (strcmp(argv[i], "--selftest") == 0) {
             do_selftest = 1;
         } else if (strcmp(argv[i], "--shots") == 0 && i + 1 < argc) {
             shots = argv[++i];
-        } else if (strcmp(argv[i], "--sound-wav") == 0 && i + 1 < argc) {
-            g_sound_wav = argv[++i];
         } else if (strcmp(argv[i], "--benchmark") == 0) {
             do_bench = 1;
             if (i + 1 < argc && argv[i + 1][0] != '-') {
@@ -1248,41 +1075,7 @@ int main(int argc, char **argv)
         }
     }
 
-#if defined(__ANDROID__)
-    {
-        const char *dir = SDL_AndroidGetInternalStoragePath();
-        FILE *fp;
-        if (dir == NULL || dir[0] == '\0') {
-            dir = ".";
-        }
-        snprintf(and_save, sizeof(and_save), "%s/wahagotchi_emu.sav", dir);
-        save_path = and_save;
-        snprintf(and_shots, sizeof(and_shots), "%s/shots", dir);
-        shots = and_shots;
-        snprintf(and_flag, sizeof(and_flag), "%s/selftest.flag", dir);
-        fp = fopen(and_flag, "rb");
-        if (fp != NULL) {
-            fclose(fp);
-            remove(and_flag);
-            do_selftest = 1;
-        }
-        snprintf(and_flag, sizeof(and_flag), "%s/benchmark.flag", dir);
-        fp = fopen(and_flag, "rb");
-        if (fp != NULL) {
-            fclose(fp);
-            remove(and_flag);
-            do_bench = 1;
-            bench_sec = 3.0;
-        }
-        WAH_AND_LOG("android start: dir=%s selftest=%d benchmark=%d", dir, do_selftest, do_bench);
-        if (and_probe_assets() != 0) {
-            WAH_AND_LOG("android: ассеты APK не прочитаны");
-        }
-    }
-#endif
-
     SDL_SetMainReady();
-
     if (do_selftest) {
         return run_selftest(shots, seed);
     }
@@ -1296,7 +1089,6 @@ int main(int argc, char **argv)
     if (fresh && save_path != NULL && save_path[0] != '\0') {
         (void)remove(save_path);
     }
-
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
@@ -1308,15 +1100,9 @@ int main(int argc, char **argv)
         SDL_Texture *tex;
         double last_wall;
         int quit = 0;
-
-#if defined(__ANDROID__)
-        win = SDL_CreateWindow("Wahagotchi", 0, 0, EMU_W * EMU_SCALE, EMU_H * EMU_SCALE,
-                               SDL_WINDOW_FULLSCREEN);
-#else
-        win = SDL_CreateWindow("Wahagotchi emu 240x240 x3", SDL_WINDOWPOS_CENTERED,
+        win = SDL_CreateWindow("Wahagotchi emu v3 240x240 x3", SDL_WINDOWPOS_CENTERED,
                                SDL_WINDOWPOS_CENTERED, EMU_W * EMU_SCALE, EMU_H * EMU_SCALE,
                                SDL_WINDOW_SHOWN);
-#endif
         if (win == NULL) {
             fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
             SDL_Quit();
@@ -1341,38 +1127,16 @@ int main(int argc, char **argv)
             SDL_Quit();
             return 1;
         }
-
         emu_init(&e, seed, save_path, fresh);
-        audio_init(&e, "", 1);
         if (speed > 0.0) {
-            e.tick_rate = speed;
+            e.time_mult = speed;
         }
-        if (radar_speed > 0.0) {
-            e.radar_speed = radar_speed;
-        }
-#if defined(__ANDROID__)
-        g_and_ren = ren;
-        g_and_buttons = 1;
-        {
-            SDL_RendererInfo ri;
-            SDL_memset(&ri, 0, sizeof(ri));
-            (void)SDL_GetRendererInfo(ren, &ri);
-            WAH_AND_LOG("renderer=%s, logical=240x240, save=%s",
-                        ri.name != NULL ? ri.name : "?", save_path);
-        }
-#endif
         last_wall = wall_ms();
         {
             double next_due = last_wall + 1000.0 / (double)EMU_FPS;
-#if defined(__ANDROID__)
-            double and_fps_t0 = last_wall;
-            int and_fps_frames = 0;
-#endif
             while (!quit) {
-                double frame_start = wall_ms();
                 double now;
                 double dt;
-
                 pump_events(&e, &quit);
                 if (quit) {
                     break;
@@ -1387,25 +1151,12 @@ int main(int argc, char **argv)
                     dt = 100.0;
                 }
                 emu_update(&e, dt);
-                audio_poll(&e);
                 emu_render(&e);
                 present(&e, ren, tex);
-#if defined(__ANDROID__)
-                and_fps_frames++;
-                if (now - and_fps_t0 >= 5000.0) {
-                    WAH_AND_LOG("fps: %.2f over %.1f s (%d frames)",
-                                (double)and_fps_frames * 1000.0 / (now - and_fps_t0),
-                                (now - and_fps_t0) / 1000.0, and_fps_frames);
-                    and_fps_frames = 0;
-                    and_fps_t0 = now;
-                }
-#endif
                 pace_frame(&next_due, 1000.0 / (double)EMU_FPS);
-                (void)frame_start;
             }
         }
         (void)emu_save(&e);
-        audio_finish();
         SDL_DestroyTexture(tex);
         SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);

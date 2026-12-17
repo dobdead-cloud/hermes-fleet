@@ -14,10 +14,10 @@ if [ ! -f "$SDL2_DIR/include/SDL2/SDL.h" ]; then
     echo "Скачайте SDL2-devel-2.32.10-mingw.zip (libsdl-org/SDL) и распакуйте в build/sdl2" >&2
     exit 1
 fi
-"$CC" -std=c99 -Wall -Wextra -Werror -pedantic -Icore -Itools/emu \
+"$CC" -std=c99 -Wall -Wextra -Werror -pedantic -Icore -Itools/emu -Iassets/v3 \
     -I"$SDL2_DIR/include/SDL2" \
     tools/emu/emu_main.c tools/emu/emu_core.c tools/emu/emu_render.c \
-    tools/emu/font6x8.c tools/emu/sound.c tools/emu/assets_data.c core/*.c \
+    tools/emu/font6x8.c assets/v3/assets_v3_data.c core/*.c \
     -L"$SDL2_DIR/lib" -lSDL2 -lm -o "$OUT/wahagotchi_emu.exe"
 cp -f "$SDL2_DIR/bin/SDL2.dll" "$OUT/SDL2.dll"
 echo "OK: build/wahagotchi_emu.exe (SDL2 $(basename "$SDL2_DIR"))"
