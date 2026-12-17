@@ -13,6 +13,7 @@
 #endif
 
 #include "emu.h"
+#include "assets_v3_data.h"
 #include "combat.h"
 #include "content.h"
 #include "curse.h"
@@ -369,6 +370,31 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, EMU_RADAR_TOP_H <= EMU_RADAR_CY - EMU_RADAR_R &&
                   EMU_RADAR_BOTTOM_Y > EMU_RADAR_CY + EMU_RADAR_R,
             "A: HUD радара строго вне круга 176x176");
+    /* v3.3: анимации — только на новых спрайтах T-0053 (42 = 7 рангов × 6 состояний) */
+    t_check(&t, WAH_V3_SPRITES_COUNT == 42 && WAH_V3_SPRITE_RANKS == 7 &&
+                  WAH_V3_SPRITE_STATES == 6,
+            "A: спрайты T-0053: 42 = 7 рангов × 6 состояний");
+    t_check(&t, emu_bridge_sprite_state(&e) == 0 && emu_bridge_sprite_index(&e) == 0 &&
+                  emu_bridge_sprite_index(&e) < WAH_V3_SPRITES_COUNT,
+            "A: Мостик — покой на новом спрайте calm (rank 0, state 0)");
+    {
+        uint16_t hp0 = e.g.marine.hp;
+        uint8_t th0 = e.g.marine.thirst;
+        uint8_t rg0 = e.g.marine.rage;
+        e.g.marine.thirst = 66u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 3,
+                "A: ЖАЖДА > 65% -> новый спрайт thirst");
+        e.g.marine.thirst = th0;
+        e.g.marine.rage = 100u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 4,
+                "A: ЯРОСТЬ == 100% -> новый спрайт rage");
+        e.g.marine.rage = rg0;
+        e.g.marine.hp = 1u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 5,
+                "A: ЗДОР < 25% макс. -> новый спрайт wounded");
+        e.g.marine.hp = hp0;
+    }
+    t_check(&t, emu_bridge_sprite_state(&e) == 0, "A: крит. состояния сняты -> снова calm");
 
     /* Короткое [B] на Мостике: Приказ дня (активен) -> назад; долгое [B] — сон */
     t_tap(&t, SDLK_SPACE);

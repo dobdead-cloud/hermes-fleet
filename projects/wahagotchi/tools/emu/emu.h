@@ -150,6 +150,9 @@ int emu_sortie_choice_get(const Emu *e, int idx, EmuSortieOpt *out);
 int emu_sortie_next_available(const Emu *e, int cur, int delta);
 int emu_ritual_active_kind(const Emu *e);
 double emu_ritual_remaining_ms(const Emu *e);
+/* v3.3: спрайт T-0053 для анимаций (rank * 6 + state; состояния calm/repair/pray/thirst/rage/wounded). */
+int emu_bridge_sprite_state(const Emu *e);
+int emu_bridge_sprite_index(const Emu *e);
 
 /* Отрисовка/утилиты (emu_render.c). */
 int emu_utf8_chars(const char *s);

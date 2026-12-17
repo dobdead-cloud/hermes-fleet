@@ -350,6 +350,27 @@ static int asset_state_index(const wah_game *g, const Emu *e)
     return 0;
 }
 
+/* v3.3: состояние/индекс спрайта T-0053 для анимаций Мостика и 2/7 (для самотеста). */
+int emu_bridge_sprite_state(const Emu *e)
+{
+    if (e == NULL) {
+        return 0;
+    }
+    return asset_state_index(&e->g, e);
+}
+
+int emu_bridge_sprite_index(const Emu *e)
+{
+    int rank;
+    int state;
+    if (e == NULL) {
+        return 0;
+    }
+    rank = asset_rank_index(&e->g);
+    state = asset_state_index(&e->g, e);
+    return rank * WAH_V3_SPRITE_STATES + state;
+}
+
 static void fb_clear_black(Emu *e, int x, int y, int w, int h)
 {
     fb_rect(e, x, y, w, h, EMU_COL_BG);
