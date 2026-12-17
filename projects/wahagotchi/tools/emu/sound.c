@@ -3,6 +3,30 @@
 
 #include <string.h>
 
+/* v3 (T-0049): ядро v3 больше не имеет mission/AMBUCH/ST_RADAR; события берутся
+ * из радара v3. Поля трекера переиспользованы: blips_spawned = blip_count,
+ * blips_dodged = kills, ambushes = boss_spawned, black_rage = hadBlackRage,
+ * dc_seen = rank Роты Смерти (7). Карта приближённая — на подтверждение. */
+static int tracker_state(const Emu *e)
+{
+    return (int)e->g.radar.blip_count;
+}
+
+static int tracker_kills(const Emu *e)
+{
+    return (int)e->g.radar.kills;
+}
+
+static int tracker_boss(const Emu *e)
+{
+    return e->g.radar.boss_spawned ? 1 : 0;
+}
+
+static int tracker_rage(const Emu *e)
+{
+    return (e->g.marine.hadBlackRage || e->g.marine.rank == 7u) ? 1 : 0;
+}
+
 void wah_snd_init(WahSndTracker *st, const Emu *e)
 {
     if (st == NULL) {
@@ -11,11 +35,11 @@ void wah_snd_init(WahSndTracker *st, const Emu *e)
     memset(st, 0, sizeof(*st));
     if (e != NULL) {
         st->last_state = e->g.state;
-        st->blips_spawned = (int)e->g.mission.blips_spawned;
-        st->blips_dodged = (int)e->g.mission.blips_dodged;
-        st->ambushes = (int)e->g.mission.ambushes;
-        st->black_rage = e->g.fighter.flag_black_rage ? 1 : 0;
-        st->dc_seen = e->dc_seen ? 1 : 0;
+        st->blips_spawned = tracker_state(e);
+        st->blips_dodged = tracker_kills(e);
+        st->ambushes = tracker_boss(e);
+        st->black_rage = tracker_rage(e);
+        st->dc_seen = (e->g.marine.rank == 7u) ? 1 : 0;
     }
 }
 
@@ -23,25 +47,24 @@ int wah_snd_poll(WahSndTracker *st, const Emu *e)
 {
     int ev = WAH_SND_NONE;
     uint8_t state;
-    int spawned, dodged, ambushes, rage;
+    int spawned, kills, boss, rage;
 
     if (st == NULL || e == NULL) {
         return WAH_SND_NONE;
     }
     state = e->g.state;
-    spawned = (int)e->g.mission.blips_spawned;
-    dodged = (int)e->g.mission.blips_dodged;
-    ambushes = (int)e->g.mission.ambushes;
-    rage = e->g.fighter.flag_black_rage ? 1 : 0;
+    spawned = tracker_state(e);
+    kills = tracker_kills(e);
+    boss = tracker_boss(e);
+    rage = tracker_rage(e);
 
     if (rage && !st->black_rage) {
         ev = WAH_SND_RAGE;
-    } else if ((state == ST_AMBUSH && st->last_state != ST_AMBUSH) ||
-               ambushes > st->ambushes) {
+    } else if (boss && !st->ambushes) {
         ev = WAH_SND_AMBUSH;
-    } else if (state == ST_RADAR && spawned > st->blips_spawned) {
+    } else if (state == ST_SORTIE && spawned > st->blips_spawned) {
         ev = WAH_SND_PING;
-    } else if (dodged > st->blips_dodged) {
+    } else if (kills > st->blips_dodged) {
         ev = WAH_SND_DOZOR;
     } else if (state != st->last_state) {
         if (state == ST_DEATH) {
@@ -57,10 +80,10 @@ int wah_snd_poll(WahSndTracker *st, const Emu *e)
 
     st->last_state = state;
     st->blips_spawned = spawned;
-    st->blips_dodged = dodged;
-    st->ambushes = ambushes;
+    st->blips_dodged = kills;
+    st->ambushes = boss;
     st->black_rage = rage;
-    st->dc_seen = e->dc_seen ? 1 : 0;
+    st->dc_seen = (e->g.marine.rank == 7u) ? 1 : 0;
     if (ev > WAH_SND_NONE && ev < WAH_SND_COUNT) {
         st->events[ev]++;
     }

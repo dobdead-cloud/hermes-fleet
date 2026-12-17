@@ -43,6 +43,7 @@ void app_main(void)
     int64_t t0_us;
     int64_t sleep_since_us = 0;
     uint32_t fps_frames = 0;
+    int batt_pct = 0;
 
     ESP_LOGI(TAG, "Wahagotchi ESP32-S3: старт BSP (плата xingzhi-cube-1.54tft-wifi)");
     ESP_LOGI(TAG, "RAM internal free=%u total=%u, PSRAM free=%u",
@@ -63,10 +64,8 @@ void app_main(void)
         return;
     }
     emu_init(e, 20261216u, "/wah/save", 0);
-    e->setting_tick_rate_idx = 0;
-    e->tick_rate = 1.0 / 60.0; /* 1 игровая минута = 1 реальная минута (SPEC §4.3) */
-    e->setting_screen_sleep = 1;
-    e->battery_pct = bsp_battery_percent();
+    e->g.progress.timeScale = 1; /* 1x: 1 игровая минута = 1 реальная (SPEC §10.7) */
+    batt_pct = bsp_battery_percent();
     bsp_buttons_set_cb(wah_button_cb, e);
     wah_snd_init(&snd, e);
 
@@ -78,10 +77,11 @@ void app_main(void)
     last_fps_us = t0_us;
     next_due_us = t0_us + 33333;
     ESP_LOGI(TAG, "Emu в PSRAM: %u байт, состояние=%u, сейв=%s", (unsigned)sizeof(Emu),
-             (unsigned)e->g.state, e->has_save ? "есть" : "нет");
-    if (e->g.fighter.name[0] != '\0') {
-        ESP_LOGI(TAG, "боец: %s, ступень=%u, тик=%u", e->g.fighter.name,
-                 (unsigned)e->g.fighter.career_stage, (unsigned)e->g.tick);
+             (unsigned)e->g.state, e->had_save ? "есть" : "нет");
+    if (e->g.marine.name[0] != '\0') {
+        ESP_LOGI(TAG, "боец: %s, ступень=%u, уровень=%u, эпоха=%u",
+                 e->g.marine.name, (unsigned)e->g.marine.rank,
+                 (unsigned)e->g.marine.level, (unsigned)e->epoch);
     }
 
     for (;;) {
@@ -110,7 +110,7 @@ void app_main(void)
         now_us = esp_timer_get_time();
         if (now_us - last_batt_us >= 1000000) {
             last_batt_us = now_us;
-            e->battery_pct = bsp_battery_percent();
+            batt_pct = bsp_battery_percent();
         }
         if (now_us - last_save_us >= 5000000) {
             last_save_us = now_us;
@@ -131,7 +131,7 @@ void app_main(void)
             }
         } else {
             sleep_since_us = 0;
-            if (e->setting_screen_sleep && e->g.state != ST_BOOT &&
+            if (e->g.state != ST_BOOT &&
                 now_us - s_last_input_us >= 30000000) {
                 bsp_backlight_set(10);
             } else {
@@ -145,7 +145,7 @@ void app_main(void)
                      (double)fps_frames * 1000000.0 / (double)(now_us - last_fps_us),
                      (unsigned)fps_frames, (unsigned)e->g.state,
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), e->battery_pct);
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), batt_pct);
             fps_frames = 0;
             last_fps_us = now_us;
         }
