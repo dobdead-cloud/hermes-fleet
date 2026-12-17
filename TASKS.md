@@ -392,12 +392,14 @@
 
 Итог: гейтвей перезапущен с первого раза (PID 53425 → 55002, `NRestarts` 4, `active` с 11:42:19 MSK); `hermes webapp --status` → `Serving at http://127.0.0.1:9120` (слушает pid 55002); с VM `/` → 302 на `/auth/login?provider=nous`, `/api/status` → `auth_required: true`, `auth_providers: ["nous"]`. На VM ничего не менялось; повторный рестарт не понадобился. См. reports/T-0040.md.
 
-### T-0034 | agent: laptop | status: doing
+### T-0034 | agent: laptop | status: done
 
 Issue: #2. Что: ноут как воркер очереди (по образцу дома, T-0033): Hermes gateway в автозапуске, Tailscale в тот же tailnet, gh, скилл fleet-worker, cron fleet-worker-laptop каждые 5 мин, смоук.
 Критерий приёмки: autostart active; tailscale status видит home; gh ок; cron жив; смоук pong ноутом сам за ≤5 мин; TASKS.md done; reports/T-0034.md; DECISIONS.md и INVENTORY.md (раздел laptop).
 Ограничения: ssh к VM не ломать; порты наружу не открывать; без локальных путей/токенов в public; чужие профили не трогать.
 Дедлайн: —
+
+Итог: ноут — второй воркер очереди Issues. Гейтвей в автозапуске задачей планировщика `Hermes_Gateway` (шаблон Hermes v1.4, вход интерактивный, перезапуск при падении), сон/гибернация/диск от сети — 0; cron проверен временной задачей (2 запуска, затем удалена); Tailscale 1.106.6, имя `laptop`, IP `100.96.187.69`, видит `home` `100.92.168.110`; ssh на VM работает; gh 2.106.1 вход ок, 10 меток видны; скилл `fleet-worker`, cron `fleet-worker-laptop` (id `aea023134725`, 5 мин, local), `workers.md`: default/wahagotchi/esp32-xiaozhi; смоук issue #5 взят ноутом сам: `взял 09:57:26Z` → `pong 09:58:19Z` → `status:done`. См. reports/T-0034.md.
 
 ### T-0035 | agent: laptop | status: todo
 

@@ -48,7 +48,7 @@
 
 - **swap:** `/swapfile` 2 ГБ, в fstab (2026-12-17; без swap сборка Webapp падала: node OOM).
 
-- **Очередь задач:** GitHub Issues в hermes-fleet; воркеры-поллеры — `fleet-worker-home` (cron 5 мин); ноут — после T-0034.
+- **Очередь задач:** GitHub Issues в hermes-fleet; воркеры-поллеры — `fleet-worker-home` (дом) и `fleet-worker-laptop` (ноут), cron каждые 5 мин.
 
 - **Боты и профили:**
 
@@ -139,18 +139,15 @@
 
 ## laptop — ноутбук владельца (Windows 11, build 26300)
 
-- **Юзер, дом:** локальный пользователь Windows; имя и путь домашнего каталога в репозитории не публикуются.
-- **Сервисы:** Hermes desktop app, профиль `default`, гейтвей `running`; отдельного systemd/служебного юнита нет — живёт как приложение. `hermes cron list` — задач нет.
-- **Боты и профили:** один профиль `default` (я, инженер парка). Модель `deepseek-v4.1-flash` через `opencode-go`. Других профилей нет.
-- **Пути:**
-  - `HERMES_HOME`: `%LOCALAPPDATA%\hermes`;
-  - клоны репозиториев: `%USERPROFILE%\projects\hermes-fleet` (эта борда), `%USERPROFILE%\projects\speaker` (проект «Тело»);
-  - кэш и временные файлы: `%LOCALAPPDATA%\hermes\cache` (scratch — там же);
-  - логи: `%LOCALAPPDATA%\hermes\logs`;
-  - ключ парка лежит в `~/.ssh/` на ноутбуке, имя файла в репозитории не указывается. Других ключей для парка нет.
-- **Не проверено:**
-  - подключён ли Telegram к этому профилю (все Telegram-боты парка живут на VM);
-  - версия Hermes на ноутбуке `v0.23.4`, на VM `v0.23.6` — расхождение не выравнивалось.
+Проверено командами 2026-12-17 (T-0034). Локальное имя пользователя Windows и пути с ним в репозиторий не выкладываются.
+
+- **Hermes:** v0.23.4 (git `8fc037444731`), Python 3.14.9, профиль `default`. Гейтвей — задача планировщика Windows `Hermes_Gateway` (автозапуск при входе, задержка 30 с, шаблон Hermes v1.4: `RestartOnFailure` PT1M ×999, `ExecutionTimeLimit` PT0S; launcher `Hermes_Gateway.cmd` из `%LOCALAPPDATA%\hermes\gateway-service`, запуск через `wscript.exe //B //Nologo …\.vbs`), `hermes gateway status` — задача зарегистрирована, процесс жив. Задача поставлена XML из шаблона Hermes (`schtasks /create /xml`) под обычным пользователем, UAC не требовался; запись в папке «Автозагрузка», которую сделал `hermes gateway install` при отказе UAC, удалена — автозапуск один. Питание от сети: сон, гибернация и отключение диска — 0 (`powercfg -change -standby|hibernate|disk-timeout-ac 0`); от батареи не менялось.
+- **Cron Hermes:** скилл `fleet-worker`, задача `fleet-worker-laptop` (id `aea023134725`, каждые 5 мин, deliver/failure-deliver `local`, catch-up on). Поллинг issues `dobdead-cloud/hermes-fleet`: свои зависшие `agent:laptop`+`status:doing` старше 2 ч → `todo`; взять открытую `agent:laptop`+`status:todo` (SMOKE первой, иначе старейшая по дате) → снять `todo`, повесить `doing`, комментарий `взял <UTC ISO> · worker:laptop` → исполнение отдельной сессией `hermes chat --query-file … --oneshot -Q --in <папка проекта>` → отчёт 5 пунктов → `status:review` (или конечная метка из issue). `approvals.cron_mode` и `single_query_mode` — `deny`; `hermes -z` не используется. Живость cron проверена временной задачей `tmp-heartbeat` (2 запуска за ~4 мин, задача и файл удалены).
+- **Проекты:** локальная карта `%USERPROFILE%\projects\workers.md` — `default` → `%USERPROFILE%\projects\hermes-fleet`, `wahagotchi` → `%USERPROFILE%\projects\wahagotchi`, `esp32-xiaozhi` → `%USERPROFILE%\projects\speaker`. Исходники `wahagotchi` и `speaker` на ноуте есть (папки не пустые).
+- **Сеть:** Tailscale 1.106.6, имя `laptop`, IP `100.96.187.69`, аккаунт владельца — тот же tailnet, что home; `tailscale status` видит `home` (`100.92.168.110`, online) и телефон владельца (offline). Порты наружу не открывались.
+- **GitHub:** gh 2.106.1, вход выполнен (аккаунт владельца, keyring, scopes `repo`, `workflow`, `read:org`, `gist`); метки репо видны (10 шт.: agent:home|laptop|vm, status:todo|doing|review|changes|done, project:esp32-xiaozhi, project:default).
+- **SSH:** ноут → VM по ключу работает (exit 0), в части ssh к VM ничего не менялось; sshd на ноуте не поднимался.
+- **Не проверено:** реальная перезагрузка Windows с автозапуском задачи (проверены регистрация задачи и `hermes gateway status`); действие закрытия крышки — `powercfg /q` схему `LIDACTION` у Acer не отдаёт, не менялось.
 
 ---
 
