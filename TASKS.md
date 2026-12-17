@@ -379,3 +379,13 @@
 Дедлайн: —
 
 Итог: гейтвей на VM перезапущен с первого раза (PID 48149 → 53425, `NRestarts` 3, `active running` с 11:20:55 MSK, Telegram — polling); Webapp не поднялся: `hermes webapp --status` — `Refusing to bind dashboard to 127.0.0.1 … webapp.public_url is set … no auth providers are registered`, 127.0.0.1:9120 не слушается, `curl` с VM даёт 502 от Caddy. Повторный рестарт не делал — эта ошибка не «started before the Webapp was turned on», а конфигурационная (нужен auth-провайдер при `public_url`). На VM ничего не менялось; T-0038 на борде отсутствовал — блок заведён под номером из задания. См. reports/T-0039.md.
+
+### T-0040 | agent: laptop | status: doing
+
+Что: ещё один рестарт hermes-gateway на VM — подхватить зарегистрированный Nous OAuth-провайдер и sign-in-клиент, чтобы поднялся Webapp. Владелец разрешил именно этот шаг; больше на VM ничего не менять.
+
+Критерий приёмки: в TASKS.md T-0040 с agent: laptop, status: doing до начала работы; на VM `hermes gateway restart`, пауза 10 с; `hermes gateway status` — active; `hermes webapp --status` — «Serving at http://127.0.0.1:9120»; с VM `curl -sI --max-time 15 https://185-73-215-33.sslip.io/` — 200/302, не 502; `curl -s --max-time 15 https://185-73-215-33.sslip.io/api/status | head -c 400` — `auth_required: true`, `auth_providers: ["nous"]`; если снова «no auth providers are registered» — один повторный рестарт, тот же текст — стоп и вывод дословно в отчёт; отчёт reports/T-0040.md (5 пунктов), T-0040 → done, коммит, push.
+
+Ограничения: config.yaml/.env/плагины не трогать; секреты не печатать; после рестарта ничего не запускать заново.
+
+Дедлайн: —
