@@ -58,8 +58,8 @@
   | версия | Hermes v0.23.6, установка git | Hermes v0.23.6, установка git |
   | интерпретатор | управляемый тулчейн, не venv | управляемый тулчейн: `/home/valentina/.hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3` (симлинк на `python3.14`) |
   | токен | переменная `TELEGRAM_BOT_TOKEN` в `/home/hermes/.hermes/.env` | одноимённая в `/home/valentina/.hermes/.env`, **значение своё** (сравнил хеши — разные) |
-  | прочее в `.env` | `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_HOME_CHANNEL`, `TELEGRAM_HOME_CHANNEL_THREAD_ID`, `TELEGRAM_PROXY` | `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_PROXY` |
-  | тулсеты Telegram | `web, vision, image_gen, tts, skills, todo, memory, session_search, clarify` — без `terminal` и `file` | `web, vision, image_gen, tts, skills, todo, memory, session_search, clarify, file` — `terminal` и `code_execution` выключены |
+  | прочее в `.env` | `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_HOME_CHANNEL`, `TELEGRAM_HOME_CHANNEL_THREAD_ID`, `TELEGRAM_PROXY`, `GITHUB_TOKEN` (с 2026-12-17 — рабочий токен владельца, проверено: `api.github.com/user` и issues репозитория → 200; значение не читалось) | `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_PROXY` |
+  | тулсеты Telegram | `web, vision, image_gen, tts, skills, todo, memory, session_search, clarify, terminal, file` — с 2026-12-17 (T-0037); плагин `mobile_device` виден включённым; `code_execution`, `browser` и пр. выключены | `web, vision, image_gen, tts, skills, todo, memory, session_search, clarify, file` — `terminal` и `code_execution` выключены |
   | модель / провайдер | `deepseek-v4.1-flash` / `opencode-go` | `deepseek-v4.1-flash` / `opencode-go` |
   | STT | `whispercpp`, `ru` | `whispercpp` через `/home/valentina/bin/stt.sh`, `ru` |
   | картинки | `image_gen.provider = pollinations` | `image_gen.provider = pollinations` |

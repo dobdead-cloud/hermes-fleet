@@ -356,7 +356,7 @@
 Дедлайн: —
 
 Итог: дом — воркер: Hermes v0.23.4, задача планировщика `Hermes_Gateway` (автозапуск при входе), сон от сети 0, временный cron 2 мин отработал; Tailscale 1.106.4 (`home`, `100.92.168.110`), VPN Hiddify снова запущен — Tailscale Running; SSH дом→VM exit 0, обратный sshd слушает только `100.92.168.110:22`, ключ VM (сгенерирован на VM) в `authorized_keys`, firewall только tailnet; gh 2.106.1 + 8 меток; скилл `fleet-worker`, `workers.md`, cron `fleet-worker-home` каждые 5 мин (deliver local, approvals cron/single_query=deny); смоук issue #1 пройден воркером без рук за 38 с (claim → `pong` → отчёт → `status:done`). Осталось: VM не в tailnet (проверить обратный SSH после `tailscale up`), исходников проектов на доме нет; см. reports/T-0033.md.
-### T-0037 | agent: laptop | status: doing
+### T-0037 | agent: laptop | status: done
 
 Что: дать VM руки для оркестрации — телеграм-каналу terminal+file, заменить заглушку GITHUB_TOKEN на рабочий токен, проверить, что VM может читать API/issues. Прямая команда владельца: правки конфига и .env Johnny в рамках этой задачи разрешены.
 
@@ -365,3 +365,5 @@
 Ограничения: в .env менять только GITHUB_TOKEN, остальные строки не трогать; токен не печатать и не подставлять в командную строку; Tailscale на VM сейчас не ставить; других задач не начинать; чужие профили не трогать; секретов в репо ноль.
 
 Дедлайн: —
+
+Итог: телеграм-канал Johnny получил `terminal` и `file` (прежние 9 тулсетов на месте; `code_execution`, `browser` и пр. по-прежнему выключены); gateway перезапущен дважды — после тулсета и после токена — `active running`, PID 48149, NRestarts=2. В .env Johnny строка `GITHUB_TOKEN` (была закомментирована заглушкой 24 символа) заменена рабочим токеном ноута (40 символов, значение не выводилось); бэкап `.env.bak-2026-12-17` 600, .env 600, прочие строки не тронуты (diff — только эта строка). С VM: `api.github.com/user` → 200, `repos/dobdead-cloud/hermes-fleet/issues/1` → 200. Скан утечек чистый, push прошёл — см. reports/T-0037.md.
