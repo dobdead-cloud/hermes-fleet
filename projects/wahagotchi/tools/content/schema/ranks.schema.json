@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wahagotchi.local/schema/ranks.schema.json",
+  "title": "Ступени карьеры и экипировка",
+  "description": "7 ступеней (ранги 0..6): диапазон уровней/XP, тексты экипировки и способностей, доступные длительности вылазок.",
+  "type": "array",
+  "minItems": 7,
+  "maxItems": 7,
+  "items": { "$ref": "#/$defs/entry" },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "rank", "name", "level_min", "level_max", "xp_min", "xp_max",
+        "equipment", "ability", "summary", "active_minutes", "patrol_hours"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "rank": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "level_min": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "level_max": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "xp_min": { "type": "integer", "minimum": 0, "maximum": 20000 },
+        "xp_max": { "type": "integer", "minimum": 0, "maximum": 20000 },
+        "equipment": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ability": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "active_minutes": {
+          "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true,
+          "items": { "enum": [2, 3, 5] }
+        },
+        "patrol_hours": {
+          "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true,
+          "items": { "enum": [1, 2, 3] }
+        }
+      }
+    }
+  }
+}

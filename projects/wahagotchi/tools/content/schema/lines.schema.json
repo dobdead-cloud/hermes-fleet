@@ -2,15 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://wahagotchi.local/schema/lines.schema.json",
   "title": "Реплики",
-  "description": "Коллекция реплик, привязанных к состоянию Изъяна, отсекам, боссам и советам. v1: ≥ 300 реплик. Лимит: ≤ 5 строк × 38 символов.",
+  "description": "Реплики по состояниям Изъяна и рангам v3. Лимит: ≤ 5 строк × 38 символов.",
   "type": "array",
   "items": { "$ref": "#/$defs/entry" },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
     "lines": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 5,
+      "type": "array", "minItems": 1, "maxItems": 5,
       "items": { "type": "string", "minLength": 1, "maxLength": 38 }
     },
     "entry": {
@@ -20,8 +18,13 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "category": {
-          "enum": ["calm", "thirst", "rage", "death_company", "dreadnought", "sector", "boss", "advice", "career", "event"],
-          "description": "calm — спокойствие; thirst — Жажда; rage — Ярость/бред; sector/boss/advice/career/event — контекстные."
+          "enum": [
+            "calm", "thirst", "rage", "death_company", "dreadnought",
+            "place", "patriarch", "advice", "chronicle",
+            "rank_scout", "rank_devastator", "rank_stormtrooper",
+            "rank_tactical", "rank_sergeant", "rank_terminator",
+            "rank_sanguinary_guard"
+          ]
         },
         "text": { "$ref": "#/$defs/lines" },
         "speaker": { "type": "string", "maxLength": 40 },
@@ -33,16 +36,14 @@
             "max_rage": { "type": "integer", "minimum": 0, "maximum": 100 },
             "min_thirst": { "type": "integer", "minimum": 0, "maximum": 100 },
             "max_thirst": { "type": "integer", "minimum": 0, "maximum": 100 },
-            "career_stage": { "type": "integer", "minimum": 1, "maximum": 4 },
-            "sector_id": { "$ref": "#/$defs/id" },
-            "boss_id": { "$ref": "#/$defs/id" },
-            "death_company": { "type": "boolean" }
+            "rank": { "type": "integer", "minimum": 0, "maximum": 6 },
+            "death_company": { "type": "boolean" },
+            "place_id": { "$ref": "#/$defs/id" },
+            "enemy_id": { "$ref": "#/$defs/id" }
           }
         },
         "tags": {
-          "type": "array",
-          "maxItems": 5,
-          "uniqueItems": true,
+          "type": "array", "maxItems": 5, "uniqueItems": true,
           "items": { "type": "string", "maxLength": 24 }
         }
       }

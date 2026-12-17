@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wahagotchi.local/schema/places.schema.json",
+  "title": "Названия мест",
+  "description": "6 названий секторов скитальца — только декоративная строка МЕСТО: на вылазке, без модификаторов и выбора.",
+  "type": "array",
+  "minItems": 6,
+  "maxItems": 6,
+  "items": { "$ref": "#/$defs/entry" },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 }
+      }
+    }
+  }
+}

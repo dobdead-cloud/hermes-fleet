@@ -2,36 +2,41 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://wahagotchi.local/schema/enemies.schema.json",
   "title": "Противники",
-  "description": "Коллекция типов врагов. v1: ~10 типов (генокрады 4 вида, гибриды 3, Магус, Патриарх, демоническое). Боссы описываются отдельно в bosses.schema.json.",
+  "description": "5 типов врагов v3 (TZ_V3 §4): одиночный генокрад, стая, быстрый прыгун, культист-стрелок, Патриарх (100 HP, 2 фазы).",
   "type": "array",
+  "minItems": 5,
+  "maxItems": 5,
   "items": { "$ref": "#/$defs/entry" },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
     "entry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "kind", "threat", "blip_kind", "attack_type", "armor", "xp", "requisition", "description"],
+      "required": [
+        "id", "name", "kind", "hp", "hits_normal", "hits_crit", "hit_damage",
+        "center_damage_ar", "center_damage_pct", "start_ring", "rings_per_turn",
+        "attack_interval_turns", "phase_count", "phase2_threshold_hp",
+        "vent_skip_turns", "description"
+      ],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "kind": { "enum": ["genestealer", "hybrid", "daemon", "chaos_terminator"] },
-        "threat": { "type": "integer", "minimum": 1, "maximum": 10 },
-        "blip_kind": {
-          "enum": ["contact", "stalker", "ceiling", "swarm", "ritual", "warp"],
-          "description": "Вид блипа, которым враг проявляется на радаре."
-        },
-        "reaction_window_sec": {
-          "type": "integer",
-          "minimum": 3,
-          "maximum": 5,
-          "description": "Переопределение окна реакции (по умолчанию 5 с; 4 с на сложных/улье)."
-        },
-        "attack_type": { "enum": ["melee", "ranged", "hybrid"] },
-        "armor": { "type": "integer", "minimum": 0, "maximum": 10 },
-        "attack_power": { "type": "integer", "minimum": 1, "maximum": 100 },
-        "xp": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "requisition": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "description": { "type": "string", "maxLength": 200 },
+        "kind": { "enum": ["single", "swarm", "jumper", "shooter", "patriarch"] },
+        "hp": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "hits_normal": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "hits_crit": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "hit_damage": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "center_damage_ar": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "center_damage_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "start_ring": { "enum": ["outer", "middle", "inner"] },
+        "rings_per_turn": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "attack_interval_turns": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "phase_count": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "phase2_threshold_hp": { "type": "integer", "minimum": 0, "maximum": 200 },
+        "vent_skip_turns": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "boss_start_sec": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "boss_duration_sec": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
         "sprite_id": { "$ref": "#/$defs/id" }
       }
     }

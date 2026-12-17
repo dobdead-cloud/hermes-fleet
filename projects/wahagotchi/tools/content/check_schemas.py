@@ -1,24 +1,18 @@
 #!/usr/bin/env python3
-"""Этап 0: структурная самопроверка JSON-схем контента (stdlib, без внешних зависимостей).
-
-Полная валидация контента по схемам и ссылочная целостность — этап 2 (tools/content/validate.py).
-"""
+"""Структурная самопроверка JSON-схем контента v3 (stdlib)."""
 import json
 import pathlib
 import sys
 
 EXPECTED = {
-    "orders.schema.json": "ордена/скины",
-    "sectors.schema.json": "отсеки",
+    "names.schema.json": "имена",
+    "ranks.schema.json": "ранги и экипировка",
+    "places.schema.json": "названия мест",
     "enemies.schema.json": "враги",
-    "equipment.schema.json": "снаряжение",
-    "events.schema.json": "события",
-    "day_orders.schema.json": "приказы дня",
-    "lines.schema.json": "реплики",
     "relics.schema.json": "реликвии",
     "achievements.schema.json": "ачивки",
-    "bosses.schema.json": "боссы",
-    "branches.schema.json": "ветки",
+    "day_orders.schema.json": "приказы дня",
+    "lines.schema.json": "реплики",
 }
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
@@ -53,7 +47,7 @@ def main() -> int:
         for e in errors:
             print(" -", e)
         return 1
-    print(f"\nСхем: {len(files)} — структурная проверка пройдена (полная валидация — этап 2).")
+    print(f"\nСхем: {len(files)} — структурная проверка пройдена (полная валидация — validate.py).")
     return 0
 
 

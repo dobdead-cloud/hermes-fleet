@@ -2,44 +2,39 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://wahagotchi.local/schema/achievements.schema.json",
   "title": "Достижения",
-  "description": "Коллекция достижений. v1: 20 штук (карьера, Изъян, отсеки, реликвии, скрытые).",
+  "description": "12 достижений v3 (TZ_V3 §7.3): id, name, условие/триггер.",
   "type": "array",
+  "minItems": 12,
+  "maxItems": 12,
   "items": { "$ref": "#/$defs/entry" },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
-    "condition": {
+    "trigger": {
       "type": "object",
       "additionalProperties": false,
       "required": ["type"],
       "properties": {
         "type": {
           "enum": [
-            "career_stage",
-            "mission_count",
-            "sector_clear",
-            "boss_defeated",
-            "relic_count",
-            "rage_reached",
-            "death_company",
-            "dreadnought",
-            "injury_count",
-            "last_stand"
+            "kill_count", "radar_no_damage_sec", "sortie_no_jam", "crit_streak",
+            "patriarch_killed", "relic_count", "rank_reached", "dreadnought",
+            "death_company_runs", "ritual_art_count", "day_orders_done"
           ]
         },
-        "target": { "$ref": "#/$defs/id" },
-        "value": { "type": "integer", "minimum": 0, "maximum": 1000 }
+        "value": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "target": { "$ref": "#/$defs/id" }
       }
     },
     "entry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "description", "condition"],
+      "required": ["id", "name", "description", "trigger"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "description": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 200 },
         "hidden": { "type": "boolean" },
-        "condition": { "$ref": "#/$defs/condition" },
+        "trigger": { "$ref": "#/$defs/trigger" },
         "icon_id": { "$ref": "#/$defs/id" }
       }
     }

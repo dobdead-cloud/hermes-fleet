@@ -1,46 +1,68 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://wahagotchi.local/schema/relics.schema.json",
-  "title": "Реликвии и находки",
-  "description": "Коллекция находок Реликвария (инфопланшеты, геносемя, фрагменты брони, реликвии, командные инфопланшеты). Дают пассивные бонусы.",
+  "title": "Реликвии",
+  "description": "40 реликвий, 4 тира × 10 (TZ_V3 §7.2). Эффект — короткий текст для экрана, params — ключ/значение для ядра.",
   "type": "array",
   "items": { "$ref": "#/$defs/entry" },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,39}$" },
-    "passive": {
+    "param_value": { "type": "integer", "minimum": -100, "maximum": 100 },
+    "params": {
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
-        "melee_bonus": { "type": "integer", "minimum": 0, "maximum": 20 },
-        "ranged_bonus": { "type": "integer", "minimum": 0, "maximum": 20 },
-        "armor_bonus": { "type": "integer", "minimum": 0, "maximum": 20 },
-        "thirst_reduction": { "type": "integer", "minimum": 0, "maximum": 20 },
-        "rage_reduction": { "type": "integer", "minimum": 0, "maximum": 20 },
-        "xp_bonus": { "type": "number", "minimum": 0, "maximum": 0.5 },
-        "requisition_bonus": { "type": "number", "minimum": 0, "maximum": 0.5 },
-        "blip_window_bonus_sec": { "type": "integer", "minimum": 0, "maximum": 2 }
+        "xp_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "crit_window_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "damage_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "repair_cost_pct": { "$ref": "#/$defs/param_value" },
+        "combat_rage_growth_pct": { "$ref": "#/$defs/param_value" },
+        "armor_max_bonus": { "$ref": "#/$defs/param_value" },
+        "ritual_art_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "patrol_loot_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "passive_thirst_pct": { "$ref": "#/$defs/param_value" },
+        "day_order_reward_pct": { "$ref": "#/$defs/param_value" },
+        "center_rage_growth_pct": { "$ref": "#/$defs/param_value" },
+        "cooling_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "swarm_damage_pct": { "$ref": "#/$defs/param_value" },
+        "heal_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "hp_max_bonus": { "$ref": "#/$defs/param_value" },
+        "patrol_duration_pct": { "$ref": "#/$defs/param_value" },
+        "post_battle_thirst_pct": { "$ref": "#/$defs/param_value" },
+        "parry_ar_restore_pct": { "$ref": "#/$defs/param_value" },
+        "parry_no_thirst": { "$ref": "#/$defs/param_value" },
+        "dread_save_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "swarm_highlight": { "$ref": "#/$defs/param_value" },
+        "chalice_no_rage": { "$ref": "#/$defs/param_value" },
+        "armor_damage_taken_pct": { "$ref": "#/$defs/param_value" },
+        "fall_resist_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "every_3rd_crit_double": { "$ref": "#/$defs/param_value" },
+        "auspex_cooldown_pct": { "$ref": "#/$defs/param_value" },
+        "tier4_loot_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "passive_rage_pct": { "$ref": "#/$defs/param_value" },
+        "hp_max_pct": { "$ref": "#/$defs/param_value" },
+        "armor_max_pct": { "$ref": "#/$defs/param_value" },
+        "guard_key": { "$ref": "#/$defs/param_value" },
+        "center_autokill_single": { "$ref": "#/$defs/param_value" },
+        "miss_no_rage": { "$ref": "#/$defs/param_value" },
+        "dread_save_guarantee": { "$ref": "#/$defs/param_value" },
+        "beam_speed_pct": { "$ref": "#/$defs/param_value" },
+        "blip_fade_pct": { "$ref": "#/$defs/param_value" },
+        "ritual_all_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "heat_gain_pct": { "$ref": "#/$defs/param_value" }
       }
     },
     "entry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "kind", "rarity", "summary", "passive"],
+      "required": ["id", "name", "tier", "effect", "params"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "kind": { "enum": ["infoplate", "gene_seed", "armor_fragment", "relic", "command_plate"] },
-        "rarity": { "enum": ["common", "rare", "unique"] },
-        "sector_id": { "$ref": "#/$defs/id" },
-        "summary": { "type": "string", "maxLength": 200 },
-        "passive": { "$ref": "#/$defs/passive" },
-        "flavor": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 3,
-          "items": { "type": "string", "minLength": 1, "maxLength": 38 }
-        },
-        "sprite_id": { "$ref": "#/$defs/id" }
+        "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "tier": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "effect": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "params": { "$ref": "#/$defs/params" }
       }
     }
   }

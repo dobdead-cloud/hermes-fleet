@@ -17,16 +17,13 @@ int main(void)
     const wah_content_index *idx = wah_content_get();
     assert(idx != NULL);
     assert(idx->schema_version == WAH_CONTENT_SCHEMA_VERSION);
-    assert(idx->orders_count == WCH_ORDERS_COUNT);
-    assert(idx->sectors_count == WCH_SECTORS_COUNT);
+    assert(idx->names_count == WCH_NAMES_COUNT);
+    assert(idx->ranks_count == WCH_RANKS_COUNT);
+    assert(idx->places_count == WCH_PLACES_COUNT);
     assert(idx->enemies_count == WCH_ENEMIES_COUNT);
-    assert(idx->equipment_count == WCH_EQUIPMENT_COUNT);
-    assert(idx->events_count == WCH_EVENTS_COUNT);
-    assert(idx->day_orders_count == WCH_DAY_ORDERS_COUNT);
-    assert(idx->lines_count == WCH_LINES_COUNT);
     assert(idx->relics_count == WCH_RELICS_COUNT);
     assert(idx->achievements_count == WCH_ACHIEVEMENTS_COUNT);
-    assert(idx->bosses_count == WCH_BOSSES_COUNT);
-    assert(idx->branches_count == WCH_BRANCHES_COUNT);
+    assert(idx->day_orders_count == WCH_DAY_ORDERS_COUNT);
+    assert(idx->lines_count == WCH_LINES_COUNT);
     return 0;
 }

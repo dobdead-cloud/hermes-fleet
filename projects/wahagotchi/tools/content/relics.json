@@ -1,184 +1,369 @@
 [
   {
-    "id": "plate_reactor_log",
-    "name": "Журнал реакторной",
-    "kind": "infoplate",
-    "rarity": "common",
-    "sector_id": "reactor",
-    "summary": "Обрывки замеров радиации и чей-то почерк на полях.",
-    "passive": {
-      "xp_bonus": 0.05
-    },
-    "flavor": [
-      "Страница 47 обгорела.",
-      "Как и её автор."
-    ]
+    "id": "token_10th_company",
+    "name": "Жетон 10-й роты",
+    "tier": 1,
+    "effect": "+2% к получаемому XP.",
+    "params": {
+      "xp_bonus_pct": 2
+    }
   },
   {
-    "id": "plate_hive_roster",
-    "name": "Список улья",
-    "kind": "infoplate",
-    "rarity": "common",
-    "sector_id": "hive",
-    "summary": "Перечень гнёзд и короткие пометки о выводке.",
-    "passive": {
-      "requisition_bonus": 0.05
-    },
-    "flavor": [
-      "Имена, имена, имена.",
-      "Все чужие."
-    ]
+    "id": "cracked_auspex",
+    "name": "Треснувший ауспекс",
+    "tier": 1,
+    "effect": "+3% к ширине окна идеального выстрела.",
+    "params": {
+      "crit_window_bonus_pct": 3
+    }
   },
   {
-    "id": "plate_cathedral_psalm",
-    "name": "Псалом собора",
-    "kind": "infoplate",
-    "rarity": "rare",
-    "sector_id": "cathedral",
-    "summary": "Молитва, переписанная чужими руками.",
-    "passive": {
-      "rage_reduction": 5
-    },
-    "flavor": [
-      "Слова знакомые.",
-      "Смысл — нет."
-    ]
+    "id": "bolter_shell_mk2",
+    "name": "Гильза болтера МК II",
+    "tier": 1,
+    "effect": "+2% к базовому урону оружия.",
+    "params": {
+      "damage_bonus_pct": 2
+    }
   },
   {
-    "id": "plate_bridge_command",
-    "name": "Командный планшет",
-    "kind": "command_plate",
-    "rarity": "unique",
-    "sector_id": "bridge",
-    "summary": "Приказы капитана скитальца последних суток.",
-    "passive": {
-      "xp_bonus": 0.1,
-      "requisition_bonus": 0.1
-    },
-    "flavor": [
-      "Последняя запись:",
-      "«Не открывать трюм №4»."
-    ]
+    "id": "techpriest_infoplate",
+    "name": "Инфопланшет техножреца",
+    "tier": 1,
+    "effect": "−5% к стоимости ремонта брони.",
+    "params": {
+      "repair_cost_pct": -5
+    }
   },
   {
-    "id": "seed_patriarch",
-    "name": "Геносемя Патриарха",
-    "kind": "gene_seed",
-    "rarity": "unique",
-    "sector_id": "hive",
-    "summary": "Тяжёлая капсула с чужой жизнью внутри.",
-    "passive": {
-      "thirst_reduction": 5
-    },
-    "flavor": [
-      "Она тёплая.",
-      "Она ждёт."
-    ]
+    "id": "parchment_oath",
+    "name": "Клятва на пергаменте",
+    "tier": 1,
+    "effect": "−3% к скорости роста Ярости в бою.",
+    "params": {
+      "combat_rage_growth_pct": -3
+    }
   },
   {
-    "id": "seed_fallen",
-    "name": "Геносемя павших",
-    "kind": "gene_seed",
-    "rarity": "rare",
-    "sector_id": "hive",
-    "summary": "Капсулы братьев, не дошедших до выхода.",
-    "passive": {
-      "xp_bonus": 0.05
-    },
-    "flavor": [
-      "Их путь окончен.",
-      "Наш — продолжается."
-    ]
+    "id": "ceramite_shard",
+    "name": "Осколок керамита",
+    "tier": 1,
+    "effect": "+5 к максимальному запасу Брони.",
+    "params": {
+      "armor_max_bonus": 5
+    }
   },
   {
-    "id": "fragment_reactor_plate",
-    "name": "Фрагмент брони реактора",
-    "kind": "armor_fragment",
-    "rarity": "common",
-    "sector_id": "reactor",
-    "summary": "Оплавившийся наплечник с оплавленным крестом.",
-    "passive": {
-      "armor_bonus": 5
-    },
-    "flavor": [
-      "Металл помнит удар.",
-      "И хочет ещё."
-    ]
+    "id": "amasec_flask",
+    "name": "Фляга с амасеком",
+    "tier": 1,
+    "effect": "+5% к эффективности отдыха/молитвы.",
+    "params": {
+      "ritual_art_bonus_pct": 5
+    }
   },
   {
-    "id": "fragment_bridge_gorget",
-    "name": "Горжет с мостика",
-    "kind": "armor_fragment",
-    "rarity": "rare",
-    "sector_id": "bridge",
-    "summary": "Целая пластина старого доспеха.",
-    "passive": {
-      "armor_bonus": 8
-    },
-    "flavor": [
-      "Капитан носил его.",
-      "Недолго."
-    ]
+    "id": "servo_skull_scout",
+    "name": "Сервочереп-разведчик",
+    "tier": 1,
+    "effect": "+3% к шансу найти реликвию в патруле.",
+    "params": {
+      "patrol_loot_bonus_pct": 3
+    }
   },
   {
-    "id": "relic_sanguinius_feather",
-    "name": "Перо Сангвиния",
-    "kind": "relic",
-    "rarity": "unique",
-    "sector_id": "cathedral",
-    "summary": "Реликвия, которую нельзя доказать и нельзя потерять.",
-    "passive": {
-      "melee_bonus": 10
-    },
-    "flavor": [
-      "Оно не горит.",
-      "Проверяли."
-    ]
+    "id": "baal_prayerbook",
+    "name": "Молитвенник Баала",
+    "tier": 1,
+    "effect": "−3% к пассивному росту Жажды.",
+    "params": {
+      "passive_thirst_pct": -3
+    }
   },
   {
-    "id": "relic_blood_chalice",
-    "name": "Красная чаша",
-    "kind": "relic",
-    "rarity": "unique",
-    "sector_id": "warp",
-    "summary": "Чаша, полная независимо от того, сколько из неё пили.",
-    "passive": {
-      "rage_reduction": 8
-    },
-    "flavor": [
-      "Края тёплые.",
-      "Всегда."
-    ]
+    "id": "genestealer_tooth",
+    "name": "Зуб генокрада",
+    "tier": 1,
+    "effect": "+5% к награде за Приказ дня.",
+    "params": {
+      "day_order_reward_pct": 5
+    }
   },
   {
-    "id": "relic_ancient_blade",
-    "name": "Древний клинок",
-    "kind": "relic",
-    "rarity": "rare",
-    "sector_id": "flooded",
-    "summary": "Меч, переживший трюм и его хозяев.",
-    "passive": {
-      "melee_bonus": 8
-    },
-    "flavor": [
-      "На лезвии — соль.",
-      "И что-то ещё."
-    ]
+    "id": "chaplain_purity_seal",
+    "name": "Печать чистоты Капеллана",
+    "tier": 2,
+    "effect": "−6% к росту Ярости при получении урона.",
+    "params": {
+      "center_rage_growth_pct": -6
+    }
   },
   {
-    "id": "relic_warp_gear",
-    "name": "Шестерня варпа",
-    "kind": "relic",
-    "rarity": "rare",
-    "sector_id": "warp",
-    "summary": "Шестерёнка, которая иногда крутится сама.",
-    "passive": {
-      "ranged_bonus": 8,
-      "blip_window_bonus_sec": 1
-    },
-    "flavor": [
-      "Она смотрит в ответ.",
-      "Вежливо."
-    ]
+    "id": "plasma_cooler",
+    "name": "Охладитель плазмы",
+    "tier": 2,
+    "effect": "+8% к скорости остывания ствола на радаре.",
+    "params": {
+      "cooling_bonus_pct": 8
+    }
+  },
+  {
+    "id": "death_wing_pauldron",
+    "name": "Наплечник Крыла Смерти",
+    "tier": 2,
+    "effect": "+10 к максимальному запасу Брони.",
+    "params": {
+      "armor_max_bonus": 10
+    }
+  },
+  {
+    "id": "sculptor_knife",
+    "name": "Резцовый нож скульптора",
+    "tier": 2,
+    "effect": "+15% к эффективности «Искусства/Молитвы».",
+    "params": {
+      "ritual_art_bonus_pct": 15
+    }
+  },
+  {
+    "id": "standard_fragment",
+    "name": "Фрагмент штандарта",
+    "tier": 2,
+    "effect": "+5% к получаемому XP на всех рангах.",
+    "params": {
+      "xp_bonus_pct": 5
+    }
+  },
+  {
+    "id": "lascannon_catalyst",
+    "name": "Катализатор лазпушки",
+    "tier": 2,
+    "effect": "+10% к урону против Стаи.",
+    "params": {
+      "swarm_damage_pct": 10
+    }
+  },
+  {
+    "id": "apothecary_medallion",
+    "name": "Медальон Апотекария",
+    "tier": 2,
+    "effect": "+10% к восстановлению HP в Апотекарионе.",
+    "params": {
+      "heal_bonus_pct": 10
+    }
+  },
+  {
+    "id": "black_carapace_sample",
+    "name": "Чёрный панцирь (образец)",
+    "tier": 2,
+    "effect": "+10 к максимальному запасу Здоровья.",
+    "params": {
+      "hp_max_bonus": 10
+    }
+  },
+  {
+    "id": "warp_navigator_compass",
+    "name": "Компас Варп-навигатора",
+    "tier": 2,
+    "effect": "−5% к длительности автономных патрулей.",
+    "params": {
+      "patrol_duration_pct": -5
+    }
+  },
+  {
+    "id": "baal_painter_brush",
+    "name": "Кисть художника Баала",
+    "tier": 2,
+    "effect": "−8% к росту Жажды после боя.",
+    "params": {
+      "post_battle_thirst_pct": -8
+    }
+  },
+  {
+    "id": "company_champion_blade",
+    "name": "Клинок Чемпиона роты",
+    "tier": 3,
+    "effect": "Успешное парирование Штурмовика: +5% AR и без роста Жажды.",
+    "params": {
+      "parry_ar_restore_pct": 5,
+      "parry_no_thirst": 1
+    }
+  },
+  {
+    "id": "lithonius_skull",
+    "name": "Череп Литониуса",
+    "tier": 3,
+    "effect": "+15% к шансу спасения в Дредноута при HP = 0.",
+    "params": {
+      "dread_save_bonus_pct": 15
+    }
+  },
+  {
+    "id": "ancient_cogitator",
+    "name": "Древний когитатор",
+    "tier": 3,
+    "effect": "Подсвечивает Стаи на радаре красным контуром.",
+    "params": {
+      "swarm_highlight": 1
+    }
+  },
+  {
+    "id": "sanguinary_priest_chalice",
+    "name": "Чаша Сангвинарного жреца",
+    "tier": 3,
+    "effect": "«Красная чаша» больше не повышает Ярость.",
+    "params": {
+      "chalice_no_rage": 1
+    }
+  },
+  {
+    "id": "cataphractii_plate",
+    "name": "Бронеплита «Катафракт»",
+    "tier": 3,
+    "effect": "−10% к входящему урону по Броне.",
+    "params": {
+      "armor_damage_taken_pct": -10
+    }
+  },
+  {
+    "id": "librarian_folio",
+    "name": "Фолиант Библиариума",
+    "tier": 3,
+    "effect": "+12% к сопротивлению срыву при RG = 100%.",
+    "params": {
+      "fall_resist_bonus_pct": 12
+    }
+  },
+  {
+    "id": "veteran_storm_claw",
+    "name": "Грозовой коготь ветерана",
+    "tier": 3,
+    "effect": "Каждое 3-е идеальное попадание наносит ×2 урон.",
+    "params": {
+      "every_3rd_crit_double": 1
+    }
+  },
+  {
+    "id": "reactor_heart",
+    "name": "Сердце Реактора",
+    "tier": 3,
+    "effect": "−20% к перезарядке Ауспекс-импульса.",
+    "params": {
+      "auspex_cooldown_pct": -20
+    }
+  },
+  {
+    "id": "angel_wing_relief",
+    "name": "Крыло Ангела (рельеф)",
+    "tier": 3,
+    "effect": "+15 к Здоровью и +15 к Броне.",
+    "params": {
+      "hp_max_bonus": 15,
+      "armor_max_bonus": 15
+    }
+  },
+  {
+    "id": "curse_of_curse_blood",
+    "name": "Кровь «Греха Проклятия»",
+    "tier": 3,
+    "effect": "+15% к шансу выпадения реликвий Тира IV.",
+    "params": {
+      "tier4_loot_bonus_pct": 15
+    }
+  },
+  {
+    "id": "sanguinius_tear",
+    "name": "Слеза Сангвиния",
+    "tier": 4,
+    "effect": "−25% к пассивному росту Жажды и Ярости.",
+    "params": {
+      "passive_thirst_pct": -25,
+      "passive_rage_pct": -25
+    }
+  },
+  {
+    "id": "dante_armor_fragment",
+    "name": "Фрагмент доспеха Данте",
+    "tier": 4,
+    "effect": "+20% к урону, максимальному запасу HP/AR и XP.",
+    "params": {
+      "damage_bonus_pct": 20,
+      "hp_max_pct": 20,
+      "armor_max_pct": 20,
+      "xp_bonus_pct": 20
+    }
+  },
+  {
+    "id": "primarch_wing_feather",
+    "name": "Перо из крыла Примарха",
+    "tier": 4,
+    "effect": "Обязательный ключ к Сангвинарной гвардии.",
+    "params": {
+      "guard_key": 1
+    }
+  },
+  {
+    "id": "encarmine_shard",
+    "name": "Энкармин-осколок",
+    "tier": 4,
+    "effect": "Автоказнь одиночных врагов при касании центра.",
+    "params": {
+      "center_autokill_single": 1
+    }
+  },
+  {
+    "id": "hero_death_mask",
+    "name": "Посмертная маска Героя",
+    "tier": 4,
+    "effect": "+25% к ширине окна идеального выстрела.",
+    "params": {
+      "crit_window_bonus_pct": 25
+    }
+  },
+  {
+    "id": "siege_of_terra_banner",
+    "name": "Знамя Осады Терры",
+    "tier": 4,
+    "effect": "Нет штрафа Ярости за промахи на радаре.",
+    "params": {
+      "miss_no_rage": 1
+    }
+  },
+  {
+    "id": "furioso_sarcophagus",
+    "name": "Саркофаг Фуриозо",
+    "tier": 4,
+    "effect": "100% гарантия спасения в Дредноута при первой гибели.",
+    "params": {
+      "dread_save_guarantee": 100
+    }
+  },
+  {
+    "id": "astronomican_crystal",
+    "name": "Кристалл Астрономикона",
+    "tier": 4,
+    "effect": "Луч радара быстрее на 15%, блипы гаснут дольше.",
+    "params": {
+      "beam_speed_pct": 15,
+      "blip_fade_pct": 50
+    }
+  },
+  {
+    "id": "ninth_legion_chronicle",
+    "name": "Хроника Девятого легиона",
+    "tier": 4,
+    "effect": "+25% к эффективности всех действий в Ритуале.",
+    "params": {
+      "ritual_all_bonus_pct": 25
+    }
+  },
+  {
+    "id": "first_captain_relic",
+    "name": "Реликвия Первого Капитана",
+    "tier": 4,
+    "effect": "−50% к нагреву оружия на радаре.",
+    "params": {
+      "heat_gain_pct": -50
+    }
   }
 ]
