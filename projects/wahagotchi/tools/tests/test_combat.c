@@ -44,7 +44,9 @@ static void add_blip(wah_game *g, uint8_t kind, uint8_t ring, uint16_t hp, uint3
     b->phase = (kind == WAH_BLIP_PATRIARCH) ? 1u : 0u;
     b->lit = 1u;
     b->lit_age_ms = lit_age;
-    b->next_move_ms = g->radar.elapsed_ms + g->radar.beam_period_ms;
+    b->next_move_ms = g->radar.elapsed_ms +
+                      ((kind == WAH_BLIP_SHOOTER) ? g->radar.beam_period_ms
+                                                  : g->radar.beam_period_ms / 4u);
     g->radar.blip_count = 1u;
 }
 
@@ -89,10 +91,10 @@ int main(void)
     (void)wah_relic_unlock(&g.progress, 11u); /* #12 +8% охлаждение */
     CHECK(wah_combat_cooling_pct(&g) == 13u);
     (void)wah_relic_unlock(&g.progress, 37u); /* #38 луч +15%, затухание +50% */
-    CHECK(wah_combat_beam_period_ms(&g) == 2500u * 100u / 115u);
+    CHECK(wah_combat_beam_period_ms(&g) == 5000u * 100u / 115u);
     CHECK(wah_combat_fade_ms(&g) == 1500u);
     (void)wah_relic_unlock(&g.progress, 39u); /* #40 −50% нагрев */
-    CHECK(wah_combat_beam_period_ms(&g) > 2000u && wah_combat_beam_period_ms(&g) < 2500u);
+    CHECK(wah_combat_beam_period_ms(&g) > 4000u && wah_combat_beam_period_ms(&g) < 5000u);
     g.marine.rank = WAH_RANK_TERMINATOR;
     CHECK(wah_combat_jam_clear(&g) == 5u);
 
@@ -179,10 +181,10 @@ int main(void)
     CHECK(g.radar.kills == 1u);
     CHECK(g.radar.heat == 16u);
 
-    /* Затухание ~1 с: после 1000 мс блип гаснет — выстрел в пустоту */
+    /* Затухание ~1.8 с (v3.3): после 1800 мс блип гаснет — выстрел в пустоту */
     game_init(&g, 7u, 1000u);
     CHECK(start_radar(&g, 2u));
-    add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 1000u);
+    add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 1800u);
     CHECK(wah_radar_press_b(&g) == 0);
     CHECK(g.radar.heat == 10u);
 

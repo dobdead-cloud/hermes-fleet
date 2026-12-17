@@ -20,32 +20,36 @@ int main(void)
     wah_game g;
     int i;
 
-    /* Старт: кольца 3 (2/3 мин) и 4 (5 мин), период луча 2–3 с */
+    /* Старт: кольца 3 (2/3 мин) и 4 (5 мин), луч ×2 = 5.0 с (v3.3) */
     game_init(&g, 1u, 1000u);
     wah_radar_start(&g, 2u, 1000u);
     CHECK(g.radar.status == WAH_RADAR_ACTIVE);
     CHECK(g.radar.rings == 3u);
     CHECK(g.radar.duration_ms == 120000u);
-    CHECK(g.radar.beam_period_ms >= 2000u && g.radar.beam_period_ms <= 3000u);
+    CHECK(g.radar.beam_period_ms == 5000u);
+    CHECK(g.radar.fade_ms == 1800u);
     CHECK(g.radar.sector < WCH_PLACES_COUNT);
     CHECK(g.marine.activeActionType == WAH_ACTION_SORTIE);
 
-    /* Первый спавн через 1 с; луч вращается (оборот 2.5 с) */
+    /* Первый спавн через 1 с; луч вращается (оборот 5.0 с) */
     wah_radar_advance(&g, 1000u);
     CHECK(g.radar.blip_count == 1u);
     CHECK(g.radar.elapsed_ms == 1000u);
-    CHECK(g.radar.beam_angle == (uint16_t)((1000u % 2500u) * 360u / 2500u));
+    CHECK(g.radar.beam_angle ==
+          (uint16_t)((1000u % g.radar.beam_period_ms) * 360u / g.radar.beam_period_ms));
     CHECK(g.radar.blips[0].active == 1u);
     CHECK(g.radar.blips[0].lit == 1u);
     CHECK(g.radar.blips[0].lit_age_ms == 0u);
     CHECK(wah_radar_first_visible(&g) != NULL);
     wah_radar_advance(&g, 1250u);
     CHECK(g.radar.elapsed_ms == 2250u);
-    CHECK(g.radar.beam_angle == (uint16_t)((2250u % 2500u) * 360u / 2500u));
+    CHECK(g.radar.beam_angle ==
+          (uint16_t)((2250u % g.radar.beam_period_ms) * 360u / g.radar.beam_period_ms));
 
-    /* Подготовим детерминированный блип: сдвиг на кольцо за оборот и затухание ~1 с */
+    /* Подготовим детерминированный блип: 4 микро-шага на кольцо за оборот, затухание 1.8 с */
     {
         wah_blip *b = &g.radar.blips[0];
+        uint32_t period;
         for (i = 1; i < (int)WAH_MAX_BLIPS; i++) {
             g.radar.blips[i].active = 0u;
         }
@@ -56,31 +60,41 @@ int main(void)
         b->active = 1u;
         b->kind = WAH_BLIP_SINGLE;
         b->ring = 0u;
+        b->micro = 0u;
         b->hp = 30u;
         b->max_hp = 30u;
         b->lit = 1u;
         b->lit_age_ms = 0u;
-        b->next_move_ms = g.radar.elapsed_ms + g.radar.beam_period_ms;
+        b->next_move_ms = g.radar.elapsed_ms + g.radar.beam_period_ms / 4u;
         b->turns = 0u;
+        period = g.radar.beam_period_ms;
+        /* Микро-шаги 1/4 кольца; движение своим таймером, независимо от луча */
+        wah_radar_advance(&g, period / 4u);
+        CHECK(g.radar.blips[0].ring == 0u && g.radar.blips[0].micro == 1u);
+        wah_radar_advance(&g, period / 4u);
+        CHECK(g.radar.blips[0].ring == 0u && g.radar.blips[0].micro == 2u);
+        /* Один оборот: 4 микро-шага -> следующее кольцо */
+        wah_radar_advance(&g, period / 2u);
+        CHECK(g.radar.blips[0].ring == 1u);
+        CHECK(g.radar.blips[0].micro == 0u);
+        CHECK(g.radar.blips[0].lit == 1u);
+        CHECK(g.radar.blips[0].lit_age_ms < 200u);
+        CHECK(wah_radar_visible_count(&g) == 1u);
+        /* Через 1.8 с блип полностью гаснет, но остаётся жив и движется */
+        wah_radar_advance(&g, 2000u);
+        CHECK(g.radar.blips[0].active == 1u);
+        CHECK(g.radar.blips[0].lit_age_ms >= g.radar.fade_ms);
+        CHECK(wah_radar_visible_count(&g) == 0u);
     }
-    /* Один оборот: выживший блип сдвигается на кольцо ближе к центру */
-    wah_radar_advance(&g, 2500u);
-    CHECK(g.radar.blips[0].ring == 1u);
-    CHECK(g.radar.blips[0].lit == 1u);
-    CHECK(g.radar.blips[0].lit_age_ms < 200u);
-    CHECK(wah_radar_visible_count(&g) == 1u);
-    /* Через ~1 с блип гаснет */
-    wah_radar_advance(&g, 1500u);
-    CHECK(g.radar.blips[0].lit_age_ms >= g.radar.fade_ms);
-    CHECK(wah_radar_visible_count(&g) == 0u);
 
     /* Блип доходит до центра и бьёт по AR; ПРОПУЩЕНО++ */
     {
         wah_blip *b = &g.radar.blips[0];
         b->ring = 2u; /* внутреннее кольцо при 3 кольцах */
+        b->micro = 3u; /* последний микро-шаг до границы кольца */
         b->lit = 0u;
         b->lit_age_ms = 9999u;
-        b->next_move_ms = g.radar.elapsed_ms + g.radar.beam_period_ms;
+        b->next_move_ms = g.radar.elapsed_ms + g.radar.beam_period_ms / 4u;
         b->turns = 0u;
     }
     {

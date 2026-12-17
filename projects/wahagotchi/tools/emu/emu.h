@@ -20,11 +20,11 @@
 #define EMU_RGB565(r, g, b) \
     ((uint16_t)((((unsigned)(r) & 0xF8u) << 8) | (((unsigned)(g) & 0xFCu) << 3) | \
                 ((unsigned)(b) >> 3)))
-#define EMU_COL_BG EMU_RGB565(10, 31, 13)
+#define EMU_COL_BG EMU_RGB565(0, 0, 0)
 #define EMU_COL_FG EMU_RGB565(0, 255, 65)
 #define EMU_COL_FG_DIM EMU_RGB565(0, 122, 44)
 #define EMU_COL_RED EMU_RGB565(210, 36, 44)
-#define EMU_COL_RED_BRIGHT EMU_RGB565(255, 90, 90)
+#define EMU_COL_RED_BRIGHT EMU_RGB565(255, 42, 42)
 #define EMU_COL_GOLD EMU_RGB565(200, 154, 52)
 #define EMU_COL_GOLD_BRIGHT EMU_RGB565(255, 224, 122)
 #define EMU_COL_BLUE EMU_RGB565(46, 94, 154)
@@ -32,6 +32,23 @@
 #define EMU_COL_STEEL EMU_RGB565(152, 164, 178)
 #define EMU_COL_DARK EMU_RGB565(6, 18, 9)
 #define EMU_COL_PANEL EMU_RGB565(13, 38, 18)
+#define EMU_COL_PURPLE EMU_RGB565(155, 48, 255)      /* #9B30FF */
+#define EMU_COL_PURPLE_DARK EMU_RGB565(26, 5, 46)    /* #1A052E */
+
+/* v3.3: тексты и геометрия, общие для рендера и самотеста. */
+#define EMU_RITUAL_QUICK_SEC 3
+#define EMU_HINT_BRIDGE "[A/C] МЕНЮ  [B] ПРИКАЗ"
+#define EMU_SORTIE_TITLE_FULL "ВЫСАДКА НА СКИТАЛЬЦА"
+#define EMU_SORTIE_TITLE_SHORT "ВЫСАДКА"
+#define EMU_SCALE_HP "ЗДОР"
+#define EMU_SCALE_AR "БРОНЯ"
+#define EMU_SCALE_TH "ЖАЖДА"
+#define EMU_SCALE_RG "ЯРОСТЬ"
+#define EMU_RADAR_CX 120
+#define EMU_RADAR_CY 122
+#define EMU_RADAR_R 88
+#define EMU_RADAR_TOP_H 34
+#define EMU_RADAR_BOTTOM_Y 211
 
 typedef enum {
     EMU_BTN_A = 0, /* VOL- / Left / Up */
@@ -62,6 +79,7 @@ enum {
 typedef struct {
     int is_patrol; /* 0 — активная вылазка (val=мин), 1 — патруль (val=ч) */
     int val;
+    int available;
     char label[40];
 } EmuSortieOpt;
 
@@ -84,9 +102,11 @@ typedef struct Emu {
     unsigned long frames;
 
     int page; /* текущая страница карусели 0..6 */
-    int bridge_exact;
     int sortie_cursor;
     int ritual_cursor;
+    int ritual_card;        /* 1 — открыта карточка-подменю ритуала в ST_LIST */
+    int ritual_quick_kind;  /* 0 нет; 1 ремонт, 2 апотекарион, 3 чаша (таймер 3 с) */
+    double ritual_quick_until_ms;
     int relic_tab;
     int relic_cursor;
     int chron_tab;
@@ -125,6 +145,11 @@ void emu_advance_offline(Emu *e, uint32_t secs);
 
 int emu_sortie_option_count(const Emu *e);
 int emu_sortie_option_get(const Emu *e, int idx, EmuSortieOpt *out);
+int emu_sortie_choice_count(void);
+int emu_sortie_choice_get(const Emu *e, int idx, EmuSortieOpt *out);
+int emu_sortie_next_available(const Emu *e, int cur, int delta);
+int emu_ritual_active_kind(const Emu *e);
+double emu_ritual_remaining_ms(const Emu *e);
 
 /* Отрисовка/утилиты (emu_render.c). */
 int emu_utf8_chars(const char *s);

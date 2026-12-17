@@ -4,7 +4,11 @@
 #include <stdint.h>
 
 #define WAH_MAX_BLIPS 8
-#define WAH_RADAR_BEAM_MS 2500u
+/* v3.3: луч в 2 раза медленнее (было 2500 мс -> 5000 мс). */
+#define WAH_RADAR_BEAM_MS 5000u
+/* v3.3: базовое затухание блипа 1.8 с (градиент #9B30FF -> #1A052E -> #000000). */
+#define WAH_RADAR_FADE_MS 1800u
+#define WAH_RADAR_MICRO_STEPS 4u
 #define WAH_CRIT_BASE_MS 300u
 #define WAH_PARRY_WINDOW_MS 400u
 #define WAH_EVAC_HOLD_MS 3000u
@@ -36,6 +40,8 @@ typedef struct {
     uint8_t active;
     uint8_t kind;
     uint8_t ring;         /* 0 = внешнее кольцо */
+    uint8_t substep;      /* 0..3 — микро-шаг внутри кольца (1/4 кольца) */
+    uint8_t micro;        /* v3.3: микро-шаги 1/4 кольца с прошлой границы кольца */
     uint8_t phase;        /* у Патриарха: 1 или 2 */
     uint8_t vent_used;
     uint8_t venting;

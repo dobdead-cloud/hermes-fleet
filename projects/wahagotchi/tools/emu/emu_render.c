@@ -40,7 +40,7 @@ enum {
 };
 
 static const char *const PAGE_TITLES[EMU_PAGE_COUNT] = {
-    "МОСТИК", "ВЫЛАЗКА", "РИТУАЛ", "ДОСЬЕ",
+    "МОСТИК", "ВЫСАДКА", "РИТУАЛ", "ДОСЬЕ",
     "РЕЛИКВАРИЙ", "ХРОНИКА", "КОГИТАТОР"
 };
 
@@ -195,31 +195,69 @@ static uint16_t color_shade(uint16_t c, int pct)
     return (uint16_t)(((unsigned)r << 11) | ((unsigned)g << 5) | (unsigned)b);
 }
 
-static void fb_tint(Emu *e, uint16_t color, int alpha)
+/* Линейная интерполяция RGB565: num/den от a к b (v3.3, фиолетовое затухание). */
+static uint16_t color_lerp(uint16_t a, uint16_t b, int num, int den)
 {
-    size_t i;
     int ar;
     int ag;
     int ab;
-    if (alpha <= 0) {
-        return;
+    int br;
+    int bg;
+    int bb;
+    int r;
+    int g;
+    int bl;
+
+    if (den <= 0) {
+        return b;
     }
-    if (alpha > 100) {
-        alpha = 100;
+    if (num < 0) {
+        num = 0;
     }
-    ar = (int)((color >> 11) & 31u);
-    ag = (int)((color >> 5) & 63u);
-    ab = (int)(color & 31u);
-    for (i = 0; i < (size_t)(EMU_W * EMU_H); i++) {
-        uint16_t p = e->fb[i];
-        int r = (int)((p >> 11) & 31u);
-        int g = (int)((p >> 5) & 63u);
-        int b = (int)(p & 31u);
-        r = (r * (100 - alpha) + ar * alpha) / 100;
-        g = (g * (100 - alpha) + ag * alpha) / 100;
-        b = (b * (100 - alpha) + ab * alpha) / 100;
-        e->fb[i] = (uint16_t)(((unsigned)r << 11) | ((unsigned)g << 5) | (unsigned)b);
+    if (num > den) {
+        num = den;
     }
+    ar = (int)((a >> 11) & 31u);
+    ag = (int)((a >> 5) & 63u);
+    ab = (int)(a & 31u);
+    br = (int)((b >> 11) & 31u);
+    bg = (int)((b >> 5) & 63u);
+    bb = (int)(b & 31u);
+    r = (ar * (den - num) + br * num + den / 2) / den;
+    g = (ag * (den - num) + bg * num + den / 2) / den;
+    bl = (ab * (den - num) + bb * num + den / 2) / den;
+    return (uint16_t)(((unsigned)r << 11) | ((unsigned)g << 5) | (unsigned)bl);
+}
+
+/* #9B30FF -> #1A052E (0..75%) -> #000000 (75..100%). */
+static uint16_t purple_fade_color(uint32_t age_ms, uint32_t fade_ms)
+{
+    int num;
+    int den;
+
+    if (age_ms >= fade_ms || fade_ms == 0u) {
+        return EMU_COL_BG;
+    }
+    if ((age_ms * 4u) <= fade_ms * 3u) {
+        /* 0..3/4: яркий фиолетовый -> тёмный */
+        num = (int)(age_ms * 4u);
+        den = (int)(fade_ms * 3u);
+        return color_lerp(EMU_COL_PURPLE, EMU_COL_PURPLE_DARK, num, den);
+    }
+    /* 3/4..1: тёмный -> чёрный */
+    num = (int)(age_ms * 4u - fade_ms * 3u);
+    den = (int)fade_ms;
+    return color_lerp(EMU_COL_PURPLE_DARK, EMU_COL_BG, num, den);
+}
+
+static void format_remaining(char *out, size_t cap, double ms)
+{
+    int sec;
+    if (ms < 0.0) {
+        ms = 0.0;
+    }
+    sec = (int)((ms + 999.0) / 1000.0);
+    snprintf(out, cap, "ОСТАЛОСЬ: %02d:%02d", sec / 60, sec % 60);
 }
 
 /* ==== Ассеты v3 (4bpp, 16 цветов) ==== */
@@ -282,33 +320,214 @@ static int asset_rank_index(const wah_game *g)
     return 6; /* Дредноут: пока спрайт Гвардии */
 }
 
-static int asset_state_index(const wah_game *g)
+static int asset_state_index(const wah_game *g, const Emu *e)
 {
     uint16_t maxhp = wah_max_hp(&g->progress, &g->marine);
-    if (g->marine.rank == WAH_RANK_DEATH_COMPANY ||
-        g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+    int rk = e != NULL ? emu_ritual_active_kind(e) : 0;
+
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return 4;
+    }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
         g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
         return 4;
     }
-    if (g->marine.hp * 2u < maxhp) {
-        return 5;
+    if (rk == 1 || rk == 2) {
+        return 1; /* кузня / медблок */
     }
-    if (g->marine.activeActionType == WAH_ACTION_RITUAL_ART) {
-        return 2;
+    if (rk == 3 || rk == 4) {
+        return 2; /* чаша / молитва */
     }
-    if (g->marine.thirst >= 70u) {
-        return 3;
+    if (g->marine.thirst > 65u) {
+        return 3; /* приступ жажды */
     }
-    if (g->marine.rage >= 80u) {
-        return 4;
+    if (g->marine.rage >= 100u) {
+        return 4; /* чёрная ярость */
+    }
+    if ((unsigned)g->marine.hp * 4u < (unsigned)maxhp) {
+        return 5; /* ранение */
     }
     return 0;
+}
+
+static void fb_clear_black(Emu *e, int x, int y, int w, int h)
+{
+    fb_rect(e, x, y, w, h, EMU_COL_BG);
+}
+
+static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int ritual_kind)
+{
+    const wah_game *g = &e->g;
+    int rank = asset_rank_index(g);
+    int state;
+    int eff;
+    int idx;
+    const WahV3Image *img;
+    int stride;
+    int sx;
+    int sy;
+    int ox_shift = 0;
+    int oy_shift = 0;
+    int breath;
+    int sway;
+    int t;
+
+    if (ritual_kind >= 1 && ritual_kind <= 4) {
+        state = (ritual_kind == 1 || ritual_kind == 2) ? 1 : 2;
+        eff = ritual_kind;
+    } else {
+        state = asset_state_index(g, e);
+        eff = emu_ritual_active_kind(e);
+    }
+    idx = rank * WAH_V3_SPRITE_STATES + state;
+    if (idx < 0 || idx >= WAH_V3_SPRITES_COUNT) {
+        idx = 0;
+    }
+    img = &wah_v3_sprites[idx];
+    if (img == NULL || img->pixels == NULL || img->palette == NULL) {
+        return;
+    }
+    t = (int)e->now_ms;
+    fb_clear_black(e, x - 5, y - 5, 96 * scale + 10, 112 * scale + 10);
+
+    if (state == 3) { /* приступ: тряска + пульсация */
+        ox_shift = ((t / 45) % 3) - 1;
+        oy_shift = ((t / 70) % 3) - 1;
+    } else if (state == 4) { /* ярость: тряска ±2 */
+        ox_shift = ((t / 35) % 5) - 2;
+        oy_shift = ((t / 55) % 3) - 1;
+    } else if (state == 1 || state == 2) { /* ритуал: лёгкое покачивание */
+        oy_shift = ((t / 420) & 1) ? -1 : 0;
+    }
+    breath = ((t / 650) & 1) ? -1 : 0;
+    sway = ((t / 480) % 3) - 1;
+    stride = ((int)img->w + 1) / 2;
+    for (sy = 0; sy < (int)img->h; sy++) {
+        const uint8_t *src = img->pixels + (size_t)sy * (size_t)stride;
+        for (sx = 0; sx < (int)img->w; sx++) {
+            uint8_t pix = (sx & 1) ? (uint8_t)(src[sx >> 1] & 0x0Fu)
+                                   : (uint8_t)(src[sx >> 1] >> 4);
+            int dx;
+            int dy;
+            uint16_t c;
+            if (pix == img->transparent) {
+                continue;
+            }
+            dx = sx;
+            dy = sy;
+            if (state == 0 && eff == 0) {
+                /* дыхание наплечников ±1 px, лёгкое покачивание оружия */
+                if (sy >= 26 && sy <= 52 && (sx < 28 || sx > 68)) {
+                    dy += breath;
+                }
+                if (sx >= 55 && sy >= 68) {
+                    dx += sway;
+                }
+            }
+            c = img->palette[pix];
+            if (state == 4) {
+                /* красноватая пульсация ярости */
+                int pulse = 35 + (((t / 140) % 4) * 10);
+                c = color_lerp(c, EMU_COL_RED_BRIGHT, pulse, 100);
+            } else if (state == 3) {
+                c = color_lerp(c, EMU_COL_GOLD_BRIGHT, 18 + (((t / 90) & 1) * 10), 100);
+            } else if (state == 5) {
+                c = color_lerp(c, EMU_COL_RED, 22, 100);
+            }
+            if (bright < 100) {
+                c = color_shade(c, bright);
+            }
+            if (scale == 1) {
+                fb_px(e, x + dx + ox_shift, y + dy + oy_shift, c);
+            } else {
+                fb_rect(e, x + (dx + ox_shift) * scale, y + (dy + oy_shift) * scale,
+                        scale, scale, c);
+            }
+        }
+    }
+
+    /* Процедурные эффекты поверх спрайта (без новых ассетов). */
+    if (state == 0 && eff == 0) {
+        /* мерцание визора */
+        int bl = (t / 180) % 4;
+        uint16_t vc = (bl == 0) ? EMU_COL_RED_BRIGHT : (bl == 1) ? EMU_COL_GOLD_BRIGHT
+                                                                 : EMU_COL_RED;
+        fb_rect(e, x + (40 + ox_shift) * scale, y + (17 + oy_shift) * scale,
+                6 * scale, (scale > 1 ? scale : 1), vc);
+        fb_rect(e, x + (47 + ox_shift) * scale, y + (17 + oy_shift) * scale,
+                4 * scale, (scale > 1 ? scale : 1), EMU_COL_GOLD);
+    }
+    if (state == 3) {
+        /* капли пота/пульс приступа */
+        int ph = (t / 160) & 1;
+        fb_px(e, x + 6 + ((t / 30) % 4), y + 24 + (ph ? 2 : 0), EMU_COL_GOLD_BRIGHT);
+        fb_px(e, x + 88 - ((t / 35) % 4), y + 38 + (ph ? 1 : 0), EMU_COL_GOLD_BRIGHT);
+    }
+    if (state == 4) {
+        /* красные всполохи по краям окна */
+        int ph = (t / 120) & 1;
+        uint16_t rc = ph ? EMU_COL_RED_BRIGHT : EMU_COL_RED;
+        fb_frame(e, x - 3, y - 3, 96 * scale + 6, 112 * scale + 6, rc);
+    }
+    if (state == 5) {
+        int ph = (t / 500) & 1;
+        fb_px(e, x + 80, y + 30 + (ph ? 1 : 0), EMU_COL_RED_BRIGHT);
+    }
+
+    if (eff == 1) { /* кузня: искры и молот */
+        int k;
+        int ph = (t / 60) % 8;
+        fb_rect(e, x + 20 * scale, y + 92 * scale, 22 * scale, 3 * scale, EMU_COL_STEEL);
+        for (k = 0; k < 6; k++) {
+            int ang = (k * 53 + ph * 17) % 360;
+            int rad = 8 + ((ph + k * 3) % 10);
+            double a = (double)ang * PI_D / 180.0;
+            int px = x + (30 + (int)(cos(a) * rad)) * scale;
+            int py = y + (88 - (int)(sin(a) * rad)) * scale;
+            uint16_t sc = (k % 2 == 0) ? EMU_COL_GOLD_BRIGHT : EMU_COL_WHITE;
+            fb_px(e, px, py, sc);
+            if (scale > 1) {
+                fb_rect(e, px, py, scale, scale, sc);
+            }
+        }
+        fb_rect(e, x + 56 * scale, y + (72 + (ph % 3)) * scale, 4 * scale, 10 * scale,
+                EMU_COL_STEEL);
+    } else if (eff == 2) { /* медблок: пульсирующий крест */
+        int ph = (t / 220) & 1;
+        uint16_t mc = ph ? EMU_COL_FG : EMU_COL_WHITE;
+        int cx = x + 76 * scale;
+        int cy = y + 14 * scale;
+        fb_rect(e, cx - 5 * scale, cy - scale, 10 * scale, 2 * scale, mc);
+        fb_rect(e, cx - scale, cy - 5 * scale, 2 * scale, 10 * scale, mc);
+    } else if (eff == 3) { /* красная чаша */
+        int cx = x + 70 * scale;
+        int cy = y + 82 * scale;
+        int ph = (t / 200) & 1;
+        fb_rect(e, cx - 7 * scale, cy - 7 * scale, 14 * scale, 2 * scale, EMU_COL_RED_BRIGHT);
+        fb_line(e, cx - 6 * scale, cy - 5 * scale, cx - 2 * scale, cy + 4 * scale, EMU_COL_RED_BRIGHT);
+        fb_line(e, cx + 6 * scale, cy - 5 * scale, cx + 2 * scale, cy + 4 * scale, EMU_COL_RED_BRIGHT);
+        fb_rect(e, cx - 2 * scale, cy + 4 * scale, 4 * scale, 2 * scale, EMU_COL_RED);
+        if (ph) {
+            fb_fill_circle(e, cx - 6 * scale, cy - 12 * scale, scale, EMU_COL_RED_BRIGHT);
+        }
+    } else if (eff == 4) { /* молитва: свеча и лучи */
+        int ph = (t / 130) & 1;
+        int cx = x + 18 * scale;
+        int cy = y + 84 * scale;
+        fb_rect(e, cx - 2 * scale, cy, 4 * scale, 10 * scale, EMU_COL_GOLD);
+        fb_fill_circle(e, cx, cy - 3 * scale, (ph ? 2 : 1) * scale,
+                       ph ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
+        fb_line(e, x + 48 * scale, y - 2 * scale, x + 48 * scale, y + 14 * scale,
+                ph ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
+        fb_line(e, x + 30 * scale, y, x + 40 * scale, y + 10 * scale, EMU_COL_GOLD);
+        fb_line(e, x + 66 * scale, y, x + 56 * scale, y + 10 * scale, EMU_COL_GOLD);
+    }
 }
 
 static void draw_fighter_sprite(Emu *e, int x, int y, int scale, int bright)
 {
     int rank = asset_rank_index(&e->g);
-    int state = asset_state_index(&e->g);
+    int state = asset_state_index(&e->g, e);
     int idx = rank * WAH_V3_SPRITE_STATES + state;
     if (idx < 0 || idx >= WAH_V3_SPRITES_COUNT) {
         idx = 0;
@@ -720,10 +939,14 @@ static void render_bridge(Emu *e)
     char buf[80];
     uint16_t values[4];
     uint16_t maxv[4];
-    const char *lbl[4] = { "HP", "AR", "TH", "RG" };
+    const char *lbl[4] = { EMU_SCALE_HP, EMU_SCALE_AR, EMU_SCALE_TH, EMU_SCALE_RG };
     const int icons[4] = { IC_HEART, IC_SHIELD, IC_DROP, IC_FLAME };
     const uint16_t cols[4] = { EMU_COL_FG, EMU_COL_BLUE, EMU_COL_GOLD, EMU_COL_RED_BRIGHT };
+    static const char *const RITUAL_NAMES[5] = {
+        "", "РЕМОНТ", "АПОТЕКАРИОН", "КРАСНАЯ ЧАША", "МОЛИТВА"
+    };
     int i;
+    int rk;
     uint32_t lvl_xp;
     uint32_t next_xp;
     int xp_pct;
@@ -760,7 +983,7 @@ static void render_bridge(Emu *e)
     }
     bar(e, 4, 44, 232, 6, xp_pct, 100, EMU_COL_FG);
 
-    draw_fighter_sprite(e, 4, 53, 1, 100);
+    draw_fighter_anim(e, 4, 53, 1, 100, 0);
 
     values[0] = m->hp;
     maxv[0] = maxhp;
@@ -774,21 +997,24 @@ static void render_bridge(Emu *e)
         int y = 54 + i * 24;
         uint16_t col = cols[i];
         draw_icon(e, icons[i], 104, y, 100);
-        if (e->bridge_exact) {
-            snprintf(buf, sizeof(buf), "%s %u/%u", lbl[i], (unsigned)values[i],
-                     (unsigned)maxv[i]);
-        } else {
-            int pct = (maxv[i] > 0u) ? (int)((unsigned)values[i] * 100u / (unsigned)maxv[i]) : 0;
-            snprintf(buf, sizeof(buf), "%s %d%%", lbl[i], pct);
-        }
+        /* v3.3: только числовые значения, без % и без тумблера */
+        snprintf(buf, sizeof(buf), "%s %u/%u", lbl[i], (unsigned)values[i],
+                 (unsigned)maxv[i]);
         fb_text(e, 124, y + 3, buf, col, 1);
         bar(e, 124, y + 13, 108, 5, (int)values[i], (int)maxv[i], col);
     }
+    rk = emu_ritual_active_kind(e);
     if (m->rank == WAH_RANK_DEATH_COMPANY) {
         fb_text(e, 104, 148, "РОТА СМЕРТИ", EMU_COL_RED_BRIGHT, 1);
     } else if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
                m->rank == WAH_RANK_DREADNOUGHT_LIB) {
         fb_text(e, 104, 148, "ДРЕДНОУТ", EMU_COL_GOLD_BRIGHT, 1);
+    } else if (rk >= 1 && rk <= 4) {
+        char tbuf[32];
+        snprintf(buf, sizeof(buf), "РИТУАЛ: %s", RITUAL_NAMES[rk]);
+        fb_text(e, 104, 148, buf, EMU_COL_GOLD_BRIGHT, 1);
+        format_remaining(tbuf, sizeof(tbuf), emu_ritual_remaining_ms(e));
+        fb_text(e, 104, 157, tbuf, EMU_COL_WHITE, 1);
     }
 
     render_quote(e, 4, 166, 232, 30);
@@ -799,100 +1025,175 @@ static void render_bridge(Emu *e)
         if (m->rank == WAH_RANK_DEATH_COMPANY) {
             alarm = "ТРЕВОГА: РОТА СМЕРТИ";
             acol = EMU_COL_RED_BRIGHT;
-        } else if (m->rage >= 90u) {
+        } else if (m->rage >= 100u) {
             alarm = "ТРЕВОГА: ЧЁРНАЯ ЯРОСТЬ";
             acol = EMU_COL_RED_BRIGHT;
-        } else if (m->thirst >= 80u) {
+        } else if (m->thirst > 65u) {
             alarm = "ТРЕВОГА: КРАСНАЯ ЖАЖДА";
-            acol = EMU_COL_GOLD_BRIGHT;
+            acol = EMU_COL_RED_BRIGHT;
+        } else if (rk >= 1 && rk <= 4) {
+            snprintf(buf, sizeof(buf), "ТРЕВОГА: РИТУАЛ %s", RITUAL_NAMES[rk]);
+            alarm = buf;
+            acol = EMU_COL_RED_BRIGHT;
         } else if (m->activeActionType == WAH_ACTION_SORTIE) {
-            alarm = "ТРЕВОГА: ВЫЛАЗКА";
-            acol = EMU_COL_GOLD_BRIGHT;
+            alarm = "ТРЕВОГА: ВЫСАДКА";
+            acol = EMU_COL_RED_BRIGHT;
         } else if (m->activeActionType == WAH_ACTION_PATROL) {
             alarm = "ТРЕВОГА: ПАТРУЛЬ";
-            acol = EMU_COL_GOLD_BRIGHT;
-        } else if (m->activeActionType == WAH_ACTION_RITUAL_ART) {
-            alarm = "ТРЕВОГА: МОЛИТВА";
-            acol = EMU_COL_GOLD_BRIGHT;
+            acol = EMU_COL_RED_BRIGHT;
+        } else if ((unsigned)m->hp * 4u < (unsigned)maxhp) {
+            alarm = "ТРЕВОГА: РАНЕНИЕ";
+            acol = EMU_COL_RED_BRIGHT;
         } else if (e->g.progress.dailyQuestProgress > 0u && !e->g.progress.dailyQuestClaimed) {
             alarm = "ПРИКАЗ ДНЯ ГОТОВ К СДАЧЕ";
-            acol = EMU_COL_FG;
+            acol = EMU_COL_RED_BRIGHT;
         }
         fb_text_center(e, 199, alarm, acol, 1);
     }
-    fb_text_center(e, 211, e->bridge_exact ? "[B] %   ДОЛГО [B] ПРИКАЗ/СОН"
-                                           : "[B] ЧИСЛА   ДОЛГО [B] ПРИКАЗ/СОН",
-                   color_shade(EMU_COL_FG, 65), 1);
+    fb_text_center(e, 210, EMU_HINT_BRIDGE, EMU_COL_FG, 1);
     render_footer(e, NULL);
 }
 
-/* ==== 2/7 ВЫЛАЗКА ==== */
+/* ==== 2/7 ВЫСАДКА НА СКИТАЛЬЦА ==== */
 
-static void render_sortie(Emu *e)
+static void draw_servo_arm(Emu *e, int side, int breath_ext, int sparks)
 {
-    int in_list = (e->g.state == ST_LIST);
-    int n = emu_sortie_option_count(e);
+    /* side: -1 слева, +1 справа; breath_ext 0..14 — ход поршня */
+    int base_x = (side < 0) ? 14 : 226;
+    int elbow_x = (side < 0) ? (52 + breath_ext) : (188 - breath_ext);
+    int elbow_y = (side < 0) ? 74 : 70;
+    int clamp_x = (side < 0) ? 72 : 168;
+    int clamp_y = (side < 0) ? 62 : 58;
     int i;
+    uint16_t steel = EMU_COL_STEEL;
+    uint16_t dim = color_shade(EMU_COL_STEEL, 55);
+
+    /* основание и поршень */
+    fb_rect(e, base_x - 8, 74, 16, 52, EMU_COL_DARK);
+    fb_frame(e, base_x - 8, 74, 16, 52, dim);
+    fb_rect(e, base_x - 3, 84, 6, 32, EMU_COL_RED);
+    for (i = 0; i < 3; i++) {
+        fb_line(e, base_x - 2, 96 + breath_ext / 2 + i * 4, base_x - 2, 102 + breath_ext / 2 + i * 4,
+                EMU_COL_RED_BRIGHT);
+    }
+    /* плечо и предплечье */
+    fb_line(e, base_x, 84, elbow_x, elbow_y, steel);
+    fb_line(e, base_x, 85, elbow_x, elbow_y + 1, steel);
+    fb_line(e, elbow_x, elbow_y, clamp_x, clamp_y, steel);
+    fb_line(e, elbow_x, elbow_y + 1, clamp_x, clamp_y + 1, dim);
+    fb_fill_circle(e, elbow_x, elbow_y, 3, EMU_COL_GOLD);
+    /* клешня-зажим */
+    fb_circle(e, clamp_x, clamp_y, 4, EMU_COL_GOLD_BRIGHT);
+    fb_line(e, clamp_x - 1, clamp_y - 4, clamp_x - 1, clamp_y - 7, EMU_COL_GOLD_BRIGHT);
+    fb_line(e, clamp_x + 1, clamp_y - 4, clamp_x + 1, clamp_y - 7, EMU_COL_GOLD_BRIGHT);
+    if (sparks) {
+        int k;
+        for (k = 0; k < 4; k++) {
+            int dx = ((k * 5 + sparks * 3) % 11) - 5;
+            int dy = ((k * 7 + sparks * 2) % 9) - 4;
+            fb_px(e, clamp_x + dx, clamp_y - 2 + dy,
+                  (k & 1) ? EMU_COL_WHITE : EMU_COL_GOLD_BRIGHT);
+        }
+    }
+}
+
+static void render_sortie_base(Emu *e)
+{
+    int phase = (int)(e->now_ms) % 1500;
+    int ext = (int)((double)phase * 14.0 / 1500.0 + 0.5);
+    int blink = ((int)(e->now_ms / 450.0)) & 1;
+    char buf[64];
+
+    if (ext > 7) {
+        ext = 14 - ext;
+    }
+    fb_clear(e, EMU_COL_BG);
+    render_page_header(e, EMU_PAGE_SORTIE);
+    fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
+    fb_frame(e, 14, 35, 212, 128, EMU_COL_FG_DIM);
+    fb_rect(e, 15, 36, 210, 126, EMU_COL_BG);
+    draw_fighter_anim(e, 72, 42, 1, 100, 0);
+    draw_servo_arm(e, -1, ext, (ext > 10) ? 1 + (phase % 3) : 0);
+    draw_servo_arm(e, 1, ext, (ext > 10) ? 1 + (phase % 3) : 0);
+    fb_text_center(e, 168, "СЕРВО-СБОРКА ДОСПЕХА", color_shade(EMU_COL_STEEL, 80), 1);
+    snprintf(buf, sizeof(buf), "%s  LV %u", wah_rank_name(e->g.marine.rank),
+             (unsigned)e->g.marine.level);
+    fb_text_center(e, 178, buf, EMU_COL_GOLD, 1);
+    if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
+        fb_text_center(e, 189, "БОЕЦ ЗАНЯТ", EMU_COL_RED_BRIGHT, 1);
+    }
+    {
+        char hint[48];
+        snprintf(hint, sizeof(hint), "[B] %s", EMU_SORTIE_TITLE_SHORT);
+        fb_text_center(e, 199, hint, blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 2);
+    }
+    render_footer(e, NULL);
+}
+
+static void render_sortie_modal(Emu *e)
+{
+    static const char *const SECTIONS[2] = { "РАДАР", "ПАТРУЛЬ" };
+    static const int SECTION_Y[2] = { 38, 106 };
+    int i;
+    int phase = ((int)(e->now_ms / 450.0)) & 1;
     char buf[80];
     EmuSortieOpt opt;
 
     fb_clear(e, EMU_COL_BG);
     render_page_header(e, EMU_PAGE_SORTIE);
-    if (n <= 0) {
-        fb_text_center(e, 60, "НЕТ ДОСТУПНЫХ ОПЕРАЦИЙ", EMU_COL_RED_BRIGHT, 1);
-    }
-    for (i = 0; i < n && i < EMU_LIST_OPTS_MAX; i++) {
-        int y = 28 + i * 24;
-        uint16_t col = EMU_COL_FG;
-        if (!emu_sortie_option_get(e, i, &opt)) {
+    fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
+    fb_frame(e, 36, 34, 168, 160, EMU_COL_GOLD);
+    fb_frame(e, 39, 37, 162, 154, EMU_COL_FG_DIM);
+
+    for (i = 0; i < 6; i++) {
+        int sec = (i < 3) ? 0 : 1;
+        int row = (i < 3) ? i : (i - 3);
+        int y = (sec == 0) ? (50 + row * 17) : (118 + row * 17);
+        int selected = (i == e->sortie_cursor);
+        uint16_t bg = selected ? EMU_COL_PANEL : EMU_COL_DARK;
+        uint16_t fg;
+        if (!emu_sortie_choice_get(e, i, &opt)) {
             continue;
         }
-        if (in_list && i == e->sortie_cursor) {
-            fb_rect(e, 4, y, 232, 20, EMU_COL_PANEL);
-            fb_frame(e, 4, y, 232, 20, EMU_COL_GOLD_BRIGHT);
-            col = EMU_COL_GOLD_BRIGHT;
-        } else {
-            fb_rect(e, 4, y, 232, 20, EMU_COL_DARK);
-            fb_frame(e, 4, y, 232, 20, EMU_COL_FG_DIM);
+        if (row == 0) {
+            fb_text_center(e, SECTION_Y[sec], SECTIONS[sec],
+                           (sec == 0) ? EMU_COL_FG : EMU_COL_GOLD_BRIGHT, 1);
         }
-        draw_icon(e, opt.is_patrol ? IC_CLOCK : IC_DAMAGE, 10, y + 2, 100);
-        fb_text(e, 32, y + 6, opt.label, col, 1);
-        if (in_list && i == e->sortie_cursor) {
-            draw_tri(e, 218, y + 7, 1, EMU_COL_GOLD_BRIGHT);
+        fg = opt.available ? (selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG)
+                           : color_shade(EMU_COL_STEEL, 35);
+        fb_rect(e, 44, y, 152, 15, bg);
+        fb_frame(e, 44, y, 152, 15,
+                 selected ? EMU_COL_GOLD_BRIGHT : (opt.available ? EMU_COL_FG_DIM
+                                                                 : color_shade(EMU_COL_FG, 25)));
+        fb_text_center(e, y + 4, opt.label, fg, 1);
+        if (!opt.available) {
+            fb_text_right(e, 190, y + 4, "X", color_shade(EMU_COL_RED, 60), 1);
+        } else if (selected) {
+            draw_tri(e, 198, y + 4, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
         }
     }
-    if (n > 0) {
-        int cur = 0;
-        if (in_list && n > 0) {
-            cur = e->sortie_cursor % n;
-            if (cur < 0) {
-                cur += n;
-            }
-        }
-        if (!emu_sortie_option_get(e, cur, &opt)) {
-            opt.is_patrol = 0;
-            opt.val = 2;
-        }
-        fb_rect(e, 4, 176, 232, 28, EMU_COL_DARK);
-        fb_frame(e, 4, 176, 232, 28, EMU_COL_FG_DIM);
-        if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
-            fb_text_center(e, 181, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
-            fb_text_center(e, 191, "ПАТРУЛЬ/ВЫЛАЗКА/МОЛИТВА", EMU_COL_STEEL, 1);
-        } else if (opt.is_patrol) {
-            snprintf(buf, sizeof(buf), "АВТОНОМНЫЙ ПАТРУЛЬ %d Ч", opt.val);
-            fb_text_center(e, 181, buf, EMU_COL_GOLD, 1);
-            fb_text_center(e, 191, "ФРАГИ, УРОН, XP, ШАНС РЕЛИКВИИ", EMU_COL_STEEL, 1);
+    if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
+        fb_text_center(e, 176, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
+    } else if (emu_sortie_choice_get(e, e->sortie_cursor, &opt) && opt.available) {
+        if (opt.is_patrol) {
+            snprintf(buf, sizeof(buf), "ПАТРУЛЬ %d Ч: ФРАГИ, XP, РЕЛИКВИИ", opt.val);
+            fb_text_center(e, 176, buf, EMU_COL_STEEL, 1);
         } else if (opt.val == 5) {
-            fb_text_center(e, 181, "АКТИВНАЯ ВЫЛАЗКА 5 МИН", EMU_COL_GOLD, 1);
-            fb_text_center(e, 191, "4 КОЛЬЦА, ПАТРИАРХ С 04:30", EMU_COL_RED_BRIGHT, 1);
+            fb_text_center(e, 176, "4 КОЛЬЦА, ПАТРИАРХ С 04:30", EMU_COL_RED_BRIGHT, 1);
         } else {
-            snprintf(buf, sizeof(buf), "АКТИВНАЯ ВЫЛАЗКА %d МИН", opt.val);
-            fb_text_center(e, 181, buf, EMU_COL_GOLD, 1);
-            fb_text_center(e, 191, "3 КОЛЬЦА, ЛУЧ 2.5 С", EMU_COL_STEEL, 1);
+            fb_text_center(e, 176, "3 КОЛЬЦА, ЛУЧ 5.0 С", EMU_COL_STEEL, 1);
         }
     }
-    render_footer(e, in_list ? "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД"
-                             : "[A/C] СТРАНИЦА [B] ВЫБОР");
+    render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");
+}
+
+static void render_sortie(Emu *e)
+{
+    if (e->g.state == ST_LIST) {
+        render_sortie_modal(e);
+    } else {
+        render_sortie_base(e);
+    }
 }
 
 /* ==== 3/7 РИТУАЛ ==== */
@@ -901,45 +1202,100 @@ static void render_ritual(Emu *e)
 {
     int in_list = (e->g.state == ST_LIST);
     static const char *const NAMES[4] = {
-        "РЕМОНТ", "АПОТЕКАРИОН", "КРАСНАЯ ЧАША", "ИСКУССТВО/МОЛИТВА"
+        "РЕМОНТ", "АПОТЕКАРИОН", "КРАСНАЯ ЧАША", "МОЛИТВА"
     };
-    static const char *const EFF[4] = {
-        "AR +10 ЗА 1 РЕКВ./AR", "HP +10 ЗА 2 РЕКВ./HP",
-        "TH -20, RG +5", "TH -15, RG -5"
+    static const char *const TABS[4] = {
+        "1 РЕМОНТ", "2 АПОТЕКАРИОН", "3 КРАСНАЯ ЧАША", "4 МОЛИТВА"
     };
-    static const char *const PRICE[4] = {
-        "ЦЕНА: 1 РЕКВ. ЗА AR", "ЦЕНА: 2 РЕКВ. ЗА HP",
-        "ЦЕНА: 20 РЕКВ.", "15-30 МИН, 0 РЕКВ."
+    static const char *const CARD_LINES[4][6] = {
+        { "БРОНЯ: +10 (ДО МАКС.)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ", "ЖАЖДА: БЕЗ ИЗМЕНЕНИЙ",
+          "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 10 РЕКВ. (1/БРОНЯ)" },
+        { "ЗДОР: +10 (ДО МАКС.)", "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ЖАЖДА: БЕЗ ИЗМЕНЕНИЙ",
+          "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 20 РЕКВ. (2/ЗДОР)" },
+        { "ЖАЖДА: -20", "ЯРОСТЬ: +5", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
+          "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 20 РЕКВ." },
+        { "ЖАЖДА: -15", "ЯРОСТЬ: -5 (НЕ НИЖЕ ПОЛА)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
+          "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 15-30 МИН", "ЦЕНА: 0 РЕКВ." }
     };
-    static const int ICONS[4] = { IC_SHIELD, IC_HEART, IC_DROP, IC_STAR };
+    int act = emu_ritual_active_kind(e);
+    int locked = (act != 0) ? 1 : 0;
+    int cursor = e->ritual_cursor;
+    int preview_kind = (act != 0) ? act : (cursor + 1);
     int i;
-    char buf[64];
+    int blink = ((int)(e->now_ms / 450.0)) & 1;
+    char buf[80];
 
+    if (cursor < 0 || cursor > 3) {
+        cursor = 0;
+    }
+    if (locked && act >= 1 && act <= 4) {
+        cursor = act - 1;
+    }
     fb_clear(e, EMU_COL_BG);
     render_page_header(e, EMU_PAGE_RITUAL);
     snprintf(buf, sizeof(buf), "РЕКВ: %u", (unsigned)e->g.progress.requisitionPoints);
     fb_text_right(e, 236, 6, buf, EMU_COL_GOLD_BRIGHT, 1);
-    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
-        fb_text_center(e, 20, "РОТА СМЕРТИ: РИТУАЛ ЗАПРЕЩЕН", EMU_COL_RED_BRIGHT, 1);
-    }
-    for (i = 0; i < 4; i++) {
-        int y = 30 + i * 38;
-        uint16_t col = EMU_COL_FG;
-        if (in_list && i == e->ritual_cursor) {
-            fb_rect(e, 4, y, 232, 34, EMU_COL_PANEL);
-            fb_frame(e, 4, y, 232, 34, EMU_COL_GOLD_BRIGHT);
-            col = EMU_COL_GOLD_BRIGHT;
-        } else {
-            fb_rect(e, 4, y, 232, 34, EMU_COL_DARK);
-            fb_frame(e, 4, y, 232, 34, EMU_COL_FG_DIM);
+
+    if (in_list && e->ritual_card) {
+        /* Карточка-подменю: эффекты, длительность, цена; [B] ПРИМЕНИТЬ. */
+        int idx = cursor;
+        fb_frame(e, 8, 22, 224, 176, EMU_COL_GOLD);
+        fb_frame(e, 11, 25, 218, 170, EMU_COL_FG_DIM);
+        fb_text_center(e, 30, NAMES[idx], EMU_COL_GOLD_BRIGHT, 2);
+        fb_rect(e, 20, 48, 200, 1, EMU_COL_FG_DIM);
+        for (i = 0; i < 6; i++) {
+            uint16_t col = (i < 4) ? EMU_COL_WHITE : EMU_COL_GOLD;
+            fb_text(e, 22, 56 + i * 15, CARD_LINES[idx][i], col, 1);
         }
-        draw_icon(e, ICONS[i], 10, y + 8, 100);
-        fb_text(e, 32, y + 4, NAMES[i], col, 1);
-        fb_text(e, 32, y + 14, EFF[i], EMU_COL_STEEL, 1);
-        fb_text(e, 32, y + 24, PRICE[i], color_shade(EMU_COL_FG, 75), 1);
+        if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
+            fb_text_center(e, 164, "ЗАПРЕЩЕНО В РОТЕ СМЕРТИ", EMU_COL_RED_BRIGHT, 1);
+        } else if (e->g.marine.activeActionType == WAH_ACTION_SORTIE ||
+                   e->g.marine.activeActionType == WAH_ACTION_PATROL) {
+            fb_text_center(e, 164, "БОЕЦ ЗАНЯТ", EMU_COL_RED_BRIGHT, 1);
+        }
+        fb_text_center(e, 178, "[B] ПРИМЕНИТЬ",
+                       blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
+        render_footer(e, "ДОЛГО [B] НАЗАД");
+        return;
     }
-    render_footer(e, in_list ? "[A/C] ВЫБОР [B] ВЫПОЛНИТЬ ДОЛГО [B] НАЗАД"
-                             : "[A/C] СТРАНИЦА [B] ВЫБОР");
+
+    /* Крупная анимация выбранного/активного ритуала. */
+    fb_frame(e, 14, 22, 212, 130, locked ? EMU_COL_FG_DIM : EMU_COL_GOLD);
+    fb_rect(e, 15, 23, 210, 128, EMU_COL_BG);
+    draw_fighter_anim(e, 72, 34, 1, 100, preview_kind);
+    fb_rect(e, 16, 23, 208, 10, EMU_COL_DARK);
+    fb_text_center(e, 24, NAMES[cursor], EMU_COL_GOLD_BRIGHT, 1);
+    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
+        fb_text_center(e, 155, "РОТА СМЕРТИ: РИТУАЛ ЗАПРЕЩЕН", EMU_COL_RED_BRIGHT, 1);
+    } else if (locked) {
+        char tbuf[32];
+        format_remaining(tbuf, sizeof(tbuf), emu_ritual_remaining_ms(e));
+        fb_text_center(e, 154, tbuf, EMU_COL_WHITE, 1);
+    }
+
+    /* 4 подраздела (2×2); при активном ритуале остальные серые/недоступны. */
+    for (i = 0; i < 4; i++) {
+        int tx = (i % 2 == 0) ? 4 : 122;
+        int ty = (i < 2) ? 162 : 181;
+        int sel = (i == cursor);
+        int disabled = (locked && i != act - 1);
+        uint16_t frame = sel ? EMU_COL_GOLD_BRIGHT
+                             : (disabled ? color_shade(EMU_COL_FG, 25) : EMU_COL_FG_DIM);
+        uint16_t col = disabled ? color_shade(EMU_COL_STEEL, 40)
+                                : (sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG);
+        fb_rect(e, tx, ty, 114, 16, sel ? EMU_COL_PANEL : EMU_COL_DARK);
+        fb_frame(e, tx, ty, 114, 16, frame);
+        fb_text_center_x(e, tx + 57, ty + 4, TABS[i], col);
+    }
+    if (in_list) {
+        if (locked) {
+            render_footer(e, "РИТУАЛ ИДЁТ  ДОЛГО [B] НАЗАД");
+        } else {
+            render_footer(e, "[A/C] ВЫБОР [B] КАРТОЧКА ДОЛГО [B] НАЗАД");
+        }
+    } else {
+        render_footer(e, "[A/C] СТРАНИЦА [B] ВЫБОР");
+    }
 }
 
 /* ==== 4/7 ДОСЬЕ ==== */
@@ -1418,83 +1774,62 @@ static void render_order(Emu *e)
 
 /* ==== Радар ==== */
 
-static uint16_t kind_color(uint8_t kind)
-{
-    switch (kind) {
-    case WAH_BLIP_SINGLE:
-        return EMU_COL_FG;
-    case WAH_BLIP_SWARM:
-        return EMU_COL_GOLD_BRIGHT;
-    case WAH_BLIP_JUMPER:
-        return EMU_RGB565(80, 170, 255);
-    case WAH_BLIP_SHOOTER:
-        return EMU_RGB565(255, 180, 60);
-    case WAH_BLIP_PATRIARCH:
-        return EMU_COL_RED_BRIGHT;
-    default:
-        return EMU_COL_FG;
-    }
-}
-
-static void draw_blip_shape(Emu *e, int x, int y, uint8_t kind, uint16_t col, int bright,
-                            int pulse)
-{
-    uint16_t c = color_shade(col, bright);
-    switch (kind) {
-    case WAH_BLIP_SINGLE:
-        fb_fill_circle(e, x, y, 2, c);
-        break;
-    case WAH_BLIP_SWARM:
-        fb_fill_circle(e, x - 3, y, 2, c);
-        fb_fill_circle(e, x + 3, y, 2, c);
-        fb_fill_circle(e, x, y - 3, 2, c);
-        fb_fill_circle(e, x, y + 1, 2, c);
-        if (pulse) {
-            fb_circle(e, x, y, 5, color_shade(EMU_COL_GOLD, bright));
-        }
-        break;
-    case WAH_BLIP_JUMPER:
-        fb_fill_circle(e, x, y, 2, c);
-        fb_px(e, x, y - 4, c);
-        fb_px(e, x, y + 4, c);
-        fb_px(e, x - 4, y, c);
-        fb_px(e, x + 4, y, c);
-        break;
-    case WAH_BLIP_SHOOTER:
-        fb_frame(e, x - 3, y - 3, 7, 7, c);
-        fb_fill_circle(e, x, y, 1, c);
-        break;
-    case WAH_BLIP_PATRIARCH:
-        fb_fill_circle(e, x, y, 8, c);
-        fb_circle(e, x, y, 11 + (pulse ? 2 : 0), EMU_COL_RED_BRIGHT);
-        fb_circle(e, x, y, 8, EMU_COL_RED);
-        break;
-    default:
-        fb_fill_circle(e, x, y, 2, c);
-        break;
-    }
-}
-
 static int blip_radius(const wah_radar *r, uint8_t ring)
 {
     int rings = (int)r->rings;
-    int radius;
+    double outer = 78.0;
+    double inner = 14.0;
+    double pos = (double)ring;
+
     if (rings < 2) {
         return 24;
     }
-    radius = 82 - (int)ring * 62 / (rings - 1);
-    if (radius < 14) {
-        radius = 14;
+    if (pos <= (double)(rings - 1)) {
+        return (int)(outer + (inner - outer) * pos / (double)(rings - 1) + 0.5);
     }
-    return radius;
+    return 14;
+}
+
+/* v3.3: дробная позиция ring + micro/4 (микро-шаг 1/4 кольца к центру). */
+static double blip_radius_pos(const wah_radar *r, double pos)
+{
+    int rings = (int)r->rings;
+    double outer = 78.0;
+    double inner = 14.0;
+    double last;
+
+    if (rings < 2) {
+        return 24.0 - pos * 8.0;
+    }
+    last = (double)(rings - 1);
+    if (pos <= last) {
+        return outer + (inner - outer) * (pos / last);
+    }
+    return inner * (1.0 - (pos - last));
+}
+
+static int blip_base_radius(uint8_t kind)
+{
+    switch (kind) {
+    case WAH_BLIP_SWARM:
+        return 4;
+    case WAH_BLIP_JUMPER:
+        return 2;
+    case WAH_BLIP_PATRIARCH:
+        return 7;
+    case WAH_BLIP_SINGLE:
+    case WAH_BLIP_SHOOTER:
+    default:
+        return 3;
+    }
 }
 
 static void render_radar(Emu *e)
 {
     const wah_marine *m = &e->g.marine;
     const wah_radar *r = &e->g.radar;
-    int cx = 120;
-    int cy = 120;
+    int cx = EMU_RADAR_CX;
+    int cy = EMU_RADAR_CY;
     int i;
     int crit_ready = 0;
     int visible = 0;
@@ -1506,9 +1841,9 @@ static void render_radar(Emu *e)
     int boss_idx = -1;
 
     fb_clear(e, EMU_COL_BG);
-    fb_fill_circle(e, cx, cy, 89, EMU_RGB565(4, 14, 7));
-    fb_circle(e, cx, cy, 90, EMU_COL_FG_DIM);
-    fb_circle(e, cx, cy, 88, color_shade(EMU_COL_FG, 45));
+    /* Круг 176x176 (R=88) полностью открыт; HUD — только вне окружности. */
+    fb_circle(e, cx, cy, EMU_RADAR_R, EMU_COL_FG_DIM);
+    fb_circle(e, cx, cy, EMU_RADAR_R - 2, color_shade(EMU_COL_FG, 45));
     for (i = 0; i < (int)r->rings; i++) {
         fb_circle(e, cx, cy, blip_radius(r, (uint8_t)i),
                   (i == 0) ? color_shade(EMU_COL_FG, 60) : color_shade(EMU_COL_FG, 32));
@@ -1516,92 +1851,87 @@ static void render_radar(Emu *e)
     /* засечки на внешнем кольце */
     for (i = 0; i < 12; i++) {
         double a = (double)i * 30.0 * PI_D / 180.0;
-        int x0 = cx + (int)(sin(a) * 86.0);
-        int y0 = cy - (int)(cos(a) * 86.0);
-        int x1 = cx + (int)(sin(a) * 90.0);
-        int y1 = cy - (int)(cos(a) * 90.0);
+        int x0 = cx + (int)(sin(a) * 84.0);
+        int y0 = cy - (int)(cos(a) * 84.0);
+        int x1 = cx + (int)(sin(a) * 87.0);
+        int y1 = cy - (int)(cos(a) * 87.0);
         fb_line(e, x0, y0, x1, y1, color_shade(EMU_COL_FG, 50));
     }
 
-    /* луч */
+    /* луч (v3.3: оборот x2 = 5.0 с базово) */
     {
         double a = (double)(r->beam_angle % 360u) * PI_D / 180.0;
-        int ex = cx + (int)(sin(a) * 85.0);
-        int ey = cy - (int)(cos(a) * 85.0);
+        int ex = cx + (int)(sin(a) * 83.0);
+        int ey = cy - (int)(cos(a) * 83.0);
         double a2 = (double)((r->beam_angle + 355u) % 360u) * PI_D / 180.0;
-        int tx = cx + (int)(sin(a2) * 85.0);
-        int ty = cy - (int)(cos(a2) * 85.0);
+        int tx = cx + (int)(sin(a2) * 83.0);
+        int ty = cy - (int)(cos(a2) * 83.0);
         fb_line(e, cx, cy, tx, ty, color_shade(EMU_COL_FG, 35));
         fb_line(e, cx, cy, ex, ey, EMU_COL_FG);
     }
 
     if (r->auspex_ms > 0u) {
-        fb_circle(e, cx, cy, 87, EMU_COL_BLUE);
-        fb_circle(e, cx, cy, 84, color_shade(EMU_COL_BLUE, 70));
+        fb_circle(e, cx, cy, 85, EMU_COL_BLUE);
+        fb_circle(e, cx, cy, 82, color_shade(EMU_COL_BLUE, 70));
     }
 
     for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
         const wah_blip *b = &r->blips[i];
-        int is_vis;
-        int fade = 0;
-        int radius;
+        int is_lit;
+        int is_auspex;
+        double radius;
+        double pos;
         double ang;
         int bx;
         int by;
         int pulse;
+        int br;
         uint16_t col;
+
         if (!b->active || b->venting) {
             continue;
         }
         if (b->kind == WAH_BLIP_PATRIARCH) {
             boss_idx = i;
         }
-        is_vis = ((b->lit && b->lit_age_ms < r->fade_ms) || r->auspex_ms > 0u) ? 1 : 0;
-        if (!is_vis) {
-            continue;
+        is_lit = (b->lit && b->lit_age_ms < r->fade_ms) ? 1 : 0;
+        is_auspex = (r->auspex_ms > 0u) ? 1 : 0;
+        if (!is_lit && !is_auspex) {
+            continue; /* полностью погас, но жив и продолжает движение */
         }
         visible = 1;
         if (b->lit && b->lit_age_ms < crit_window) {
             crit_ready = 1;
         }
-        if (b->lit && r->fade_ms > 0u) {
-            uint32_t age = b->lit_age_ms;
-            if (age < r->fade_ms) {
-                fade = 100 - (int)(age * 100u / r->fade_ms);
-            } else {
-                fade = 0;
-            }
+        if (is_lit) {
+            col = purple_fade_color(b->lit_age_ms, r->fade_ms);
+        } else {
+            col = color_shade(EMU_COL_PURPLE, 75);
         }
-        if (fade < 25) {
-            fade = 25;
+        pos = (double)b->ring + (double)b->micro / 4.0;
+        radius = blip_radius_pos(r, pos);
+        if (radius < 0.0) {
+            radius = 0.0;
         }
-        if (r->auspex_ms > 0u && !b->lit) {
-            fade = 60;
-        }
-        radius = blip_radius(r, b->ring);
         ang = (double)(b->angle % 360u) * PI_D / 180.0;
-        bx = cx + (int)(sin(ang) * (double)radius + 0.5);
-        by = cy - (int)(cos(ang) * (double)radius + 0.5);
+        bx = cx + (int)(sin(ang) * radius + 0.5);
+        by = cy - (int)(cos(ang) * radius + 0.5);
         pulse = ((int)(e->now_ms / 180.0)) & 1;
-        col = kind_color(b->kind);
+        br = blip_base_radius(b->kind);
         if (b->kind == WAH_BLIP_SWARM && pulse) {
-            fade = (fade > 70) ? fade : 70;
+            br++;
         }
-        draw_blip_shape(e, bx, by, b->kind, col, fade, pulse);
+        /* v3.3: только фиолетовые круги (#9B30FF -> #1A052E -> #000000) */
+        fb_fill_circle(e, bx, by, br, col);
+        if (b->kind == WAH_BLIP_SHOOTER) {
+            fb_circle(e, bx, by, br + 1, color_shade(col, 80));
+        } else if (b->kind == WAH_BLIP_PATRIARCH) {
+            fb_circle(e, bx, by, br + 2, color_shade(col, 75));
+            fb_circle(e, bx, by, br + 3, color_shade(EMU_COL_PURPLE, 55));
+        }
         if (b->lit && b->lit_age_ms < crit_window) {
-            fb_circle(e, bx, by, 7, EMU_COL_WHITE);
-            fb_px(e, bx, by - 9, EMU_COL_GOLD_BRIGHT);
-        }
-        if (b->kind == WAH_BLIP_PATRIARCH) {
-            int tx = (bx < cx) ? (bx - 20) : (bx + 11);
-            if (tx < 2) {
-                tx = 2;
-            }
-            if (tx > 214) {
-                tx = 214;
-            }
-            snprintf(buf, sizeof(buf), "Ф%u", (unsigned)b->phase);
-            fb_text(e, tx, by - 4, buf, EMU_COL_RED_BRIGHT, 1);
+            fb_circle(e, bx, by, br + 4, EMU_COL_WHITE);
+            fb_px(e, bx, by - br - 7, EMU_COL_GOLD_BRIGHT);
         }
     }
 
@@ -1611,37 +1941,40 @@ static void render_radar(Emu *e)
     fb_line(e, cx, cy - 7, cx, cy + 7, EMU_COL_FG);
     fb_fill_circle(e, cx, cy, 2, EMU_COL_WHITE);
 
-    /* Верхняя строка HUD: HP / таймер / AR */
-    fb_rect(e, 0, 0, EMU_W, 16, EMU_COL_DARK);
-    draw_icon(e, IC_HEART, 1, 0, 100);
-    snprintf(buf, sizeof(buf), "HP %u", (unsigned)m->hp);
-    fb_text(e, 19, 5, buf, EMU_COL_FG, 1);
-    bar(e, 52, 6, 52, 5, (int)m->hp, (int)maxhp, EMU_COL_FG);
+    /* ===== Верхняя инфополоса (y 0..33), строго вне круга (верх круга y=34) ===== */
+    fb_rect(e, 0, 0, EMU_W, EMU_RADAR_TOP_H, EMU_COL_BG);
+    fb_rect(e, 0, EMU_RADAR_TOP_H - 1, EMU_W, 1, EMU_COL_FG_DIM);
+
+    /* Строка 1: ЗДОР / таймер / БРОНЯ */
+    draw_icon(e, IC_HEART, 1, 1, 100);
+    snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_HP, (unsigned)m->hp);
+    fb_text(e, 11, 2, buf, EMU_COL_FG, 1);
+    bar(e, 62, 3, 34, 5, (int)m->hp, (int)maxhp, EMU_COL_FG);
     remain = (r->duration_ms > r->elapsed_ms) ? (r->duration_ms - r->elapsed_ms) : 0u;
     snprintf(buf, sizeof(buf), "%u:%02u", (unsigned)(remain / 60000u),
              (unsigned)((remain / 1000u) % 60u));
-    fb_text_center(e, 5, buf, EMU_COL_WHITE, 1);
-    bar(e, 134, 6, 52, 5, (int)m->armor, (int)maxar, EMU_COL_BLUE);
-    snprintf(buf, sizeof(buf), "AR %u", (unsigned)m->armor);
-    fb_text(e, 190, 5, buf, EMU_COL_BLUE, 1);
-    draw_icon(e, IC_SHIELD, 218, 0, 100);
+    fb_text_center(e, 2, buf, EMU_COL_WHITE, 1);
+    bar(e, 144, 3, 34, 5, (int)m->armor, (int)maxar, EMU_COL_BLUE);
+    snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_AR, (unsigned)m->armor);
+    fb_text_right(e, 236, 2, buf, EMU_COL_BLUE, 1);
 
-    /* Вторая строка: TH/RG, нагрев, способность */
-    fb_rect(e, 0, 16, EMU_W, 14, EMU_COL_DARK);
-    snprintf(buf, sizeof(buf), "TH%u RG%u", (unsigned)m->thirst, (unsigned)m->rage);
-    fb_text(e, 3, 20, buf, EMU_COL_GOLD, 1);
+    /* Строка 2: ЖАЖДА / ЯРОСТЬ / ЖАР / способность */
+    snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_TH, (unsigned)m->thirst);
+    fb_text(e, 2, 12, buf, EMU_COL_GOLD, 1);
+    snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_RG, (unsigned)m->rage);
+    fb_text(e, 58, 12, buf, EMU_COL_RED_BRIGHT, 1);
     {
         uint16_t hc = (r->heat >= 85u) ? EMU_COL_RED_BRIGHT
                       : (r->heat >= 60u) ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
         if (r->jammed) {
             int phase = ((int)(e->now_ms / 250.0)) & 1;
-            snprintf(buf, sizeof(buf), "JAM! %u", (unsigned)r->heat);
-            fb_text(e, 72, 20, buf, phase ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
+            snprintf(buf, sizeof(buf), "JAM!%u", (unsigned)r->heat);
+            fb_text(e, 120, 12, buf, phase ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
         } else {
-            snprintf(buf, sizeof(buf), "ЖАР%u", (unsigned)r->heat);
-            fb_text(e, 72, 20, buf, hc, 1);
+            snprintf(buf, sizeof(buf), "ЖАР %u", (unsigned)r->heat);
+            fb_text(e, 120, 12, buf, hc, 1);
         }
-        bar(e, 124, 21, 54, 6, (int)r->heat, 100, hc);
+        bar(e, 164, 13, 28, 5, (int)r->heat, 100, hc);
     }
     {
         const char *ab = "НЕТ [C]";
@@ -1651,7 +1984,8 @@ static void render_radar(Emu *e)
                 ab = "КОПЬЁ";
                 acol = EMU_COL_BLUE;
             } else {
-                snprintf(buf, sizeof(buf), "CD %u", (unsigned)((r->auspex_ready_ms - r->elapsed_ms + 999u) / 1000u));
+                snprintf(buf, sizeof(buf), "CD %u",
+                         (unsigned)((r->auspex_ready_ms - r->elapsed_ms + 999u) / 1000u));
                 ab = buf;
             }
         } else if (wah_marine_base_rank(m) >= WAH_RANK_SERGEANT) {
@@ -1659,14 +1993,16 @@ static void render_radar(Emu *e)
                 ab = "АУСПЕКС";
                 acol = EMU_COL_FG;
             } else {
-                snprintf(buf, sizeof(buf), "CD %u", (unsigned)((r->auspex_ready_ms - r->elapsed_ms + 999u) / 1000u));
+                snprintf(buf, sizeof(buf), "CD %u",
+                         (unsigned)((r->auspex_ready_ms - r->elapsed_ms + 999u) / 1000u));
                 ab = buf;
+                acol = EMU_COL_FG_DIM;
             }
         }
-        fb_text_right(e, 236, 20, ab, acol, 1);
+        fb_text_right(e, 236, 12, ab, acol, 1);
     }
 
-    /* Индикатор окна выстрела */
+    /* Строка 3: статус выстрела/окна — вне круга, не перекрывает верхний сектор */
     {
         const char *st = "ПОИСК ЦЕЛИ";
         uint16_t sc = color_shade(EMU_COL_FG, 65);
@@ -1681,38 +2017,37 @@ static void render_radar(Emu *e)
             st = "ЦЕЛЬ ВИДНА";
             sc = EMU_COL_FG;
         }
-        fb_rect(e, 50, 32, 140, 11, EMU_COL_BG);
-        fb_text_center(e, 34, st, sc, 1);
+        fb_text_center(e, 23, st, sc, 1);
     }
-    if (boss_idx >= 0) {
-        const wah_blip *b = &r->blips[boss_idx];
-        snprintf(buf, sizeof(buf), "ПАТРИАРХ %u/%u Ф%u", (unsigned)b->hp,
-                 (unsigned)b->max_hp, (unsigned)b->phase);
-        fb_rect(e, 52, 44, 136, 10, EMU_COL_BG);
-        fb_text_center(e, 46, buf, EMU_COL_RED_BRIGHT, 1);
-        bar(e, 70, 56, 100, 5, (int)b->hp, (int)b->max_hp, EMU_COL_RED_BRIGHT);
-    }
-    /* Низ: подсказки или эвакуация */
+
+    /* ===== Нижняя инфополоса (y 211..239), строго вне круга (низ y=210) ===== */
     if (r->c_down) {
         int phase = ((int)(e->now_ms / 200.0)) & 1;
         fb_text_center(e, 212, "ЭВАКУАЦИЯ...", phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_RED_BRIGHT, 1);
-        bar(e, 50, 224, 140, 8, (int)r->c_hold_ms, (int)WAH_EVAC_HOLD_MS, EMU_COL_GOLD_BRIGHT);
-    } else {
-        fb_text_center(e, 212, "B ОГОНЬ  A СБРОС  C АУСПЕКС", color_shade(EMU_COL_FG, 70), 1);
-        fb_text_center(e, 225, "УДЕРЖАНИЕ C 3С - ЭВАКУАЦИЯ", color_shade(EMU_COL_STEEL, 75), 1);
-    }
-
-    /* Вспышка попадания/крита/парирования */
-    if (e->flash_until_ms > e->now_ms && e->flash_text[0] != '\0') {
-        double rem = e->flash_until_ms - e->now_ms;
-        int alpha = (int)(rem / 10.0);
-        if (alpha > 22) {
-            alpha = 22;
+        bar(e, 50, 227, 140, 7, (int)r->c_hold_ms, (int)WAH_EVAC_HOLD_MS, EMU_COL_GOLD_BRIGHT);
+    } else if (e->flash_until_ms > e->now_ms && e->flash_text[0] != '\0') {
+        int w = emu_utf8_chars(e->flash_text) * 6 + 12;
+        if (w > 200) {
+            w = 200;
         }
-        fb_tint(e, e->flash_color, alpha);
-        fb_rect(e, 40, 184, 160, 15, EMU_COL_DARK);
-        fb_frame(e, 40, 184, 160, 15, e->flash_color);
-        fb_text_center(e, 188, e->flash_text, e->flash_color, 1);
+        fb_rect(e, (EMU_W - w) / 2, 211, w, 13, EMU_COL_DARK);
+        fb_frame(e, (EMU_W - w) / 2, 211, w, 13, e->flash_color);
+        fb_text_center(e, 214, e->flash_text, e->flash_color, 1);
+        fb_text_center(e, 229, "B ОГОНЬ  A СБРОС  C АУСПЕКС",
+                       color_shade(EMU_COL_FG, 70), 1);
+    } else if (boss_idx >= 0) {
+        const wah_blip *b = &r->blips[boss_idx];
+        snprintf(buf, sizeof(buf), "ПАТРИАРХ %u/%u Ф%u", (unsigned)b->hp,
+                 (unsigned)b->max_hp, (unsigned)b->phase);
+        fb_text_center(e, 211, buf, EMU_COL_RED_BRIGHT, 1);
+        bar(e, 60, 221, 120, 4, (int)b->hp, (int)b->max_hp, EMU_COL_RED_BRIGHT);
+        fb_text_center(e, 230, "УДЕРЖ. C 3С - ЭВАКУАЦИЯ",
+                       color_shade(EMU_COL_STEEL, 75), 1);
+    } else {
+        fb_text_center(e, 212, "B ОГОНЬ  A СБРОС  C АУСПЕКС",
+                       color_shade(EMU_COL_FG, 75), 1);
+        fb_text_center(e, 228, "УДЕРЖАНИЕ C 3С - ЭВАКУАЦИЯ",
+                       color_shade(EMU_COL_STEEL, 75), 1);
     }
 }
 
@@ -1797,7 +2132,7 @@ static void render_death(Emu *e)
     uint8_t cause = e->g.deathCause;
     const wah_memorial_entry *me = NULL;
 
-    fb_clear(e, EMU_RGB565(18, 4, 6));
+    fb_clear(e, EMU_COL_BG);
     fb_frame(e, 6, 6, 228, 228, EMU_COL_RED);
     draw_v3_scaled(e, &wah_v3_icons[IC_SKULL], 104, 16, 2, 100);
     fb_text_center(e, 56, "ГИБЕЛЬ", EMU_COL_RED_BRIGHT, 2);

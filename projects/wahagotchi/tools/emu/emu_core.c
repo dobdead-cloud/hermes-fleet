@@ -131,9 +131,11 @@ void emu_reset_progress(Emu *e)
     e->epoch = 0u;
     e->epoch_acc_ms = 0.0;
     e->page = 0;
-    e->bridge_exact = 0;
     e->sortie_cursor = 0;
     e->ritual_cursor = 0;
+    e->ritual_card = 0;
+    e->ritual_quick_kind = 0;
+    e->ritual_quick_until_ms = 0.0;
     e->relic_tab = 0;
     e->relic_cursor = 0;
     e->chron_tab = 0;
@@ -199,21 +201,76 @@ void emu_finish_boot(Emu *e)
     e->boot_ms = 0.0;
 }
 
+int emu_sortie_choice_count(void)
+{
+    return 6;
+}
+
+int emu_sortie_choice_get(const Emu *e, int idx, EmuSortieOpt *out)
+{
+    static const int mins[3] = { 2, 3, 5 };
+    int i;
+
+    if (e == NULL || out == NULL || idx < 0 || idx >= 6) {
+        return 0;
+    }
+    if (idx < 3) {
+        out->is_patrol = 0;
+        out->val = mins[idx];
+        out->available = ((game_active_mask(&e->g) & (uint8_t)(1u << idx)) != 0u) ? 1 : 0;
+        if (mins[idx] == 5) {
+            copy_str(out->label, sizeof(out->label), "5 МИН");
+        } else {
+            snprintf(out->label, sizeof(out->label), "%d МИН", mins[idx]);
+        }
+    } else {
+        i = idx - 3;
+        out->is_patrol = 1;
+        out->val = i + 1;
+        out->available = ((game_patrol_mask(&e->g) & (uint8_t)(1u << i)) != 0u) ? 1 : 0;
+        snprintf(out->label, sizeof(out->label), "%d Ч", i + 1);
+    }
+    return 1;
+}
+
+int emu_sortie_next_available(const Emu *e, int cur, int delta)
+{
+    int n = emu_sortie_choice_count();
+    int idx;
+    int k;
+    EmuSortieOpt opt;
+
+    if (n <= 0) {
+        return 0;
+    }
+    if (cur < 0 || cur >= n) {
+        idx = (delta >= 0) ? (n - 1) : 0;
+    } else {
+        idx = cur;
+    }
+    if (delta == 0) {
+        delta = 1;
+    }
+    for (k = 0; k < n; k++) {
+        idx = iwrap(idx + delta, n);
+        if (emu_sortie_choice_get(e, idx, &opt) && opt.available) {
+            return idx;
+        }
+    }
+    return (cur >= 0 && cur < n) ? cur : 0;
+}
+
 int emu_sortie_option_count(const Emu *e)
 {
     int n = 0;
     int i;
+    EmuSortieOpt opt;
 
     if (e == NULL) {
         return 0;
     }
-    for (i = 0; i < 3; i++) {
-        if ((game_active_mask(&e->g) & (uint8_t)(1u << i)) != 0u) {
-            n++;
-        }
-    }
-    for (i = 0; i < 3; i++) {
-        if ((game_patrol_mask(&e->g) & (uint8_t)(1u << i)) != 0u) {
+    for (i = 0; i < emu_sortie_choice_count(); i++) {
+        if (emu_sortie_choice_get(e, i, &opt) && opt.available) {
             n++;
         }
     }
@@ -222,40 +279,61 @@ int emu_sortie_option_count(const Emu *e)
 
 int emu_sortie_option_get(const Emu *e, int idx, EmuSortieOpt *out)
 {
-    static const int mins[3] = { 2, 3, 5 };
     int n = 0;
     int i;
+    EmuSortieOpt opt;
 
     if (e == NULL || out == NULL || idx < 0) {
         return 0;
     }
-    for (i = 0; i < 3; i++) {
-        if ((game_active_mask(&e->g) & (uint8_t)(1u << i)) != 0u) {
-            if (n == idx) {
-                out->is_patrol = 0;
-                out->val = mins[i];
-                if (mins[i] == 5) {
-                    copy_str(out->label, sizeof(out->label), "АКТИВ 5 МИН (ПАТРИАРХ)");
-                } else {
-                    snprintf(out->label, sizeof(out->label), "АКТИВ %d МИН", mins[i]);
-                }
-                return 1;
-            }
-            n++;
+    for (i = 0; i < emu_sortie_choice_count(); i++) {
+        if (!emu_sortie_choice_get(e, i, &opt) || !opt.available) {
+            continue;
         }
-    }
-    for (i = 0; i < 3; i++) {
-        if ((game_patrol_mask(&e->g) & (uint8_t)(1u << i)) != 0u) {
-            if (n == idx) {
-                out->is_patrol = 1;
-                out->val = i + 1;
-                snprintf(out->label, sizeof(out->label), "ПАТРУЛЬ %d Ч", i + 1);
-                return 1;
-            }
-            n++;
+        if (n == idx) {
+            *out = opt;
+            return 1;
         }
+        n++;
     }
     return 0;
+}
+
+int emu_ritual_active_kind(const Emu *e)
+{
+    if (e == NULL) {
+        return 0;
+    }
+    if (e->ritual_quick_kind >= 1 && e->ritual_quick_kind <= 3) {
+        return e->ritual_quick_kind;
+    }
+    if (e->g.marine.activeActionType == WAH_ACTION_RITUAL_ART) {
+        return 4;
+    }
+    return 0;
+}
+
+double emu_ritual_remaining_ms(const Emu *e)
+{
+    int kind;
+
+    if (e == NULL) {
+        return 0.0;
+    }
+    kind = emu_ritual_active_kind(e);
+    if (kind == 0) {
+        return 0.0;
+    }
+    if (kind <= 3) {
+        double rem = e->ritual_quick_until_ms - e->now_ms;
+        return (rem > 0.0) ? rem : 0.0;
+    }
+    {
+        uint32_t end = e->g.marine.actionEndEpoch;
+        uint32_t now = e->epoch;
+        uint32_t sec = (end > now) ? (end - now) : 0u;
+        return (double)sec * 1000.0;
+    }
 }
 
 void emu_advance_offline(Emu *e, uint32_t secs)
@@ -273,6 +351,169 @@ static void handle_short_ac(Emu *e, int button);
 static void handle_short_b(Emu *e);
 static void handle_long_b(Emu *e);
 
+static void toast_ritual_rc(Emu *e, int rc)
+{
+    if (rc == 0) {
+        return;
+    }
+    if (rc == -1) {
+        emu_toast(e, "ЗАПРЕЩЕНО В РОТЕ СМЕРТИ");
+    } else if (rc == -2) {
+        emu_toast(e, "НЕ ХВАТАЕТ РЕКВИЗИЦИИ");
+    } else if (rc == -3) {
+        emu_toast(e, "УЖЕ ЗАПОЛНЕНО");
+    } else if (rc == -4) {
+        emu_toast(e, "БОЕЦ ЗАНЯТ");
+    }
+}
+
+/* Короткий таймер ритуала (v3.3): 3 с, при timeScale=60 — /60; эффект по завершении. */
+static void ritual_quick_update(Emu *e)
+{
+    int kind;
+    int rc = -1;
+
+    if (e == NULL || e->ritual_quick_kind == 0) {
+        return;
+    }
+    if (e->now_ms < e->ritual_quick_until_ms) {
+        return;
+    }
+    kind = e->ritual_quick_kind;
+    e->ritual_quick_kind = 0;
+    if (kind == 1) {
+        rc = game_ritual_repair(&e->g);
+        if (rc == 0) {
+            emu_toast(e, "БРОНЯ ОТРЕМОНТИРОВАНА");
+        }
+    } else if (kind == 2) {
+        rc = game_ritual_apothecary(&e->g);
+        if (rc == 0) {
+            emu_toast(e, "РАНЫ ЗАЛЕЧЕНЫ");
+        }
+    } else if (kind == 3) {
+        rc = game_ritual_chalice(&e->g);
+        if (rc == 0) {
+            emu_toast(e, "КРАСНАЯ ЧАША ОСУШЕНА");
+        }
+    }
+    if (rc != 0) {
+        toast_ritual_rc(e, rc);
+    }
+    e->dirty = 1;
+}
+
+static int quick_ritual_precheck(Emu *e, int idx)
+{
+    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return -1;
+    }
+    if (e->g.marine.activeActionType == WAH_ACTION_SORTIE ||
+        e->g.marine.activeActionType == WAH_ACTION_PATROL ||
+        e->g.marine.activeActionType == WAH_ACTION_RITUAL_ART ||
+        emu_ritual_active_kind(e) != 0) {
+        return -4;
+    }
+    if (idx == 0) {
+        uint16_t maxar = wah_max_armor(&e->g.progress, &e->g.marine);
+        int all_bonus;
+        int amount;
+        int avail;
+        int cost_pct;
+        int cost;
+        if (e->g.marine.armor >= maxar) {
+            return -3;
+        }
+        all_bonus = wah_relic_param_sum(&e->g.progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+        if (all_bonus < 0) {
+            all_bonus = 0;
+        }
+        amount = 10 * (100 + all_bonus) / 100;
+        if (amount < 1) {
+            amount = 1;
+        }
+        avail = (int)maxar - (int)e->g.marine.armor;
+        if (amount > avail) {
+            amount = avail;
+        }
+        cost_pct = wah_relic_param_sum(&e->g.progress, WCH_RP_REPAIR_COST_PCT);
+        cost = amount * (100 + cost_pct) / 100;
+        if (cost < 1) {
+            cost = 1;
+        }
+        if ((int)e->g.progress.requisitionPoints < cost) {
+            return -2;
+        }
+    } else if (idx == 1) {
+        uint16_t maxhp = wah_max_hp(&e->g.progress, &e->g.marine);
+        int heal_bonus;
+        int all_bonus;
+        int amount;
+        int avail;
+        int cost;
+        if (e->g.marine.hp >= maxhp) {
+            return -3;
+        }
+        heal_bonus = wah_relic_param_sum(&e->g.progress, WCH_RP_HEAL_BONUS_PCT);
+        all_bonus = wah_relic_param_sum(&e->g.progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+        if (heal_bonus < 0) {
+            heal_bonus = 0;
+        }
+        if (all_bonus < 0) {
+            all_bonus = 0;
+        }
+        amount = 10 * (100 + heal_bonus) * (100 + all_bonus) / 10000;
+        if (amount < 1) {
+            amount = 1;
+        }
+        avail = (int)maxhp - (int)e->g.marine.hp;
+        if (amount > avail) {
+            amount = avail;
+        }
+        cost = amount * 2;
+        if ((int)e->g.progress.requisitionPoints < cost) {
+            return -2;
+        }
+    } else if (idx == 2) {
+        if (e->g.progress.requisitionPoints < 20u) {
+            return -2;
+        }
+    }
+    return 0;
+}
+
+static void ritual_apply_selected(Emu *e)
+{
+    int idx = e->ritual_cursor;
+    int rc;
+
+    if (idx < 0 || idx > 3) {
+        return;
+    }
+    if (idx < 3) {
+        rc = quick_ritual_precheck(e, idx);
+        if (rc != 0) {
+            toast_ritual_rc(e, rc);
+            return;
+        }
+        e->ritual_quick_kind = idx + 1;
+        e->ritual_quick_until_ms =
+            e->now_ms + (double)EMU_RITUAL_QUICK_SEC * 1000.0 / (double)game_time_scale(&e->g);
+        e->ritual_card = 0;
+        emu_toast(e, "РИТУАЛ НАЧАТ");
+        e->dirty = 1;
+    } else {
+        rc = game_ritual_art_start(&e->g, e->epoch);
+        if (rc == 0) {
+            e->ritual_card = 0;
+            emu_toast(e, "МОЛИТВА НАЧАТА");
+            e->dirty = 1;
+            return;
+        }
+        toast_ritual_rc(e, rc);
+    }
+}
+
 static void handle_short_ac(Emu *e, int button)
 {
     int delta = (button == EMU_BTN_A) ? -1 : 1;
@@ -286,16 +527,21 @@ static void handle_short_ac(Emu *e, int button)
         break;
     case ST_LIST:
         switch (e->page) {
-        case EMU_PAGE_SORTIE: {
-            int n = emu_sortie_option_count(e);
-            if (n > 0) {
-                e->sortie_cursor = iwrap(e->sortie_cursor + delta, n);
+        case EMU_PAGE_SORTIE:
+            e->sortie_cursor = emu_sortie_next_available(e, e->sortie_cursor, delta);
+            break;
+        case EMU_PAGE_RITUAL: {
+            int act = emu_ritual_active_kind(e);
+            if (e->ritual_card) {
+                break;
+            }
+            if (act != 0) {
+                e->ritual_cursor = act - 1; /* остальные серые/недоступны */
+            } else {
+                e->ritual_cursor = iwrap(e->ritual_cursor + delta, 4);
             }
             break;
         }
-        case EMU_PAGE_RITUAL:
-            e->ritual_cursor = iwrap(e->ritual_cursor + delta, 4);
-            break;
         case EMU_PAGE_DOSSIER:
             break;
         case EMU_PAGE_RELIQUARY:
@@ -361,10 +607,32 @@ static void handle_short_b(Emu *e)
     case ST_MAIN:
         switch (e->page) {
         case EMU_PAGE_BRIDGE:
-            e->bridge_exact = !e->bridge_exact;
+            /* v3.3: короткое [B] на Мостике — карточка «Приказ дня» (если активен/готов). */
+            if (!e->g.progress.dailyQuestClaimed) {
+                fsm_open_order(&e->g);
+            } else {
+                emu_toast(e, "ПРИКАЗ УЖЕ СДАН");
+            }
             break;
-        case EMU_PAGE_SORTIE:
-        case EMU_PAGE_RITUAL:
+        case EMU_PAGE_SORTIE: {
+            EmuSortieOpt opt;
+            fsm_open_list(&e->g);
+            if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt) || !opt.available) {
+                e->sortie_cursor = emu_sortie_next_available(e, -1, 1);
+            }
+            break;
+        }
+        case EMU_PAGE_RITUAL: {
+            int act = emu_ritual_active_kind(e);
+            fsm_open_list(&e->g);
+            e->ritual_card = 0;
+            if (act != 0) {
+                e->ritual_cursor = act - 1;
+            } else {
+                e->ritual_cursor = iwrap(e->ritual_cursor, 4);
+            }
+            break;
+        }
         case EMU_PAGE_DOSSIER:
         case EMU_PAGE_RELIQUARY:
         case EMU_PAGE_CHRONICLE:
@@ -383,14 +651,15 @@ static void handle_short_b(Emu *e)
         switch (e->page) {
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
-            int n = emu_sortie_option_count(e);
             int rc;
-            if (n <= 0) {
-                emu_toast(e, "НЕТ ДОСТУПНЫХ ОПЕРАЦИЙ");
-                break;
+            if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt) || !opt.available) {
+                e->sortie_cursor = emu_sortie_next_available(e, e->sortie_cursor, 1);
+                if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt)) {
+                    break;
+                }
             }
-            e->sortie_cursor = iwrap(e->sortie_cursor, n);
-            if (!emu_sortie_option_get(e, e->sortie_cursor, &opt)) {
+            if (!opt.available) {
+                emu_toast(e, "НЕДОСТУПНО");
                 break;
             }
             if (opt.is_patrol) {
@@ -413,45 +682,14 @@ static void handle_short_b(Emu *e)
             break;
         }
         case EMU_PAGE_RITUAL: {
-            int rc = -1;
-            switch (e->ritual_cursor) {
-            case 0:
-                rc = game_ritual_repair(&e->g);
-                if (rc == 0) {
-                    emu_toast(e, "БРОНЯ ОТРЕМОНТИРОВАНА");
-                }
-                break;
-            case 1:
-                rc = game_ritual_apothecary(&e->g);
-                if (rc == 0) {
-                    emu_toast(e, "РАНЫ ЗАЛЕЧЕНЫ");
-                }
-                break;
-            case 2:
-                rc = game_ritual_chalice(&e->g);
-                if (rc == 0) {
-                    emu_toast(e, "КРАСНАЯ ЧАША ОСУШЕНА");
-                }
-                break;
-            case 3:
-                rc = game_ritual_art_start(&e->g, e->epoch);
-                if (rc == 0) {
-                    emu_toast(e, "МОЛИТВА НАЧАТА");
-                }
-                break;
-            default:
-                break;
+            if (e->ritual_card) {
+                ritual_apply_selected(e);
+            } else if (emu_ritual_active_kind(e) != 0) {
+                emu_toast(e, "РИТУАЛ УЖЕ ИДЁТ");
+            } else {
+                e->ritual_card = 1;
+                e->dirty = 1;
             }
-            if (rc == -1) {
-                emu_toast(e, "ЗАПРЕЩЕНО В РОТЕ СМЕРТИ");
-            } else if (rc == -2) {
-                emu_toast(e, "НЕ ХВАТАЕТ РЕКВИЗИЦИИ");
-            } else if (rc == -3) {
-                emu_toast(e, "УЖЕ ЗАПОЛНЕНО");
-            } else if (rc == -4) {
-                emu_toast(e, "БОЕЦ ЗАНЯТ");
-            }
-            e->dirty = 1;
             break;
         }
         case EMU_PAGE_DOSSIER:
@@ -574,17 +812,19 @@ static void handle_long_b(Emu *e)
     switch (e->g.state) {
     case ST_MAIN:
         if (e->page == EMU_PAGE_BRIDGE) {
-            if (!e->g.progress.dailyQuestClaimed) {
-                fsm_open_order(&e->g);
-            } else {
-                fsm_sleep(&e->g, e->epoch);
-                (void)emu_save(e);
-            }
+            /* v3.3: долгое [B] на Мостике — сон. */
+            fsm_sleep(&e->g, e->epoch);
+            (void)emu_save(e);
             e->dirty = 1;
         }
         break;
     case ST_LIST:
-        fsm_to_main(&e->g);
+        if (e->page == EMU_PAGE_RITUAL && e->ritual_card) {
+            e->ritual_card = 0; /* из карточки — назад к селектору */
+        } else {
+            e->ritual_card = 0;
+            fsm_to_main(&e->g);
+        }
         e->dirty = 1;
         break;
     case ST_ORDER:
@@ -678,6 +918,8 @@ void emu_update(Emu *e, double dt_ms)
     }
     e->now_ms += dt_ms;
     e->frames++;
+
+    ritual_quick_update(e);
 
     if (e->g.state == ST_BOOT) {
         e->boot_ms += dt_ms;
