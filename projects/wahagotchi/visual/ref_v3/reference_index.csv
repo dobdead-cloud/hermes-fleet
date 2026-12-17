@@ -1,0 +1,97 @@
+id,x,y,w,h,label,type,our_rank,use,crop
+1,406,18,300,108,ADJUTANT HONOUR SQUAD,command,Сержант,элитный почётный караул/адъютанты — позы для Сержанта и свиты,panels/p001_adjutant_honour_squad.png
+2,2890,18,684,110,SWORD ELITE LEGIONARIES,infantry,Тактик,элитные легионеры с мечами — позы/оружие для Тактика и Сержанта,panels/p002_sword_elite_legionaries.png
+3,10,20,332,106,IX LEGION BLOOD ANGELS (титул),title,—,титульная шапка листа,panels/p003_ix_legion_blood_angels.png
+4,1144,20,132,106,IX LEGION BLOOD ANGELS,title,—,титульная шапка листа,panels/p004_ix_legion_blood_angels.png
+5,1280,20,138,106,140TH EXPEDITION FLEET,title,—,титульная шапка листа,panels/p005_140th_expedition_fleet.png
+6,2030,20,144,122,5TH SHOCK ASSAULT COMPANY «THE SECUTORS»,title,—,название штурмовой роты,panels/p006_5th_shock_assault_company_the_secutors.png
+7,2304,20,102,122,—,unknown,—,подпись не распозналась; уточним по кропу,panels/p007_block.png
+8,2768,38,118,90,5TH BATTLE COMPANY — Captain Salicar Vitus,command,Сержант,капитан роты — командник/Сержант,panels/p008_5th_battle_company_captain_salicar_vitus.png
+9,10,130,114,108,Captain Azkaellion,command,Сержант,капитан — командник,panels/p009_captain_azkaellion.png
+10,128,130,132,108,Spear of Telesto,command,Сержант,капитан с копьём — командник/реликвия,panels/p010_spear_of_telesto.png
+11,264,130,78,108,Dahka Berus,command,Сержант,именной боец/офицер,panels/p011_dahka_berus.png
+12,346,130,92,108,Vason Annellus,command,Сержант,именной боец/офицер,panels/p012_vason_annellus.png
+13,442,130,92,108,Warden Arkad,command,Сержант,страж/командир — командник,panels/p013_warden_arkad.png
+14,538,130,202,108,—,infantry,—,"пехота, подпись не распозналась",panels/p014_block.png
+15,742,130,176,108,Captain Aquilarel — Battle Cohort,command,Сержант,капитан/боевой отряд,panels/p015_captain_aquilarel_battle_cohort.png
+16,922,130,110,108,Watch Pack — Jarl Heilk Reoknife,command,Сержант,стража/ветераны — командник,panels/p016_watch_pack_jarl_heilk_reoknife.png
+17,1144,132,602,112,Company Standard Nuncio / Company Honours,command,Сержант,знаменосцы/почётный караул — позы «молитва»,panels/p017_company_standard_nuncio_company_honours.png
+18,2030,146,726,108,Brother-Captain / Company Honour Squad,command,Сержант,капитан + почётный караул,panels/p018_brother_captain_company_honour_squad.png
+19,2768,148,102,110,5th Battle Company,command,Сержант,командный блок роты,panels/p019_5th_battle_company.png
+20,2874,148,464,110,—,infantry,—,"пехота, подпись не распозналась",panels/p020_block.png
+21,1824,178,192,266,—,command,Сержант,"командный блок, подпись не распозналась",panels/p021_block.png
+22,1144,248,434,92,TARTAROS TERMINATOR SQUAD,terminator,Терминатор,терминаторы Tartaros — база Терминатора (покой/оружие),panels/p022_tartaros_terminator_squad.png
+23,10,252,120,106,Exarch — the High Host,command,Сержант,командир/экзарх — командник,panels/p023_exarch_the_high_host.png
+24,136,252,620,106,THE BURNING ONES / SANGUINARY GUARD (boltguns),guard,Сангвинарная гвардия,"прямой референс Сангвинарной гвардии: крылья, золото, поза",panels/p024_the_burning_ones_sanguinary_guard_boltgu.png
+25,760,252,338,106,THE HIGH … (SANGUINARY GUARD),guard,Сангвинарная гвардия,второй блок гвардии — позы/варианты,panels/p025_the_high_sanguinary_guard.png
+26,2030,260,726,108,—,infantry,—,"пехота, подпись не распозналась",panels/p026_block.png
+27,2768,282,86,110,5TH BATTLE COMPANY,command,Сержант,командный блок роты,panels/p027_5th_battle_company.png
+28,2860,282,418,110,SHIELD-BEARERS / Sergeant Tactical Squad,infantry,Тактик,щитоносцы/сержант — Тактик (защита),panels/p028_shield_bearers_sergeant_tactical_squad.png
+29,3282,282,214,110,"BLOOD'S EAGLE — Engineer, Helm Servitors, Flight Officer",support,Сержант,"техмарин, сервиторы, офицер — поддержка",panels/p029_blood_s_eagle_engineer_helm_servitors_fl.png
+30,1144,348,664,96,TACTICAL SQUAD,infantry,Тактик,"основная база Тактика: стойка, ходьба, стрельба",panels/p030_tactical_squad.png
+31,10,362,130,116,—,infantry,—,"пехота, подпись не распозналась",panels/p031_block.png
+32,144,362,692,116,—,infantry,—,"пехота, подпись не распозналась",panels/p032_block.png
+33,2030,374,350,90,Sergeant / HEAVY WEAPON SQUAD,devastator,Опустошитель,тяжёлое оружие — база Опустошителя,panels/p033_sergeant_heavy_weapon_squad.png
+34,2390,374,364,90,ASSAULT SQUAD,assault,Штурмовик,штурмовики с ранцами — база Штурмовика,panels/p034_assault_squad.png
+35,2768,414,108,108,2ND BATTLE COMPANY,command,Сержант,командный блок роты,panels/p035_2nd_battle_company.png
+36,2886,414,98,108,SERGEANT,infantry,Сержант,сержант — позы для Сержанта,panels/p036_sergeant.png
+37,1144,448,252,82,—,infantry,—,"пехота, подпись не распозналась",panels/p037_block.png
+38,1400,448,276,82,—,infantry,—,"пехота, подпись не распозналась",panels/p038_block.png
+39,1682,448,292,82,—,infantry,—,"пехота, подпись не распозналась",panels/p039_block.png
+40,2030,470,520,108,—,infantry,—,"пехота, подпись не распозналась",panels/p040_block.png
+41,10,484,144,106,—,infantry,—,"пехота, подпись не распозналась",panels/p041_block.png
+42,160,484,108,106,—,infantry,—,"пехота, подпись не распозналась",panels/p042_block.png
+43,272,484,338,106,THE BROKEN BLADE / THE ANGEL'S TEARS / Arch-Erelim,command,Сержант,элитные архерелимы — командник/Сержант,panels/p043_the_broken_blade_the_angel_s_tears_arch_.png
+44,616,484,338,106,THE BROKEN BLADE / THE ANGEL'S TEARS,command,Сержант,элитные ветераны — Сержант/Телохранитель,panels/p044_the_broken_blade_the_angel_s_tears.png
+45,1144,536,364,88,FLAMER ASSAULT SQUAD,assault,Штурмовик,штурмовики с огнемётами — Штурмовик,panels/p045_flamer_assault_squad.png
+46,2768,546,482,108,5th / 7th / 20th / 260th Battle Company,command,Сержант,сводный командный блок рот,panels/p046_5th_7th_20th_260th_battle_company.png
+47,2030,582,350,92,—,infantry,—,"пехота, подпись не распозналась",panels/p047_block.png
+48,10,642,78,110,THE 500 COMPANY / CAPTAIN,command,Сержант,капитан/рота,panels/p048_the_500_company_captain.png
+49,92,642,74,110,—,infantry,—,"пехота, подпись не распозналась",panels/p049_block.png
+50,170,642,84,110,CAPTAIN,command,Сержант,капитан — командник,panels/p050_captain.png
+51,258,642,108,110,ARCH-EIN / ALCETAS CASTAEL,command,Сержант,именной командир,panels/p051_arch_ein_alcetas_castael.png
+52,374,642,90,110,CAPTAIN,command,Сержант,капитан — командник,panels/p052_captain.png
+53,466,642,92,110,2ND VETERAN COMPANY / Veteran Captain,command,Сержант,ветеран-капитан,panels/p053_2nd_veteran_company_veteran_captain.png
+54,560,642,92,110,—,infantry,—,"пехота, подпись не распозналась",panels/p054_block.png
+55,654,642,88,110,7TH COMPANY / RAGUEL,command,Сержант,командир 7-й роты,panels/p055_7th_company_raguel.png
+56,744,642,88,110,5TH COMPANY / CAPTAIN,command,Сержант,командир 5-й роты,panels/p056_5th_company_captain.png
+57,834,642,92,110,11TH COMPANY / Captain Tagas,command,Сержант,командир 11-й роты,panels/p057_11th_company_captain_tagas.png
+58,928,642,102,110,164TH COMPANY DET. / Lieutenant-Cmor,command,Сержант,лейтенант/отряд,panels/p058_164th_company_det_lieutenant_cmor.png
+59,1032,642,98,110,OUTERMOST SPHERE / MALAK,infantry,—,внешняя сфера/отряд,panels/p059_outermost_sphere_malak.png
+60,3072,722,674,264,REAPER BATTERY,artillery,Опустошитель,тяжёлая батарея — Опустошитель,panels/p060_reaper_battery.png
+61,2354,746,714,240,GLAIVE SUPERHEAVY TANK,vehicle,—,сверхтяжёлый танк — техника/фон,panels/p061_glaive_superheavy_tank.png
+62,10,770,116,100,1ST VETERAN COMPANY / DOMINION,infantry,Сержант,ветераны 1-й роты,panels/p062_1st_veteran_company_dominion.png
+63,130,770,588,100,CAPTAIN KRYSE / CATAPHRACTII TERMINATOR SQUAD,terminator,Терминатор,капитан + терминаторы Cataphractii — Терминатор,panels/p063_captain_kryse_cataphractii_terminator_sq.png
+64,722,770,404,100,SERGEANT MECALLUS / CATAPHRACTII TERMINATOR SQUAD,terminator,Терминатор,сержант терминаторов — Терминатор,panels/p064_sergeant_mecallus_cataphractii_terminato.png
+65,1708,776,642,210,FELLBLADE SUPERHEAVY TANK,vehicle,—,сверхтяжёлый танк,panels/p065_fellblade_superheavy_tank.png
+66,1178,804,526,182,KRATOS HEAVY ASSAULT TANK,vehicle,—,тяжёлый штурмовой танк,panels/p066_kratos_heavy_assault_tank.png
+67,10,876,380,116,—,infantry,—,не распозналось,panels/p067_block.png
+68,394,876,388,116,VETERAN ASSAULT SQUAD,assault,Штурмовик,ветераны-штурмовики,panels/p068_veteran_assault_squad.png
+69,2162,994,368,164,—,vehicle,—,"техника, подпись не распозналась",panels/p069_block.png
+70,2534,994,330,164,SICARAN BATTLE TANK,vehicle,—,средний танк,panels/p070_sicaran_battle_tank.png
+71,2866,994,418,164,LAND RAIDER ANGELIS INFERNUS,vehicle,—,«Ленд Рейдер» — тяжёлый транспорт,panels/p071_land_raider_angelis_infernus.png
+72,3296,994,450,164,ORTHRUS HEAVY TANK DESTROYER,vehicle,—,истребитель танков,panels/p072_orthrus_heavy_tank_destroyer.png
+73,12,1002,250,348,Lucius pattern Dreadnought Drop Pod,pod,—,десантный модуль для дредноута,panels/p073_lucius_pattern_dreadnought_drop_pod.png
+74,926,1028,296,130,DEIMOS PATTERN RHINO TRANSPORT,vehicle,—,«Носорог» — транспорт,panels/p074_deimos_pattern_rhino_transport.png
+75,1226,1028,298,130,DEIMOS PATTERN PREDATOR INFERNUS,vehicle,—,«Хищник» (огнемётный),panels/p075_deimos_pattern_predator_infernus.png
+76,1528,1028,300,130,DEIMOS PATTERN PREDATOR ANNIHILATOR,vehicle,—,«Хищник» (противотанковый),panels/p076_deimos_pattern_predator_annihilator.png
+77,1830,1028,326,130,SABRE STRIKE TANK,vehicle,—,лёгкий ударный танк,panels/p077_sabre_strike_tank.png
+78,658,1038,264,120,JAVELIN ATTACK SPEEDER,speeder,—,спидер,panels/p078_javelin_attack_speeder.png
+79,462,1062,190,96,SCIMITAR-PATTERN JETBIKE,bike,—,джетбайк — техника/кавалерия,panels/p079_scimitar_pattern_jetbike.png
+80,56,1156,76,164,—,vehicle,—,"техника, подпись не распозналась",panels/p080_block.png
+81,140,1158,76,162,—,vehicle,—,"техника, подпись не распозналась",panels/p081_block.png
+82,268,1166,212,184,—,dreadnought,—,"дредноут, подпись не распозналась",panels/p082_block.png
+83,486,1166,176,184,OCEANUS DREADNOUGHT,dreadnought,—,дредноут,panels/p083_oceanus_dreadnought.png
+84,666,1166,166,184,—,dreadnought,—,"дредноут, подпись не распозналась",panels/p084_block.png
+85,834,1166,166,184,CLOTEN DREADNOUGHT,dreadnought,—,дредноут,panels/p085_cloten_dreadnought.png
+86,1004,1166,184,184,—,dreadnought,—,"дредноут, подпись не распозналась",panels/p086_block.png
+87,1200,1166,314,184,—,dreadnought,—,"дредноут, подпись не распозналась",panels/p087_block.png
+88,1520,1166,190,184,—,dreadnought,—,"дредноут, подпись не распозналась",panels/p088_block.png
+89,1714,1166,186,184,ORION CONTEMPTOR DREADNOUGHT,dreadnought,—,дредноут Contemptor,panels/p089_orion_contemptor_dreadnought.png
+90,1908,1166,184,184,—,vehicle,—,"техника, подпись не распозналась",panels/p090_block.png
+91,2100,1166,150,184,—,vehicle,—,"техника, подпись не распозналась",panels/p091_block.png
+92,2298,1222,298,128,SCORPIUS PATTERN WHIRLWIND,artillery,—,«Вихрь» — РСЗО,panels/p092_scorpius_pattern_whirlwind.png
+93,2600,1222,278,128,DEIMOS PATTERN VINDICATOR,vehicle,—,«Мститель» — штурмовая САУ,panels/p093_deimos_pattern_vindicator.png
+94,2880,1222,274,128,SABRE MISSILE / LEGION RECONNAISSANCE TANK,vehicle,—,разведывательный танк,panels/p094_sabre_missile_legion_reconnaissance_tank.png
+95,3158,1222,276,128,MEDUSA SIEGE GUN / LEGION MEDUSA SIEGE TANK,artillery,—,осадная пушка/танк,panels/p095_medusa_siege_gun_legion_medusa_siege_tan.png
+96,3438,1222,308,128,EARTHSHAKER CANNON / HEAVY BOLTER,artillery,—,осадное орудие,panels/p096_earthshaker_cannon_heavy_bolter.png
