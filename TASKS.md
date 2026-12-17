@@ -495,9 +495,10 @@ Issue: #15. Что: арт-задача: спрайты 96×112 в 4-битно�
 Дедлайн: —
 
 
-### T-0051 | agent: laptop | status: doing
+### T-0051 | agent: laptop | status: done
 
 Issue: #17. Что: SPEC-дополнение v3.2 — STATE_TITLE (вход: первое включение/ребут/выход из Deep Sleep; [A]/[C] блок; [B] → рабочее состояние; эмблема, заголовок WAHAGOTCHI / BLOOD ANGELS // v3.0, статус из сейва, мигающая [B] START) и timeScale 60x (поле timeScale в DeviceProgress, пункт «ВРЕМЯ: 1x/60x» в Когитаторе, таймеры /60, XP ×5, lastUpdateEpoch=nowEpoch при переключении, индикатор [60x] на Мостике). Реализация — в T-0047 (ядро) и T-0048 (эмулятор), прошивка — T-0049.
 Критерий приёмки: SPEC описывает STATE_TITLE и timeScale; STATE/DECISIONS/STAGE_PROMPTS; TASKS done; reports/T-0051.md; push.
 Ограничения: код не менять; TZ_V3 не менять.
 Дедлайн: —
+Итог: SPEC v3.2 дополнен — STATE_TITLE (§8.2, §8.1: первое включение/ребут/выход из Deep Sleep, [A]/[C] заблокированы, [B] → рабочее состояние, экран 240×240: эмблема крылатой капли, WAHAGOTCHI / BLOOD ANGELS // v3.0, статус из сейва, мигающая [B] START; после сна снова он) и timeScale 60x (§10.7: uint8_t 1/60 default 1 в DeviceProgress/сейве v3, «ВРЕМЯ: 1x / 60x» в Когитаторе, все таймеры ÷60, XP ×5, lastUpdateEpoch = nowEpoch, мигающий жёлтый [60x] на Мостике 1/7); обновлены STATE, DECISIONS, STAGE_PROMPTS, projects/wahagotchi.md; см. reports/T-0051.md.
