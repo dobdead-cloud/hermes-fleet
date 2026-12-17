@@ -415,21 +415,21 @@ Issue: #4. Что: «Вахагочи» этап В0 — мокапы «коги
 Ограничения: сторонние спрайты только локально вне public-репы; в репу только свои мокапы/проба/атрибуция; секретов не класть.
 Дедлайн: —
 
-### T-0041 | agent: laptop | status: hold
+### T-0041 | agent: laptop | status: todo
 
 Issue: #6. Что: «Вахагочи» — собрать актуальный ПК-эмулятор из main (tools/emu/build_emu.sh), проверить запуск, положить run_wahagotchi.cmd, 3–4 скрина, шпаргалку клавиш. APK не собирать (владелец на iPhone).
 Критерий приёмки: exe и run_wahagotchi.cmd существуют, запуск проверен (окно 240×240×3, звук, ввод), скрины в projects/wahagotchi/visual/trial/, комментарий в Issue; TASKS done; reports/T-0041.md.
 Ограничения: игру и ассеты не менять; T-0035/T-0036 не трогать; секреты не печатать.
 Дедлайн: —
 
-### T-0042 | agent: home | status: hold
+### T-0042 | agent: home | status: todo
 
 Issue: #7. Что: стенд A/B голоса — ветка Silero+RVC на 3 фразах (T-0017 scripts): WAV → OGG/Opus → scp на VM /home/hermes/telo/voice/ab/tg-ab/rvc/; тайминги и sha256.
 Критерий приёмки: 3 OGG на VM (sha256 совпадают), отчёт и T-0042 done; модель/датасет не тронуты.
 Ограничения: не обучать; голосовые в public-репо не класть; секреты не печатать.
 Дедлайн: —
 
-### T-0043 | agent: vm | status: hold
+### T-0043 | agent: vm | status: doing
 
 Issue: #8. Что: голос в TG A/B — на голосовой запрос отвечать текстом + двумя голосовыми (Piper e199 / Silero+RVC из T-0042).
 Критерий приёмки: живой голосовой → текст + 2 voice (piper / silero+rvc); T-0043 done; reports/T-0043.md с параметрами; аудио не в public-репо.
