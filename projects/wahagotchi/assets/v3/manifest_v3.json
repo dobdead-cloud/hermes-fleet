@@ -1,6 +1,6 @@
 {
  "version": 3,
- "task": "T-0050",
+ "task": "T-0053",
  "palette": [
   [
    0,
@@ -554,5 +554,7 @@
    "w": 768,
    "h": 32
   }
- ]
+ ],
+ "reference": "visual/ref_v3 (reference_index.csv)",
+ "generator": "assets/v3/tools/gen_assets_v3_ref.py"
 }
