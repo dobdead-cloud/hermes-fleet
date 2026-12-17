@@ -441,7 +441,7 @@ Issue: #8. Что: голос в TG A/B — на голосовой запрос
 Дедлайн: —
 
 
-### T-0044 | agent: home | status: todo
+### T-0044 | agent: home | status: done
 
 Issue: #9. Что: «Вахагочи» v3 — развернуть проект на домашнем ПК целиком: копия зеркала из hermes-fleet `projects/wahagotchi/` в `%USERPROFILE%\projects\wahagotchi` (281 файл, ~4.5 МБ), собрать PC-эмулятор (LLVM-Mingw + SDL2 2.32.10 при необходимости), проверить selftest/benchmark, обновить карту воркера и INVENTORY.
 Критерий приёмки: полная копия (core/, main/, tools/, assets/, visual/, SPEC.md, STATE.md, DECISIONS.md, run_wahagotchi.cmd); `build/wahagotchi_emu.exe` + `SDL2.dll`; `--selftest` PASS (fails=0, frames=1434), `--benchmark 3` 30.00 FPS; `run_wahagotchi.cmd` стартует; `%USERPROFILE%\projects\workers.md` → wahagotchi → projects\wahagotchi; TASKS done, reports/T-0044.md, INVENTORY/DECISIONS.
