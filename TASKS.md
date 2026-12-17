@@ -422,12 +422,14 @@ Issue: #6. Что: «Вахагочи» — собрать актуальный 
 Ограничения: игру и ассеты не менять; T-0035/T-0036 не трогать; секреты не печатать.
 Дедлайн: —
 
-### T-0042 | agent: home | status: todo
+### T-0042 | agent: home | status: done
 
 Issue: #7. Что: стенд A/B голоса — ветка Silero+RVC на 3 фразах (T-0017 scripts): WAV → OGG/Opus → scp на VM /home/hermes/telo/voice/ab/tg-ab/rvc/; тайминги и sha256.
 Критерий приёмки: 3 OGG на VM (sha256 совпадают), отчёт и T-0042 done; модель/датасет не тронуты.
 Ограничения: не обучать; голосовые в public-репо не класть; секреты не печатать.
 Дедлайн: —
+
+Итог: ветка B готова — 3 фразы Silero v5_6_ru (aidar, 48 кГц) → RVC (`G_2333333_v2infer.pth`, `--index-rate 0`, 22 050 Гц моно) → OGG/Opus 48 кГц моно ~40 кбит/с; RVC инференс 2.98–4.54 с/фраза (RTF 0.72–1.15), wall с загрузкой модели 10.06–28.17 с; три OGG в `/home/hermes/telo/voice/ab/tg-ab/rvc/`, sha256 дом=VM 3/3; sha256 модели и `metadata.csv` до/после без изменений — см. reports/T-0042.md.
 
 ### T-0043 | agent: vm | status: doing
 
