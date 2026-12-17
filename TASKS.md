@@ -415,12 +415,14 @@ Issue: #4. Что: «Вахагочи» этап В0 — мокапы «коги
 Ограничения: сторонние спрайты только локально вне public-репы; в репу только свои мокапы/проба/атрибуция; секретов не класть.
 Дедлайн: —
 
-### T-0041 | agent: laptop | status: doing
+### T-0041 | agent: laptop | status: done
 
 Issue: #6. Что: «Вахагочи» — собрать актуальный ПК-эмулятор из main (tools/emu/build_emu.sh), проверить запуск, положить run_wahagotchi.cmd, 3–4 скрина, шпаргалку клавиш. APK не собирать (владелец на iPhone).
 Критерий приёмки: exe и run_wahagotchi.cmd существуют, запуск проверен (окно 240×240×3, звук, ввод), скрины в projects/wahagotchi/visual/trial/, комментарий в Issue; TASKS done; reports/T-0041.md.
 Ограничения: игру и ассеты не менять; T-0035/T-0036 не трогать; секреты не печатать.
 Дедлайн: —
+
+Итог: собран `build/wahagotchi_emu.exe` + `SDL2.dll` (SDL2 2.32.10) и `run_wahagotchi.cmd` в рабочей копии; selftest PASS (fails=0, 1434 кадра, 33 снимка), benchmark 30.00 FPS (renderer=direct3d, avg 1.355 мс, max 19.934 мс); 4 скрина и шпаргалка клавиш в `projects/wahagotchi/visual/trial/`; игра/ассеты не менялись. См. reports/T-0041.md.
 
 ### T-0042 | agent: home | status: done
 
