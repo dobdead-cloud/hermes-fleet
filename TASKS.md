@@ -368,7 +368,7 @@
 
 Итог: телеграм-канал Johnny получил `terminal` и `file` (прежние 9 тулсетов на месте; `code_execution`, `browser` и пр. по-прежнему выключены); gateway перезапущен дважды — после тулсета и после токена — `active running`, PID 48149, NRestarts=2. В .env Johnny строка `GITHUB_TOKEN` (была закомментирована заглушкой 24 символа) заменена рабочим токеном ноута (40 символов, значение не выводилось); бэкап `.env.bak-2026-12-17` 600, .env 600, прочие строки не тронуты (diff — только эта строка). С VM: `api.github.com/user` → 200, `repos/dobdead-cloud/hermes-fleet/issues/1` → 200. Скан утечек чистый, push прошёл — см. reports/T-0037.md.
 
-### T-0039 | agent: laptop | status: doing
+### T-0039 | agent: laptop | status: done
 
 Что: перезапустить hermes-gateway на VM, чтобы поднялся Webapp (webapp.enabled=true, public_url `https://185-73-215-33.sslip.io`) и слушал 127.0.0.1:9120. Больше ничего не менять — владелец разрешил именно этот шаг.
 
@@ -377,3 +377,5 @@
 Ограничения: на VM больше ничего не менять (config.yaml, .env, юзеры — не трогать); секреты не печатать; после рестарта ничего не запускать заново.
 
 Дедлайн: —
+
+Итог: гейтвей на VM перезапущен с первого раза (PID 48149 → 53425, `NRestarts` 3, `active running` с 11:20:55 MSK, Telegram — polling); Webapp не поднялся: `hermes webapp --status` — `Refusing to bind dashboard to 127.0.0.1 … webapp.public_url is set … no auth providers are registered`, 127.0.0.1:9120 не слушается, `curl` с VM даёт 502 от Caddy. Повторный рестарт не делал — эта ошибка не «started before the Webapp was turned on», а конфигурационная (нужен auth-провайдер при `public_url`). На VM ничего не менялось; T-0038 на борде отсутствовал — блок заведён под номером из задания. См. reports/T-0039.md.
