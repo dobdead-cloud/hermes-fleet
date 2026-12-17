@@ -422,7 +422,7 @@ Issue: #6. Что: «Вахагочи» — собрать актуальный 
 Ограничения: игру и ассеты не менять; T-0035/T-0036 не трогать; секреты не печатать.
 Дедлайн: —
 
-Итог: собран `build/wahagotchi_emu.exe` + `SDL2.dll` (SDL2 2.32.10) и `run_wahagotchi.cmd` в рабочей копии; selftest PASS (fails=0, 1434 кадра, 33 снимка), benchmark 30.00 FPS (renderer=direct3d, avg 1.355 мс, max 19.934 мс); 4 скрина и шпаргалка клавиш в `projects/wahagotchi/visual/trial/`; игра/ассеты не менялись. См. reports/T-0041.md.
+Итог: собран `build/wahagotchi_emu.exe` + `SDL2.dll` (SDL2 2.32.10) и `run_wahagotchi.cmd` в рабочей копии; selftest PASS (fails=0, 1434 кадра, 33 снимка), benchmark 30.00 FPS (renderer=direct3d, avg 1.355 мс, max 19.934 мс); живое окно 720×720 прогнано клавиатурой: главный экран → меню → ТРЕНИРОВКА → СТРЕЛЬБА (2/6), выход долгим BOOT, сон/пробуждение — ок; звук проверен WAV (4.46 с, 24 кГц, check_wav OK); 8 скринов (4 из самотеста + 4 из живого окна) и шпаргалка клавиш в `projects/wahagotchi/visual/trial/`; A/D не привязаны (только стрелки и Space/Enter); игра/ассеты не менялись. См. reports/T-0041.md.
 
 ### T-0042 | agent: home | status: done
 
