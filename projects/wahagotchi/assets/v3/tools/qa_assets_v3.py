@@ -8,6 +8,7 @@
 2 эмблемы), уникальность спрайтов, непустоту и лимит ассетов <= 8 МБ.
 Код возврата 0 — чисто.
 """
+import json
 import os
 import struct
 import sys
@@ -136,7 +137,13 @@ def check_image(rel, want_w, want_h, errors, need_alpha=True):
 def main():
     errors = []
     total_bytes = 0
-    stats = {"sprites": 0, "icons": 0, "emblems": 0, "previews": 0}
+    stats = {"sprites": 0, "icons": 0, "emblems": 0, "previews": 0, "extras": 0}
+    extras = load_extras()
+
+    # --- extras из манифеста (T-0055: Дредноут — отдельный спрайт 96x112)
+    with open(os.path.join(V3, "manifest_v3.json"), encoding="utf-8") as f:
+        man = json.load(f)
+    extras = man.get("extras", [])
 
     # --- спрайты
     sprite_hashes = {}
@@ -167,6 +174,31 @@ def main():
             if h in sprite_hashes:
                 errors.append("%s: совпадает с %s" % (rel, sprite_hashes[h]))
             sprite_hashes[h] = rel
+
+    # --- extras: те же требования, что к спрайтам
+    for e in extras:
+        rel = e["file"]
+        info, px = check_image(rel, SPRITE_W, SPRITE_H, errors)
+        if px is None:
+            continue
+        stats["sprites"] += 1
+        total_bytes += os.path.getsize(os.path.join(V3, rel))
+        opaque = sum(1 for v in px if v != 0)
+        if opaque < 1500:
+            errors.append("%s: слишком мало непрозрачных пикселей (%d)" % (rel, opaque))
+        if opaque > SPRITE_W * SPRITE_H * 0.9:
+            errors.append("%s: почти нет прозрачности (%d)" % (rel, opaque))
+        if px[0] != 0 or px[-1] != 0:
+            errors.append("%s: углы должны быть прозрачны" % rel)
+        edge = sum(1 for y in range(SPRITE_H) if px[y * SPRITE_W + SPRITE_W - 1] != 0)
+        if edge > 0:
+            errors.append("%s: фигура срезана правым краем (%d пикс.)" % (rel, edge))
+        h = zlib.crc32(px) & 0xFFFFFFFF
+        if h in sprite_hashes:
+            errors.append("%s: совпадает с %s" % (rel, sprite_hashes[h]))
+        sprite_hashes[h] = rel
+        if e.get("w") != SPRITE_W or e.get("h") != SPRITE_H:
+            errors.append("%s: размер в манифесте != %dx%d" % (rel, SPRITE_W, SPRITE_H))
 
     # --- иконки
     for name in ICONS:
@@ -216,7 +248,8 @@ def main():
         total_bytes += os.path.getsize(path)
 
     # --- лишние файлы в каталогах ассетов
-    for sub, want in (("sprites", len(RANKS) * len(STATES)), ("icons", len(ICONS)),
+    extra_files = sum(1 for e in extras if e["file"].startswith("sprites/"))
+    for sub, want in (("sprites", len(RANKS) * len(STATES) + extra_files), ("icons", len(ICONS)),
                       ("emblem", len(EMBLEM_SIZES))):
         files = [f for f in os.listdir(os.path.join(V3, sub)) if f.endswith(".png")]
         if len(files) != want:

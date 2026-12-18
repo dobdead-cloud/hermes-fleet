@@ -1,6 +1,6 @@
 {
  "version": 3,
- "task": "T-0053",
+ "task": "T-0055",
  "palette": [
   [
    0,
@@ -555,6 +555,16 @@
    "h": 32
   }
  ],
- "reference": "visual/ref_v3 (reference_index.csv)",
- "generator": "assets/v3/tools/gen_assets_v3_ref.py"
+ "reference": "visual/base_roster (8 утверждённых PNG + roster.png)",
+ "generator": "assets/v3/tools/gen_assets_v3_roster.py",
+ "roster": "base_roster",
+ "extras": [
+  {
+   "file": "sprites/sp_dreadnought_calm.png",
+   "name": "dreadnought_calm",
+   "w": 96,
+   "h": 112,
+   "note": "отдельный Дредноут (не ранг), 96x112, якорь [48,106]"
+  }
+ ]
 }

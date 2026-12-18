@@ -95,6 +95,36 @@ def main():
             if info["w"] != e["w"] or info["h"] != e["h"]:
                 errors.append("%s: размер не совпадает с манифестом" % e["file"])
             checked += 1
+    # extras (T-0055): отдельные спрайты из манифеста (Дредноут), спрайты 96x112
+    extras = man.get("extras", [])
+    if not isinstance(extras, list):
+        errors.append("extras в манифесте должен быть списком")
+        extras = []
+    for e in extras:
+        p = os.path.join(ROOT, e["file"].replace("/", os.sep))
+        present.add(os.path.normcase(os.path.abspath(p)))
+        if not os.path.exists(p):
+            errors.append("нет файла " + e["file"])
+            continue
+        try:
+            info = parse_png(p)
+        except Exception as ex:  # noqa: BLE001
+            errors.append("%s: %s" % (e["file"], ex))
+            continue
+        if info["depth"] != 4 or info["ct"] != 3 or info["inter"] != 0:
+            errors.append("%s: не 4bpp indexed (depth=%d ct=%d inter=%d)" % (
+                e["file"], info["depth"], info["ct"], info["inter"]))
+        if info["plte_n"] != 16:
+            errors.append("%s: PLTE %d цветов" % (e["file"], info["plte_n"]))
+        if info["trns"] is None or len(info["trns"]) != 16 or info["trns"][0] != 0:
+            errors.append("%s: tRNS не с индексом 0 прозрачным" % e["file"])
+        if info["max_idx"] > 15:
+            errors.append("%s: индекс > 15" % e["file"])
+        if info["w"] != 96 or info["h"] != 112:
+            errors.append("%s: размер %dx%d != 96x112" % (e["file"], info["w"], info["h"]))
+        if info["w"] != e["w"] or info["h"] != e["h"]:
+            errors.append("%s: размер не совпадает с манифестом" % e["file"])
+        checked += 1
     # лишние png в assets/v3 (вне tools/tools-логики)
     for sub in ("sprites", "icons", "emblem"):
         d = os.path.join(ROOT, sub)
@@ -110,7 +140,7 @@ def main():
     if len(man.get("palette", [])) != 16:
         errors.append("палитра в манифесте не 16 цветов")
     # уникальность имён
-    files = [e["file"] for e in man["sprites"]] + [e["file"] for e in man["icons"]] + [e["file"] for e in man["emblems"]]
+    files = [e["file"] for e in man["sprites"]] + [e["file"] for e in man["icons"]] + [e["file"] for e in man["emblems"]] + [e["file"] for e in extras]
     if len(files) != len(set(files)):
         errors.append("дубли имён файлов")
 
