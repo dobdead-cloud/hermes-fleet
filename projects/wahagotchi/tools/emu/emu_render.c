@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "assets_v3_data.h"
+#include "assets_v3_extra_data.h"
 #include "combat.h"
 #include "content.h"
 #include "font6x8.h"
@@ -305,6 +306,202 @@ static void draw_icon(Emu *e, int icon, int x, int y, int bright)
         return;
     }
     draw_v3(e, &wah_v3_icons[icon], x, y, bright);
+}
+
+/* ==== T-0057: атмосферный декор (visual/extra_assets) ==== */
+
+static void draw_extra(Emu *e, int idx, int x, int y, int bright)
+{
+    if (idx < 0 || idx >= WAH_V3_EXTRA_COUNT) {
+        return;
+    }
+    draw_v3(e, &wah_v3_extra[idx], x, y, bright);
+}
+
+/* Nearest-поворот вокруг опорной точки (ax,ay) исходника -> (dx,dy) экрана. */
+static void draw_extra_rot(Emu *e, int idx, int ax, int ay, int dx, int dy,
+                           double deg, int bright)
+{
+    const WahV3Image *img;
+    double rad;
+    double cs;
+    double sn;
+    int corners_x[4];
+    int corners_y[4];
+    int min_x;
+    int max_x;
+    int min_y;
+    int max_y;
+    int stride;
+    int X;
+    int Y;
+
+    if (idx < 0 || idx >= WAH_V3_EXTRA_COUNT) {
+        return;
+    }
+    img = &wah_v3_extra[idx];
+    if (img->pixels == NULL || img->palette == NULL) {
+        return;
+    }
+    rad = deg * PI_D / 180.0;
+    cs = cos(rad);
+    sn = sin(rad);
+    corners_x[0] = 0;
+    corners_y[0] = 0;
+    corners_x[1] = (int)img->w;
+    corners_y[1] = 0;
+    corners_x[2] = 0;
+    corners_y[2] = (int)img->h;
+    corners_x[3] = (int)img->w;
+    corners_y[3] = (int)img->h;
+    min_x = EMU_W;
+    max_x = -1;
+    min_y = EMU_H;
+    max_y = -1;
+    {
+        int i;
+        for (i = 0; i < 4; i++) {
+            double rx = (double)(corners_x[i] - ax);
+            double ry = (double)(corners_y[i] - ay);
+            int px = dx + (int)floor(rx * cs - ry * sn + 0.5);
+            int py = dy + (int)floor(rx * sn + ry * cs + 0.5);
+            if (px < min_x) {
+                min_x = px;
+            }
+            if (px > max_x) {
+                max_x = px;
+            }
+            if (py < min_y) {
+                min_y = py;
+            }
+            if (py > max_y) {
+                max_y = py;
+            }
+        }
+    }
+    if (min_x < 0) {
+        min_x = 0;
+    }
+    if (min_y < 0) {
+        min_y = 0;
+    }
+    if (max_x > EMU_W - 1) {
+        max_x = EMU_W - 1;
+    }
+    if (max_y > EMU_H - 1) {
+        max_y = EMU_H - 1;
+    }
+    stride = ((int)img->w + 1) / 2;
+    for (Y = min_y; Y <= max_y; Y++) {
+        for (X = min_x; X <= max_x; X++) {
+            double rx = (double)(X - dx);
+            double ry = (double)(Y - dy);
+            int sx = ax + (int)floor(rx * cs + ry * sn + 0.5);
+            int sy = ay + (int)floor(-rx * sn + ry * cs + 0.5);
+            uint8_t v;
+            uint8_t pi;
+            uint16_t c;
+            if (sx < 0 || sx >= (int)img->w || sy < 0 || sy >= (int)img->h) {
+                continue;
+            }
+            v = img->pixels[(size_t)sy * (size_t)stride + (size_t)(sx >> 1)];
+            pi = (sx & 1) ? (uint8_t)(v & 0x0Fu) : (uint8_t)(v >> 4);
+            if (pi == img->transparent) {
+                continue;
+            }
+            c = img->palette[pi];
+            if (bright < 100) {
+                c = color_shade(c, bright);
+            }
+            fb_px(e, X, Y, c);
+        }
+    }
+}
+
+static void extra_map_point(int ax, int ay, int dx, int dy, int sx, int sy,
+                            double deg, int *ox, int *oy)
+{
+    double rad = deg * PI_D / 180.0;
+    double cs = cos(rad);
+    double sn = sin(rad);
+    double rx = (double)(sx - ax);
+    double ry = (double)(sy - ay);
+    *ox = dx + (int)floor(rx * cs - ry * sn + 0.5);
+    *oy = dy + (int)floor(rx * sn + ry * cs + 0.5);
+}
+
+static const int EXTRA_ARM_EXT[5] = { 0, 45, 100, 45, 0 };
+
+/* Серво-рука T-0057: 5 кадров, 6 fps (167 мс), согнута -> прямая -> согнута.
+ * side < 0 — слева (зеркальный ассет), side > 0 — справа. */
+static void draw_servo_arm_extra(Emu *e, int side, int sx, int sy)
+{
+    int frame = ((int)(e->now_ms / 167.0)) % 5;
+    int ext = EXTRA_ARM_EXT[frame];
+    int idx = (side < 0) ? WAH_V3_EXTRA_SERVO_ARM_MIRROR : WAH_V3_EXTRA_SERVO_ARM;
+    const WahV3Image *img = &wah_v3_extra[idx];
+    int ax = (side < 0) ? (int)(img->w / 4) : ((int)img->w - (int)img->w / 4);
+    int ay = 10;
+    double deg = (side < 0) ? -(double)ext * 10.0 / 100.0
+                            : (double)ext * 10.0 / 100.0;
+    int shift_x = (side < 0 ? 1 : -1) * (ext * 4 + 50) / 100;
+    int shift_y = (ext * 2 + 50) / 100;
+    int dx = sx + ax + shift_x;
+    int dy = sy + ay + shift_y;
+
+    draw_extra_rot(e, idx, ax, ay, dx, dy, deg, 100);
+    if (ext >= 100) {
+        int claw_sx = (side < 0) ? 57 : 10;
+        int claw_sy = 123;
+        int cx;
+        int cy;
+        int k;
+        extra_map_point(ax, ay, dx, dy, claw_sx, claw_sy, deg, &cx, &cy);
+        /* короткая искра касания: крест + диагональные лучи */
+        for (k = -3; k <= 3; k++) {
+            uint16_t c = (k & 1) ? EMU_COL_GOLD_BRIGHT : EMU_COL_WHITE;
+            fb_px(e, cx + k, cy, c);
+            fb_px(e, cx, cy + k, c);
+        }
+        for (k = 1; k <= 2; k++) {
+            fb_px(e, cx + k, cy + k, EMU_COL_GOLD_BRIGHT);
+            fb_px(e, cx - k, cy - k, EMU_COL_GOLD_BRIGHT);
+            fb_px(e, cx + k, cy - k, EMU_COL_WHITE);
+            fb_px(e, cx - k, cy + k, EMU_COL_WHITE);
+        }
+    }
+}
+
+static void draw_servitor_human(Emu *e, int x, int y, int bright)
+{
+    int blink = (int)fmod(e->now_ms, 2500.0);
+    draw_extra(e, WAH_V3_EXTRA_SERVITOR_HUMAN, x, y, bright);
+    if (blink < 160) {
+        /* красный сенсор-глаз на устройстве слева от фигуры (x=8..10, y=15..17) */
+        fb_rect(e, x + 8, y + 15, 3, 3, EMU_COL_RED_BRIGHT);
+        fb_px(e, x + 9, y + 16, EMU_COL_WHITE);
+    }
+}
+
+static void draw_air_flyers(Emu *e, int bright)
+{
+    double t = e->now_ms / 1000.0;
+    int x;
+    int y;
+    const double tau = 2.0 * PI_D;
+
+    /* a (22x53): кабельный, левый фланг у фигуры */
+    x = 58 + (int)floor(5.0 * sin(tau * t / 11.0 + 0.3) + 0.5);
+    y = 70 + (int)floor(22.0 * sin(tau * t / 9.5 + 1.0) + 0.5);
+    draw_extra(e, WAH_V3_EXTRA_SERVITOR_FLY_A, x, y, bright);
+    /* b (34x28): платформа, широкий дрейф над головой, 13 с */
+    x = 110 + (int)floor(48.0 * sin(tau * t / 13.0 + 0.4) + 0.5);
+    y = 34 + (int)floor(2.0 * sin(tau * t / 7.0) + 0.5);
+    draw_extra(e, WAH_V3_EXTRA_SERVITOR_FLY_B, x, y, bright);
+    /* c (30x33): клешня, правый фланг, встречный дрейф 8.8 с */
+    x = 166 + (int)floor(16.0 * sin(tau * t / 8.8 + 4.2) + 0.5);
+    y = 70 + (int)floor(24.0 * sin(tau * t / 10.5 + 2.0) + 0.5);
+    draw_extra(e, WAH_V3_EXTRA_SERVITOR_FLY_C, x, y, bright);
 }
 
 static int asset_rank_index(const wah_game *g)
@@ -1077,65 +1274,23 @@ static void render_bridge(Emu *e)
 
 /* ==== 2/7 ВЫСАДКА НА СКИТАЛЬЦА ==== */
 
-static void draw_servo_arm(Emu *e, int side, int breath_ext, int sparks)
-{
-    /* side: -1 слева, +1 справа; breath_ext 0..14 — ход поршня */
-    int base_x = (side < 0) ? 14 : 226;
-    int elbow_x = (side < 0) ? (52 + breath_ext) : (188 - breath_ext);
-    int elbow_y = (side < 0) ? 74 : 70;
-    int clamp_x = (side < 0) ? 72 : 168;
-    int clamp_y = (side < 0) ? 62 : 58;
-    int i;
-    uint16_t steel = EMU_COL_STEEL;
-    uint16_t dim = color_shade(EMU_COL_STEEL, 55);
-
-    /* основание и поршень */
-    fb_rect(e, base_x - 8, 74, 16, 52, EMU_COL_DARK);
-    fb_frame(e, base_x - 8, 74, 16, 52, dim);
-    fb_rect(e, base_x - 3, 84, 6, 32, EMU_COL_RED);
-    for (i = 0; i < 3; i++) {
-        fb_line(e, base_x - 2, 96 + breath_ext / 2 + i * 4, base_x - 2, 102 + breath_ext / 2 + i * 4,
-                EMU_COL_RED_BRIGHT);
-    }
-    /* плечо и предплечье */
-    fb_line(e, base_x, 84, elbow_x, elbow_y, steel);
-    fb_line(e, base_x, 85, elbow_x, elbow_y + 1, steel);
-    fb_line(e, elbow_x, elbow_y, clamp_x, clamp_y, steel);
-    fb_line(e, elbow_x, elbow_y + 1, clamp_x, clamp_y + 1, dim);
-    fb_fill_circle(e, elbow_x, elbow_y, 3, EMU_COL_GOLD);
-    /* клешня-зажим */
-    fb_circle(e, clamp_x, clamp_y, 4, EMU_COL_GOLD_BRIGHT);
-    fb_line(e, clamp_x - 1, clamp_y - 4, clamp_x - 1, clamp_y - 7, EMU_COL_GOLD_BRIGHT);
-    fb_line(e, clamp_x + 1, clamp_y - 4, clamp_x + 1, clamp_y - 7, EMU_COL_GOLD_BRIGHT);
-    if (sparks) {
-        int k;
-        for (k = 0; k < 4; k++) {
-            int dx = ((k * 5 + sparks * 3) % 11) - 5;
-            int dy = ((k * 7 + sparks * 2) % 9) - 4;
-            fb_px(e, clamp_x + dx, clamp_y - 2 + dy,
-                  (k & 1) ? EMU_COL_WHITE : EMU_COL_GOLD_BRIGHT);
-        }
-    }
-}
-
 static void render_sortie_base(Emu *e)
 {
-    int phase = (int)(e->now_ms) % 1500;
-    int ext = (int)((double)phase * 14.0 / 1500.0 + 0.5);
     int blink = ((int)(e->now_ms / 450.0)) & 1;
     char buf[64];
 
-    if (ext > 7) {
-        ext = 14 - ext;
-    }
     fb_clear(e, EMU_COL_BG);
     render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
     fb_frame(e, 14, 35, 212, 128, EMU_COL_FG_DIM);
     fb_rect(e, 15, 36, 210, 126, EMU_COL_BG);
+    /* T-0057: десантник, руки, поверх фона — летающие сервиторы (приглушены),
+     * человек-сервитор в углу; текст рисуется последним */
     draw_fighter_anim(e, 72, 42, 1, 100, 0);
-    draw_servo_arm(e, -1, ext, (ext > 10) ? 1 + (phase % 3) : 0);
-    draw_servo_arm(e, 1, ext, (ext > 10) ? 1 + (phase % 3) : 0);
+    draw_servo_arm_extra(e, -1, 4, 34);
+    draw_servo_arm_extra(e, 1, 168, 34);
+    draw_air_flyers(e, 72);
+    draw_servitor_human(e, 4, 185, 82);
     fb_text_center(e, 168, "СЕРВО-СБОРКА ДОСПЕХА", color_shade(EMU_COL_STEEL, 80), 1);
     snprintf(buf, sizeof(buf), "%s  LV %u", wah_rank_name(e->g.marine.rank),
              (unsigned)e->g.marine.level);
@@ -1163,6 +1318,9 @@ static void render_sortie_modal(Emu *e)
     fb_clear(e, EMU_COL_BG);
     render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
+    /* T-0057: фон под модальным окном, сильно приглушён */
+    draw_air_flyers(e, 34);
+    draw_servitor_human(e, 4, 185, 42);
     fb_frame(e, 36, 34, 168, 160, EMU_COL_GOLD);
     fb_frame(e, 39, 37, 162, 154, EMU_COL_FG_DIM);
 
@@ -2277,9 +2435,13 @@ static void render_title(Emu *e)
 {
     char status[64];
     int phase = ((int)(e->now_ms / 500.0)) & 1;
+    int sway = phase ? 1 : 0;
 
     fb_clear(e, EMU_COL_BG);
-    draw_v3(e, &wah_v3_emblems[0], 88, 8, 100);
+    /* T-0057: эмблема 72x72 по центру сверху, знамёна приглушённо по краям */
+    draw_extra(e, WAH_V3_EXTRA_BANNER_LEFT, 3, 6 + sway, 65);
+    draw_extra(e, WAH_V3_EXTRA_BANNER_RIGHT, 205, 6 + (1 - sway), 65);
+    draw_extra(e, WAH_V3_EXTRA_EMBLEM_BA, 84, 4, 100);
     fb_frame(e, 16, 78, 208, 38, EMU_COL_GOLD);
     fb_frame(e, 19, 81, 202, 32, EMU_COL_FG_DIM);
     fb_text_center(e, 86, "WAHAGOTCHI", EMU_COL_FG, 2);
@@ -2306,7 +2468,7 @@ static void render_boot(Emu *e)
         pct = 100;
     }
     fb_clear(e, EMU_COL_BG);
-    draw_v3(e, &wah_v3_emblems[0], 88, 42, 70);
+    draw_extra(e, WAH_V3_EXTRA_EMBLEM_BA, 84, 38, 70);
     fb_text_center(e, 118, "WAHAGOTCHI", EMU_COL_FG, 2);
     fb_text_center(e, 136, "BLOOD ANGELS // v3.0", EMU_COL_GOLD, 1);
     bar(e, 40, 166, 160, 8, pct, 100, EMU_COL_FG);
