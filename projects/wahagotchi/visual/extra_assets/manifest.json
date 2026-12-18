@@ -1,0 +1,65 @@
+{
+ "emblem_ba.png": {
+  "size": [
+   169,
+   169
+  ],
+  "role": "STATE_TITLE emblem (replace old emblem), 64-72 px nearest"
+ },
+ "banner_left.png": {
+  "size": [
+   281,
+   482
+  ],
+  "role": "decor flanks on STATE_TITLE, scale ~32x55"
+ },
+ "banner_right.png": {
+  "size": [
+   279,
+   482
+  ],
+  "role": "decor flanks on STATE_TITLE, scale ~32x55"
+ },
+ "servo_arm.png": {
+  "size": [
+   170,
+   321
+  ],
+  "role": "2/7 assembly left/right servo arm; animate fold 90 -> straight -> fold; mirror available"
+ },
+ "servo_arm_mirror.png": {
+  "size": [
+   170,
+   321
+  ],
+  "role": "mirrored copy"
+ },
+ "servitor_human.png": {
+  "size": [
+   183,
+   216
+  ],
+  "role": "2/7 lower corner, idle/red eye blink, scale ~40x48"
+ },
+ "servitor_fly_a.png": {
+  "size": [
+   91,
+   218
+  ],
+  "role": "2/7 ambient flyer (cable), scale ~22x52; drift loop"
+ },
+ "servitor_fly_b.png": {
+  "size": [
+   123,
+   102
+  ],
+  "role": "2/7 ambient flyer (platform), scale ~34x28; drift loop"
+ },
+ "servitor_fly_c.png": {
+  "size": [
+   118,
+   131
+  ],
+  "role": "2/7 ambient flyer (claw), scale ~30x33; drift loop"
+ }
+}
