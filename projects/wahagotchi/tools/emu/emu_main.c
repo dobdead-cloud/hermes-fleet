@@ -13,6 +13,7 @@
 #endif
 
 #include "emu.h"
+#include "assets_v3_data.h"
 #include "combat.h"
 #include "content.h"
 #include "curse.h"
@@ -141,6 +142,7 @@ static void shot_emu(TestCtx *t, Emu *e, const char *name)
     if (t->shots == NULL || t->shots[0] == '\0') {
         return;
     }
+    e->toast_until_ms = 0.0; /* чистый кадр для отчёта/приёмки */
     emu_render(e);
     snprintf(path, sizeof(path), "%s/%02d_%s.bmp", t->shots, t->shot_no++, name);
     emu_save_bmp(e, path);
@@ -230,6 +232,22 @@ static void set_blip(wah_game *g, int idx, uint8_t kind, uint8_t ring, uint16_t 
     b->lit = lit;
     b->lit_age_ms = lit_age;
     b->next_move_ms = g->radar.elapsed_ms + 100000000u;
+}
+
+static int radar_has_purple(const Emu *e)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < EMU_W * EMU_H; i++) {
+        uint16_t p = e->fb[i];
+        int r = (int)((p >> 11) & 31u);
+        int g = (int)((p >> 5) & 63u);
+        int b = (int)(p & 31u);
+        if (b >= 20 && r >= 8 && r <= 24 && g <= 24 && b > g + 10) {
+            n++;
+        }
+    }
+    return n;
 }
 
 static void save_and_reload_check(TestCtx *t, const char *save_path)
@@ -335,25 +353,62 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.page == 0, "A: старт карусели на 1/7");
     t_shot(&t, "bridge");
 
-    /* Тумблер % <-> точные числа */
-    t_check(&t, e.bridge_exact == 0, "A: Мостик старт в процентах");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.bridge_exact == 1, "A: короткое [B] -> точные числа");
-    t_shot(&t, "bridge_exact");
-    t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.bridge_exact == 0, "A: короткое [B] -> обратно %");
+    /* v3.3: шкалы ЗДОР/БРОНЯ/ЖАЖДА/ЯРОСТЬ без % и без тумблера; подсказка не обрезана */
+    t_check(&t, strcmp(EMU_SCALE_HP, "ЗДОР") == 0 && strcmp(EMU_SCALE_AR, "БРОНЯ") == 0 &&
+                  strcmp(EMU_SCALE_TH, "ЖАЖДА") == 0 && strcmp(EMU_SCALE_RG, "ЯРОСТЬ") == 0,
+            "A: локализация 4 шкал");
+    t_check(&t, strchr(EMU_SCALE_HP, '%') == NULL && strchr(EMU_SCALE_RG, '%') == NULL,
+            "A: шкалы без %");
+    t_check(&t, emu_utf8_chars(EMU_HINT_BRIDGE) * 6 <= EMU_W,
+            "A: подсказка Мостика не обрезана");
+    t_check(&t, strstr(EMU_HINT_BRIDGE, "[A/C] МЕНЮ") != NULL &&
+                  strstr(EMU_HINT_BRIDGE, "[B] ПРИКАЗ") != NULL,
+            "A: подсказка [A/C] МЕНЮ  [B] ПРИКАЗ");
+    t_check(&t, strcmp(EMU_SORTIE_TITLE_SHORT, "ВЫСАДКА") == 0 &&
+                  strcmp(EMU_SORTIE_TITLE_FULL, "ВЫСАДКА НА СКИТАЛЬЦА") == 0,
+            "A: название 2/7 ВЫСАДКА НА СКИТАЛЬЦА / ВЫСАДКА");
+    t_check(&t, EMU_RADAR_TOP_H <= EMU_RADAR_CY - EMU_RADAR_R &&
+                  EMU_RADAR_BOTTOM_Y > EMU_RADAR_CY + EMU_RADAR_R,
+            "A: HUD радара строго вне круга 176x176");
+    /* v3.3: анимации — только на новых спрайтах T-0053 (42 = 7 рангов × 6 состояний) */
+    t_check(&t, WAH_V3_SPRITES_COUNT == 42 && WAH_V3_SPRITE_RANKS == 7 &&
+                  WAH_V3_SPRITE_STATES == 6,
+            "A: спрайты T-0053: 42 = 7 рангов × 6 состояний");
+    t_check(&t, emu_bridge_sprite_state(&e) == 0 && emu_bridge_sprite_index(&e) == 0 &&
+                  emu_bridge_sprite_index(&e) < WAH_V3_SPRITES_COUNT,
+            "A: Мостик — покой на новом спрайте calm (rank 0, state 0)");
+    {
+        uint16_t hp0 = e.g.marine.hp;
+        uint8_t th0 = e.g.marine.thirst;
+        uint8_t rg0 = e.g.marine.rage;
+        e.g.marine.thirst = 66u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 3,
+                "A: ЖАЖДА > 65% -> новый спрайт thirst");
+        e.g.marine.thirst = th0;
+        e.g.marine.rage = 100u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 4,
+                "A: ЯРОСТЬ == 100% -> новый спрайт rage");
+        e.g.marine.rage = rg0;
+        e.g.marine.hp = 1u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 5,
+                "A: ЗДОР < 25% макс. -> новый спрайт wounded");
+        e.g.marine.hp = hp0;
+    }
+    t_check(&t, emu_bridge_sprite_state(&e) == 0, "A: крит. состояния сняты -> снова calm");
 
-    /* Долгое B на Мостике: Приказ дня (активен) -> назад -> сон */
-    t_hold(&t, SDLK_SPACE, 1100.0);
-    t_check(&t, e.g.state == ST_ORDER, "A: долгое [B] -> карточка Приказ дня");
+    /* Короткое [B] на Мостике: Приказ дня (активен) -> назад; долгое [B] — сон */
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_ORDER, "A: короткое [B] на Мостике -> карточка Приказ дня");
     e.g.progress.dailyQuestProgress = 40u;
     t_frames(&t, 2, 0);
     t_shot(&t, "order");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] из приказа -> ST_MAIN");
     e.g.progress.dailyQuestClaimed = 1u;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN, "A: приказ сдан — карточка не открывается");
     t_hold(&t, SDLK_SPACE, 1100.0);
-    t_check(&t, e.g.state == ST_SLEEP, "A: долгое [B] (приказ сдан) -> сон");
+    t_check(&t, e.g.state == ST_SLEEP, "A: долгое [B] на Мостике -> сон");
     t_shot(&t, "sleep");
     t_tap(&t, SDLK_LEFT);
     t_check(&t, e.g.state == ST_TITLE, "A: любое нажатие в сне -> STATE_TITLE");
@@ -414,15 +469,43 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_LEFT); /* на 1/7 через 7/7? page=6 -> left = 5? проверим ниже */
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE, "A: Вылазка -> список");
-    t_shot(&t, "sortie_list");
+    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE,
+            "A: ВЫСАДКА -> модальное окно РАДАР/ПАТРУЛЬ");
+    t_check(&t, emu_sortie_choice_count() == 6, "A: в модалисте 6 пунктов (3+3)");
+    {
+        EmuSortieOpt o0;
+        EmuSortieOpt o2;
+        t_check(&t, emu_sortie_choice_get(&e, 0, &o0) && o0.available && o0.val == 2 &&
+                      !o0.is_patrol, "A: Скауту доступно 2 МИН");
+        t_check(&t, emu_sortie_choice_get(&e, 2, &o2) && !o2.available && o2.val == 5,
+                "A: 5 МИН серое/недоступно Скауту");
+    }
+    t_check(&t, e.sortie_cursor == 0, "A: курсор модалиста на 2 МИН");
+    t_shot(&t, "sortie_modal");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.sortie_cursor == 3, "A: [C] перескочил серые 3/5 МИН на ПАТРУЛЬ 1 Ч");
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.sortie_cursor == 0, "A: [A] вернул курсор на 2 МИН");
     t_hold(&t, SDLK_SPACE, 1100.0);
-    t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] назад из Вылазки");
+    t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] назад из ВЫСАДКИ");
 
     e.page = EMU_PAGE_RITUAL;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_RITUAL, "A: Ритуал -> список");
-    t_shot(&t, "ritual_list");
+    t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_RITUAL,
+            "A: Ритуал -> крупный селектор");
+    t_check(&t, e.ritual_card == 0 && emu_ritual_active_kind(&e) == 0,
+            "A: Ритуал старт — селектор, карточка закрыта");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.ritual_cursor == 1, "A: [A/C] переключает 4 подраздела");
+    t_shot(&t, "ritual_selector");
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.ritual_cursor == 0, "A: [A] назад по подразделам");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.ritual_card == 1, "A: [B] -> карточка-подменю ритуала");
+    t_shot(&t, "ritual_card");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_LIST && e.ritual_card == 0,
+            "A: долгое [B] из карточки -> к селектору");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] назад из Ритуала");
 
@@ -496,6 +579,36 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
             "B: вылазка стартовала");
     t_check(&t, e.g.radar.duration_ms == 120000u, "B: длительность 2 мин = 120000 мс");
+    t_check(&t, e.g.radar.beam_period_ms == 5000u && WAH_RADAR_BEAM_MS == 5000u,
+            "B: луч x2 — период 5.0 с");
+    t_check(&t, e.g.radar.fade_ms == WAH_RADAR_FADE_MS && WAH_RADAR_FADE_MS == 1800u,
+            "B: затухание блипов 1.8 с");
+    /* v3.3: фиолетовые круги, 4 микро-шага на кольцо, инвиз при движении */
+    clear_radar_blips(&e.g);
+    set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 45u, 1u, 0u);
+    e.g.radar.blip_count = 1u;
+    e.g.radar.blips[0].micro = 0u;
+    e.g.radar.blips[0].lit_age_ms = 0u;
+    e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms / 4u;
+    emu_render(&e);
+    t_check(&t, radar_has_purple(&e) > 0, "B: метки целей — фиолетовые круги #9B30FF");
+    t_shot(&t, "radar_purple");
+    t_frames(&t, 38, 0);
+    t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 0u &&
+                  e.g.radar.blips[0].micro == 1u,
+            "B: микро-шаг 1/4 кольца (1)");
+    t_frames(&t, 38, 0);
+    t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 0u &&
+                  e.g.radar.blips[0].micro == 2u,
+            "B: микро-шаг 1/4 кольца (2)");
+    t_check(&t, e.g.radar.blips[0].lit_age_ms >= e.g.radar.fade_ms &&
+                  wah_radar_visible_count(&e.g) == 0u,
+            "B: блип невидим после 1.8 с, но жив и движется");
+    t_frames(&t, 76, 0);
+    t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 1u &&
+                  e.g.radar.blips[0].micro == 0u,
+            "B: 4 микро-шага = следующее кольцо (16/12)");
+    t_check(&t, wah_radar_visible_count(&e.g) >= 1u, "B: пересвет на новом кольце");
     clear_radar_blips(&e.g);
     e.g.radar.elapsed_ms = 400u;
     e.g.radar.heat = 25u;
@@ -639,7 +752,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_RIGHT);
-    t_check(&t, e.sortie_cursor == 1, "C: выбор патруля 1 ч");
+    t_check(&t, e.sortie_cursor == 3, "C: выбор патруля 1 ч (через серые радар-пункты)");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_PATROL_AWAY, "C: патруль стартовал");
     t_check(&t, e.g.marine.activeActionType == WAH_ACTION_PATROL &&
@@ -685,22 +798,54 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.g.marine.rage = 5u;
     e.page = EMU_PAGE_RITUAL;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_LIST, "D: Ритуал список");
+    t_check(&t, e.g.state == ST_LIST && e.ritual_card == 0, "D: Ритуал — селектор 4 подразделов");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.marine.armor == 30u && e.g.progress.requisitionPoints == 90u,
-            "D: Ремонт +10 AR за 10 рекв.");
+    t_check(&t, e.ritual_card == 1, "D: карточка Ремонта с эффектами/ценой");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.ritual_quick_kind == 1 && e.g.marine.armor == 20u,
+            "D: Ремонт — таймер 3 с пошёл, эффект по завершении");
+    t_check(&t, emu_ritual_remaining_ms(&e) > 2500.0 && emu_ritual_remaining_ms(&e) <= 3000.0,
+            "D: Ремонт — ОСТАЛОСЬ ~00:03");
+    t_check(&t, emu_ritual_active_kind(&e) == 1, "D: активен ритуал #1");
+    t_shot(&t, "ritual_active");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.marine.hp == 60u && e.g.progress.requisitionPoints == 70u,
+    t_check(&t, e.ritual_cursor == 0 && e.ritual_card == 0,
+            "D: пока идёт таймер — остальные 3 серые/недоступны");
+    t_frames(&t, 100, 0); /* 3.33 с */
+    t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.armor == 30u &&
+                  e.g.progress.requisitionPoints == 90u,
+            "D: Ремонт завершён: +10 AR за 10 рекв.");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.ritual_cursor == 1, "D: после таймера выбор снова доступен");
+    t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.ritual_quick_kind == 2 && e.g.marine.hp == 50u,
+            "D: Апотекарион — таймер 3 с");
+    t_frames(&t, 100, 0);
+    t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.hp == 60u &&
+                  e.g.progress.requisitionPoints == 70u,
             "D: Апотекарион +10 HP за 20 рекв.");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.marine.thirst == 40u && e.g.progress.requisitionPoints == 50u &&
-                  e.g.marine.rage == 10u, "D: Красная чаша TH-20, RG+5, 20 рекв.");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.ritual_quick_kind == 3 && e.g.marine.thirst == 60u,
+            "D: Красная чаша — таймер 3 с, TH пока 60");
+    t_frames(&t, 100, 0);
+    t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.thirst == 40u &&
+                  e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 10u,
+            "D: Красная чаша TH-20, RG+5, 20 рекв.");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART,
-            "D: Искусство/Молитва — таймер пошёл");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART &&
+                  emu_ritual_active_kind(&e) == 4,
+            "D: Молитва — таймер 15–30 мин пошёл");
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.ritual_cursor == 3 && e.ritual_card == 0,
+            "D: Молитва активна — остальные серые/недоступны");
+    t_check(&t, emu_ritual_remaining_ms(&e) > 0.0, "D: таймер Молитвы тикает");
+    t_shot(&t, "ritual_prayer");
     {
         uint8_t th_before = e.g.marine.thirst;
         emu_advance_offline(&e, 1900u);
@@ -709,7 +854,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.progress.ritualArtCount == 1u, "D: счётчик молитв = 1");
         t_check(&t, e.g.marine.thirst < th_before, "D: молитва снизила TH");
     }
-    t_shot(&t, "ritual_list");
+    t_frames(&t, 1, 0);
+    t_shot(&t, "ritual_selector_done");
     WAH_PRINTF("selftest: D ritual 4/4=ok\n");
 
     /* ==== E. Уровни/ранги, условие Сангвинарной гвардии, Дредноут ==== */
@@ -773,7 +919,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.g.marine.hp = 5u;
     e.g.marine.armor = 0u;
     set_blip(&e.g, 0, WAH_BLIP_SINGLE, 2u, 30u, 90u, 0u, 9999u);
-    e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms;
+    e.g.radar.blips[0].micro = 3u;
+    e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms / 4u;
     e.g.radar.blip_count = 1u;
     {
         int guard = 0;
@@ -883,7 +1030,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_SORTIE, "G: вылазка Штурмовика");
     clear_radar_blips(&e.g);
     set_blip(&e.g, 0, WAH_BLIP_SINGLE, 2u, 30u, 90u, 0u, 9999u);
-    e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms;
+    e.g.radar.blips[0].micro = 3u;
+    e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms / 4u;
     e.g.radar.blip_count = 1u;
     {
         int guard = 0;

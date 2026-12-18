@@ -20,6 +20,23 @@ static const wah_content_enemy *enemy_by_kind(uint8_t kind)
     return &wch_enemies[0];
 }
 
+/* v3.3: шаг движения — 1/4 кольца; скорость типа сохраняется (колец за оборот луча). */
+static uint32_t blip_micro_interval_ms(uint32_t beam_period_ms, uint8_t kind)
+{
+    const wah_content_enemy *e = enemy_by_kind(kind);
+    uint32_t rpt = (uint32_t)e->rings_per_turn;
+    uint32_t v;
+
+    if (rpt == 0u) {
+        return beam_period_ms; /* стрелок стоит на месте, только пересвет по обороту */
+    }
+    v = beam_period_ms / (WAH_RADAR_MICRO_STEPS * rpt);
+    if (v < 1u) {
+        v = 1u;
+    }
+    return v;
+}
+
 void wah_radar_reset_state(wah_radar *r)
 {
     if (r == NULL) {
@@ -46,9 +63,10 @@ static int spawn_blip(wah_game *g, uint8_t kind, uint8_t ring)
             b->hp = e->hp;
             b->max_hp = e->hp;
             b->phase = (kind == WAH_BLIP_PATRIARCH) ? 1u : 0u;
+            b->micro = 0u;
             b->angle = (uint16_t)(((r->elapsed_ms % r->beam_period_ms) * 360u) /
                                   r->beam_period_ms);
-            b->next_move_ms = r->elapsed_ms + r->beam_period_ms;
+            b->next_move_ms = r->elapsed_ms + blip_micro_interval_ms(r->beam_period_ms, kind);
             b->lit = 1u;
             b->lit_age_ms = 0u;
             r->blip_count++;
@@ -100,7 +118,22 @@ void wah_radar_start(wah_game *g, uint8_t duration_min, uint32_t nowEpoch)
         r->duration_ms = 500u;
     }
     r->beam_period_ms = wah_combat_beam_period_ms(g);
-    r->fade_ms = wah_combat_fade_ms(g);
+    {
+        /* v3.3: затухание 1.8 с; реликвия «Кристалл Астрономикона» — дольше. */
+        int fade_pct = wah_relic_param_sum(&g->progress, WCH_RP_BLIP_FADE_PCT);
+        uint32_t fv;
+        if (fade_pct < -90) {
+            fade_pct = -90;
+        }
+        fv = WAH_RADAR_FADE_MS * (uint32_t)(100 + fade_pct) / 100u;
+        if (fv < 200u) {
+            fv = 200u;
+        }
+        if (fv > 10000u) {
+            fv = 10000u;
+        }
+        r->fade_ms = fv;
+    }
     r->next_spawn_ms = WAH_SPAWN_FIRST_MS;
     r->next_cool_ms = r->beam_period_ms;
     r->boss_at_ms = (duration_min == 5u) ? (WAH_BOSS_SPAWN_BASE_MS / (uint32_t)r->scale) : 0u;
@@ -359,14 +392,26 @@ static void process_due(wah_game *g)
                 continue;
             }
             if (r->elapsed_ms >= b->next_move_ms) {
-                b->next_move_ms += r->beam_period_ms;
+                const wah_content_enemy *be = enemy_by_kind(b->kind);
+                uint32_t interval = blip_micro_interval_ms(r->beam_period_ms, b->kind);
+
+                b->next_move_ms += interval;
                 if (b->next_move_ms <= r->elapsed_ms) {
-                    b->next_move_ms = r->elapsed_ms + r->beam_period_ms;
+                    b->next_move_ms = r->elapsed_ms + interval;
                 }
-                if (r->status != WAH_RADAR_ACTIVE) {
-                    return;
+                if (be->rings_per_turn == 0u) {
+                    /* стрелок не движется: только пересвет/выстрел раз в оборот */
+                    b->micro = 0u;
+                    wah_combat_pass_event(g, (uint8_t)i);
+                } else {
+                    uint8_t steps_per_ring = (uint8_t)(WAH_RADAR_MICRO_STEPS * be->rings_per_turn);
+                    b->micro++;
+                    if (b->micro >= steps_per_ring) {
+                        b->micro = 0u;
+                        /* граница кольца: combat сдвигает ring на rings_per_turn */
+                        wah_combat_pass_event(g, (uint8_t)i);
+                    }
                 }
-                wah_combat_pass_event(g, (uint8_t)i);
                 if (r->status != WAH_RADAR_ACTIVE) {
                     return;
                 }
