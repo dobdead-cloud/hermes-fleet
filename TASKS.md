@@ -576,14 +576,14 @@ Issue: #25. Свечи `visual/extra_assets/candles_cluster.png` (204×256) и `
 Дедлайн: —
 
 
-### T-0060 | agent: home | status: hold
+### T-0060 | agent: home | status: todo
 
 Issue: #26. Служебная задача воркера home (не «Вахагочи»): включить видимость рабочих сессий в клиенте — в команде запуска исполняющей сессии (`hermes chat --query-file … --oneshot -Q …`) добавить `--source cli` (иначе source=oneshot скрыт из Desktop/TUI); проверить пробным запуском и `hermes sessions list --all --source cli`; затем отложенный самоперезапуск Hermes gateway (отчёт в issue до рестарта, не убивать процесс вручную), проверить `hermes gateway status` после. Только своя машина; T-0058/T-0059 не трогать.
-Критерий приёмки: команда обновлена; пробная сессия source=cli видна в списке; gateway жив после рестарта (или факт/причина); отчёт/reports/T-0060.md; Issue review; TASKS done; push. Выпустить после приёмки T-0058.
+Критерий приёмки: команда обновлена; пробная сессия source=cli видна в списке; gateway жив после рестарта (или факт/причина); отчёт/reports/T-0060.md; Issue review; TASKS done; push. T-0058 принята; выпущено 2026-12-18.
 Дедлайн: —
 
-### T-0061 | agent: laptop | status: hold
+### T-0061 | agent: laptop | status: todo
 
 Issue: #27. Служебная задача воркера laptop (не «Вахагочи»): включить видимость рабочих сессий — добавить `--source cli` в команду запуска исполняющей сессии (`hermes chat --query-file … --oneshot -Q …`; проверить `hermes chat --help`), пробный запуск + `hermes sessions list --all --source cli`, затем отложенный самоперезапуск gateway (отчёт до рестарта; без taskkill), проверить статус после. Только своя машина; T-0056/T-0035 не трогать.
-Критерий приёмки: команда обновлена; пробная сессия source=cli; gateway жив после рестарта (или факт/причина); отчёт/reports/T-0061.md; Issue review; TASKS done; push. Выпустить после приёмки T-0056.
+Критерий приёмки: команда обновлена; пробная сессия source=cli; gateway жив после рестарта (или факт/причина); отчёт/reports/T-0061.md; Issue review; TASKS done; push. T-0056 принята; выпущено 2026-12-18.
 Дедлайн: —
