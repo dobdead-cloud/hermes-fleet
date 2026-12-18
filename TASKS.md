@@ -576,7 +576,7 @@ Issue: #25. Свечи `visual/extra_assets/candles_cluster.png` (204×256) и `
 Дедлайн: —
 
 
-### T-0060 | agent: home | status: changes
+### T-0060 | agent: home | status: todo
 
 Issue: #26. Служебная задача воркера home (не «Вахагочи»): включить видимость рабочих сессий в клиенте — в команде запуска исполняющей сессии (`hermes chat --query-file … --oneshot -Q …`) добавить `--source cli` (иначе source=oneshot скрыт из Desktop/TUI); проверить пробным запуском и `hermes sessions list --all --source cli`; затем отложенный самоперезапуск Hermes gateway (отчёт в issue до рестарта, не убивать процесс вручную), проверить `hermes gateway status` после. Только своя машина; T-0058/T-0059 не трогать.
 Критерий приёмки: команда обновлена; пробная сессия source=cli видна в списке; gateway жив после рестарта (или факт/причина); отчёт/reports/T-0060.md; Issue review; TASKS done; push. T-0058 принята; выпущено 2026-12-18.
