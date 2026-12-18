@@ -1,0 +1,50 @@
+[
+ {
+  "order": 1,
+  "file": "01_scout.png",
+  "label": "СКАУТ",
+  "source": "scout_with_arms_approved_ref.png"
+ },
+ {
+  "order": 2,
+  "file": "02_devastator.png",
+  "label": "ОПУСТОШИТЕЛЬ",
+  "source": "devastator_approved_ref.png"
+ },
+ {
+  "order": 3,
+  "file": "03_assault.png",
+  "label": "ШТУРМОВИК",
+  "source": "assault_approved_ref.png"
+ },
+ {
+  "order": 4,
+  "file": "04_tactical.png",
+  "label": "ТАКТИК",
+  "source": "tactical_approved_ref.png"
+ },
+ {
+  "order": 5,
+  "file": "05_sergeant.png",
+  "label": "СЕРЖАНТ",
+  "source": "sergeant_approved_ref.png"
+ },
+ {
+  "order": 6,
+  "file": "06_terminator.png",
+  "label": "ТЕРМИНАТОР",
+  "source": "terminator_approved_ref.png"
+ },
+ {
+  "order": 7,
+  "file": "07_sanguinary_guard.png",
+  "label": "САНГВИНАРНАЯ ГВАРДИЯ",
+  "source": "sanguinary_guard_approved_ref.png"
+ },
+ {
+  "order": 8,
+  "file": "08_dreadnought.png",
+  "label": "ДРЕДНОУТ",
+  "source": "dreadnought_approved_ref.png"
+ }
+]

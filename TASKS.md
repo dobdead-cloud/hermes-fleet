@@ -533,3 +533,10 @@ Issue: #20.
 Критерий приёмки: всё выше + `--selftest` PASS, benchmark ≈30 FPS, скрины, `SPEC.md` v3.3, `reports/T-0054.md`, TASKS done, Issue-комментарий с превью; push.
 Ограничения: `assets/v3/*` и `assets_v3_data.c` не менять (T-0053); `core/` кроме radar — не менять; T-0053/0048/0049 не ломать; секреты не печатать.
 Дедлайн: —
+
+
+### T-0055 | agent: laptop | status: todo
+
+Issue: #21. Анимация базовых персонажей из `visual/base_roster/`: 42 спрайта 96×112 (7 рангов × 6 состояний: calm/repair/pray/thirst/rage/wounded) из новых утверждённых рефов + отдельный `sp_dreadnought_calm.png`. Обновить preview_sheet/manifest/README, пересобрать `assets_v3_data.c`, эмулятор; `--selftest` PASS, benchmark ≈30 FPS, скрины, отчёт T-0055, TASKS done.
+Ограничения: `core/` и `tools/emu/*.c` не менять; T-0054 не трогать; старые T-0053/T-0050 спрайты не использовать; секреты не печатать.
+Дедлайн: —
