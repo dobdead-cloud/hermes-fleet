@@ -535,7 +535,7 @@ Issue: #20.
 Дедлайн: —
 
 
-### T-0055 | agent: laptop | status: todo
+### T-0055 | agent: laptop | status: doing
 
 Issue: #21. Анимация базовых персонажей из `visual/base_roster/`: 42 спрайта 96×112 (7 рангов × 6 состояний: calm/repair/pray/thirst/rage/wounded) из новых утверждённых рефов + отдельный `sp_dreadnought_calm.png`. Обновить preview_sheet/manifest/README, пересобрать `assets_v3_data.c`, эмулятор; `--selftest` PASS, benchmark ≈30 FPS, скрины, отчёт T-0055, TASKS done.
 Ограничения: `core/` и `tools/emu/*.c` не менять; T-0054 не трогать; старые T-0053/T-0050 спрайты не использовать; секреты не печатать.
