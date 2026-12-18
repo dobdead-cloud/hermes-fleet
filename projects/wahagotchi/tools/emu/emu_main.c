@@ -14,6 +14,7 @@
 
 #include "emu.h"
 #include "assets_v3_data.h"
+#include "assets_v3_extra_data.h"
 #include "combat.h"
 #include "content.h"
 #include "curse.h"
@@ -374,6 +375,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, WAH_V3_SPRITES_COUNT == 42 && WAH_V3_SPRITE_RANKS == 7 &&
                   WAH_V3_SPRITE_STATES == 6,
             "A: спрайты T-0053: 42 = 7 рангов × 6 состояний");
+    t_check(&t, WAH_V3_EXTRA_COUNT == 9 &&
+                  wah_v3_extra[WAH_V3_EXTRA_EMBLEM_BA].w == 72 &&
+                  wah_v3_extra[WAH_V3_EXTRA_EMBLEM_BA].h == 72 &&
+                  wah_v3_extra[WAH_V3_EXTRA_BANNER_LEFT].w == 32 &&
+                  wah_v3_extra[WAH_V3_EXTRA_SERVO_ARM].w == 68 &&
+                  wah_v3_extra[WAH_V3_EXTRA_SERVO_ARM_MIRROR].w == 68 &&
+                  wah_v3_extra[WAH_V3_EXTRA_SERVITOR_HUMAN].w == 40,
+            "A: T-0057 декор — 9 доп-ассетов (эмблема 72x72, знамёна 32x55, руки 68x128)");
     t_check(&t, emu_bridge_sprite_state(&e) == 0 && emu_bridge_sprite_index(&e) == 0 &&
                   emu_bridge_sprite_index(&e) < WAH_V3_SPRITES_COUNT,
             "A: Мостик — покой на новом спрайте calm (rank 0, state 0)");
@@ -464,6 +473,22 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, game_time_scale(&e.g) == 1u, "A: ВРЕМЯ переключено на 1x");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_MAIN, "A: назад в карусель");
+
+    /* T-0057: 2/7 в 5 фазах серво-рук (цикл 90° -> прямая -> 90°, касание на кадре 2) */
+    {
+        double keep_now = e.now_ms;
+        int keep_page = e.page;
+        int k;
+        e.page = EMU_PAGE_SORTIE;
+        for (k = 0; k < 5; k++) {
+            char nm[32];
+            e.now_ms = 20.0 + (double)k * 167.0;
+            snprintf(nm, sizeof(nm), "assembly_%d", k);
+            t_shot(&t, nm);
+        }
+        e.now_ms = keep_now;
+        e.page = keep_page;
+    }
 
     /* Подэкраны: Вылазка, Ритуал, Реликварий, Хроника, сброс */
     t_tap(&t, SDLK_LEFT); /* на 1/7 через 7/7? page=6 -> left = 5? проверим ниже */
