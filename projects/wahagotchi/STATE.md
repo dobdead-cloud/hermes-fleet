@@ -1,7 +1,6 @@
 # wahagotchi — STATE (состояние проекта)
 
-Дата: 2026-12-18. Задача борда: T-0055 (спрайты v3 из утверждённого ростера
-`visual/base_roster/` + Дредноут).
+Дата: 2026-12-18. Задача борда: T-0056 (GIF-анимации v3 на базе спрайтов T-0055).
 Статус: **правила TZ v3.1 переписаны; SPEC v3.2 дополнен по слову владельца
 (STATE_TITLE, timeScale 60x); константы §10 утверждены; код v3 переделывается
 задачами T-0047…T-0050; спрайты v3 (T-0055) перерисованы из `visual/base_roster/`
@@ -74,7 +73,15 @@
 - T-0055 — спрайты v3 из `visual/base_roster/`: 42 PNG 96×112 (7 рангов × 6 состояний) +
   `sp_dreadnought_calm.png` (`extras`), генератор `gen_assets_v3_roster.py`, QA PASS
   (43 спрайта, 69 файлов, 0 ошибок), `assets_v3_data.c/.h` пересобраны, selftest PASS,
-  benchmark 30 FPS, скрины `visual/v3/t0055/` — `done`, laptop. T-0056 (GIF) — `hold`.
+  benchmark 30 FPS, скрины `visual/v3/t0055/` — `done`, laptop.
+- T-0056 — GIF-анимации v3 на базе спрайтов T-0055: 43 GIF 96×112 в `assets/v3/anim/`
+  (42 состояния + `dreadnought.gif`), 2–4 кадра, 4–8 fps (120–250 мс/кадр), loop=∞,
+  ≤16 цветов, index 0 прозрачный, кадр 1 = статичный спрайт T-0055; кадры
+  `assets/v3/anim_frames/<key>/f01.png…`, манифест `assets/v3/anim_manifest.json`
+  (43 записи); обзоры `visual/v3/t0056/overview.png` + `overview.gif`, превью
+  `preview_*.gif`; генератор `assets/v3/tools/gen_anim_v3.py`, QA
+  `assets/v3/tools/qa_anim_v3.py` PASS (2156 проверок, 0 провалов) — `done`, laptop.
+  В движок GIF пока не встроены (кадры и манифест готовы для будущего движка).
 
 **Не проверялось:** живая плата (коробки нет), замер тока, реальный плейтест
 на железе.

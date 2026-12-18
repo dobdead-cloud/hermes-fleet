@@ -544,11 +544,12 @@ Issue: #21. Анимация базовых персонажей из `visual/ba
 Дедлайн: —
 Итог: 42 спрайта 96×112 (7 рангов × 6 состояний) перерисованы из утверждённого ростера `visual/base_roster/` (8 PNG) генератором `gen_assets_v3_roster.py` + отдельный Дредноут `sp_dreadnought_calm.png` (блок `extras` в манифесте, вне 42-массива), `preview_sheet.png` 7×6 и `preview_dreadnought.png`; `qa_assets_v3.py` PASS (43 спрайта, 24 иконки, 2 эмблемы, 3 превью, 126.9 КБ), `check_assets_v3.py` 69/0, `assets_v3_data.c/.h` пересобраны; эмулятор собран, `--selftest` PASS (fails=0, checks=204, frames=1380, screenshots=40), `--benchmark 3` 29.98 FPS; скрины 40 PNG в `visual/v3/t0055/`; README/manifest/STATE обновлены; см. reports/T-0055.md.
 
-### T-0056 | agent: laptop | status: todo
+### T-0056 | agent: laptop | status: done
 
 Issue: #22. GIF-анимации для всех 42 состояний + Дредноута на базе статичных спрайтов T-0055: `assets/v3/anim/<rank>_<state>.gif` + `dreadnought.gif`, 96×112, 16 цветов, прозрачность, loop, 2–4 кадра, 4–8 fps. Кадры: `assets/v3/anim_frames/`, `anim_manifest.json`; обзоры `visual/v3/t0056/overview.png` + `overview.gif`; 4 примера в Issue; отчёт T-0056, TASKS done. T-0055 принята; выпущено 2026-12-18.
 Ограничения: `core/` и `tools/emu/*.c` не менять; `assets/v3/sprites` T-0055 не перезаписывать; сторонние изображения не брать; секреты не печатать.
 Дедлайн: —
+Итог: 43 GIF 96×112 в `assets/v3/anim/` (42 состояния + `dreadnought.gif`), 3–4 кадра, 4–8 fps (120–220 мс/кадр, факт 5.00–7.69 fps, среднее 6.50), loop=∞, ≤16 цветов, index 0 прозрачный; кадр 1 пиксельно равен спрайту T-0055, кадры 2+ — сдвиг ±1 px/перекраска акцентов/искра-капля (отличие 0–5.8% пикселей); кадры `assets/v3/anim_frames/<key>/f01.png…` (165 PNG, 4bpp, та же палитра); `assets/v3/anim_manifest.json` (43 записи); обзоры `visual/v3/t0056/overview.png` (1368×496, 7×6) и `overview.gif` (818×244, 4 кадра), 5 превью `preview_*.gif` (×2); генератор `assets/v3/tools/gen_anim_v3.py` (детерминирован), QA `assets/v3/tools/qa_anim_v3.py` PASS (2156 проверок, 0 провалов); `core/`, `tools/emu/*.c`, `assets/v3/sprites/*`, `assets_v3_data.c/.h` не тронуты; см. reports/T-0056.md.
 
 
 ### T-0057 | agent: home | status: done

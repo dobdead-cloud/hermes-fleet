@@ -1,0 +1,1461 @@
+{
+ "version": 3,
+ "task": "T-0056",
+ "project": "wahagotchi",
+ "description": "GIF-анимации v3: 42 состояния (7 рангов × 6 состояний) + Дредноут; кадр 1 = статичный спрайт T-0055, loop=0 (∞), палитра 16 цветов, index 0 прозрачный.",
+ "width": 96,
+ "height": 112,
+ "anchor": [
+  48,
+  106
+ ],
+ "loop": 0,
+ "loop_meaning": "infinite",
+ "palette": [
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   10,
+   31,
+   13
+  ],
+  [
+   22,
+   26,
+   32
+  ],
+  [
+   52,
+   60,
+   72
+  ],
+  [
+   46,
+   94,
+   154
+  ],
+  [
+   152,
+   164,
+   178
+  ],
+  [
+   232,
+   238,
+   240
+  ],
+  [
+   74,
+   12,
+   18
+  ],
+  [
+   142,
+   20,
+   28
+  ],
+  [
+   210,
+   36,
+   44
+  ],
+  [
+   255,
+   90,
+   90
+  ],
+  [
+   110,
+   82,
+   22
+  ],
+  [
+   200,
+   154,
+   52
+  ],
+  [
+   255,
+   224,
+   122
+  ],
+  [
+   0,
+   255,
+   65
+  ],
+  [
+   0,
+   122,
+   44
+  ]
+ ],
+ "count": 43,
+ "animations": [
+  {
+   "key": "scout_calm",
+   "rank": "scout",
+   "state": "calm",
+   "source": "sprites/sp_scout_calm.png",
+   "gif": "anim/scout_calm.gif",
+   "frames_dir": "anim_frames/scout_calm",
+   "frames": [
+    "anim_frames/scout_calm/f01.png",
+    "anim_frames/scout_calm/f02.png",
+    "anim_frames/scout_calm/f03.png",
+    "anim_frames/scout_calm/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    160,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "покачивание корпуса ±1 px, мерцание визора (14↔15, вспышка 14→6)"
+  },
+  {
+   "key": "scout_repair",
+   "rank": "scout",
+   "state": "repair",
+   "source": "sprites/sp_scout_repair.png",
+   "gif": "anim/scout_repair.gif",
+   "frames_dir": "anim_frames/scout_repair",
+   "frames": [
+    "anim_frames/scout_repair/f01.png",
+    "anim_frames/scout_repair/f02.png",
+    "anim_frames/scout_repair/f03.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 3,
+   "durations_ms": [
+    140,
+    120,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "блик на пластине 13→6, тусклый блик 13→12, искра у пластины"
+  },
+  {
+   "key": "scout_pray",
+   "rank": "scout",
+   "state": "pray",
+   "source": "sprites/sp_scout_pray.png",
+   "gif": "anim/scout_pray.gif",
+   "frames_dir": "anim_frames/scout_pray",
+   "frames": [
+    "anim_frames/scout_pray/f01.png",
+    "anim_frames/scout_pray/f02.png",
+    "anim_frames/scout_pray/f03.png",
+    "anim_frames/scout_pray/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    200,
+    180,
+    180,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульсация золота нимба 12/13→13 (пик) и →12 (спад), покачивание ±1 px"
+  },
+  {
+   "key": "scout_thirst",
+   "rank": "scout",
+   "state": "thirst",
+   "source": "sprites/sp_scout_thirst.png",
+   "gif": "anim/scout_thirst.gif",
+   "frames_dir": "anim_frames/scout_thirst",
+   "frames": [
+    "anim_frames/scout_thirst/f01.png",
+    "anim_frames/scout_thirst/f02.png",
+    "anim_frames/scout_thirst/f03.png",
+    "anim_frames/scout_thirst/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    120,
+    140,
+    120
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульс красной ауры (шахматное 10→9 по кадрам), дрожь ±1 px, капля 10"
+  },
+  {
+   "key": "scout_rage",
+   "rank": "scout",
+   "state": "rage",
+   "source": "sprites/sp_scout_rage.png",
+   "gif": "anim/scout_rage.gif",
+   "frames_dir": "anim_frames/scout_rage",
+   "frames": [
+    "anim_frames/scout_rage/f01.png",
+    "anim_frames/scout_rage/f02.png",
+    "anim_frames/scout_rage/f03.png",
+    "anim_frames/scout_rage/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "красно-чёрное мерцание 9↔10, вспышка линз, тряска ±1 px"
+  },
+  {
+   "key": "scout_wounded",
+   "rank": "scout",
+   "state": "wounded",
+   "source": "sprites/sp_scout_wounded.png",
+   "gif": "anim/scout_wounded.gif",
+   "frames_dir": "anim_frames/scout_wounded",
+   "frames": [
+    "anim_frames/scout_wounded/f01.png",
+    "anim_frames/scout_wounded/f02.png",
+    "anim_frames/scout_wounded/f03.png",
+    "anim_frames/scout_wounded/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    220,
+    180,
+    220,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "тяжёлое дыхание/покачивание ±1 px, капля крови 8"
+  },
+  {
+   "key": "devastator_calm",
+   "rank": "devastator",
+   "state": "calm",
+   "source": "sprites/sp_devastator_calm.png",
+   "gif": "anim/devastator_calm.gif",
+   "frames_dir": "anim_frames/devastator_calm",
+   "frames": [
+    "anim_frames/devastator_calm/f01.png",
+    "anim_frames/devastator_calm/f02.png",
+    "anim_frames/devastator_calm/f03.png",
+    "anim_frames/devastator_calm/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    160,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "покачивание корпуса ±1 px, мерцание визора (14↔15, вспышка 14→6)"
+  },
+  {
+   "key": "devastator_repair",
+   "rank": "devastator",
+   "state": "repair",
+   "source": "sprites/sp_devastator_repair.png",
+   "gif": "anim/devastator_repair.gif",
+   "frames_dir": "anim_frames/devastator_repair",
+   "frames": [
+    "anim_frames/devastator_repair/f01.png",
+    "anim_frames/devastator_repair/f02.png",
+    "anim_frames/devastator_repair/f03.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 3,
+   "durations_ms": [
+    140,
+    120,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "блик на пластине 13→6, тусклый блик 13→12, искра у пластины"
+  },
+  {
+   "key": "devastator_pray",
+   "rank": "devastator",
+   "state": "pray",
+   "source": "sprites/sp_devastator_pray.png",
+   "gif": "anim/devastator_pray.gif",
+   "frames_dir": "anim_frames/devastator_pray",
+   "frames": [
+    "anim_frames/devastator_pray/f01.png",
+    "anim_frames/devastator_pray/f02.png",
+    "anim_frames/devastator_pray/f03.png",
+    "anim_frames/devastator_pray/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    200,
+    180,
+    180,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульсация золота нимба 12/13→13 (пик) и →12 (спад), покачивание ±1 px"
+  },
+  {
+   "key": "devastator_thirst",
+   "rank": "devastator",
+   "state": "thirst",
+   "source": "sprites/sp_devastator_thirst.png",
+   "gif": "anim/devastator_thirst.gif",
+   "frames_dir": "anim_frames/devastator_thirst",
+   "frames": [
+    "anim_frames/devastator_thirst/f01.png",
+    "anim_frames/devastator_thirst/f02.png",
+    "anim_frames/devastator_thirst/f03.png",
+    "anim_frames/devastator_thirst/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    120,
+    140,
+    120
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульс красной ауры (шахматное 10→9 по кадрам), дрожь ±1 px, капля 10"
+  },
+  {
+   "key": "devastator_rage",
+   "rank": "devastator",
+   "state": "rage",
+   "source": "sprites/sp_devastator_rage.png",
+   "gif": "anim/devastator_rage.gif",
+   "frames_dir": "anim_frames/devastator_rage",
+   "frames": [
+    "anim_frames/devastator_rage/f01.png",
+    "anim_frames/devastator_rage/f02.png",
+    "anim_frames/devastator_rage/f03.png",
+    "anim_frames/devastator_rage/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "красно-чёрное мерцание 9↔10, вспышка линз, тряска ±1 px"
+  },
+  {
+   "key": "devastator_wounded",
+   "rank": "devastator",
+   "state": "wounded",
+   "source": "sprites/sp_devastator_wounded.png",
+   "gif": "anim/devastator_wounded.gif",
+   "frames_dir": "anim_frames/devastator_wounded",
+   "frames": [
+    "anim_frames/devastator_wounded/f01.png",
+    "anim_frames/devastator_wounded/f02.png",
+    "anim_frames/devastator_wounded/f03.png",
+    "anim_frames/devastator_wounded/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    220,
+    180,
+    220,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "тяжёлое дыхание/покачивание ±1 px, капля крови 8"
+  },
+  {
+   "key": "stormtrooper_calm",
+   "rank": "stormtrooper",
+   "state": "calm",
+   "source": "sprites/sp_stormtrooper_calm.png",
+   "gif": "anim/stormtrooper_calm.gif",
+   "frames_dir": "anim_frames/stormtrooper_calm",
+   "frames": [
+    "anim_frames/stormtrooper_calm/f01.png",
+    "anim_frames/stormtrooper_calm/f02.png",
+    "anim_frames/stormtrooper_calm/f03.png",
+    "anim_frames/stormtrooper_calm/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    160,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "покачивание корпуса ±1 px, мерцание визора (14↔15, вспышка 14→6)"
+  },
+  {
+   "key": "stormtrooper_repair",
+   "rank": "stormtrooper",
+   "state": "repair",
+   "source": "sprites/sp_stormtrooper_repair.png",
+   "gif": "anim/stormtrooper_repair.gif",
+   "frames_dir": "anim_frames/stormtrooper_repair",
+   "frames": [
+    "anim_frames/stormtrooper_repair/f01.png",
+    "anim_frames/stormtrooper_repair/f02.png",
+    "anim_frames/stormtrooper_repair/f03.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 3,
+   "durations_ms": [
+    140,
+    120,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "блик на пластине 13→6, тусклый блик 13→12, искра у пластины"
+  },
+  {
+   "key": "stormtrooper_pray",
+   "rank": "stormtrooper",
+   "state": "pray",
+   "source": "sprites/sp_stormtrooper_pray.png",
+   "gif": "anim/stormtrooper_pray.gif",
+   "frames_dir": "anim_frames/stormtrooper_pray",
+   "frames": [
+    "anim_frames/stormtrooper_pray/f01.png",
+    "anim_frames/stormtrooper_pray/f02.png",
+    "anim_frames/stormtrooper_pray/f03.png",
+    "anim_frames/stormtrooper_pray/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    200,
+    180,
+    180,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульсация золота нимба 12/13→13 (пик) и →12 (спад), покачивание ±1 px"
+  },
+  {
+   "key": "stormtrooper_thirst",
+   "rank": "stormtrooper",
+   "state": "thirst",
+   "source": "sprites/sp_stormtrooper_thirst.png",
+   "gif": "anim/stormtrooper_thirst.gif",
+   "frames_dir": "anim_frames/stormtrooper_thirst",
+   "frames": [
+    "anim_frames/stormtrooper_thirst/f01.png",
+    "anim_frames/stormtrooper_thirst/f02.png",
+    "anim_frames/stormtrooper_thirst/f03.png",
+    "anim_frames/stormtrooper_thirst/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    120,
+    140,
+    120
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульс красной ауры (шахматное 10→9 по кадрам), дрожь ±1 px, капля 10"
+  },
+  {
+   "key": "stormtrooper_rage",
+   "rank": "stormtrooper",
+   "state": "rage",
+   "source": "sprites/sp_stormtrooper_rage.png",
+   "gif": "anim/stormtrooper_rage.gif",
+   "frames_dir": "anim_frames/stormtrooper_rage",
+   "frames": [
+    "anim_frames/stormtrooper_rage/f01.png",
+    "anim_frames/stormtrooper_rage/f02.png",
+    "anim_frames/stormtrooper_rage/f03.png",
+    "anim_frames/stormtrooper_rage/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "красно-чёрное мерцание 9↔10, вспышка линз, тряска ±1 px"
+  },
+  {
+   "key": "stormtrooper_wounded",
+   "rank": "stormtrooper",
+   "state": "wounded",
+   "source": "sprites/sp_stormtrooper_wounded.png",
+   "gif": "anim/stormtrooper_wounded.gif",
+   "frames_dir": "anim_frames/stormtrooper_wounded",
+   "frames": [
+    "anim_frames/stormtrooper_wounded/f01.png",
+    "anim_frames/stormtrooper_wounded/f02.png",
+    "anim_frames/stormtrooper_wounded/f03.png",
+    "anim_frames/stormtrooper_wounded/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    220,
+    180,
+    220,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "тяжёлое дыхание/покачивание ±1 px, капля крови 8"
+  },
+  {
+   "key": "tactical_calm",
+   "rank": "tactical",
+   "state": "calm",
+   "source": "sprites/sp_tactical_calm.png",
+   "gif": "anim/tactical_calm.gif",
+   "frames_dir": "anim_frames/tactical_calm",
+   "frames": [
+    "anim_frames/tactical_calm/f01.png",
+    "anim_frames/tactical_calm/f02.png",
+    "anim_frames/tactical_calm/f03.png",
+    "anim_frames/tactical_calm/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    160,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "покачивание корпуса ±1 px, мерцание визора (14↔15, вспышка 14→6)"
+  },
+  {
+   "key": "tactical_repair",
+   "rank": "tactical",
+   "state": "repair",
+   "source": "sprites/sp_tactical_repair.png",
+   "gif": "anim/tactical_repair.gif",
+   "frames_dir": "anim_frames/tactical_repair",
+   "frames": [
+    "anim_frames/tactical_repair/f01.png",
+    "anim_frames/tactical_repair/f02.png",
+    "anim_frames/tactical_repair/f03.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 3,
+   "durations_ms": [
+    140,
+    120,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "блик на пластине 13→6, тусклый блик 13→12, искра у пластины"
+  },
+  {
+   "key": "tactical_pray",
+   "rank": "tactical",
+   "state": "pray",
+   "source": "sprites/sp_tactical_pray.png",
+   "gif": "anim/tactical_pray.gif",
+   "frames_dir": "anim_frames/tactical_pray",
+   "frames": [
+    "anim_frames/tactical_pray/f01.png",
+    "anim_frames/tactical_pray/f02.png",
+    "anim_frames/tactical_pray/f03.png",
+    "anim_frames/tactical_pray/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    200,
+    180,
+    180,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульсация золота нимба 12/13→13 (пик) и →12 (спад), покачивание ±1 px"
+  },
+  {
+   "key": "tactical_thirst",
+   "rank": "tactical",
+   "state": "thirst",
+   "source": "sprites/sp_tactical_thirst.png",
+   "gif": "anim/tactical_thirst.gif",
+   "frames_dir": "anim_frames/tactical_thirst",
+   "frames": [
+    "anim_frames/tactical_thirst/f01.png",
+    "anim_frames/tactical_thirst/f02.png",
+    "anim_frames/tactical_thirst/f03.png",
+    "anim_frames/tactical_thirst/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    120,
+    140,
+    120
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульс красной ауры (шахматное 10→9 по кадрам), дрожь ±1 px, капля 10"
+  },
+  {
+   "key": "tactical_rage",
+   "rank": "tactical",
+   "state": "rage",
+   "source": "sprites/sp_tactical_rage.png",
+   "gif": "anim/tactical_rage.gif",
+   "frames_dir": "anim_frames/tactical_rage",
+   "frames": [
+    "anim_frames/tactical_rage/f01.png",
+    "anim_frames/tactical_rage/f02.png",
+    "anim_frames/tactical_rage/f03.png",
+    "anim_frames/tactical_rage/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "красно-чёрное мерцание 9↔10, вспышка линз, тряска ±1 px"
+  },
+  {
+   "key": "tactical_wounded",
+   "rank": "tactical",
+   "state": "wounded",
+   "source": "sprites/sp_tactical_wounded.png",
+   "gif": "anim/tactical_wounded.gif",
+   "frames_dir": "anim_frames/tactical_wounded",
+   "frames": [
+    "anim_frames/tactical_wounded/f01.png",
+    "anim_frames/tactical_wounded/f02.png",
+    "anim_frames/tactical_wounded/f03.png",
+    "anim_frames/tactical_wounded/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    220,
+    180,
+    220,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "тяжёлое дыхание/покачивание ±1 px, капля крови 8"
+  },
+  {
+   "key": "sergeant_calm",
+   "rank": "sergeant",
+   "state": "calm",
+   "source": "sprites/sp_sergeant_calm.png",
+   "gif": "anim/sergeant_calm.gif",
+   "frames_dir": "anim_frames/sergeant_calm",
+   "frames": [
+    "anim_frames/sergeant_calm/f01.png",
+    "anim_frames/sergeant_calm/f02.png",
+    "anim_frames/sergeant_calm/f03.png",
+    "anim_frames/sergeant_calm/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    160,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "покачивание корпуса ±1 px, мерцание визора (14↔15, вспышка 14→6)"
+  },
+  {
+   "key": "sergeant_repair",
+   "rank": "sergeant",
+   "state": "repair",
+   "source": "sprites/sp_sergeant_repair.png",
+   "gif": "anim/sergeant_repair.gif",
+   "frames_dir": "anim_frames/sergeant_repair",
+   "frames": [
+    "anim_frames/sergeant_repair/f01.png",
+    "anim_frames/sergeant_repair/f02.png",
+    "anim_frames/sergeant_repair/f03.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 3,
+   "durations_ms": [
+    140,
+    120,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "блик на пластине 13→6, тусклый блик 13→12, искра у пластины"
+  },
+  {
+   "key": "sergeant_pray",
+   "rank": "sergeant",
+   "state": "pray",
+   "source": "sprites/sp_sergeant_pray.png",
+   "gif": "anim/sergeant_pray.gif",
+   "frames_dir": "anim_frames/sergeant_pray",
+   "frames": [
+    "anim_frames/sergeant_pray/f01.png",
+    "anim_frames/sergeant_pray/f02.png",
+    "anim_frames/sergeant_pray/f03.png",
+    "anim_frames/sergeant_pray/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    200,
+    180,
+    180,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульсация золота нимба 12/13→13 (пик) и →12 (спад), покачивание ±1 px"
+  },
+  {
+   "key": "sergeant_thirst",
+   "rank": "sergeant",
+   "state": "thirst",
+   "source": "sprites/sp_sergeant_thirst.png",
+   "gif": "anim/sergeant_thirst.gif",
+   "frames_dir": "anim_frames/sergeant_thirst",
+   "frames": [
+    "anim_frames/sergeant_thirst/f01.png",
+    "anim_frames/sergeant_thirst/f02.png",
+    "anim_frames/sergeant_thirst/f03.png",
+    "anim_frames/sergeant_thirst/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    120,
+    140,
+    120
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульс красной ауры (шахматное 10→9 по кадрам), дрожь ±1 px, капля 10"
+  },
+  {
+   "key": "sergeant_rage",
+   "rank": "sergeant",
+   "state": "rage",
+   "source": "sprites/sp_sergeant_rage.png",
+   "gif": "anim/sergeant_rage.gif",
+   "frames_dir": "anim_frames/sergeant_rage",
+   "frames": [
+    "anim_frames/sergeant_rage/f01.png",
+    "anim_frames/sergeant_rage/f02.png",
+    "anim_frames/sergeant_rage/f03.png",
+    "anim_frames/sergeant_rage/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "красно-чёрное мерцание 9↔10, вспышка линз, тряска ±1 px"
+  },
+  {
+   "key": "sergeant_wounded",
+   "rank": "sergeant",
+   "state": "wounded",
+   "source": "sprites/sp_sergeant_wounded.png",
+   "gif": "anim/sergeant_wounded.gif",
+   "frames_dir": "anim_frames/sergeant_wounded",
+   "frames": [
+    "anim_frames/sergeant_wounded/f01.png",
+    "anim_frames/sergeant_wounded/f02.png",
+    "anim_frames/sergeant_wounded/f03.png",
+    "anim_frames/sergeant_wounded/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    220,
+    180,
+    220,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "тяжёлое дыхание/покачивание ±1 px, капля крови 8"
+  },
+  {
+   "key": "terminator_calm",
+   "rank": "terminator",
+   "state": "calm",
+   "source": "sprites/sp_terminator_calm.png",
+   "gif": "anim/terminator_calm.gif",
+   "frames_dir": "anim_frames/terminator_calm",
+   "frames": [
+    "anim_frames/terminator_calm/f01.png",
+    "anim_frames/terminator_calm/f02.png",
+    "anim_frames/terminator_calm/f03.png",
+    "anim_frames/terminator_calm/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    160,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "покачивание корпуса ±1 px, мерцание визора (14↔15, вспышка 14→6)"
+  },
+  {
+   "key": "terminator_repair",
+   "rank": "terminator",
+   "state": "repair",
+   "source": "sprites/sp_terminator_repair.png",
+   "gif": "anim/terminator_repair.gif",
+   "frames_dir": "anim_frames/terminator_repair",
+   "frames": [
+    "anim_frames/terminator_repair/f01.png",
+    "anim_frames/terminator_repair/f02.png",
+    "anim_frames/terminator_repair/f03.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 3,
+   "durations_ms": [
+    140,
+    120,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "блик на пластине 13→6, тусклый блик 13→12, искра у пластины"
+  },
+  {
+   "key": "terminator_pray",
+   "rank": "terminator",
+   "state": "pray",
+   "source": "sprites/sp_terminator_pray.png",
+   "gif": "anim/terminator_pray.gif",
+   "frames_dir": "anim_frames/terminator_pray",
+   "frames": [
+    "anim_frames/terminator_pray/f01.png",
+    "anim_frames/terminator_pray/f02.png",
+    "anim_frames/terminator_pray/f03.png",
+    "anim_frames/terminator_pray/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    200,
+    180,
+    180,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульсация золота нимба 12/13→13 (пик) и →12 (спад), покачивание ±1 px"
+  },
+  {
+   "key": "terminator_thirst",
+   "rank": "terminator",
+   "state": "thirst",
+   "source": "sprites/sp_terminator_thirst.png",
+   "gif": "anim/terminator_thirst.gif",
+   "frames_dir": "anim_frames/terminator_thirst",
+   "frames": [
+    "anim_frames/terminator_thirst/f01.png",
+    "anim_frames/terminator_thirst/f02.png",
+    "anim_frames/terminator_thirst/f03.png",
+    "anim_frames/terminator_thirst/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    120,
+    140,
+    120
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульс красной ауры (шахматное 10→9 по кадрам), дрожь ±1 px, капля 10"
+  },
+  {
+   "key": "terminator_rage",
+   "rank": "terminator",
+   "state": "rage",
+   "source": "sprites/sp_terminator_rage.png",
+   "gif": "anim/terminator_rage.gif",
+   "frames_dir": "anim_frames/terminator_rage",
+   "frames": [
+    "anim_frames/terminator_rage/f01.png",
+    "anim_frames/terminator_rage/f02.png",
+    "anim_frames/terminator_rage/f03.png",
+    "anim_frames/terminator_rage/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "красно-чёрное мерцание 9↔10, вспышка линз, тряска ±1 px"
+  },
+  {
+   "key": "terminator_wounded",
+   "rank": "terminator",
+   "state": "wounded",
+   "source": "sprites/sp_terminator_wounded.png",
+   "gif": "anim/terminator_wounded.gif",
+   "frames_dir": "anim_frames/terminator_wounded",
+   "frames": [
+    "anim_frames/terminator_wounded/f01.png",
+    "anim_frames/terminator_wounded/f02.png",
+    "anim_frames/terminator_wounded/f03.png",
+    "anim_frames/terminator_wounded/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    220,
+    180,
+    220,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "тяжёлое дыхание/покачивание ±1 px, капля крови 8"
+  },
+  {
+   "key": "sanguinary_calm",
+   "rank": "sanguinary",
+   "state": "calm",
+   "source": "sprites/sp_sanguinary_calm.png",
+   "gif": "anim/sanguinary_calm.gif",
+   "frames_dir": "anim_frames/sanguinary_calm",
+   "frames": [
+    "anim_frames/sanguinary_calm/f01.png",
+    "anim_frames/sanguinary_calm/f02.png",
+    "anim_frames/sanguinary_calm/f03.png",
+    "anim_frames/sanguinary_calm/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    160,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "покачивание корпуса ±1 px, мерцание визора (14↔15, вспышка 14→6)"
+  },
+  {
+   "key": "sanguinary_repair",
+   "rank": "sanguinary",
+   "state": "repair",
+   "source": "sprites/sp_sanguinary_repair.png",
+   "gif": "anim/sanguinary_repair.gif",
+   "frames_dir": "anim_frames/sanguinary_repair",
+   "frames": [
+    "anim_frames/sanguinary_repair/f01.png",
+    "anim_frames/sanguinary_repair/f02.png",
+    "anim_frames/sanguinary_repair/f03.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 3,
+   "durations_ms": [
+    140,
+    120,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "блик на пластине 13→6, тусклый блик 13→12, искра у пластины"
+  },
+  {
+   "key": "sanguinary_pray",
+   "rank": "sanguinary",
+   "state": "pray",
+   "source": "sprites/sp_sanguinary_pray.png",
+   "gif": "anim/sanguinary_pray.gif",
+   "frames_dir": "anim_frames/sanguinary_pray",
+   "frames": [
+    "anim_frames/sanguinary_pray/f01.png",
+    "anim_frames/sanguinary_pray/f02.png",
+    "anim_frames/sanguinary_pray/f03.png",
+    "anim_frames/sanguinary_pray/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    200,
+    180,
+    180,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульсация золота нимба 12/13→13 (пик) и →12 (спад), покачивание ±1 px"
+  },
+  {
+   "key": "sanguinary_thirst",
+   "rank": "sanguinary",
+   "state": "thirst",
+   "source": "sprites/sp_sanguinary_thirst.png",
+   "gif": "anim/sanguinary_thirst.gif",
+   "frames_dir": "anim_frames/sanguinary_thirst",
+   "frames": [
+    "anim_frames/sanguinary_thirst/f01.png",
+    "anim_frames/sanguinary_thirst/f02.png",
+    "anim_frames/sanguinary_thirst/f03.png",
+    "anim_frames/sanguinary_thirst/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    120,
+    140,
+    120
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "пульс красной ауры (шахматное 10→9 по кадрам), дрожь ±1 px, капля 10"
+  },
+  {
+   "key": "sanguinary_rage",
+   "rank": "sanguinary",
+   "state": "rage",
+   "source": "sprites/sp_sanguinary_rage.png",
+   "gif": "anim/sanguinary_rage.gif",
+   "frames_dir": "anim_frames/sanguinary_rage",
+   "frames": [
+    "anim_frames/sanguinary_rage/f01.png",
+    "anim_frames/sanguinary_rage/f02.png",
+    "anim_frames/sanguinary_rage/f03.png",
+    "anim_frames/sanguinary_rage/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    140,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "красно-чёрное мерцание 9↔10, вспышка линз, тряска ±1 px"
+  },
+  {
+   "key": "sanguinary_wounded",
+   "rank": "sanguinary",
+   "state": "wounded",
+   "source": "sprites/sp_sanguinary_wounded.png",
+   "gif": "anim/sanguinary_wounded.gif",
+   "frames_dir": "anim_frames/sanguinary_wounded",
+   "frames": [
+    "anim_frames/sanguinary_wounded/f01.png",
+    "anim_frames/sanguinary_wounded/f02.png",
+    "anim_frames/sanguinary_wounded/f03.png",
+    "anim_frames/sanguinary_wounded/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    220,
+    180,
+    220,
+    180
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "тяжёлое дыхание/покачивание ±1 px, капля крови 8"
+  },
+  {
+   "key": "dreadnought",
+   "rank": null,
+   "state": "calm",
+   "source": "sprites/sp_dreadnought_calm.png",
+   "gif": "anim/dreadnought.gif",
+   "frames_dir": "anim_frames/dreadnought",
+   "frames": [
+    "anim_frames/dreadnought/f01.png",
+    "anim_frames/dreadnought/f02.png",
+    "anim_frames/dreadnought/f03.png",
+    "anim_frames/dreadnought/f04.png"
+   ],
+   "width": 96,
+   "height": 112,
+   "num_frames": 4,
+   "durations_ms": [
+    160,
+    140,
+    140,
+    140
+   ],
+   "loop": 0,
+   "disposal": 2,
+   "transparent_index": 0,
+   "palette_size": 16,
+   "anchor": [
+    48,
+    106
+   ],
+   "effect": "покачивание корпуса ±1 px, мерцание визора (14↔15, вспышка 14→6)"
+  }
+ ]
+}
