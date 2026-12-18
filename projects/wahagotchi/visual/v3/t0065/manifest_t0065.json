@@ -1,0 +1,196 @@
+{
+ "task": "T-0065",
+ "pilot": "scout",
+ "size": [
+  96,
+  112
+ ],
+ "scale": 3,
+ "palette": [
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   10,
+   31,
+   13
+  ],
+  [
+   22,
+   26,
+   32
+  ],
+  [
+   52,
+   60,
+   72
+  ],
+  [
+   46,
+   94,
+   154
+  ],
+  [
+   152,
+   164,
+   178
+  ],
+  [
+   232,
+   238,
+   240
+  ],
+  [
+   74,
+   12,
+   18
+  ],
+  [
+   142,
+   20,
+   28
+  ],
+  [
+   210,
+   36,
+   44
+  ],
+  [
+   255,
+   90,
+   90
+  ],
+  [
+   110,
+   82,
+   22
+  ],
+  [
+   200,
+   154,
+   52
+  ],
+  [
+   255,
+   224,
+   122
+  ],
+  [
+   0,
+   255,
+   65
+  ],
+  [
+   0,
+   122,
+   44
+  ]
+ ],
+ "states": {
+  "calm": {
+   "title": "CALM",
+   "frames": [
+    "frames/scout_calm_1.png",
+    "frames/scout_calm_2.png",
+    "frames/scout_calm_3.png",
+    "frames/scout_calm_4.png"
+   ],
+   "duration_ms": [
+    250,
+    250,
+    250,
+    250
+   ]
+  },
+  "repair": {
+   "title": "REPAIR",
+   "frames": [
+    "frames/scout_repair_1.png",
+    "frames/scout_repair_2.png",
+    "frames/scout_repair_3.png",
+    "frames/scout_repair_4.png"
+   ],
+   "duration_ms": [
+    200,
+    140,
+    140,
+    220
+   ]
+  },
+  "pray": {
+   "title": "PRAY",
+   "frames": [
+    "frames/scout_pray_1.png",
+    "frames/scout_pray_2.png",
+    "frames/scout_pray_3.png",
+    "frames/scout_pray_4.png"
+   ],
+   "duration_ms": [
+    240,
+    240,
+    220,
+    240
+   ]
+  },
+  "chalice": {
+   "title": "PRAY CHALICE",
+   "frames": [
+    "frames/scout_chalice_1.png",
+    "frames/scout_chalice_2.png",
+    "frames/scout_chalice_3.png"
+   ],
+   "duration_ms": [
+    220,
+    200,
+    220
+   ]
+  },
+  "thirst": {
+   "title": "THIRST",
+   "frames": [
+    "frames/scout_thirst_1.png",
+    "frames/scout_thirst_2.png",
+    "frames/scout_thirst_3.png",
+    "frames/scout_thirst_4.png"
+   ],
+   "duration_ms": [
+    160,
+    150,
+    150,
+    160
+   ]
+  },
+  "rage": {
+   "title": "RAGE DC",
+   "frames": [
+    "frames/scout_rage_1.png",
+    "frames/scout_rage_2.png",
+    "frames/scout_rage_3.png",
+    "frames/scout_rage_4.png"
+   ],
+   "duration_ms": [
+    160,
+    130,
+    120,
+    170
+   ]
+  },
+  "wounded": {
+   "title": "WOUNDED",
+   "frames": [
+    "frames/scout_wounded_1.png",
+    "frames/scout_wounded_2.png",
+    "frames/scout_wounded_3.png",
+    "frames/scout_wounded_4.png"
+   ],
+   "duration_ms": [
+    230,
+    230,
+    230,
+    230
+   ]
+  }
+ }
+}
