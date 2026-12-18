@@ -61,5 +61,12 @@
    131
   ],
   "role": "2/7 ambient flyer (claw), scale ~30x33; drift loop"
+ },
+ "drop_pod.png": {
+  "size": [
+   593,
+   816
+  ],
+  "role": "T-0058: splash «ВЫСАДКА» after confirming sortie/patrol; scale ~140-160h, nearest; CXL mark on hull kept"
  }
 }
