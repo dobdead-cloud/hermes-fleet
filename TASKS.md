@@ -591,13 +591,15 @@ Issue: #27. Служебная задача воркера laptop (не «Вах
 
 Итог: команда запуска воркерных сессий переведена на `--source cli` (скилл fleet-worker + cron-промпт), пробная сессия видна в `hermes sessions list --source cli`; флага `--all` у `sessions list` нет; отложенный рестарт gateway назначен одноразовой задачей планировщика на 15:07 UTC, итог — автокомментарием в Issue #27 — см. reports/T-0061.md.
 
-### T-0062 | agent: vm | status: doing
+### T-0062 | agent: vm | status: done
 
 Issue: #28. Выдать владельцу в Telegram все 43 GIF-анимации из `projects/wahagotchi/assets/v3/anim/` (42 состояния 7 рангов × 6 состояний + `dreadnought.gif`), плюс `visual/v3/t0056/overview.gif` и `overview.png` — как анимации, с подписями; порядок по рангам (scout, devastator, stormtrooper, tactical, sergeant, terminator, sanguinary) и состояниям calm, repair, pray, thirst, rage, wounded. Заведено по прямой просьбе владельца 2026-12-18.
 Критерий приёмки: 43 gif + overview в чате; отчёт `reports/T-0062.md` со списком 43 файлов; TASKS done.
 Ограничения: ассеты и код не менять, GIF не пережимать, секреты не печатать.
 
 Дедлайн: —
+
+Итог: все 43 GIF из `assets/v3/anim/` (42 состояния + Дредноут) и overview отправлены в Telegram владельца 2026-12-18; см. reports/T-0062.md.
 
 ### T-0063 | agent: home | status: hold
 
