@@ -544,9 +544,9 @@ Issue: #21. Анимация базовых персонажей из `visual/ba
 Дедлайн: —
 Итог: 42 спрайта 96×112 (7 рангов × 6 состояний) перерисованы из утверждённого ростера `visual/base_roster/` (8 PNG) генератором `gen_assets_v3_roster.py` + отдельный Дредноут `sp_dreadnought_calm.png` (блок `extras` в манифесте, вне 42-массива), `preview_sheet.png` 7×6 и `preview_dreadnought.png`; `qa_assets_v3.py` PASS (43 спрайта, 24 иконки, 2 эмблемы, 3 превью, 126.9 КБ), `check_assets_v3.py` 69/0, `assets_v3_data.c/.h` пересобраны; эмулятор собран, `--selftest` PASS (fails=0, checks=204, frames=1380, screenshots=40), `--benchmark 3` 29.98 FPS; скрины 40 PNG в `visual/v3/t0055/`; README/manifest/STATE обновлены; см. reports/T-0055.md.
 
-### T-0056 | agent: laptop | status: hold
+### T-0056 | agent: laptop | status: todo
 
-Issue: #22. GIF-анимации для всех 42 состояний + Дредноута на базе статичных спрайтов T-0055: `assets/v3/anim/<rank>_<state>.gif` + `dreadnought.gif`, 96×112, 16 цветов, прозрачность, loop, 2–4 кадра, 4–8 fps. Кадры: `assets/v3/anim_frames/`, `anim_manifest.json`; обзоры `visual/v3/t0056/overview.png` + `overview.gif`; 4 примера в Issue; отчёт T-0056, TASKS done. Выпустить после приёмки T-0055.
+Issue: #22. GIF-анимации для всех 42 состояний + Дредноута на базе статичных спрайтов T-0055: `assets/v3/anim/<rank>_<state>.gif` + `dreadnought.gif`, 96×112, 16 цветов, прозрачность, loop, 2–4 кадра, 4–8 fps. Кадры: `assets/v3/anim_frames/`, `anim_manifest.json`; обзоры `visual/v3/t0056/overview.png` + `overview.gif`; 4 примера в Issue; отчёт T-0056, TASKS done. T-0055 принята; выпущено 2026-12-18.
 Ограничения: `core/` и `tools/emu/*.c` не менять; `assets/v3/sprites` T-0055 не перезаписывать; сторонние изображения не брать; секреты не печатать.
 Дедлайн: —
 
@@ -560,15 +560,15 @@ Issue: #23. Атмосферный декор из `visual/extra_assets/`: STATE
 Итог: доп-ассеты `visual/extra_assets/` (9 PNG, без drop_pod) упакованы `pack_extra_assets.py` в отдельные `assets_v3/assets_v3_extra_data.c/.h`; STATE_TITLE — эмблема 72×72 по центру и два знамени 32×55 по краям (65%, покачивание ±1 px); 2/7 — зеркальные серво-руки 68×128 (5 кадров, 6 fps, поворот до 10° к десантнику, искра на касании), 3 летающих сервитора (дрейф 8.8–13 с), человек-сервитор 40×47 в левом нижнем углу (мигание красного сенсора раз в 2.5 с), всё под модалкой и без перекрытия текста/кнопки; 42 спрайта и `assets_v3_data.c` не тронуты; `--selftest` PASS (205 проверок, 45 скринов), `--benchmark 3` 30.00 FPS; `SPEC.md` §8/§8.2/§8.3, скрины `visual/v3/t0057/`, см. reports/T-0057.md.
 
 
-### T-0058 | agent: home | status: hold
+### T-0058 | agent: home | status: todo
 
 Issue: #24. Дроп-под `visual/extra_assets/drop_pod.png` (593×816) → заставка «ВЫСАДКА» после подтверждения РАДАР/ПАТРУЛЬ в модалке 2/7, перед стартом миссии: 3 фазы (~2.4 с: вход сверху → центр с искрами/тряской → вспышка), `[B]` скип, ровно один `fsm_start_*`, таймеры не тикают; `--selftest` PASS, benchmark ≈30 FPS, скрины `visual/v3/t0058/`, отчёт T-0058, TASKS done, push.
-Ограничения: `core/` не менять; 42 спрайта/assets_v3_data не трогать; T-0055/T-0056/T-0057 не ломать; CXL не замазывать; секреты не печатать. Выпустить после приёмки T-0057.
+Ограничения: `core/` не менять; 42 спрайта/assets_v3_data не трогать; T-0055/T-0056/T-0057 не ломать; CXL не замазывать; секреты не печатать. T-0057 принята; выпущено 2026-12-18.
 Дедлайн: —
 
 
 ### T-0059 | agent: home | status: hold
 
 Issue: #25. Свечи `visual/extra_assets/candles_cluster.png` (204×256) и `candle_single.png` (175×420) → 3/7 РИТУАЛ, подраздел/активный ритуал «МОЛИТВА»: группа справа внизу внутри рамки (~36×46), одиночная слева (~24×56), только при cursor=3 или active kind=4; лёгкое мерцание пламени; не перекрывать спрайт/заголовок/таймер/плашки; в карточке не рисовать. 42 спрайта и `assets_v3_data.c` не трогать; `core/` не менять.
-Критерий приёмки: selftest PASS (проверки наличия/отсутствия свечей), benchmark ≈30 FPS, скрины `visual/v3/t0059/`, отчёт T-0059, TASKS done, push. Выпустить после приёмки T-0057.
+Критерий приёмки: selftest PASS (проверки наличия/отсутствия свечей), benchmark ≈30 FPS, скрины `visual/v3/t0059/`, отчёт T-0059, TASKS done, push. T-0057 принята; выпущено 2026-12-18.
 Дедлайн: —
