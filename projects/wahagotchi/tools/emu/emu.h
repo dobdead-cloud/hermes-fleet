@@ -35,6 +35,33 @@
 #define EMU_COL_PURPLE EMU_RGB565(155, 48, 255)      /* #9B30FF */
 #define EMU_COL_PURPLE_DARK EMU_RGB565(26, 5, 46)    /* #1A052E */
 
+/* T-0064: живые пиксель-анимации 6 состояний космодесантника (1/7, 3/7). */
+#define EMU_ANIM_IDLE_MS 700          /* покой: 2 кадра */
+#define EMU_ANIM_REPAIR_MS 250        /* ремонт в кузне: 3 кадра */
+#define EMU_ANIM_PRAY_MS 900          /* молитва/искусство: 2 кадра */
+#define EMU_ANIM_THIRST_MS 180        /* приступ жажды: 3 кадра */
+#define EMU_ANIM_RAGE_MS 150          /* чёрная ярость / Рота Смерти: 3 кадра */
+#define EMU_ANIM_WOUND_MS 800         /* критическое ранение: 2 кадра */
+#define EMU_COL_VISOR_GREEN EMU_RGB565(85, 255, 85)    /* #55FF55 */
+#define EMU_COL_VISOR_YELLOW EMU_RGB565(255, 255, 85)  /* #FFFF55 */
+#define EMU_COL_IRON_DARK EMU_RGB565(20, 20, 20)       /* #141414 */
+#define EMU_COL_IRON_MID EMU_RGB565(38, 38, 38)        /* #262626 */
+#define EMU_COL_IRON_LIGHT EMU_RGB565(61, 61, 61)      /* #3D3D3D */
+#define EMU_COL_WELD_WHITE EMU_RGB565(255, 255, 255)   /* #FFFFFF */
+#define EMU_COL_SPARK_GOLD EMU_RGB565(255, 215, 0)     /* #FFD700 */
+#define EMU_COL_SPARK_ORANGE EMU_RGB565(255, 102, 0)   /* #FF6600 */
+#define EMU_COL_EMBER_RED EMU_RGB565(204, 51, 0)       /* #CC3300 */
+#define EMU_COL_SMOKE_GREY EMU_RGB565(160, 160, 160)   /* #A0A0A0 */
+#define EMU_COL_BEAM_GOLD EMU_RGB565(255, 215, 0)      /* #FFD700 */
+#define EMU_COL_EYE_RED EMU_RGB565(255, 0, 0)          /* #FF0000 */
+#define EMU_COL_BLIK_RED EMU_RGB565(255, 80, 80)       /* блик визора жажды */
+#define EMU_COL_AURA_RED EMU_RGB565(211, 25, 25)       /* #D31919 */
+#define EMU_COL_AURA_BRIGHT EMU_RGB565(255, 42, 42)    /* #FF2A2A */
+#define EMU_COL_CROSS_RED EMU_RGB565(255, 26, 26)      /* #FF1A1A */
+#define EMU_COL_CHALICE_RED EMU_RGB565(255, 26, 26)    /* #FF1A1A */
+#define EMU_COL_ARC_BLUE EMU_RGB565(0, 191, 255)       /* #00BFFF */
+#define EMU_COL_BLOOD_RED EMU_RGB565(204, 0, 0)        /* #CC0000 */
+
 /* v3.3: тексты и геометрия, общие для рендера и самотеста. */
 #define EMU_RITUAL_QUICK_SEC 3
 #define EMU_HINT_BRIDGE "[A/C] МЕНЮ  [B] ПРИКАЗ"
@@ -185,6 +212,8 @@ double emu_ritual_remaining_ms(const Emu *e);
 /* v3.3: спрайт T-0053 для анимаций (rank * 6 + state; состояния calm/repair/pray/thirst/rage/wounded). */
 int emu_bridge_sprite_state(const Emu *e);
 int emu_bridge_sprite_index(const Emu *e);
+/* T-0064: номер кадра живой анимации состояния (0..N-1) на момент now_ms. */
+int emu_marine_anim_frame(int state, double now_ms);
 /* T-0058: заставка «ВЫСАДКА» (0 — не идёт; 1..3 — фазы; elapsed в реальных мс). */
 int emu_splash_active(const Emu *e);
 int emu_splash_phase(const Emu *e);

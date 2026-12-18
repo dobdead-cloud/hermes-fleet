@@ -359,6 +359,74 @@ static int candle_single_pixels(const Emu *e)
                                EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3, 100);
 }
 
+/* T-0064: пиксели цвета в прямоугольнике фреймбуфера. */
+static int fb_count_col(const Emu *e, int x0, int y0, int x1, int y1, uint16_t c)
+{
+    int n = 0;
+    int x;
+    int y;
+    for (y = y0; y <= y1; y++) {
+        for (x = x0; x <= x1; x++) {
+            if (x < 0 || x >= EMU_W || y < 0 || y >= EMU_H) {
+                continue;
+            }
+            if (e->fb[y * EMU_W + x] == c) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
+/* T-0064: сумма Y-координат пикселей цвета (-1, если пикселей нет). */
+static int fb_sum_y_col(const Emu *e, int x0, int y0, int x1, int y1, uint16_t c)
+{
+    int n = 0;
+    int sum = 0;
+    int x;
+    int y;
+    for (y = y0; y <= y1; y++) {
+        for (x = x0; x <= x1; x++) {
+            if (x < 0 || x >= EMU_W || y < 0 || y >= EMU_H) {
+                continue;
+            }
+            if (e->fb[y * EMU_W + x] == c) {
+                n++;
+                sum += y;
+            }
+        }
+    }
+    return n > 0 ? sum : -1;
+}
+
+/* T-0064: число различающихся пикселей прямоугольника между текущим кадром
+ * и снимком snap (снимок — 96x112 окно персонажа). */
+static int fb_diff_snap(const Emu *e, int x0, int y0, const uint16_t *snap, int sy0, int sy1)
+{
+    int n = 0;
+    int x;
+    int y;
+    for (y = sy0; y < sy1; y++) {
+        for (x = 0; x < 96; x++) {
+            if (e->fb[(y0 + y) * EMU_W + x0 + x] != snap[y * 96 + x]) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
+static void fb_take_snap(const Emu *e, int x0, int y0, uint16_t *snap)
+{
+    int x;
+    int y;
+    for (y = 0; y < 112; y++) {
+        for (x = 0; x < 96; x++) {
+            snap[y * 96 + x] = e->fb[(y0 + y) * EMU_W + x0 + x];
+        }
+    }
+}
+
 static void save_and_reload_check(TestCtx *t, const char *save_path)
 {
     Emu e;
@@ -1495,6 +1563,365 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         save_and_reload_check(&t, save_path);
     }
     WAH_PRINTF("selftest: H save/load title-status=ok\n");
+
+    /* ==== M. T-0064: живые пиксель-анимации 6 состояний космодесантника ==== */
+    emu_init(&e, seed + 21u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE,
+            "M: MAIN на 1/7 МОСТИК");
+
+    /* Тайминги кадров по ТЗ (мс) и номер кадра. */
+    t_check(&t, EMU_ANIM_IDLE_MS == 700 && EMU_ANIM_REPAIR_MS == 250 &&
+                  EMU_ANIM_PRAY_MS == 900 && EMU_ANIM_THIRST_MS == 180 &&
+                  EMU_ANIM_RAGE_MS == 150 && EMU_ANIM_WOUND_MS == 800,
+            "M: периоды кадров 700/250/900/180/150/800 мс");
+    t_check(&t, emu_marine_anim_frame(0, 0.0) == 0 &&
+                  emu_marine_anim_frame(0, 699.0) == 0 &&
+                  emu_marine_anim_frame(0, 700.0) == 1 &&
+                  emu_marine_anim_frame(0, 1400.0) == 0,
+            "M: покой — 2 кадра, смена каждые 700 мс");
+    t_check(&t, emu_marine_anim_frame(1, 0.0) == 0 &&
+                  emu_marine_anim_frame(1, 250.0) == 1 &&
+                  emu_marine_anim_frame(1, 500.0) == 2 &&
+                  emu_marine_anim_frame(1, 750.0) == 0,
+            "M: ремонт — 3 кадра по 250 мс");
+    t_check(&t, emu_marine_anim_frame(2, 899.0) == 0 &&
+                  emu_marine_anim_frame(2, 900.0) == 1 &&
+                  emu_marine_anim_frame(2, 1800.0) == 0,
+            "M: молитва — 2 кадра по 900 мс");
+    t_check(&t, emu_marine_anim_frame(3, 0.0) == 0 &&
+                  emu_marine_anim_frame(3, 180.0) == 1 &&
+                  emu_marine_anim_frame(3, 360.0) == 2 &&
+                  emu_marine_anim_frame(3, 540.0) == 0,
+            "M: жажда — 3 кадра по 180 мс");
+    t_check(&t, emu_marine_anim_frame(4, 0.0) == 0 &&
+                  emu_marine_anim_frame(4, 150.0) == 1 &&
+                  emu_marine_anim_frame(4, 300.0) == 2 &&
+                  emu_marine_anim_frame(4, 450.0) == 0,
+            "M: ярость — 3 кадра по 150 мс");
+    t_check(&t, emu_marine_anim_frame(5, 799.0) == 0 &&
+                  emu_marine_anim_frame(5, 800.0) == 1 &&
+                  emu_marine_anim_frame(5, 1600.0) == 0,
+            "M: ранение — 2 кадра по 800 мс");
+
+    /* Приоритет состояний: ритуал > Рота Смерти > ярость > ранение > жажда > покой. */
+    {
+        uint16_t maxhp = wah_max_hp(&e.g.progress, &e.g.marine);
+        uint16_t keep_hp = e.g.marine.hp;
+        uint8_t keep_ar = e.g.marine.armor;
+        uint8_t keep_th = e.g.marine.thirst;
+        uint8_t keep_rg = e.g.marine.rage;
+        uint8_t keep_rank = e.g.marine.rank;
+        uint16_t low;
+
+        t_check(&t, emu_bridge_sprite_state(&e) == 0, "M: покой по умолчанию");
+        low = (uint16_t)((unsigned)maxhp * 30u / 100u);
+        if (low > 0u) {
+            low--;
+        }
+        e.g.marine.hp = low;
+        t_check(&t, emu_bridge_sprite_state(&e) == 5,
+                "M: ЗДОР < 30% макс. -> критическое ранение");
+        e.g.marine.hp = (uint16_t)((unsigned)maxhp * 30u / 100u + 1u);
+        t_check(&t, emu_bridge_sprite_state(&e) == 0,
+                "M: ЗДОР ~30% — ещё не ранение");
+        e.g.marine.hp = keep_hp;
+        e.g.marine.armor = 0u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 5,
+                "M: БРОНЯ == 0 -> критическое ранение");
+        e.g.marine.armor = keep_ar;
+        e.g.marine.thirst = 66u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 3,
+                "M: ЖАЖДА > 65 -> приступ красной жажды");
+        e.g.marine.thirst = 65u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 0,
+                "M: ЖАЖДА == 65 — ещё не приступ");
+        e.g.marine.thirst = 80u;
+        e.g.marine.armor = 0u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 5,
+                "M: приоритет: ранение > жажда");
+        e.g.marine.armor = keep_ar;
+        e.g.marine.rage = 100u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 4,
+                "M: приоритет: ярость > жажда");
+        e.g.marine.rage = 99u;
+        e.g.marine.thirst = keep_th;
+        t_check(&t, emu_bridge_sprite_state(&e) == 0,
+                "M: ЯРОСТЬ 99 — ещё не ярость");
+        e.g.marine.rage = keep_rg;
+        e.ritual_quick_kind = 1;
+        e.ritual_quick_until_ms = e.now_ms + 3000.0;
+        t_check(&t, emu_ritual_active_kind(&e) == 1 && emu_bridge_sprite_state(&e) == 1,
+                "M: ритуал 1 РЕМОНТ -> кузня");
+        e.ritual_quick_kind = 2;
+        t_check(&t, emu_ritual_active_kind(&e) == 2 && emu_bridge_sprite_state(&e) == 1,
+                "M: ритуал 2 АПОТЕКАРИОН -> кузня/медблок");
+        e.ritual_quick_kind = 3;
+        t_check(&t, emu_ritual_active_kind(&e) == 3 && emu_bridge_sprite_state(&e) == 2,
+                "M: ритуал 3 КРАСНАЯ ЧАША -> молитва/чаша");
+        e.ritual_quick_kind = 0;
+        e.ritual_quick_until_ms = 0.0;
+        e.g.marine.activeActionType = WAH_ACTION_RITUAL_ART;
+        t_check(&t, emu_ritual_active_kind(&e) == 4 && emu_bridge_sprite_state(&e) == 2,
+                "M: ритуал 4 МОЛИТВА -> молитва");
+        e.g.marine.armor = 0u;
+        e.g.marine.rage = 100u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 2,
+                "M: приоритет: ритуал > ярость/ранение");
+        e.g.marine.activeActionType = WAH_ACTION_NONE;
+        e.g.marine.armor = keep_ar;
+        e.g.marine.rage = keep_rg;
+        e.g.marine.rank = WAH_RANK_DEATH_COMPANY;
+        t_check(&t, emu_bridge_sprite_state(&e) == 4,
+                "M: Рота Смерти -> состояние ярости");
+        e.g.marine.hp = 1u;
+        e.g.marine.armor = 0u;
+        e.g.marine.thirst = 90u;
+        t_check(&t, emu_bridge_sprite_state(&e) == 4,
+                "M: приоритет: Рота Смерти > ранение/жажда");
+        e.g.marine.rank = keep_rank;
+        e.g.marine.hp = keep_hp;
+        e.g.marine.armor = keep_ar;
+        e.g.marine.thirst = keep_th;
+        e.g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        t_check(&t, emu_bridge_sprite_state(&e) == 4,
+                "M: Дредноут — как раньше (state 4)");
+        e.g.marine.rank = keep_rank;
+    }
+
+    /* Покой (Idle): 2 кадра, вдох — сдвиг верха, ноги неподвижны, визор ярче. */
+    {
+        static uint16_t snap[96 * 112];
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_VISOR_GREEN) == 0,
+                "M: покой кадр 1 — визор базового цвета");
+        t_shot(&t, "t0064_bridge_idle_1");
+        fb_take_snap(&e, 4, 53, snap);
+        e.now_ms = 710.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_VISOR_GREEN) > 0,
+                "M: покой кадр 2 (вдох) — визор ярче #55FF55");
+        t_check(&t, fb_diff_snap(&e, 4, 53, snap, 0, 62) > 200,
+                "M: покой кадр 2 — верх (Y < 62) сдвинут вверх на 1 px");
+        t_check(&t, fb_diff_snap(&e, 4, 53, snap, 62, 112) == 0,
+                "M: покой кадр 2 — ноги (Y >= 62) неподвижны");
+        t_shot(&t, "t0064_bridge_idle_2");
+    }
+
+    /* Ремонт в кузне: 3 кадра — вспышка сварки, искры, тлеющее пятно. */
+    {
+        static uint16_t snap[96 * 112];
+        e.ritual_quick_kind = 1;
+        e.ritual_quick_until_ms = 5000.0;
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_WELD_WHITE) == 4,
+                "M: ремонт кадр 1 — вспышка сварки 2x2 #FFFFFF");
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_BLUE) > 20 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_RED_BRIGHT) > 4,
+                "M: ремонт кадр 1 — техно-сервитор справа (корпус + сенсор)");
+        t_shot(&t, "t0064_bridge_repair_1");
+        fb_take_snap(&e, 4, 53, snap);
+        e.now_ms = 260.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_WELD_WHITE) == 0 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_SPARK_GOLD) == 2 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_SPARK_ORANGE) == 3,
+                "M: ремонт кадр 2 — 5 искр #FFD700/#FF6600, вспышки нет");
+        t_check(&t, fb_diff_snap(&e, 4, 53, snap, 14, 28) > 0,
+                "M: ремонт кадр 2 — рука сервитора опущена к броне");
+        t_shot(&t, "t0064_bridge_repair_2");
+        e.now_ms = 510.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_EMBER_RED) == 6,
+                "M: ремонт кадр 3 — искры темнеют #CC3300 + тлеющее пятно 1x1");
+        t_shot(&t, "t0064_bridge_repair_3");
+        e.ritual_quick_kind = 0;
+        e.ritual_quick_until_ms = 0.0;
+    }
+
+    /* Молитва / Искусство: луч Примарха (24 -> 28 px), кадило и дым. */
+    {
+        int gold0;
+        int gold1;
+        int smoke0;
+        int smoke1;
+        int ysum0;
+        int ysum1;
+        e.g.marine.activeActionType = WAH_ACTION_RITUAL_ART;
+        e.g.marine.actionEndEpoch = e.epoch + 600u;
+        e.now_ms = 10.0;
+        emu_render(&e);
+        gold0 = fb_count_col(&e, 4, 53, 99, 164, EMU_COL_BEAM_GOLD);
+        smoke0 = fb_count_col(&e, 4, 53, 99, 164, EMU_COL_SMOKE_GREY);
+        ysum0 = fb_sum_y_col(&e, 4, 53, 99, 164, EMU_COL_SMOKE_GREY);
+        t_check(&t, gold0 > 400, "M: молитва кадр 1 — луч Примарха #FFD700 (сетка 1x1, 24 px)");
+        t_check(&t, smoke0 == 4 && fb_count_col(&e, 4, 53, 99, 164, EMU_COL_WHITE) > 20,
+                "M: молитва кадр 1 — сервочереп-кадило и 4 px дыма #A0A0A0");
+        t_shot(&t, "t0064_bridge_pray_1");
+        e.now_ms = 910.0;
+        emu_render(&e);
+        gold1 = fb_count_col(&e, 4, 53, 99, 164, EMU_COL_BEAM_GOLD);
+        smoke1 = fb_count_col(&e, 4, 53, 99, 164, EMU_COL_SMOKE_GREY);
+        ysum1 = fb_sum_y_col(&e, 4, 53, 99, 164, EMU_COL_SMOKE_GREY);
+        t_check(&t, gold1 > gold0, "M: молитва кадр 2 — луч шире (28 px против 24)");
+        t_check(&t, smoke1 == 4 && ysum1 == ysum0 - 8,
+                "M: молитва кадр 2 — дым поднялся на 2 px вверх и 1 px вбок");
+        t_shot(&t, "t0064_bridge_pray_2");
+        e.g.marine.activeActionType = WAH_ACTION_NONE;
+        e.g.marine.actionEndEpoch = 0u;
+    }
+
+    /* Подвариант «Красная чаша» (kind=3, RITUAL_QUICK_SEC = 3 с). */
+    {
+        static uint16_t snap[96 * 112];
+        e.ritual_quick_kind = 3;
+        e.ritual_quick_until_ms = 5000.0;
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_CHALICE_RED) == 3 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_GOLD_BRIGHT) >= 70,
+                "M: Красная чаша — золотая чаша 10x12 и 3 алых пикселя #FF1A1A");
+        t_shot(&t, "t0064_bridge_chalice_1");
+        fb_take_snap(&e, 4, 53, snap);
+        e.now_ms = 910.0;
+        emu_render(&e);
+        t_check(&t, fb_diff_snap(&e, 4, 53, snap, 0, 112) > 50,
+                "M: Красная чаша — анимация молитвы идёт (кадр 2 отличается)");
+        t_shot(&t, "t0064_bridge_chalice_2");
+        e.ritual_quick_kind = 0;
+        e.ritual_quick_until_ms = 0.0;
+    }
+
+    /* Приступ Красной Жажды: дрожь верха -1/0/+1, визоры #FF0000, аура. */
+    {
+        static uint16_t snap[96 * 112];
+        e.g.marine.thirst = 80u;
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_EYE_RED) >= 8,
+                "M: жажда кадр 1 — визоры перекрашены в #FF0000");
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_AURA_RED) +
+                          fb_count_col(&e, 4, 53, 99, 164, EMU_COL_AURA_BRIGHT) == 5,
+                "M: жажда кадр 1 — аура 5 кроваво-красных пикселей");
+        t_shot(&t, "t0064_bridge_thirst_1");
+        fb_take_snap(&e, 4, 53, snap);
+        e.now_ms = 190.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_BLIK_RED) == 2 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_EYE_RED) >= 8,
+                "M: жажда кадр 2 — 2 красных пикселя-блика от визоров");
+        t_shot(&t, "t0064_bridge_thirst_2");
+        e.now_ms = 370.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_AURA_RED) +
+                          fb_count_col(&e, 4, 53, 99, 164, EMU_COL_AURA_BRIGHT) == 5,
+                "M: жажда кадр 3 — аура поднялась, 5 пикселей");
+        t_check(&t, fb_diff_snap(&e, 4, 53, snap, 62, 112) == 0,
+                "M: жажда — ноги (Y >= 62) неподвижны");
+        t_shot(&t, "t0064_bridge_thirst_3");
+        e.g.marine.thirst = 20u;
+    }
+
+    /* Чёрная ярость / Рота Смерти: palette swap, кресты X, замах/удар/помехи. */
+    {
+        e.g.marine.rage = 100u;
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_CROSS_RED) > 20,
+                "M: ярость кадр 1 — алые косые кресты X на нагруднике/наплечниках");
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_RGB565(213, 36, 41)) == 0 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_RGB565(255, 90, 90)) == 0 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_IRON_LIGHT) > 50,
+                "M: ярость — красные оттенки брони заменены на угольные на лету");
+        t_shot(&t, "t0064_bridge_rage_1");
+        e.now_ms = 160.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_AURA_BRIGHT) == 2 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_CROSS_RED) > 20,
+                "M: ярость кадр 2 (удар) — дуговой след замаха 4 px перед оружием");
+        t_shot(&t, "t0064_bridge_rage_2");
+        e.now_ms = 310.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_WHITE) == 3,
+                "M: ярость кадр 3 — вокс-помехи 6 px (3 белых) вокруг шлема");
+        t_shot(&t, "t0064_bridge_rage_3");
+        e.g.marine.rage = 0u;
+        e.g.marine.rank = WAH_RANK_DEATH_COMPANY;
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_CROSS_RED) > 20 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_IRON_LIGHT) > 50,
+                "M: Рота Смерти — та же анимация ярости с угольной бронёй и крестами");
+        t_shot(&t, "t0064_bridge_dc");
+        e.g.marine.rank = WAH_RANK_SCOUT;
+    }
+
+    /* Критическое ранение: верх опущен, КЗ, кровь вниз на 4 px. */
+    {
+        uint16_t maxhp = wah_max_hp(&e.g.progress, &e.g.marine);
+        int y0;
+        int y1;
+        e.g.marine.hp = (uint16_t)((unsigned)maxhp * 20u / 100u);
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_ARC_BLUE) == 2 &&
+                      fb_count_col(&e, 4, 53, 99, 164, EMU_COL_WHITE) > 4,
+                "M: ранение кадр 1 — короткое замыкание #00BFFF/#FFFFFF у наплечника");
+        y0 = fb_sum_y_col(&e, 4, 53, 99, 164, EMU_COL_BLOOD_RED);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_BLOOD_RED) == 1 && y0 > 0,
+                "M: ранение кадр 1 — алый пиксель крови #CC0000");
+        t_shot(&t, "t0064_bridge_wound_1");
+        e.now_ms = 810.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 4, 53, 99, 164, EMU_COL_ARC_BLUE) == 0,
+                "M: ранение кадр 2 — короткое замыкание погасло");
+        y1 = fb_sum_y_col(&e, 4, 53, 99, 164, EMU_COL_BLOOD_RED);
+        t_check(&t, y1 == y0 + 4, "M: ранение кадр 2 — кровь сместилась вниз на 4 px");
+        t_shot(&t, "t0064_bridge_wound_2");
+        e.g.marine.hp = 100u;
+    }
+
+    /* 3/7 РИТУАЛ: анимации 4 подразделов (чаша — у КРАСНОЙ ЧАШИ). */
+    {
+        e.g.state = ST_LIST;
+        e.page = EMU_PAGE_RITUAL;
+        e.ritual_card = 0;
+        e.ritual_cursor = 0;
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 72, 34, 167, 145, EMU_COL_WELD_WHITE) == 4,
+                "M: 3/7 РИТУАЛ 1 РЕМОНТ — вспышка сварки в крупной анимации");
+        t_shot(&t, "t0064_ritual_repair");
+        e.ritual_cursor = 1;
+        e.now_ms = 260.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 72, 34, 167, 145, EMU_COL_SPARK_GOLD) +
+                          fb_count_col(&e, 72, 34, 167, 145, EMU_COL_SPARK_ORANGE) == 5,
+                "M: 3/7 РИТУАЛ 2 АПОТЕКАРИОН — искры сварки (кадр 2)");
+        t_shot(&t, "t0064_ritual_apothecary");
+        e.ritual_cursor = 2;
+        e.now_ms = 10.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 72, 34, 167, 145, EMU_COL_CHALICE_RED) == 3 &&
+                      fb_count_col(&e, 72, 34, 167, 145, EMU_COL_GOLD_BRIGHT) >= 70,
+                "M: 3/7 РИТУАЛ 3 КРАСНАЯ ЧАША — золотая чаша 10x12 и 3 алых пикселя");
+        t_shot(&t, "t0064_ritual_chalice");
+        e.ritual_cursor = 3;
+        e.now_ms = 910.0;
+        emu_render(&e);
+        t_check(&t, fb_count_col(&e, 72, 34, 167, 145, EMU_COL_BEAM_GOLD) > 400 &&
+                      fb_count_col(&e, 72, 34, 167, 145, EMU_COL_SMOKE_GREY) == 4 &&
+                      fb_count_col(&e, 72, 34, 167, 145, EMU_COL_CHALICE_RED) == 0,
+                "M: 3/7 РИТУАЛ 4 МОЛИТВА — луч Примарха и дым кадила (28 px)");
+        t_shot(&t, "t0064_ritual_pray");
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.ritual_cursor = 0;
+    }
+    WAH_PRINTF("selftest: M T-0064 marine anim 6 states (idle/repair/pray+chalice/thirst/rage/DC/wound)=ok\n");
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
