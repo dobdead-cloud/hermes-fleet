@@ -14,6 +14,7 @@
 
 #include "emu.h"
 #include "assets_v3_data.h"
+#include "assets_v3_drop_pod_data.h"
 #include "assets_v3_extra_data.h"
 #include "combat.h"
 #include "content.h"
@@ -251,6 +252,78 @@ static int radar_has_purple(const Emu *e)
     return n;
 }
 
+/* T-0058: пиксели дроп-пода (красно-оранжевые) в центре кадра заставки. */
+static int splash_pod_pixels(const Emu *e)
+{
+    int n = 0;
+    int x;
+    int y;
+    for (y = EMU_SPLASH_POD_Y + 20; y < EMU_SPLASH_POD_Y + EMU_SPLASH_POD_H - 20; y += 2) {
+        for (x = EMU_SPLASH_POD_X + 20; x < EMU_SPLASH_POD_X + EMU_SPLASH_POD_W - 20; x += 2) {
+            uint16_t p = e->fb[y * EMU_W + x];
+            int r = (int)((p >> 11) & 31u);
+            int g = (int)((p >> 5) & 63u);
+            if (r >= 10 && r > g + 4) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
+/* T-0058: зелёный заголовок «ВЫСАДКА» в верхней полосе (0..20). */
+static int splash_title_pixels(const Emu *e)
+{
+    int n = 0;
+    int x;
+    int y;
+    for (y = 0; y < 21; y++) {
+        for (x = 0; x < EMU_W; x++) {
+            uint16_t p = e->fb[y * EMU_W + x];
+            int r = (int)((p >> 11) & 31u);
+            int g = (int)((p >> 5) & 63u);
+            int b = (int)(p & 31u);
+            if (g >= 45 && r <= 12 && b <= 14) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
+/* T-0058: текст подсказки/строки легиона в нижней полосе (216..239). */
+static int splash_bottom_pixels(const Emu *e)
+{
+    int n = 0;
+    int x;
+    int y;
+    for (y = 216; y < EMU_H; y++) {
+        for (x = 0; x < EMU_W; x++) {
+            if (e->fb[y * EMU_W + x] != 0u) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
+/* T-0058: светлые пиксели вспышки фазы 3 (> ~50 % белого). */
+static int splash_bright_pixels(const Emu *e)
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < EMU_W * EMU_H; i++) {
+        uint16_t p = e->fb[i];
+        int r = (int)((p >> 11) & 31u);
+        int g = (int)((p >> 5) & 63u);
+        int b = (int)(p & 31u);
+        if (r >= 12 && g >= 24 && b >= 12) {
+            n++;
+        }
+    }
+    return n;
+}
+
 static void save_and_reload_check(TestCtx *t, const char *save_path)
 {
     Emu e;
@@ -274,6 +347,7 @@ static void save_and_reload_check(TestCtx *t, const char *save_path)
     game_set_time_scale(&e.g, 60u, e.epoch);
     t_tap(&tt, SDLK_SPACE);
     t_tap(&tt, SDLK_SPACE);
+    t_tap(&tt, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(t, e.g.state == ST_SORTIE, "save/load: вылазка запущена");
     {
         int guard = 0;
@@ -506,6 +580,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "A: 5 МИН серое/недоступно Скауту");
     }
     t_check(&t, e.sortie_cursor == 0, "A: курсор модалиста на 2 МИН");
+    /* T-0058: в модалке 2/7 без подтверждения [B] заставка «ВЫСАДКА» не стартует */
+    t_check(&t, emu_splash_phase(&e) == 0 && !emu_splash_active(&e),
+            "S: в модалке 2/7 без подтверждения заставки нет");
+    t_frames(&t, 45, 0); /* 1.5 с в модалке */
+    t_check(&t, e.g.state == ST_LIST && emu_splash_phase(&e) == 0 &&
+                  e.g.marine.activeActionType == WAH_ACTION_NONE,
+            "S: 1.5 с в модалке без [B] — ни заставки, ни миссии");
     t_shot(&t, "sortie_modal");
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.sortie_cursor == 3, "A: [C] перескочил серые 3/5 МИН на ПАТРУЛЬ 1 Ч");
@@ -513,6 +594,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.sortie_cursor == 0, "A: [A] вернул курсор на 2 МИН");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] назад из ВЫСАДКИ");
+    t_check(&t, emu_splash_phase(&e) == 0 && !emu_splash_active(&e) &&
+                  e.g.marine.activeActionType == WAH_ACTION_NONE,
+            "S: отмена в модалке — заставки нет");
 
     e.page = EMU_PAGE_RITUAL;
     t_tap(&t, SDLK_SPACE);
@@ -601,6 +685,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_LIST, "B: список Вылазки");
     t_check(&t, emu_sortie_option_count(&e) == 2, "B: Скауту доступны актив 2 мин и патруль 1 ч");
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
             "B: вылазка стартовала");
     t_check(&t, e.g.radar.duration_ms == 120000u, "B: длительность 2 мин = 120000 мс");
@@ -751,6 +836,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "B: вторая вылазка (60x)");
     t_check(&t, e.g.radar.duration_ms == 2000u, "B: 60x: вылазка 2 с");
     {
@@ -779,6 +865,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.sortie_cursor == 3, "C: выбор патруля 1 ч (через серые радар-пункты)");
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_PATROL_AWAY, "C: патруль стартовал");
     t_check(&t, e.g.marine.activeActionType == WAH_ACTION_PATROL &&
                   e.g.marine.actionParam == 1u, "C: активный патруль 1 ч");
@@ -939,6 +1026,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST, "E: список Вылазки (Терминатор)");
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "E: вылазка Терминатора стартовала");
     clear_radar_blips(&e.g);
     e.g.marine.hp = 5u;
@@ -997,6 +1085,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, e.g.state == ST_LIST, "F: список Вылазки в Роте");
             e.sortie_cursor = 0;
             t_tap(&t, SDLK_SPACE);
+            t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
             t_check(&t, e.g.state == ST_SORTIE, "F: вылазка Роты стартовала");
             while (e.g.state == ST_SORTIE && fg++ < 300) {
                 t_frames(&t, 1, 0);
@@ -1052,6 +1141,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "G: вылазка Штурмовика");
     clear_radar_blips(&e.g);
     set_blip(&e.g, 0, WAH_BLIP_SINGLE, 2u, 30u, 90u, 0u, 9999u);
@@ -1071,6 +1161,229 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, strstr(e.flash_text, "ПАРИРОВАНИЕ") != NULL, "G: вспышка ПАРИРОВАНИЕ");
     }
     WAH_PRINTF("selftest: G stormtrooper parry=ok\n");
+
+    /* ==== S. T-0058: заставка «ВЫСАДКА» (дроп-под) перед стартом миссии ==== */
+    t_check(&t, wah_v3_drop_pod.w == 140 && wah_v3_drop_pod.h == 193 &&
+                  wah_v3_drop_pod.transparent == 0 && wah_v3_drop_pod.palette != NULL &&
+                  wah_v3_drop_pod.pixels != NULL &&
+                  WAH_V3_DROP_POD_W == 140 && WAH_V3_DROP_POD_H == 193,
+            "S: ассет дроп-пода 140x193 (4bpp, 16 цветов, индекс 0 прозрачный)");
+    t_check(&t, strcmp(EMU_SPLASH_TITLE, "ВЫСАДКА") == 0 &&
+                  strstr(EMU_SPLASH_HINT, "[B]") != NULL &&
+                  emu_utf8_chars(EMU_SPLASH_TITLE) * 12 <= EMU_W &&
+                  emu_utf8_chars(EMU_SPLASH_SUB) * 6 <= EMU_W &&
+                  emu_utf8_chars(EMU_SPLASH_HINT) * 6 <= EMU_W &&
+                  EMU_SPLASH_POD_X + EMU_SPLASH_POD_W <= EMU_W &&
+                  EMU_SPLASH_POD_Y > 21 &&
+                  EMU_SPLASH_POD_Y + EMU_SPLASH_POD_H <= 216 &&
+                  EMU_SPLASH_MS >= 2200.0 && EMU_SPLASH_MS <= 2600.0,
+            "S: тексты заставки влезают, под 140x193 не перекрыт полосами, ~2.3 с");
+
+    emu_init(&e, seed + 11u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN, "S: MAIN");
+    t_check(&t, emu_splash_phase(&e) == 0 && !emu_splash_active(&e),
+            "S: на Мостике заставки нет");
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST, "S: модалка 2/7 ВЫСАДКА НА СКИТАЛЬЦА");
+    t_frames(&t, 10, 0);
+    t_check(&t, emu_splash_phase(&e) == 0 && e.g.state == ST_LIST,
+            "S: в модалке без [B] заставка не стартует");
+    {
+        uint32_t ep0 = e.epoch;
+        uint8_t th0 = e.g.marine.thirst;
+        uint8_t rg0 = e.g.marine.rage;
+        uint8_t hp0 = e.g.marine.hp;
+        double start0;
+        int guard;
+
+        t_tap(&t, SDLK_SPACE); /* подтверждение: РАДАР 2 МИН */
+        t_check(&t, emu_splash_active(&e) && emu_splash_phase(&e) == 1,
+                "S: [B] в модалке -> заставка «ВЫСАДКА», фаза 1");
+        t_check(&t, e.g.state == ST_LIST && e.g.marine.activeActionType == WAH_ACTION_NONE &&
+                      e.g.radar.status != WAH_RADAR_ACTIVE && e.splash_start_count == 0u,
+                "S: до конца заставки миссия не стартовала, fsm_start_* не вызван");
+        start0 = e.splash_start_ms;
+        t_tap(&t, SDLK_LEFT);
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, emu_splash_active(&e) && e.splash_start_ms == start0 &&
+                      e.g.state == ST_LIST && e.sortie_cursor == 0,
+                "S: [A]/[C] на заставке игнорируются");
+
+        t_frames(&t, 9, 0); /* ~0.3 с: под входит сверху */
+        t_check(&t, emu_splash_phase(&e) == 1, "S: фаза 1 — вход сверху");
+        emu_render(&e);
+        t_check(&t, splash_title_pixels(&e) > 150 && splash_bottom_pixels(&e) > 60 &&
+                      splash_pod_pixels(&e) > 300,
+                "S: фаза 1 — кадр: заголовок ВЫСАДКА, подсказка, дроп-под в кадре");
+        t_shot(&t, "splash_enter");
+        t_check(&t, e.epoch == ep0 && e.g.marine.thirst == th0 && e.g.marine.rage == rg0 &&
+                      e.g.marine.hp == hp0,
+                "S: фаза 1 — таймеры/голод/жажда/ярость не тикают");
+
+        t_frames(&t, 10, 0); /* ~0.63 с: центр */
+        t_check(&t, emu_splash_phase(&e) == 2, "S: фаза 2 — центр/тряска");
+        emu_render(&e);
+        t_check(&t, splash_pod_pixels(&e) > 700 && splash_title_pixels(&e) > 150 &&
+                      splash_bottom_pixels(&e) > 60,
+                "S: фаза 2 — дроп-под по центру, заголовок и подсказка на месте");
+        t_shot(&t, "splash_center");
+        t_frames(&t, 14, 0); /* ~1.1 с: искры/выхлоп у основания */
+        t_check(&t, emu_splash_phase(&e) == 2 && e.splash_start_count == 0u,
+                "S: фаза 2 — центр с искрами, fsm_start_* ещё не вызван");
+        emu_render(&e);
+        t_check(&t, splash_pod_pixels(&e) > 700, "S: фаза 2 (искры) — под в кадре");
+        t_shot(&t, "splash_sparks");
+        t_check(&t, e.epoch == ep0 && e.g.marine.thirst == th0 && e.g.marine.rage == rg0,
+                "S: фаза 2 — тик ядра не идёт");
+
+        t_frames(&t, 19, 0); /* ~1.73 с: пик вспышки */
+        t_check(&t, emu_splash_phase(&e) == 3, "S: фаза 3 — вспышка/затухание");
+        emu_render(&e);
+        t_check(&t, splash_bright_pixels(&e) > 20000,
+                "S: фаза 3 — вспышка (кадр светлеет)");
+        t_shot(&t, "splash_flash");
+        t_check(&t, e.g.state == ST_LIST && e.splash_start_count == 0u && e.epoch == ep0,
+                "S: фаза 3 — миссия ещё не стартовала, таймеры стоят");
+
+        guard = 0;
+        while (emu_splash_active(&e) && guard++ < 40) {
+            t_frames(&t, 1, 0);
+        }
+        t_check(&t, !emu_splash_active(&e) && e.g.state == ST_SORTIE &&
+                      e.g.radar.status == WAH_RADAR_ACTIVE,
+                "S: авто-переход — после заставки стартовал радар");
+        t_check(&t, e.splash_start_count == 1u, "S: fsm_start_sortie вызван ровно один раз");
+        t_check(&t, e.g.radar.duration_ms == 120000u, "S: радар 2 мин = 120000 мс");
+        t_check(&t, e.epoch == ep0, "S: за заставку epoch не вырос (тик ядра не шёл)");
+        t_shot(&t, "splash_radar_after");
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_SORTIE && e.splash_start_count == 1u &&
+                      !emu_splash_active(&e),
+                "S: повторный [B] не запускает миссию дважды");
+    }
+
+    /* [B]-скип в фазе 1: миссия стартует сразу, ровно один раз */
+    emu_init(&e, seed + 12u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST, "S: модалка перед [B]-скипом");
+    t_tap(&t, SDLK_SPACE);
+    t_frames(&t, 4, 0);
+    t_check(&t, emu_splash_active(&e) && emu_splash_phase(&e) == 1,
+            "S: скип — заставка идёт, фаза 1");
+    {
+        uint32_t ep0 = e.epoch;
+        t_tap(&t, SDLK_SPACE); /* [B] скип */
+        t_check(&t, !emu_splash_active(&e) && e.g.state == ST_SORTIE &&
+                      e.g.radar.status == WAH_RADAR_ACTIVE,
+                "S: [B]-скип -> сразу радар");
+        t_check(&t, e.splash_start_count == 1u, "S: [B]-скип — fsm_start_sortie один раз");
+        t_check(&t, e.epoch == ep0, "S: [B]-скип — epoch не менялся");
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_SORTIE && e.splash_start_count == 1u &&
+                      !emu_splash_active(&e),
+                "S: [B] после скипа не запускает второй раз");
+    }
+
+    /* Долгое [B] на заставке: пока держишь — ничего не отменяется и не стартует раньше,
+     * отпускание [B] = скип, ровно один запуск */
+    emu_init(&e, seed + 14u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, emu_splash_active(&e), "S: заставка для долгого [B]");
+    {
+        int i;
+        int guard;
+        t_push_key(SDLK_SPACE, 1);
+        t_pump(&t);
+        for (i = 0; i < 32; i++) { /* ~1.07 с удержания: длинный [B] сработал бы на 1.0 с */
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, emu_splash_active(&e) && emu_splash_phase(&e) == 2 &&
+                      e.g.state == ST_LIST && e.splash_start_count == 0u,
+                "S: долгое [B] на заставке игнорируется (не отмена и не старт)");
+        t_push_key(SDLK_SPACE, 0);
+        t_pump(&t);
+        t_check(&t, !emu_splash_active(&e) && e.g.state == ST_SORTIE &&
+                      e.splash_start_count == 1u,
+                "S: отпускание [B] после удержания — скип, старт один раз");
+        guard = 0;
+        while (guard++ < 20) {
+            t_frames(&t, 1, 0);
+        }
+        t_check(&t, e.g.state == ST_SORTIE && e.splash_start_count == 1u &&
+                      !emu_splash_active(&e),
+                "S: после скипа заставка не возвращается");
+    }
+
+    /* timeScale 60x не ускоряет и не ломает заставку (реальные мс эмулятора) */
+    emu_init(&e, seed + 13u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    game_set_time_scale(&e.g, 60u, e.epoch);
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, emu_splash_active(&e) && emu_splash_phase(&e) == 1,
+            "S: 60x — заставка стартовала");
+    {
+        uint32_t ep0 = e.epoch;
+        double start0 = e.splash_start_ms;
+        int guard = 0;
+        int elapsed_frames = 0;
+        while (emu_splash_active(&e) && guard++ < 120) {
+            t_frames(&t, 1, 0);
+            elapsed_frames++;
+        }
+        t_check(&t, !emu_splash_active(&e) && e.g.state == ST_SORTIE &&
+                      e.splash_start_count == 1u,
+                "S: 60x — авто-переход после заставки, один fsm_start_*");
+        t_check(&t, e.splash_start_ms == start0 && elapsed_frames >= 68 &&
+                      elapsed_frames <= 72,
+                "S: 60x — заставка идёт ~2.3 с реального времени (69-70 кадров)");
+        t_check(&t, e.epoch == ep0, "S: 60x — тик ядра за заставку не ускорен");
+        t_check(&t, e.g.radar.duration_ms == 2000u, "S: 60x — вылазка 2 мин = 2000 мс");
+    }
+
+    /* ПАТРУЛЬ: заставка перед fsm_start_patrol, [B]-скип, один запуск */
+    emu_init(&e, seed + 15u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    e.page = EMU_PAGE_SORTIE;
+    t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.sortie_cursor == 3, "S: выбран ПАТРУЛЬ 1 Ч");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, emu_splash_active(&e) && e.splash_is_patrol == 1 && e.splash_val == 1,
+            "S: подтверждение ПАТРУЛЯ -> заставка «ВЫСАДКА»");
+    t_check(&t, e.g.state == ST_LIST && e.g.marine.activeActionType == WAH_ACTION_NONE,
+            "S: патруль ещё не стартовал");
+    t_frames(&t, 16, 0); /* ~0.53 с — фаза 2 */
+    t_check(&t, e.g.marine.activeActionType == WAH_ACTION_NONE && emu_splash_phase(&e) == 2,
+            "S: таймер патруля не тикает на заставке");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, !emu_splash_active(&e) && e.g.state == ST_PATROL_AWAY &&
+                  e.g.marine.activeActionType == WAH_ACTION_PATROL &&
+                  e.g.marine.actionParam == 1u,
+            "S: [B]-скип -> патруль 1 ч стартовал");
+    t_check(&t, e.splash_start_count == 1u, "S: fsm_start_patrol вызван один раз");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN && !emu_splash_active(&e) &&
+                  e.splash_start_count == 1u,
+            "S: повторный [B] — без второго запуска");
+    WAH_PRINTF("selftest: S splash drop-pod (3 phases, skip, 60x, patrol)=ok\n");
 
     /* ==== H. Сейв/загрузка и статус заголовка ==== */
     if (save_path[0] != '\0') {

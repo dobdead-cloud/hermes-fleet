@@ -43,6 +43,99 @@ void emu_flash(Emu *e, const char *text, uint16_t color, double ms)
     e->flash_until_ms = e->now_ms + ms;
 }
 
+/* ==== T-0058: заставка «ВЫСАДКА» (дроп-под) перед стартом миссии ==== */
+
+int emu_splash_active(const Emu *e)
+{
+    return (e != NULL && e->splash_active) ? 1 : 0;
+}
+
+double emu_splash_elapsed_ms(const Emu *e)
+{
+    if (e == NULL || !e->splash_active) {
+        return 0.0;
+    }
+    return e->now_ms - e->splash_start_ms;
+}
+
+/* 0 — заставки нет; 1 — вход сверху; 2 — центр/искры; 3 — вспышка/затухание. */
+int emu_splash_phase(const Emu *e)
+{
+    double t;
+
+    if (e == NULL || !e->splash_active) {
+        return 0;
+    }
+    t = e->now_ms - e->splash_start_ms;
+    if (t < EMU_SPLASH_PHASE2_MS) {
+        return 1;
+    }
+    if (t < EMU_SPLASH_PHASE3_MS) {
+        return 2;
+    }
+    if (t < EMU_SPLASH_MS) {
+        return 3;
+    }
+    return 0;
+}
+
+/* Подтверждение в модалке 2/7: не стартуем миссию сразу, а показываем заставку.
+ * Ядро (таймеры/голод/жажда/патруль/сейв) до конца заставки не тикает. */
+static void splash_begin(Emu *e, int is_patrol, int val)
+{
+    if (e == NULL) {
+        return;
+    }
+    e->splash_active = 1;
+    e->splash_done = 0;
+    e->splash_is_patrol = is_patrol ? 1 : 0;
+    e->splash_val = val;
+    e->splash_start_ms = e->now_ms;
+    e->splash_start_count = 0u;
+    e->flash_until_ms = 0.0;
+    e->flash_text[0] = '\0';
+}
+
+/* Завершение заставки (авто по таймеру или [B]-скип): ровно один fsm_start_*. */
+static void splash_finish(Emu *e)
+{
+    int rc;
+    int is_patrol;
+
+    if (e == NULL || !e->splash_active || e->splash_done) {
+        return;
+    }
+    e->splash_done = 1;
+    is_patrol = e->splash_is_patrol;
+    if (is_patrol) {
+        rc = fsm_start_patrol(&e->g, (uint8_t)e->splash_val, e->epoch);
+    } else {
+        rc = fsm_start_sortie(&e->g, (uint8_t)e->splash_val, e->epoch);
+    }
+    if (rc == 0) {
+        e->splash_start_count++;
+        e->dirty = 1;
+        if (!is_patrol) {
+            e->page = EMU_PAGE_SORTIE;
+        }
+    } else if (rc == -2) {
+        emu_toast(e, "БОЕЦ ЗАНЯТ");
+    } else {
+        emu_toast(e, "НЕДОСТУПНО");
+    }
+    e->splash_active = 0;
+}
+
+static void splash_update(Emu *e)
+{
+    if (e == NULL || !e->splash_active) {
+        return;
+    }
+    if (e->now_ms - e->splash_start_ms >= EMU_SPLASH_MS) {
+        splash_finish(e);
+    }
+}
+
 static int iwrap(int v, int n)
 {
     if (n <= 0) {
@@ -143,6 +236,12 @@ void emu_reset_progress(Emu *e)
     e->cog_cursor = 0;
     e->cog_confirm = 0;
     e->memorial_cursor = 0;
+    e->splash_active = 0;
+    e->splash_done = 0;
+    e->splash_is_patrol = 0;
+    e->splash_val = 0;
+    e->splash_start_ms = 0.0;
+    e->splash_start_count = 0u;
     e->dirty = 0;
 }
 
@@ -521,6 +620,9 @@ static void handle_short_ac(Emu *e, int button)
     if (e == NULL) {
         return;
     }
+    if (e->splash_active) {
+        return; /* T-0058: [A]/[C] на заставке «ВЫСАДКА» игнорируются */
+    }
     switch (e->g.state) {
     case ST_MAIN:
         e->page = iwrap(e->page + delta, EMU_PAGE_COUNT);
@@ -594,6 +696,11 @@ static void handle_short_b(Emu *e)
     if (e == NULL) {
         return;
     }
+    if (e->splash_active) {
+        /* T-0058: [B] в любой момент — пропустить заставку и сразу стартовать миссию. */
+        splash_finish(e);
+        return;
+    }
     switch (e->g.state) {
     case ST_BOOT:
         break;
@@ -651,7 +758,6 @@ static void handle_short_b(Emu *e)
         switch (e->page) {
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
-            int rc;
             if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt) || !opt.available) {
                 e->sortie_cursor = emu_sortie_next_available(e, e->sortie_cursor, 1);
                 if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt)) {
@@ -662,23 +768,9 @@ static void handle_short_b(Emu *e)
                 emu_toast(e, "НЕДОСТУПНО");
                 break;
             }
-            if (opt.is_patrol) {
-                rc = fsm_start_patrol(&e->g, (uint8_t)opt.val, e->epoch);
-            } else {
-                rc = fsm_start_sortie(&e->g, (uint8_t)opt.val, e->epoch);
-            }
-            if (rc == 0) {
-                e->dirty = 1;
-                e->flash_until_ms = 0.0;
-                e->flash_text[0] = '\0';
-                if (!opt.is_patrol) {
-                    e->page = EMU_PAGE_SORTIE;
-                }
-            } else if (rc == -2) {
-                emu_toast(e, "БОЕЦ ЗАНЯТ");
-            } else {
-                emu_toast(e, "НЕДОСТУПНО");
-            }
+            /* T-0058: подтверждение [B] в модалке 2/7 — сначала заставка «ВЫСАДКА»;
+             * fsm_start_sortie/patrol вызовет splash_finish (авто ~2.3 с или [B]-скип). */
+            splash_begin(e, opt.is_patrol, opt.val);
             break;
         }
         case EMU_PAGE_RITUAL: {
@@ -809,6 +901,9 @@ static void handle_long_b(Emu *e)
     if (e == NULL) {
         return;
     }
+    if (e->splash_active) {
+        return; /* T-0058: долгое [B] на заставке ничего не делает */
+    }
     switch (e->g.state) {
     case ST_MAIN:
         if (e->page == EMU_PAGE_BRIDGE) {
@@ -926,6 +1021,13 @@ void emu_update(Emu *e, double dt_ms)
         if (e->boot_ms >= 600.0) {
             emu_finish_boot(e);
         }
+        return;
+    }
+
+    /* T-0058: заставка «ВЫСАДКА» идёт на реальных мс (dt_ms, не time_mult/timeScale);
+     * ядро, таймеры миссии/голода/жажды/патруля и сейв до её конца не трогаем. */
+    if (e->splash_active) {
+        splash_update(e);
         return;
     }
 

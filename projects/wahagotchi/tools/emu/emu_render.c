@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "assets_v3_data.h"
+#include "assets_v3_drop_pod_data.h"
 #include "assets_v3_extra_data.h"
 #include "combat.h"
 #include "content.h"
@@ -2475,6 +2476,160 @@ static void render_boot(Emu *e)
     fb_text_center(e, 182, "ЗАГРУЗКА КОГИТАТОРА...", EMU_COL_STEEL, 1);
 }
 
+/* ==== T-0058: заставка «ВЫСАДКА» (дроп-под) ==== */
+
+/* Подмешать белый: pct 0..100 (вспышка фазы 3). */
+static void fb_blend_white(Emu *e, int pct)
+{
+    size_t i;
+    uint16_t white = EMU_RGB565(255, 255, 255);
+    if (pct <= 0) {
+        return;
+    }
+    if (pct > 100) {
+        pct = 100;
+    }
+    for (i = 0; i < (size_t)(EMU_W * EMU_H); i++) {
+        e->fb[i] = color_lerp(e->fb[i], white, pct, 100);
+    }
+}
+
+/* Затухание в чёрный: pct 0..100. */
+static void fb_fade(Emu *e, int pct)
+{
+    size_t i;
+    if (pct >= 100) {
+        return;
+    }
+    if (pct < 0) {
+        pct = 0;
+    }
+    for (i = 0; i < (size_t)(EMU_W * EMU_H); i++) {
+        e->fb[i] = color_shade(e->fb[i], pct);
+    }
+}
+
+/* Выхлоп и искры у основания пода (4-кадровый цикл, фаза 2). */
+static void draw_splash_sparks(Emu *e, int pod_x, int base_y, int frame)
+{
+    static const int FLAME_X[4] = { 38, 54, 72, 90 };
+    static const int FLAME_W[4] = { 9, 14, 13, 8 };
+    static const int FLAME_H[4][4] = {
+        { 8, 12, 11, 7 },
+        { 11, 16, 14, 9 },
+        { 7, 13, 15, 10 },
+        { 10, 15, 12, 8 }
+    };
+    static const int SPARK_X[10] = { -46, -34, -22, -11, 2, 11, 21, 33, 43, 54 };
+    static const int SPARK_Y[10] = { 3, -5, 1, -8, -2, 3, -6, 1, -4, 2 };
+    int f = frame & 3;
+    int i;
+
+    /* Языки выхлопа по соплам основания: красная кромка, золото, белое ядро. */
+    for (i = 0; i < 4; i++) {
+        int h = FLAME_H[f][i];
+        int x = pod_x + FLAME_X[i];
+        int y = base_y - h;
+        fb_rect(e, x - 1, y - 2, FLAME_W[i] + 2, h + 2, EMU_COL_RED_BRIGHT);
+        fb_rect(e, x, y, FLAME_W[i], h, EMU_COL_GOLD);
+        fb_rect(e, x + 2, y + 2, FLAME_W[i] - 4, h - 4, EMU_COL_GOLD_BRIGHT);
+    }
+    /* Искры: детерминированный разлёт от основания, 4 кадра. */
+    for (i = 0; i < 10; i++) {
+        int sx = 120 + SPARK_X[i] * (2 + f) / 3;
+        int sy = base_y + SPARK_Y[i] * (2 + f) / 2;
+        if (sx < 56 || sx > 182 || sy < 180 || sy > 212) {
+            continue;
+        }
+        fb_rect(e, sx, sy, 2, 2,
+                ((i + f) & 1) ? EMU_COL_GOLD_BRIGHT : EMU_COL_RED_BRIGHT);
+    }
+}
+
+static void render_splash(Emu *e)
+{
+    double t = e->now_ms - e->splash_start_ms;
+    int pod_x = EMU_SPLASH_POD_X;
+    int pod_y = EMU_SPLASH_POD_Y;
+    int bright = 100;
+    int phase;
+    int blink = ((int)(e->now_ms / 300.0)) & 1;
+
+    if (t < 0.0) {
+        t = 0.0;
+    }
+    if (t > EMU_SPLASH_MS) {
+        t = EMU_SPLASH_MS;
+    }
+    if (t < EMU_SPLASH_PHASE2_MS) {
+        phase = 1;
+    } else if (t < EMU_SPLASH_PHASE3_MS) {
+        phase = 2;
+    } else {
+        phase = 3;
+    }
+    fb_clear(e, EMU_COL_BG);
+
+    if (phase == 1) {
+        /* 0..0.5 с: под входит сверху (y от -80 к центру), тёмно-красный след. */
+        double f = t / EMU_SPLASH_PHASE2_MS;
+        int y = -80 + (int)((double)(EMU_SPLASH_POD_Y + 80) * f);
+        int trail_top = (y > 44) ? (y - 44) : 0;
+        int trail_bot = (y < EMU_H) ? y : EMU_H;
+        pod_y = y;
+        bright = 62 + (int)(36.0 * f);
+        if (trail_bot > trail_top) {
+            fb_rect(e, 97, trail_top, 46, trail_bot - trail_top, color_shade(EMU_COL_RED, 32));
+            fb_rect(e, 107, trail_top, 26, trail_bot - trail_top, color_shade(EMU_COL_RED, 58));
+            fb_rect(e, 116, trail_top, 8, trail_bot - trail_top,
+                    color_shade(EMU_COL_RED_BRIGHT, 85));
+        }
+    } else if (phase == 2) {
+        /* 0.5..1.7 с: под в центре, тряска ±1 px. */
+        int st = (int)(t - EMU_SPLASH_PHASE2_MS);
+        pod_x += ((st / 50) % 3) - 1;
+        pod_y += ((st / 70) % 3) - 1;
+    }
+
+    draw_v3(e, &wah_v3_drop_pod, pod_x, pod_y, bright);
+
+    if (phase == 2) {
+        int st = (int)(t - EMU_SPLASH_PHASE2_MS);
+        int frame = (st / 140) & 3;
+        int scan_y = EMU_SPLASH_POD_Y +
+                     (int)((double)((int)t % 700) * (double)EMU_SPLASH_POD_H / 700.0);
+        draw_splash_sparks(e, pod_x, pod_y + 186, frame);
+        fb_rect(e, pod_x, scan_y, EMU_SPLASH_POD_W, 1, color_shade(EMU_COL_FG, 55));
+    }
+
+    /* Полосы сверху/снизу: заголовок «ВЫСАДКА», строка легиона, подсказка [B]. */
+    fb_clear_black(e, 0, 0, EMU_W, 21);
+    fb_text_center(e, 3, EMU_SPLASH_TITLE, EMU_COL_FG, 2);
+    fb_rect(e, 78, 19, 84, 1, EMU_COL_FG_DIM);
+    fb_clear_black(e, 0, 216, EMU_W, EMU_H - 216);
+    fb_text_center(e, 217, EMU_SPLASH_SUB, color_shade(EMU_COL_STEEL, 78), 1);
+    if (phase == 3) {
+        fb_rect(e, 40, 227, 160, 1, EMU_COL_FG_DIM);
+        fb_text_center(e, 229, EMU_SPLASH_HINT_END, EMU_COL_GOLD_BRIGHT, 1);
+    } else {
+        fb_text_center(e, 228, EMU_SPLASH_HINT,
+                       blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
+    }
+
+    /* 1.7..2.3 с: вспышка (0..200 мс) → затухание в чёрный (200..600 мс). */
+    if (phase == 3) {
+        double t3 = t - EMU_SPLASH_PHASE3_MS;
+        if (t3 < 200.0) {
+            int k = 100 - (int)(100.0 * t3 / 200.0);
+            fb_blend_white(e, k * 9 / 10);
+        } else {
+            int span = (int)(EMU_SPLASH_MS - EMU_SPLASH_PHASE3_MS - 200.0);
+            int pct = 100 - (int)(100.0 * (t3 - 200.0) / (double)span);
+            fb_fade(e, pct);
+        }
+    }
+}
+
 /* ==== Общий рендер ==== */
 
 static void apply_brightness(Emu *e)
@@ -2501,6 +2656,12 @@ void emu_render(Emu *e)
     }
     if (e->g.state == ST_BOOT) {
         render_boot(e);
+        apply_brightness(e);
+        return;
+    }
+    if (e->splash_active) {
+        /* T-0058: заставка «ВЫСАДКА» — отдельный слой поверх 2/7, до старта миссии. */
+        render_splash(e);
         apply_brightness(e);
         return;
     }
