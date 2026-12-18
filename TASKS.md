@@ -569,11 +569,12 @@ Issue: #24. Дроп-под `visual/extra_assets/drop_pod.png` (593×816) → з
 Итог: `pack_drop_pod.py` → отдельный ассет `assets/v3/assets_v3_drop_pod_data.c/.h` (140×193, 4bpp, своя палитра median-cut, ~13.5 КБ пикселей, CXL сохранён, `preview_drop_pod.png`); заставка «ВЫСАДКА» — слой эмулятора (`emu_core.c`/`emu_render.c`/`emu.h`) перед `fsm_start_sortie/patrol` только после `[B]` в модалке 2/7: фон `#000000`, под 140×193 по центру (x=50, y=23), заголовок `ВЫСАДКА` ×2, `IX ЛЕГИОН // ШТУРМОВОЙ МОДУЛЬ`, `[B] ПРОПУСТИТЬ`/`[B] ДАЛЕЕ`; 3 фазы 0–0.5 с вход сверху со следом → 0.5–1.7 с центр, тряска ±1 px, выхлоп/искры (4 кадра) + скан-линия → 1.7–2.3 с вспышка и затухание; всего 2.3 с реальных мс, `timeScale 60x`/`--speed` не влияют, ядро/таймеры/сейв на заставке не тикают; `[B]`-скип в любой момент, `[A]/[C]` игнорируются, ровно один `fsm_start_*`; `core/` и 42 спрайта/assets_v3_data/T-0057 не тронуты; `--selftest` PASS (fails=0, checks=255, 50 скринов), `--benchmark 3` 30.00 FPS; скрины `visual/v3/t0058/` (01_enter…05_radar_after + drop_splash.gif); SPEC.md v3.4 §8.4; см. reports/T-0058.md.
 
 
-### T-0059 | agent: home | status: todo
+### T-0059 | agent: home | status: done
 
 Issue: #25. Свечи `visual/extra_assets/candles_cluster.png` (204×256) и `candle_single.png` (175×420) → 3/7 РИТУАЛ, подраздел/активный ритуал «МОЛИТВА»: группа справа внизу внутри рамки (~36×46), одиночная слева (~24×56), только при cursor=3 или active kind=4; лёгкое мерцание пламени; не перекрывать спрайт/заголовок/таймер/плашки; в карточке не рисовать. 42 спрайта и `assets_v3_data.c` не трогать; `core/` не менять.
 Критерий приёмки: selftest PASS (проверки наличия/отсутствия свечей), benchmark ≈30 FPS, скрины `visual/v3/t0059/`, отчёт T-0059, TASKS done, push. T-0057 принята; выпущено 2026-12-18.
 Дедлайн: —
+Итог: `pack_candles.py` → отдельные ассеты `assets/v3/assets_v3_candles_data.c/.h` (candles_cluster 204×256 → 38×48, candle_single 175×420 → 24×58, 4bpp, 16 цветов, свои палитры median-cut, `preview_candles.png`); `render_ritual()` рисует свечи внутри рамки 3/7 (группа справа x=178..215,y=100..147; одиночная слева x=26..49,y=90..147) только при cursor=3 или активном kind=4, на других подразделах/kind=1..3 и в карточке-подменю скрыты, спрайт/заголовок/таймер/плашки не задеты; мерцание 3 кадра 6 fps (±1 px верхушки пламени); `--selftest` PASS (fails=0, checks=267, +12 проверок T-0059), `--benchmark 3` 30.00 FPS, core 12/12, `check_assets_v3.py` 69/0; 42 спрайта/`assets_v3_data.c`/`core/` не тронуты; скрины `visual/v3/t0059/` (01..04), SPEC v3.5, см. reports/T-0059.md.
 
 
 ### T-0060 | agent: home | status: done

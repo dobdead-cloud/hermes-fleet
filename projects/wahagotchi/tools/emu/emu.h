@@ -89,6 +89,17 @@ enum {
     EMU_BRIGHT_COUNT
 };
 
+/* T-0059: свечи-алтарь на 3/7 РИТУАЛ (подраздел/активный ритуал «МОЛИТВА»).
+ * Обе внутри рамки x=14..225, y=22..151; низ на y=147; спрайт бойца x=72..168. */
+#define EMU_CANDLE_CLUSTER_W 38
+#define EMU_CANDLE_CLUSTER_H 48
+#define EMU_CANDLE_CLUSTER_X 178
+#define EMU_CANDLE_CLUSTER_Y 100       /* 100+48-1 = 147 */
+#define EMU_CANDLE_SINGLE_W 24
+#define EMU_CANDLE_SINGLE_H 58
+#define EMU_CANDLE_SINGLE_X 26
+#define EMU_CANDLE_SINGLE_Y 90         /* 90+58-1 = 147 */
+
 typedef struct {
     int is_patrol; /* 0 — активная вылазка (val=мин), 1 — патруль (val=ч) */
     int val;
