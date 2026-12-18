@@ -522,13 +522,12 @@ static int asset_rank_index(const wah_game *g)
 static int asset_state_index(const wah_game *g, const Emu *e)
 {
     uint16_t maxhp = wah_max_hp(&g->progress, &g->marine);
-    int rk = e != NULL ? emu_ritual_active_kind(e) : 0;
+    uint8_t r = g->marine.rank;
+    int rk = (e != NULL) ? emu_ritual_active_kind(e) : 0;
 
-    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
-        return 4;
-    }
-    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
-        g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+    /* T-0064: приоритет состояний — дредноут как раньше, затем активный
+     * ритуал, Рота Смерти, чёрная ярость, крит. ранение, жажда, покой. */
+    if (r == WAH_RANK_DREADNOUGHT_FURIOSO || r == WAH_RANK_DREADNOUGHT_LIB) {
         return 4;
     }
     if (rk == 1 || rk == 2) {
@@ -537,16 +536,19 @@ static int asset_state_index(const wah_game *g, const Emu *e)
     if (rk == 3 || rk == 4) {
         return 2; /* чаша / молитва */
     }
-    if (g->marine.thirst > 65u) {
-        return 3; /* приступ жажды */
+    if (r == WAH_RANK_DEATH_COMPANY) {
+        return 4; /* Рота Смерти */
     }
     if (g->marine.rage >= 100u) {
         return 4; /* чёрная ярость */
     }
-    if ((unsigned)g->marine.hp * 4u < (unsigned)maxhp) {
-        return 5; /* ранение */
+    if ((unsigned)g->marine.hp * 10u < (unsigned)maxhp * 3u || g->marine.armor == 0u) {
+        return 5; /* критическое ранение: ЗДОР < 30% или БРОНЯ == 0 */
     }
-    return 0;
+    if (g->marine.thirst > 65u) {
+        return 3; /* приступ красной жажды */
+    }
+    return 0; /* покой */
 }
 
 /* v3.3: состояние/индекс спрайта T-0053 для анимаций Мостика и 2/7 (для самотеста). */
@@ -575,6 +577,455 @@ static void fb_clear_black(Emu *e, int x, int y, int w, int h)
     fb_rect(e, x, y, w, h, EMU_COL_BG);
 }
 
+/* ==== T-0064: живые пиксель-анимации 6 состояний космодесантника ==== */
+/* Базовый слой — статичные спрайты T-0055 96x112 (42 спрайта не меняются):
+ * попиксельный сдвиг верха (Y < 62, ноги неподвижны), подмена цветов палитры
+ * на лету и процедурные эффекты цветами фреймбуфера. */
+
+#define ANIM_WAIST_Y 62
+#define ANIM_W 96
+#define ANIM_H 112
+
+/* Зелёные линзы визора (#00FF41 / #007929) — «глаза» шлема. */
+static int anim_is_green(uint16_t c)
+{
+    int r = (int)((c >> 11) & 31u);
+    int g = (int)((c >> 5) & 63u);
+    int b = (int)(c & 31u);
+    return (r <= 6 && g >= 14 && g >= b + 8);
+}
+
+/* Жёлтые/золотые блики (#FFE27B / #CD9931). */
+static int anim_is_yellow(uint16_t c)
+{
+    int r = (int)((c >> 11) & 31u);
+    int g = (int)((c >> 5) & 63u);
+    int b = (int)(c & 31u);
+    return (r >= 22 && g >= 34 && b <= 24);
+}
+
+/* Красные оттенки брони: #4A0C10 / #8B1418 / #D52429 / #FF595A. */
+static int anim_is_red_armor(uint16_t c)
+{
+    int r = (int)((c >> 11) & 31u);
+    int g = (int)((c >> 5) & 63u);
+    int b = (int)(c & 31u);
+    return (r >= 8 && g <= 26 && r > g + 4 && r > b + 3);
+}
+
+/* Красный -> угольно-чёрный: три ступени по яркости исходного оттенка. */
+static uint16_t anim_charcoal(uint16_t c)
+{
+    int r = (int)((c >> 11) & 31u);
+    if (r <= 10) {
+        return EMU_COL_IRON_DARK; /* #141414 */
+    }
+    if (r <= 19) {
+        return EMU_COL_IRON_MID; /* #262626 */
+    }
+    return EMU_COL_IRON_LIGHT; /* #3D3D3D — блики граней */
+}
+
+/* Подмена цвета на лету: палитра и PNG спрайтов не перезаписываются.
+ * Визор/глаза — только в области шлема (sx < 60, sy < 34). */
+static uint16_t anim_color(uint16_t c, int state, int frame, int sx, int sy)
+{
+    if (state == 4) {
+        return anim_is_red_armor(c) ? anim_charcoal(c) : c;
+    }
+    if (sx >= 60 || sy >= 34) {
+        return c;
+    }
+    if (state == 3) {
+        return (anim_is_green(c) || anim_is_yellow(c)) ? EMU_COL_EYE_RED : c;
+    }
+    if (state == 0 && frame == 1) {
+        if (anim_is_green(c)) {
+            return EMU_COL_VISOR_GREEN; /* #55FF55 */
+        }
+        if (anim_is_yellow(c)) {
+            return EMU_COL_VISOR_YELLOW; /* #FFFF55 */
+        }
+    }
+    return c;
+}
+
+int emu_marine_anim_frame(int state, double now_ms)
+{
+    int t;
+
+    if (!(now_ms > 0.0)) {
+        now_ms = 0.0;
+    }
+    t = (int)fmod(now_ms, 3600000.0);
+    switch (state) {
+    case 0:
+        return (t / EMU_ANIM_IDLE_MS) % 2;
+    case 1:
+        return (t / EMU_ANIM_REPAIR_MS) % 3;
+    case 2:
+        return (t / EMU_ANIM_PRAY_MS) % 2;
+    case 3:
+        return (t / EMU_ANIM_THIRST_MS) % 3;
+    case 4:
+        return (t / EMU_ANIM_RAGE_MS) % 3;
+    default:
+        return (t / EMU_ANIM_WOUND_MS) % 2;
+    }
+}
+
+static void anim_px(Emu *e, int x, int y, int scale, int px, int py, uint16_t c)
+{
+    if (px < 0 || py < 0 || px >= ANIM_W || py >= ANIM_H) {
+        return;
+    }
+    if (scale == 1) {
+        fb_px(e, x + px, y + py, c);
+    } else {
+        fb_rect(e, x + px * scale, y + py * scale, scale, scale, c);
+    }
+}
+
+static void anim_fill(Emu *e, int x, int y, int scale, int px, int py, int w, int h,
+                      uint16_t c)
+{
+    int i;
+    int j;
+    for (j = 0; j < h; j++) {
+        for (i = 0; i < w; i++) {
+            anim_px(e, x, y, scale, px + i, py + j, c);
+        }
+    }
+}
+
+static void anim_line(Emu *e, int x, int y, int scale, int x0, int y0, int x1, int y1,
+                      uint16_t c)
+{
+    int dx = (x1 > x0) ? (x1 - x0) : (x0 - x1);
+    int dy = (y1 > y0) ? (y1 - y0) : (y0 - y1);
+    int sx = (x0 < x1) ? 1 : -1;
+    int sy = (y0 < y1) ? 1 : -1;
+    int err = dx - dy;
+
+    for (;;) {
+        anim_px(e, x, y, scale, x0, y0, c);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        {
+            int e2 = 2 * err;
+            if (e2 > -dy) {
+                err -= dy;
+                x0 += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+    }
+}
+
+/* Точка привязки эффектов: центр шлема/визора (одинаков для всех рангов). */
+static void anim_anchor_state(int state, int *cx, int *cy)
+{
+    *cx = 40;
+    switch (state) {
+    case 2:
+        *cy = 38; /* молитва: фигура опущена */
+        break;
+    case 3:
+        *cy = 27; /* жажда: стойка чуть ниже */
+        break;
+    case 5:
+        *cy = 40; /* ранение: сгорблен */
+        break;
+    default:
+        *cy = 22; /* покой/ремонт/ярость: шлем на месте */
+        break;
+    }
+}
+
+/* Правая кромка наплечника на высоте плеч (сварка, короткое замыкание). */
+static int anim_shoulder_x(const WahV3Image *img, int cy)
+{
+    int stride = ((int)img->w + 1) / 2;
+    int y;
+    int x;
+    int best = -1;
+
+    for (y = cy - 4; y <= cy + 4; y++) {
+        const uint8_t *src;
+        if (y < 0 || y >= (int)img->h) {
+            continue;
+        }
+        src = img->pixels + (size_t)y * (size_t)stride;
+        for (x = 0; x < (int)img->w; x++) {
+            uint8_t pix = (x & 1) ? (uint8_t)(src[x >> 1] & 0x0Fu)
+                                  : (uint8_t)(src[x >> 1] >> 4);
+            if (pix != img->transparent && x > best) {
+                best = x;
+            }
+        }
+    }
+    if (best < 20) {
+        return 64;
+    }
+    return best - 5;
+}
+
+/* Базовый слой: спрайт T-0055 со сдвигом верха (Y < 62) и подменой цветов;
+ * ноги (Y >= 62) не двигаются. */
+static void anim_blit_marine(Emu *e, const WahV3Image *img, int x, int y, int scale,
+                             int bright, int state, int frame)
+{
+    int stride = ((int)img->w + 1) / 2;
+    int w = (int)img->w;
+    int h = (int)img->h;
+    int dx_up = 0;
+    int dy_up = 0;
+    int pass;
+    int sx;
+    int sy;
+
+    if (state == 0 && frame == 1) {
+        dy_up = -1; /* вдох: верх вверх на 1 px */
+    } else if (state == 3) {
+        dx_up = (frame == 0) ? -1 : ((frame == 2) ? 1 : 0); /* дрожь -1/0/+1 */
+    } else if (state == 4) {
+        if (frame == 0) {
+            dx_up = -1;
+            dy_up = -1; /* замах */
+        } else if (frame == 1) {
+            dx_up = 2;
+            dy_up = 1; /* удар */
+        }
+    } else if (state == 5) {
+        dy_up = (frame == 0) ? 2 : 3; /* тяжёлое дыхание: верх опущен */
+    }
+
+    /* Два прохода: сначала ноги, затем верх — сдвинутый вниз верх
+     * перекрывает пояс, а не наоборот. */
+    for (pass = 0; pass < 2; pass++) {
+        int y0 = (pass == 0) ? ANIM_WAIST_Y : 0;
+        int y1 = (pass == 0) ? h : ANIM_WAIST_Y;
+        int odx = (pass == 1) ? dx_up : 0;
+        int ody = (pass == 1) ? dy_up : 0;
+        for (sy = y0; sy < y1; sy++) {
+            const uint8_t *src = img->pixels + (size_t)sy * (size_t)stride;
+            int dy = sy + ody;
+            if (dy < 0 || dy >= h) {
+                continue;
+            }
+            for (sx = 0; sx < w; sx++) {
+                uint8_t pix = (sx & 1) ? (uint8_t)(src[sx >> 1] & 0x0Fu)
+                                       : (uint8_t)(src[sx >> 1] >> 4);
+                int dx;
+                uint16_t c;
+                if (pix == img->transparent) {
+                    continue;
+                }
+                dx = sx + odx;
+                if (dx < 0 || dx >= w) {
+                    continue;
+                }
+                c = anim_color(img->palette[pix], state, frame, sx, sy);
+                if (bright < 100) {
+                    c = color_shade(c, bright);
+                }
+                anim_px(e, x, y, scale, dx, dy, c);
+            }
+        }
+    }
+
+    if (state == 0 && frame == 1) {
+        /* разрыв на поясе заполняется пикселями пояса/брони */
+        const uint8_t *src = img->pixels + (size_t)ANIM_WAIST_Y * (size_t)stride;
+        for (sx = 0; sx < w; sx++) {
+            uint8_t pix = (sx & 1) ? (uint8_t)(src[sx >> 1] & 0x0Fu)
+                                   : (uint8_t)(src[sx >> 1] >> 4);
+            uint16_t c;
+            if (pix == img->transparent) {
+                continue;
+            }
+            c = img->palette[pix];
+            if (bright < 100) {
+                c = color_shade(c, bright);
+            }
+            anim_px(e, x, y, scale, sx, ANIM_WAIST_Y - 1, c);
+        }
+    }
+}
+
+/* Дредноут — как раньше (T-0054/T-0055): тряска, красная пульсация, рамка. */
+static void anim_blit_dread_legacy(Emu *e, const WahV3Image *img, int x, int y, int scale,
+                                   int bright, int t)
+{
+    int stride = ((int)img->w + 1) / 2;
+    int sx;
+    int sy;
+    int ox_shift = ((t / 35) % 5) - 2;
+    int oy_shift = ((t / 55) % 3) - 1;
+    int pulse = 35 + (((t / 140) % 4) * 10);
+
+    for (sy = 0; sy < (int)img->h; sy++) {
+        const uint8_t *src = img->pixels + (size_t)sy * (size_t)stride;
+        for (sx = 0; sx < (int)img->w; sx++) {
+            uint8_t pix = (sx & 1) ? (uint8_t)(src[sx >> 1] & 0x0Fu)
+                                   : (uint8_t)(src[sx >> 1] >> 4);
+            uint16_t c;
+            int dx;
+            int dy;
+            if (pix == img->transparent) {
+                continue;
+            }
+            c = color_lerp(img->palette[pix], EMU_COL_RED_BRIGHT, pulse, 100);
+            if (bright < 100) {
+                c = color_shade(c, bright);
+            }
+            dx = sx + ox_shift;
+            dy = sy + oy_shift;
+            if (scale == 1) {
+                fb_px(e, x + dx, y + dy, c);
+            } else {
+                fb_rect(e, x + dx * scale, y + dy * scale, scale, scale, c);
+            }
+        }
+    }
+    fb_frame(e, x - 3, y - 3, 96 * scale + 6, 112 * scale + 6,
+             ((t / 120) & 1) ? EMU_COL_RED_BRIGHT : EMU_COL_RED);
+}
+
+/* Техно-сервитор справа от десантника (процедурно, без новых ассетов):
+ * корпус, голова с красным сенсором, манипулятор к точке сварки. */
+static void anim_draw_servitor(Emu *e, int x, int y, int scale, int frame, int weld_x,
+                               int weld_y)
+{
+    int bx = 74;
+    int by = 56;
+    int hand_y = weld_y + ((frame == 0) ? -2 : 0);
+    int i;
+
+    /* ноги-опоры */
+    anim_fill(e, x, y, scale, bx + 2, by + 26, 4, 10, EMU_COL_STEEL);
+    anim_fill(e, x, y, scale, bx + 12, by + 26, 4, 10, EMU_COL_STEEL);
+    /* корпус и ранец */
+    anim_fill(e, x, y, scale, bx, by, 16, 26, EMU_COL_STEEL);
+    anim_fill(e, x, y, scale, bx + 2, by + 3, 12, 10, EMU_COL_BLUE);
+    anim_fill(e, x, y, scale, bx + 1, by + 16, 14, 2, EMU_COL_DARK);
+    /* голова: маска-череп и красный сенсор */
+    anim_fill(e, x, y, scale, bx + 3, by - 10, 10, 10, EMU_COL_WHITE);
+    anim_fill(e, x, y, scale, bx + 5, by - 6, 2, 2, EMU_COL_RED_BRIGHT);
+    anim_fill(e, x, y, scale, bx + 9, by - 6, 2, 2, EMU_COL_RED_BRIGHT);
+    /* антенна */
+    anim_fill(e, x, y, scale, bx + 12, by - 15, 1, 5, EMU_COL_STEEL);
+    anim_px(e, x, y, scale, bx + 12, by - 16, EMU_COL_RED_BRIGHT);
+    /* манипулятор: плечо -> точка сварки на наплечнике */
+    for (i = 0; i < 2; i++) {
+        anim_line(e, x, y, scale, bx + 1, by + 6 + i, weld_x + 2, hand_y + i, EMU_COL_STEEL);
+    }
+    /* клешня-горелка */
+    anim_fill(e, x, y, scale, weld_x - 1, hand_y - 2, 4, 3, EMU_COL_STEEL);
+    if (frame == 0) {
+        /* вспышка сварки 2x2 #FFFFFF на наплечнике */
+        anim_fill(e, x, y, scale, weld_x - 1, weld_y - 1, 2, 2, EMU_COL_WELD_WHITE);
+    }
+}
+
+/* Сервочереп-кадило (11x9) и дым над ним. */
+static const char *const ANIM_CENSER_SKULL[9] = {
+    "...WWWWW...",
+    "..WWWWWWW..",
+    ".WWWWWWWWW.",
+    "WWWWWWWWWWW",
+    "WW.KKWKK.WW",
+    "WW.KKWKK.WW",
+    ".WWWWWWWWW.",
+    "..W.W.W.W..",
+    "...WWWWW..."
+};
+
+static void anim_draw_censer(Emu *e, int x, int y, int scale, int frame, int cx, int cy)
+{
+    static const int SMOKE_X[4] = { 3, 7, 4, 8 };
+    static const int SMOKE_Y[4] = { -3, -4, -7, -8 };
+    int ox = cx + 32;
+    int oy = cy - 12;
+    int row;
+    int col;
+    int i;
+
+    for (row = 0; row < 9; row++) {
+        const char *s = ANIM_CENSER_SKULL[row];
+        for (col = 0; s[col] != '\0'; col++) {
+            if (s[col] == 'W') {
+                anim_px(e, x, y, scale, ox + col, oy + row, EMU_COL_WHITE);
+            } else if (s[col] == 'K') {
+                anim_px(e, x, y, scale, ox + col, oy + row, EMU_COL_RED_BRIGHT);
+            }
+        }
+    }
+    /* дым: 4 светло-серых пикселя; в кадре 2 поднимаются на 2 px вверх и 1 вбок */
+    for (i = 0; i < 4; i++) {
+        int sx = SMOKE_X[i] + (frame ? 1 : 0);
+        int sy = SMOKE_Y[i] + (frame ? -2 : 0);
+        anim_px(e, x, y, scale, ox + sx, oy + sy, EMU_COL_SMOKE_GREY);
+    }
+}
+
+/* Золотая пиксельная чаша 10x12 («Красная чаша»). */
+static const char *const ANIM_CHALICE[12] = {
+    "..GGGGGG..",
+    ".GGGGGGGG.",
+    "GGGGGGGGGG",
+    "GGGGGGGGGG",
+    ".GGGGGGGG.",
+    "..GGGGGG..",
+    "...GGGG...",
+    "....GG....",
+    "....GG....",
+    "...GGGG...",
+    "..GGGGGG..",
+    ".GGGGGGGG."
+};
+
+static void anim_draw_chalice(Emu *e, int x, int y, int scale, int cx, int cy)
+{
+    int ox = cx - 5;
+    int oy = cy + 16;
+    int row;
+    int col;
+
+    for (row = 0; row < 12; row++) {
+        const char *s = ANIM_CHALICE[row];
+        for (col = 0; s[col] != '\0'; col++) {
+            if (s[col] == 'G') {
+                anim_px(e, x, y, scale, ox + col, oy + row, EMU_COL_GOLD_BRIGHT);
+            }
+        }
+    }
+    /* вверх 3 ярко-алых пикселя #FF1A1A */
+    anim_px(e, x, y, scale, cx - 2, oy - 2, EMU_COL_CHALICE_RED);
+    anim_px(e, x, y, scale, cx, oy - 3, EMU_COL_CHALICE_RED);
+    anim_px(e, x, y, scale, cx + 2, oy - 2, EMU_COL_CHALICE_RED);
+}
+
+/* Алый косой крест X (1-2 px). */
+static void anim_draw_cross(Emu *e, int x, int y, int scale, int cx, int cy, int size,
+                            int thick)
+{
+    int i;
+    int t;
+    for (i = 0; i < size; i++) {
+        for (t = 0; t < thick; t++) {
+            anim_px(e, x, y, scale, cx - size / 2 + i, cy - size / 2 + i + t,
+                    EMU_COL_CROSS_RED);
+            anim_px(e, x, y, scale, cx + size / 2 - i, cy - size / 2 + i + t,
+                    EMU_COL_CROSS_RED);
+        }
+    }
+}
+
 static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int ritual_kind)
 {
     const wah_game *g = &e->g;
@@ -582,15 +1033,15 @@ static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int r
     int state;
     int eff;
     int idx;
-    const WahV3Image *img;
-    int stride;
-    int sx;
-    int sy;
-    int ox_shift = 0;
-    int oy_shift = 0;
-    int breath;
-    int sway;
+    int frame;
     int t;
+    int is_dread;
+    int cx = 40;
+    int cy = 22;
+    const WahV3Image *img;
+
+    is_dread = (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+                g->marine.rank == WAH_RANK_DREADNOUGHT_LIB);
 
     if (ritual_kind >= 1 && ritual_kind <= 4) {
         state = (ritual_kind == 1 || ritual_kind == 2) ? 1 : 2;
@@ -607,140 +1058,154 @@ static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int r
     if (img == NULL || img->pixels == NULL || img->palette == NULL) {
         return;
     }
-    t = (int)e->now_ms;
+    t = (int)fmod(e->now_ms, 3600000.0);
+    if (t < 0) {
+        t = 0;
+    }
     fb_clear_black(e, x - 5, y - 5, 96 * scale + 10, 112 * scale + 10);
 
-    if (state == 3) { /* приступ: тряска + пульсация */
-        ox_shift = ((t / 45) % 3) - 1;
-        oy_shift = ((t / 70) % 3) - 1;
-    } else if (state == 4) { /* ярость: тряска ±2 */
-        ox_shift = ((t / 35) % 5) - 2;
-        oy_shift = ((t / 55) % 3) - 1;
-    } else if (state == 1 || state == 2) { /* ритуал: лёгкое покачивание */
-        oy_shift = ((t / 420) & 1) ? -1 : 0;
+    if (is_dread) {
+        anim_blit_dread_legacy(e, img, x, y, scale, bright, t);
+        return;
     }
-    breath = ((t / 650) & 1) ? -1 : 0;
-    sway = ((t / 480) % 3) - 1;
-    stride = ((int)img->w + 1) / 2;
-    for (sy = 0; sy < (int)img->h; sy++) {
-        const uint8_t *src = img->pixels + (size_t)sy * (size_t)stride;
-        for (sx = 0; sx < (int)img->w; sx++) {
-            uint8_t pix = (sx & 1) ? (uint8_t)(src[sx >> 1] & 0x0Fu)
-                                   : (uint8_t)(src[sx >> 1] >> 4);
-            int dx;
-            int dy;
-            uint16_t c;
-            if (pix == img->transparent) {
-                continue;
+
+    frame = emu_marine_anim_frame(state, e->now_ms);
+    anim_blit_marine(e, img, x, y, scale, bright, state, frame);
+
+    switch (state) {
+    case 1: { /* РЕМОНТ В КУЗНЕ: техно-сервитор и сварка на наплечнике */
+        int weld_y;
+        int weld_x;
+        anim_anchor_state(state, &cx, &cy);
+        weld_y = cy;
+        weld_x = anim_shoulder_x(img, cy);
+        anim_draw_servitor(e, x, y, scale, frame, weld_x, weld_y);
+        if (frame == 1) {
+            /* 5 одиночных искр по дуге вниз-вправо (#FFD700 / #FF6600) */
+            static const int SP_DX[5] = { 2, 4, 6, 8, 10 };
+            static const int SP_DY[5] = { 1, 4, 7, 11, 15 };
+            int k;
+            for (k = 0; k < 5; k++) {
+                anim_px(e, x, y, scale, weld_x + SP_DX[k], weld_y + SP_DY[k],
+                        (k & 1) ? EMU_COL_SPARK_GOLD : EMU_COL_SPARK_ORANGE);
             }
-            dx = sx;
-            dy = sy;
-            if (state == 0 && eff == 0) {
-                /* дыхание наплечников ±1 px, лёгкое покачивание оружия */
-                if (sy >= 26 && sy <= 52 && (sx < 28 || sx > 68)) {
-                    dy += breath;
+        } else if (frame == 2) {
+            /* искры ниже на 5 px и темнеют до #CC3300 + тлеющее пятно 1x1 */
+            static const int SP_DX[5] = { 2, 4, 6, 8, 10 };
+            static const int SP_DY[5] = { 6, 9, 12, 16, 20 };
+            int k;
+            for (k = 0; k < 5; k++) {
+                anim_px(e, x, y, scale, weld_x + SP_DX[k], weld_y + SP_DY[k],
+                        EMU_COL_EMBER_RED);
+            }
+            anim_px(e, x, y, scale, weld_x, weld_y + 2, EMU_COL_EMBER_RED);
+        }
+        if (eff == 2) {
+            /* Апотекарион: пульсирующий медицинский крест в углу окна */
+            int ph = (t / 220) & 1;
+            uint16_t mc = ph ? EMU_COL_FG : EMU_COL_WHITE;
+            int mx = x + 8 * scale;
+            int my = y + 5 * scale;
+            fb_rect(e, mx - 5 * scale, my - scale, 10 * scale, 2 * scale, mc);
+            fb_rect(e, mx - scale, my - 5 * scale, 2 * scale, 10 * scale, mc);
+        }
+        break;
+    }
+    case 2: { /* МОЛИТВА / ИСКУССТВО: луч Примарха, сервочереп-кадило, дым */
+        int beam_w = (frame == 0) ? 24 : 28;
+        int bx0;
+        int bx1;
+        int xx;
+        int yy;
+        int btm;
+        anim_anchor_state(state, &cx, &cy);
+        btm = cy + 4;
+        bx0 = cx - beam_w / 2;
+        bx1 = bx0 + beam_w;
+        /* золотистый луч #FFD700 через шахматную сетку 1x1 от Y=0 до плеч */
+        for (yy = 0; yy <= btm; yy++) {
+            for (xx = bx0; xx < bx1; xx++) {
+                if (((xx + yy) & 1) == 0) {
+                    anim_px(e, x, y, scale, xx, yy, EMU_COL_BEAM_GOLD);
                 }
-                if (sx >= 55 && sy >= 68) {
-                    dx += sway;
-                }
-            }
-            c = img->palette[pix];
-            if (state == 4) {
-                /* красноватая пульсация ярости */
-                int pulse = 35 + (((t / 140) % 4) * 10);
-                c = color_lerp(c, EMU_COL_RED_BRIGHT, pulse, 100);
-            } else if (state == 3) {
-                c = color_lerp(c, EMU_COL_GOLD_BRIGHT, 18 + (((t / 90) & 1) * 10), 100);
-            } else if (state == 5) {
-                c = color_lerp(c, EMU_COL_RED, 22, 100);
-            }
-            if (bright < 100) {
-                c = color_shade(c, bright);
-            }
-            if (scale == 1) {
-                fb_px(e, x + dx + ox_shift, y + dy + oy_shift, c);
-            } else {
-                fb_rect(e, x + (dx + ox_shift) * scale, y + (dy + oy_shift) * scale,
-                        scale, scale, c);
             }
         }
+        anim_draw_censer(e, x, y, scale, frame, cx, cy);
+        if (eff == 3) {
+            /* подвариант «Красная чаша»: золотая чаша 10x12 поверх груди */
+            anim_draw_chalice(e, x, y, scale, cx, cy);
+        }
+        break;
     }
-
-    /* Процедурные эффекты поверх спрайта (без новых ассетов). */
-    if (state == 0 && eff == 0) {
-        /* мерцание визора */
-        int bl = (t / 180) % 4;
-        uint16_t vc = (bl == 0) ? EMU_COL_RED_BRIGHT : (bl == 1) ? EMU_COL_GOLD_BRIGHT
-                                                                 : EMU_COL_RED;
-        fb_rect(e, x + (40 + ox_shift) * scale, y + (17 + oy_shift) * scale,
-                6 * scale, (scale > 1 ? scale : 1), vc);
-        fb_rect(e, x + (47 + ox_shift) * scale, y + (17 + oy_shift) * scale,
-                4 * scale, (scale > 1 ? scale : 1), EMU_COL_GOLD);
-    }
-    if (state == 3) {
-        /* капли пота/пульс приступа */
-        int ph = (t / 160) & 1;
-        fb_px(e, x + 6 + ((t / 30) % 4), y + 24 + (ph ? 2 : 0), EMU_COL_GOLD_BRIGHT);
-        fb_px(e, x + 88 - ((t / 35) % 4), y + 38 + (ph ? 1 : 0), EMU_COL_GOLD_BRIGHT);
-    }
-    if (state == 4) {
-        /* красные всполохи по краям окна */
-        int ph = (t / 120) & 1;
-        uint16_t rc = ph ? EMU_COL_RED_BRIGHT : EMU_COL_RED;
-        fb_frame(e, x - 3, y - 3, 96 * scale + 6, 112 * scale + 6, rc);
-    }
-    if (state == 5) {
-        int ph = (t / 500) & 1;
-        fb_px(e, x + 80, y + 30 + (ph ? 1 : 0), EMU_COL_RED_BRIGHT);
-    }
-
-    if (eff == 1) { /* кузня: искры и молот */
+    case 3: { /* ПРИСТУП КРАСНОЙ ЖАЖДЫ: дрожь, красные визоры, аура */
+        static const int AURA_DX[5] = { -15, -7, 1, 9, 16 };
+        static const int AURA_DY[5] = { 0, 2, -1, 1, 3 };
         int k;
-        int ph = (t / 60) % 8;
-        fb_rect(e, x + 20 * scale, y + 92 * scale, 22 * scale, 3 * scale, EMU_COL_STEEL);
-        for (k = 0; k < 6; k++) {
-            int ang = (k * 53 + ph * 17) % 360;
-            int rad = 8 + ((ph + k * 3) % 10);
-            double a = (double)ang * PI_D / 180.0;
-            int px = x + (30 + (int)(cos(a) * rad)) * scale;
-            int py = y + (88 - (int)(sin(a) * rad)) * scale;
-            uint16_t sc = (k % 2 == 0) ? EMU_COL_GOLD_BRIGHT : EMU_COL_WHITE;
-            fb_px(e, px, py, sc);
-            if (scale > 1) {
-                fb_rect(e, px, py, scale, scale, sc);
+        anim_anchor_state(state, &cx, &cy);
+        if (frame == 1) {
+            /* кадр 2: 2 горизонтальных красных пикселя-блика от визоров */
+            anim_px(e, x, y, scale, cx - 3, cy - 1, EMU_COL_BLIK_RED);
+            anim_px(e, x, y, scale, cx - 2, cy - 1, EMU_COL_BLIK_RED);
+        }
+        /* аура: 5 кроваво-красных пикселей вокруг головы/плеч, вверх по кадрам */
+        for (k = 0; k < 5; k++) {
+            int ax = cx + AURA_DX[k];
+            int ay = cy + AURA_DY[k] - ((k * 2 + frame * 3) % 9);
+            anim_px(e, x, y, scale, ax, ay,
+                    (k & 1) ? EMU_COL_AURA_BRIGHT : EMU_COL_AURA_RED);
+        }
+        break;
+    }
+    case 4: { /* ЧЁРНАЯ ЯРОСТЬ / РОТА СМЕРТИ */
+        int dx = 0;
+        int dy = 0;
+        int k;
+        anim_anchor_state(state, &cx, &cy);
+        if (frame == 0) {
+            dx = -1;
+            dy = -1; /* замах */
+        } else if (frame == 1) {
+            dx = 2;
+            dy = 1; /* удар */
+        }
+        /* алые косые кресты X на наплечниках и нагруднике */
+        anim_draw_cross(e, x, y, scale, 15 + dx, cy - 1 + dy, 7, 1);
+        anim_draw_cross(e, x, y, scale, 64 + dx, cy - 1 + dy, 7, 1);
+        anim_draw_cross(e, x, y, scale, cx + 2 + dx, cy + 20 + dy, 9, 2);
+        if (frame == 1) {
+            /* красный дуговой след замаха 4 px перед оружием */
+            anim_px(e, x, y, scale, 84 + dx, 35 + dy, EMU_COL_CROSS_RED);
+            anim_px(e, x, y, scale, 87 + dx, 38 + dy, EMU_COL_AURA_BRIGHT);
+            anim_px(e, x, y, scale, 89 + dx, 42 + dy, EMU_COL_CROSS_RED);
+            anim_px(e, x, y, scale, 90 + dx, 46 + dy, EMU_COL_AURA_BRIGHT);
+        } else if (frame == 2) {
+            /* 6 хаотичных пикселей вокс-помех вокруг шлема */
+            static const int VOX_X[6] = { -14, 11, -9, 15, -16, 6 };
+            static const int VOX_Y[6] = { -6, -9, -13, -3, 3, -12 };
+            for (k = 0; k < 6; k++) {
+                anim_px(e, x, y, scale, cx + VOX_X[k], cy + VOX_Y[k],
+                        (k & 1) ? EMU_COL_RED_BRIGHT : EMU_COL_WHITE);
             }
         }
-        fb_rect(e, x + 56 * scale, y + (72 + (ph % 3)) * scale, 4 * scale, 10 * scale,
-                EMU_COL_STEEL);
-    } else if (eff == 2) { /* медблок: пульсирующий крест */
-        int ph = (t / 220) & 1;
-        uint16_t mc = ph ? EMU_COL_FG : EMU_COL_WHITE;
-        int cx = x + 76 * scale;
-        int cy = y + 14 * scale;
-        fb_rect(e, cx - 5 * scale, cy - scale, 10 * scale, 2 * scale, mc);
-        fb_rect(e, cx - scale, cy - 5 * scale, 2 * scale, 10 * scale, mc);
-    } else if (eff == 3) { /* красная чаша */
-        int cx = x + 70 * scale;
-        int cy = y + 82 * scale;
-        int ph = (t / 200) & 1;
-        fb_rect(e, cx - 7 * scale, cy - 7 * scale, 14 * scale, 2 * scale, EMU_COL_RED_BRIGHT);
-        fb_line(e, cx - 6 * scale, cy - 5 * scale, cx - 2 * scale, cy + 4 * scale, EMU_COL_RED_BRIGHT);
-        fb_line(e, cx + 6 * scale, cy - 5 * scale, cx + 2 * scale, cy + 4 * scale, EMU_COL_RED_BRIGHT);
-        fb_rect(e, cx - 2 * scale, cy + 4 * scale, 4 * scale, 2 * scale, EMU_COL_RED);
-        if (ph) {
-            fb_fill_circle(e, cx - 6 * scale, cy - 12 * scale, scale, EMU_COL_RED_BRIGHT);
+        break;
+    }
+    case 5: { /* КРИТИЧЕСКОЕ РАНЕНИЕ: тяжёлое дыхание, КЗ, кровь */
+        anim_anchor_state(state, &cx, &cy);
+        if (frame == 0) {
+            /* короткое замыкание у наплечника/ранца: 3 сине-голубых пикселя */
+            anim_px(e, x, y, scale, 72, cy - 4, EMU_COL_ARC_BLUE);
+            anim_px(e, x, y, scale, 75, cy - 2, EMU_COL_WHITE);
+            anim_px(e, x, y, scale, 73, cy, EMU_COL_ARC_BLUE);
+            /* кровь: 1 px #CC0000 из точки пробоя на груди */
+            anim_px(e, x, y, scale, cx + 10, cy + 16, EMU_COL_BLOOD_RED);
+        } else {
+            /* кадр 2: КЗ гаснет, кровь смещается вниз на 4 px */
+            anim_px(e, x, y, scale, cx + 10, cy + 20, EMU_COL_BLOOD_RED);
         }
-    } else if (eff == 4) { /* молитва: свеча и лучи */
-        int ph = (t / 130) & 1;
-        int cx = x + 18 * scale;
-        int cy = y + 84 * scale;
-        fb_rect(e, cx - 2 * scale, cy, 4 * scale, 10 * scale, EMU_COL_GOLD);
-        fb_fill_circle(e, cx, cy - 3 * scale, (ph ? 2 : 1) * scale,
-                       ph ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
-        fb_line(e, x + 48 * scale, y - 2 * scale, x + 48 * scale, y + 14 * scale,
-                ph ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
-        fb_line(e, x + 30 * scale, y, x + 40 * scale, y + 10 * scale, EMU_COL_GOLD);
-        fb_line(e, x + 66 * scale, y, x + 56 * scale, y + 10 * scale, EMU_COL_GOLD);
+        break;
+    }
+    default:
+        break;
     }
 }
 
