@@ -540,3 +540,10 @@ Issue: #20.
 Issue: #21. Анимация базовых персонажей из `visual/base_roster/`: 42 спрайта 96×112 (7 рангов × 6 состояний: calm/repair/pray/thirst/rage/wounded) из новых утверждённых рефов + отдельный `sp_dreadnought_calm.png`. Обновить preview_sheet/manifest/README, пересобрать `assets_v3_data.c`, эмулятор; `--selftest` PASS, benchmark ≈30 FPS, скрины, отчёт T-0055, TASKS done.
 Ограничения: `core/` и `tools/emu/*.c` не менять; T-0054 не трогать; старые T-0053/T-0050 спрайты не использовать; секреты не печатать.
 Дедлайн: —
+
+
+### T-0056 | agent: laptop | status: hold
+
+Issue: #22. GIF-анимации для всех 42 состояний + Дредноута на базе статичных спрайтов T-0055: `assets/v3/anim/<rank>_<state>.gif` + `dreadnought.gif`, 96×112, 16 цветов, прозрачность, loop, 2–4 кадра, 4–8 fps. Кадры: `assets/v3/anim_frames/`, `anim_manifest.json`; обзоры `visual/v3/t0056/overview.png` + `overview.gif`; 4 примера в Issue; отчёт T-0056, TASKS done. Выпустить после приёмки T-0055.
+Ограничения: `core/` и `tools/emu/*.c` не менять; `assets/v3/sprites` T-0055 не перезаписывать; сторонние изображения не брать; секреты не печатать.
+Дедлайн: —
