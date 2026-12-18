@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "assets_v3_data.h"
+#include "assets_v3_candles_data.h"
 #include "assets_v3_drop_pod_data.h"
 #include "assets_v3_extra_data.h"
 #include "combat.h"
@@ -1378,6 +1379,50 @@ static void render_sortie(Emu *e)
 
 /* ==== 3/7 РИТУАЛ ==== */
 
+/* T-0059: свечи-алтарь у «МОЛИТВА». 3 кадра, 6 fps (167 мс): только верхние
+ * ряды пламени/фитиля сдвигаются на ±1 px; воск/тела не двигаются, палитра
+ * не перекрашивается. */
+static const int RITUAL_CANDLE_SWAY[3] = { 0, 1, -1 };
+
+static void draw_ritual_candle(Emu *e, const WahV3Image *img, int dx, int dy,
+                               int sway_rows)
+{
+    int frame = ((int)(e->now_ms / 167.0)) % 3;
+    int sway = (frame >= 0) ? RITUAL_CANDLE_SWAY[frame] : 0;
+    int stride;
+    int x;
+    int y;
+
+    if (img == NULL || img->pixels == NULL || img->palette == NULL) {
+        return;
+    }
+    stride = ((int)img->w + 1) / 2;
+    for (y = 0; y < (int)img->h; y++) {
+        const uint8_t *src = img->pixels + (size_t)y * (size_t)stride;
+        int ox = (y < sway_rows) ? sway : 0;
+        for (x = 0; x < (int)img->w; x++) {
+            uint8_t idx = (x & 1) ? (uint8_t)(src[x >> 1] & 0x0Fu)
+                                  : (uint8_t)(src[x >> 1] >> 4);
+            uint16_t c;
+            if (idx == img->transparent) {
+                continue;
+            }
+            c = img->palette[idx];
+            fb_px(e, dx + x + ox, dy + y, c);
+        }
+    }
+}
+
+static void draw_ritual_candles(Emu *e)
+{
+    /* группа 3 свечей — справа внизу внутри рамки (низ y=147) */
+    draw_ritual_candle(e, &wah_v3_candles_cluster, EMU_CANDLE_CLUSTER_X,
+                       EMU_CANDLE_CLUSTER_Y, 8);
+    /* одиночная высокая — слева внизу внутри рамки (низ y=147) */
+    draw_ritual_candle(e, &wah_v3_candle_single, EMU_CANDLE_SINGLE_X,
+                       EMU_CANDLE_SINGLE_Y, 10);
+}
+
 static void render_ritual(Emu *e)
 {
     int in_list = (e->g.state == ST_LIST);
@@ -1451,6 +1496,13 @@ static void render_ritual(Emu *e)
         char tbuf[32];
         format_remaining(tbuf, sizeof(tbuf), emu_ritual_remaining_ms(e));
         fb_text_center(e, 154, tbuf, EMU_COL_WHITE, 1);
+    }
+
+    /* T-0059: свечи-алтарь — только у «МОЛИТВА» (cursor 3 или активный
+     * ритуал kind=4); на остальных подразделах скрыты. В карточке рендер
+     * выше выходит раньше — свечи её не перекрывают. */
+    if (cursor == 3 || act == 4) {
+        draw_ritual_candles(e);
     }
 
     /* 4 подраздела (2×2); при активном ритуале остальные серые/недоступны. */

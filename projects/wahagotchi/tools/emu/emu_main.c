@@ -324,6 +324,41 @@ static int splash_bright_pixels(const Emu *e)
     return n;
 }
 
+/* T-0059: не-фоновые пиксели в прямоугольнике (свечи-алтарь 3/7 РИТУАЛ). */
+static int candles_zone_pixels(const Emu *e, int x0, int y0, int x1, int y1)
+{
+    int n = 0;
+    int x;
+    int y;
+    for (y = y0; y <= y1; y++) {
+        for (x = x0; x <= x1; x++) {
+            if (x < 0 || x >= EMU_W || y < 0 || y >= EMU_H) {
+                continue;
+            }
+            if (e->fb[y * EMU_W + x] != EMU_COL_BG) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
+/* Группа свечей справа внизу рамки 3/7 (x=178..215, y=100..147). */
+static int candles_cluster_pixels(const Emu *e)
+{
+    return candles_zone_pixels(e, EMU_CANDLE_CLUSTER_X, EMU_CANDLE_CLUSTER_Y,
+                               EMU_CANDLE_CLUSTER_X + EMU_CANDLE_CLUSTER_W - 1,
+                               EMU_CANDLE_CLUSTER_Y + EMU_CANDLE_CLUSTER_H - 1);
+}
+
+/* Одиночная свеча слева внизу: верх пламени (y=93..100 — строки, свободные
+ * и от текста карточки-подменю, и от заголовка/таймера). */
+static int candle_single_pixels(const Emu *e)
+{
+    return candles_zone_pixels(e, EMU_CANDLE_SINGLE_X - 3, 93,
+                               EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3, 100);
+}
+
 static void save_and_reload_check(TestCtx *t, const char *save_path)
 {
     Emu e;
@@ -911,14 +946,68 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.page = EMU_PAGE_RITUAL;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST && e.ritual_card == 0, "D: Ритуал — селектор 4 подразделов");
+    /* T-0059: свечи-алтарь только у «МОЛИТВА» (селектор 3/7). */
+    emu_render(&e);
+    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
+            "D: T-0059 — на 1 РЕМОНТ свечей нет");
+    t_shot(&t, "t0059_ritual_other");
+    t_tap(&t, SDLK_RIGHT);
+    emu_render(&e);
+    t_check(&t, e.ritual_cursor == 1 && candles_cluster_pixels(&e) == 0 &&
+                  candle_single_pixels(&e) == 0,
+            "D: T-0059 — на 2 АПОТЕКАРИОН свечей нет");
+    t_tap(&t, SDLK_RIGHT);
+    emu_render(&e);
+    t_check(&t, e.ritual_cursor == 2 && candles_cluster_pixels(&e) == 0 &&
+                  candle_single_pixels(&e) == 0,
+            "D: T-0059 — на 3 КРАСНАЯ ЧАША свечей нет");
+    t_tap(&t, SDLK_RIGHT);
+    emu_render(&e);
+    t_check(&t, e.ritual_cursor == 3 && candles_cluster_pixels(&e) > 80 &&
+                  candle_single_pixels(&e) > 20,
+            "D: T-0059 — на 4 МОЛИТВА свечи видны (группа справа, одиночная слева)");
+    t_shot(&t, "t0059_ritual_pray");
+    {
+        static uint16_t snap[EMU_W * 8];
+        int i;
+        int differ = 0;
+        double saved_ms = e.now_ms;
+        for (i = 0; i < EMU_W * 8; i++) {
+            snap[i] = e.fb[(EMU_CANDLE_CLUSTER_Y + i / EMU_W) * EMU_W + i % EMU_W];
+        }
+        e.now_ms = saved_ms + 167.0;
+        emu_render(&e);
+        for (i = 0; i < EMU_W * 8; i++) {
+            if (e.fb[(EMU_CANDLE_CLUSTER_Y + i / EMU_W) * EMU_W + i % EMU_W] != snap[i]) {
+                differ++;
+            }
+        }
+        e.now_ms = saved_ms;
+        emu_render(&e);
+        t_check(&t, differ > 0,
+                "D: T-0059 — мерцание: верхушка пламени сдвигается за 167 мс");
+    }
+    t_tap(&t, SDLK_LEFT);
+    t_tap(&t, SDLK_LEFT);
+    t_tap(&t, SDLK_LEFT);
+    emu_render(&e);
+    t_check(&t, e.ritual_cursor == 0 && candles_cluster_pixels(&e) == 0 &&
+                  candle_single_pixels(&e) == 0,
+            "D: T-0059 — возврат на 1 РЕМОНТ: свечи снова скрыты");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_card == 1, "D: карточка Ремонта с эффектами/ценой");
+    emu_render(&e);
+    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
+            "D: T-0059 — в карточке-подменю свечи не рисуются поверх");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_quick_kind == 1 && e.g.marine.armor == 20u,
             "D: Ремонт — таймер 3 с пошёл, эффект по завершении");
     t_check(&t, emu_ritual_remaining_ms(&e) > 2500.0 && emu_ritual_remaining_ms(&e) <= 3000.0,
             "D: Ремонт — ОСТАЛОСЬ ~00:03");
     t_check(&t, emu_ritual_active_kind(&e) == 1, "D: активен ритуал #1");
+    emu_render(&e);
+    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
+            "D: T-0059 — активный Ремонт (kind=1): свечей нет");
     t_shot(&t, "ritual_active");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
@@ -934,6 +1023,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_quick_kind == 2 && e.g.marine.hp == 50u,
             "D: Апотекарион — таймер 3 с");
+    emu_render(&e);
+    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
+            "D: T-0059 — активный Апотекарион (kind=2): свечей нет");
     t_frames(&t, 100, 0);
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.hp == 60u &&
                   e.g.progress.requisitionPoints == 70u,
@@ -943,12 +1035,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_quick_kind == 3 && e.g.marine.thirst == 60u,
             "D: Красная чаша — таймер 3 с, TH пока 60");
+    emu_render(&e);
+    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
+            "D: T-0059 — активная Красная чаша (kind=3): свечей нет");
     t_frames(&t, 100, 0);
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.thirst == 40u &&
                   e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 10u,
             "D: Красная чаша TH-20, RG+5, 20 рекв.");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
+    emu_render(&e);
+    t_check(&t, e.ritual_card == 1 && candles_cluster_pixels(&e) == 0 &&
+                  candle_single_pixels(&e) == 0,
+            "D: T-0059 — карточка Молитвы: свечи не рисуются поверх (перекрыты)");
+    t_shot(&t, "t0059_card");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART &&
                   emu_ritual_active_kind(&e) == 4,
@@ -957,6 +1057,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.ritual_cursor == 3 && e.ritual_card == 0,
             "D: Молитва активна — остальные серые/недоступны");
     t_check(&t, emu_ritual_remaining_ms(&e) > 0.0, "D: таймер Молитвы тикает");
+    emu_render(&e);
+    t_check(&t, candles_cluster_pixels(&e) > 80 && candle_single_pixels(&e) > 20,
+            "D: T-0059 — активная Молитва (kind=4): свечи видны и не гаснут");
+    t_shot(&t, "t0059_pray_active");
     t_shot(&t, "ritual_prayer");
     {
         uint8_t th_before = e.g.marine.thirst;
