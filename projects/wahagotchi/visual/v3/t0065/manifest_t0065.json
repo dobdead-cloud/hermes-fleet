@@ -1,6 +1,7 @@
 {
  "task": "T-0065",
  "pilot": "scout",
+ "method": "art-first high-res 256x272 -> T-0055 pipeline (quantize, majority downscale, median3, 1px outline) -> 96x112",
  "size": [
   96,
   112
@@ -113,9 +114,9 @@
     "frames/scout_repair_4.png"
    ],
    "duration_ms": [
-    200,
-    140,
-    140,
+    220,
+    160,
+    160,
     220
    ]
   },
@@ -129,7 +130,7 @@
    ],
    "duration_ms": [
     240,
-    240,
+    220,
     220,
     240
    ]
@@ -144,7 +145,7 @@
    "duration_ms": [
     220,
     200,
-    220
+    230
    ]
   },
   "thirst": {
@@ -156,10 +157,10 @@
     "frames/scout_thirst_4.png"
    ],
    "duration_ms": [
-    160,
+    170,
     150,
     150,
-    160
+    170
    ]
   },
   "rage": {
@@ -187,8 +188,8 @@
    ],
    "duration_ms": [
     230,
-    230,
-    230,
+    220,
+    220,
     230
    ]
   }
