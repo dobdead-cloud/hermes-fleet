@@ -138,7 +138,6 @@ def main():
     errors = []
     total_bytes = 0
     stats = {"sprites": 0, "icons": 0, "emblems": 0, "previews": 0, "extras": 0}
-    extras = load_extras()
 
     # --- extras из манифеста (T-0055: Дредноут — отдельный спрайт 96x112)
     with open(os.path.join(V3, "manifest_v3.json"), encoding="utf-8") as f:
@@ -230,7 +229,8 @@ def main():
 
     # --- превью (RGB/индексированные, без альфы)
     for rel, w, h in (("preview_sheet.png", SPRITE_W * len(RANKS), SPRITE_H * len(STATES)),
-                      ("preview_icons.png", ICON_SIZE * 2 * len(ICONS), ICON_SIZE * 2)):
+                      ("preview_icons.png", ICON_SIZE * 2 * len(ICONS), ICON_SIZE * 2),
+                      ("preview_dreadnought.png", SPRITE_W, SPRITE_H)):
         path = os.path.join(V3, rel)
         if not os.path.isfile(path):
             errors.append("%s: файла нет" % rel)
