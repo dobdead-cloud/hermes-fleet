@@ -50,6 +50,19 @@
 #define EMU_RADAR_TOP_H 34
 #define EMU_RADAR_BOTTOM_Y 211
 
+/* T-0058: заставка «ВЫСАДКА» (дроп-под) перед стартом миссии. */
+#define EMU_SPLASH_MS 2300.0          /* полная длительность, реальные мс (timeScale не влияет) */
+#define EMU_SPLASH_PHASE2_MS 500.0    /* 0..0.5 с — вход сверху; 0.5..1.7 с — центр/искры */
+#define EMU_SPLASH_PHASE3_MS 1700.0   /* 1.7..2.3 с — вспышка и затухание в чёрный */
+#define EMU_SPLASH_POD_W 140
+#define EMU_SPLASH_POD_H 193
+#define EMU_SPLASH_POD_X 50           /* (240 - 140) / 2 */
+#define EMU_SPLASH_POD_Y 23           /* (240 - 193) / 2; 216 — низ пода, ниже подсказки */
+#define EMU_SPLASH_TITLE "ВЫСАДКА"
+#define EMU_SPLASH_SUB "IX ЛЕГИОН // ШТУРМОВОЙ МОДУЛЬ"
+#define EMU_SPLASH_HINT "[B] ПРОПУСТИТЬ"
+#define EMU_SPLASH_HINT_END "[B] ДАЛЕЕ"
+
 typedef enum {
     EMU_BTN_A = 0, /* VOL- / Left / Up */
     EMU_BTN_B = 1, /* BOOT / Space / Enter */
@@ -123,6 +136,14 @@ typedef struct Emu {
     double toast_until_ms;
     char toast[64];
 
+    /* T-0058: заставка «ВЫСАДКА» — слой эмулятора перед fsm_start_sortie/patrol. */
+    int splash_active;
+    int splash_done;          /* защита: fsm_start_* вызывается ровно один раз */
+    int splash_is_patrol;     /* 0 — РАДАР (вылазка), 1 — ПАТРУЛЬ */
+    int splash_val;           /* минуты (2/3/5) или часы (1/2/3) */
+    double splash_start_ms;   /* e->now_ms старта; реальные мс, не timeScale */
+    unsigned splash_start_count; /* сколько раз реально вызван fsm_start_* */
+
     int btn_down[EMU_BTN_COUNT];
     double btn_down_ms[EMU_BTN_COUNT];
     double btn_next_repeat_ms[EMU_BTN_COUNT];
@@ -153,6 +174,10 @@ double emu_ritual_remaining_ms(const Emu *e);
 /* v3.3: спрайт T-0053 для анимаций (rank * 6 + state; состояния calm/repair/pray/thirst/rage/wounded). */
 int emu_bridge_sprite_state(const Emu *e);
 int emu_bridge_sprite_index(const Emu *e);
+/* T-0058: заставка «ВЫСАДКА» (0 — не идёт; 1..3 — фазы; elapsed в реальных мс). */
+int emu_splash_active(const Emu *e);
+int emu_splash_phase(const Emu *e);
+double emu_splash_elapsed_ms(const Emu *e);
 
 /* Отрисовка/утилиты (emu_render.c). */
 int emu_utf8_chars(const char *s);
