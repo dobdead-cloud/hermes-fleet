@@ -545,13 +545,8 @@ static int asset_state_index(const wah_game *g, const Emu *e)
     uint8_t r = g->marine.rank;
     int rk = (e != NULL) ? emu_ritual_active_kind(e) : 0;
 
-    /* T-0066: у дредноутов свои 6 состояний в новом паке. */
-    if (rk == 1 || rk == 2) {
-        return 1; /* кузня / медблок */
-    }
-    if (rk == 3 || rk == 4) {
-        return 2; /* чаша / молитва */
-    }
+    /* T-0066: состояние бойца важнее ритуала — спрайт показывает его состояние
+     * (Рота/ярость/ранение/жажда), а подпись на Мостике — что он делает. */
     if (r == WAH_RANK_DEATH_COMPANY) {
         return 4; /* Рота Смерти */
     }
@@ -563,6 +558,12 @@ static int asset_state_index(const wah_game *g, const Emu *e)
     }
     if (g->marine.thirst > 65u) {
         return 3; /* приступ красной жажды */
+    }
+    if (rk == 1 || rk == 2) {
+        return 1; /* кузня / медблок */
+    }
+    if (rk == 3 || rk == 4) {
+        return 2; /* чаша / молитва */
     }
     return 0; /* покой */
 }
@@ -1717,43 +1718,54 @@ static void render_bridge(Emu *e)
     }
     rk = emu_ritual_active_kind(e);
     {
-        const char *alarm = "СПОКОЙНО";
-        uint16_t acol = color_shade(EMU_COL_FG, 75);
-        char tbuf[32];
-        if (m->rank == WAH_RANK_DEATH_COMPANY) {
-            alarm = "ТРЕВОГА: РОТА СМЕРТИ";
-            acol = EMU_COL_RED_BRIGHT;
-        } else if (m->rage >= 100u) {
-            alarm = "ТРЕВОГА: ЧЁРНАЯ ЯРОСТЬ";
-            acol = EMU_COL_RED_BRIGHT;
-        } else if (m->thirst > 65u) {
-            alarm = "ТРЕВОГА: КРАСНАЯ ЖАЖДА";
-            acol = EMU_COL_RED_BRIGHT;
-        } else if (rk >= 1 && rk <= 4) {
-            snprintf(buf, sizeof(buf), "ТРЕВОГА: %s", RITUAL_NAMES[rk]);
-            alarm = buf;
-            acol = EMU_COL_RED_BRIGHT;
+        char tbuf[40];
+        const char *act = NULL;
+        double rem_ms = 0.0;
+        /* T-0066: сначала активное действие с таймером — что боец делает сейчас. */
+        if (rk >= 1 && rk <= 4) {
+            act = RITUAL_NAMES[rk];
+            rem_ms = emu_ritual_remaining_ms(e);
         } else if (m->activeActionType == WAH_ACTION_SORTIE) {
-            alarm = "ТРЕВОГА: ВЫСАДКА";
-            acol = EMU_COL_RED_BRIGHT;
+            act = "ВЫСАДКА";
+            if (m->actionEndEpoch > e->epoch) {
+                rem_ms = (double)(m->actionEndEpoch - e->epoch) * 1000.0;
+            }
         } else if (m->activeActionType == WAH_ACTION_PATROL) {
-            alarm = "ТРЕВОГА: ПАТРУЛЬ";
-            acol = EMU_COL_RED_BRIGHT;
-        } else if ((unsigned)m->hp * 4u < (unsigned)maxhp) {
-            alarm = "ТРЕВОГА: РАНЕНИЕ";
-            acol = EMU_COL_RED_BRIGHT;
-        } else if (e->g.progress.dailyQuestProgress > 0u && !e->g.progress.dailyQuestClaimed) {
-            alarm = "ПРИКАЗ ДНЯ ГОТОВ";
-            acol = EMU_COL_RED_BRIGHT;
+            act = "ПАТРУЛЬ";
+            if (m->actionEndEpoch > e->epoch) {
+                rem_ms = (double)(m->actionEndEpoch - e->epoch) * 1000.0;
+            }
         }
-        /* T-0066: состояние бойца — справа под шкалами, выше цитаты */
-        fb_text(e, 104, 148, alarm, acol, 1);
-        if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
-            m->rank == WAH_RANK_DREADNOUGHT_LIB) {
-            fb_text(e, 104, 157, "ДРЕДНОУТ", EMU_COL_GOLD_BRIGHT, 1);
-        } else if (rk >= 1 && rk <= 4) {
-            format_remaining(tbuf, sizeof(tbuf), emu_ritual_remaining_ms(e));
-            fb_text(e, 104, 157, tbuf, EMU_COL_WHITE, 1);
+        if (act != NULL) {
+            fb_text(e, 104, 148, act, EMU_COL_GOLD_BRIGHT, 1);
+            if (rem_ms > 0.0) {
+                format_remaining(tbuf, sizeof(tbuf), rem_ms);
+                fb_text(e, 104, 157, tbuf, EMU_COL_WHITE, 1);
+            }
+        } else {
+            const char *alarm = "ГОТОВ К БОЮ";
+            uint16_t acol = color_shade(EMU_COL_FG, 90);
+            if (m->rank == WAH_RANK_DEATH_COMPANY) {
+                alarm = "РОТА СМЕРТИ";
+                acol = EMU_COL_RED_BRIGHT;
+            } else if (m->rage >= 100u) {
+                alarm = "ЧЁРНАЯ ЯРОСТЬ";
+                acol = EMU_COL_RED_BRIGHT;
+            } else if ((unsigned)m->hp * 10u < (unsigned)maxhp * 3u || m->armor == 0u) {
+                alarm = "РАНЕНИЕ";
+                acol = EMU_COL_RED_BRIGHT;
+            } else if (m->thirst > 65u) {
+                alarm = "КРАСНАЯ ЖАЖДА";
+                acol = EMU_COL_RED_BRIGHT;
+            } else if (e->g.progress.dailyQuestProgress > 0u && !e->g.progress.dailyQuestClaimed) {
+                alarm = "ПРИКАЗ ДНЯ ГОТОВ";
+                acol = EMU_COL_RED_BRIGHT;
+            }
+            fb_text(e, 104, 148, alarm, acol, 1);
+            if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+                m->rank == WAH_RANK_DREADNOUGHT_LIB) {
+                fb_text(e, 104, 157, "ДРЕДНОУТ", EMU_COL_GOLD_BRIGHT, 1);
+            }
         }
     }
 
