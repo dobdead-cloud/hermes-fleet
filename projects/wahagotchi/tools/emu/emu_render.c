@@ -324,6 +324,8 @@ static void draw_icon(Emu *e, int icon, int x, int y, int bright)
 
 static void draw_extra(Emu *e, int idx, int x, int y, int bright)
 {
+    (void)e; (void)idx; (void)x; (void)y; (void)bright;
+    return; /* T-0066: старые спрайты-помощники убраны — их заменяют обои */
     if (idx < 0 || idx >= WAH_V3_EXTRA_COUNT) {
         return;
     }
@@ -334,6 +336,8 @@ static void draw_extra(Emu *e, int idx, int x, int y, int bright)
 static void draw_extra_rot(Emu *e, int idx, int ax, int ay, int dx, int dy,
                            double deg, int bright)
 {
+    (void)e; (void)idx; (void)ax; (void)ay; (void)dx; (void)dy; (void)deg; (void)bright;
+    return; /* T-0066: помощники убраны */
     const WahV3Image *img;
     double rad;
     double cs;
@@ -1080,7 +1084,6 @@ static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int r
         }
         gf = emu_marine_anim_frame(state, e->now_ms) & 1;
         gimg = gf ? &wah_v3_gen_anim[gidx] : &wah_v3_gen_sprites[gidx];
-        fb_clear_black(e, x - 5, y - 5, 96 * scale + 10, 112 * scale + 10);
         draw_v3_scaled(e, gimg, x, y, scale, bright);
         return;
     }
@@ -1604,8 +1607,6 @@ static void render_quote(Emu *e, int x, int y, int w, int h)
     int n = 0;
     int i;
 
-    fb_rect(e, x, y, w, h, EMU_COL_DARK);
-    fb_frame(e, x, y, w, h, EMU_COL_FG_DIM);
     ln = pick_line(e, mood_cat(e), (uint32_t)(e->g.marine.killsTotal + e->g.marine.level +
                                               (e->epoch / 47u)));
     if (ln == NULL || ln->text_count == 0u || ln->text[0] == NULL) {
@@ -1776,14 +1777,9 @@ static void render_sortie_base(Emu *e)
     render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
     fb_frame(e, 14, 35, 212, 128, EMU_COL_FG_DIM);
-    fb_rect(e, 15, 36, 210, 126, EMU_COL_BG);
     /* T-0057: десантник, руки, поверх фона — летающие сервиторы (приглушены),
      * человек-сервитор в углу; текст рисуется последним */
     draw_fighter_anim(e, 72, 42, 1, 100, 0);
-    draw_servo_arm_extra(e, -1, 4, 34);
-    draw_servo_arm_extra(e, 1, 168, 34);
-    draw_air_flyers(e, 72);
-    draw_servitor_human(e, 4, 185, 82);
     fb_text_center(e, 168, "СЕРВО-СБОРКА ДОСПЕХА", color_shade(EMU_COL_STEEL, 80), 1);
     snprintf(buf, sizeof(buf), "%s  LV %u", wah_rank_name(e->g.marine.rank),
              (unsigned)e->g.marine.level);
@@ -1981,7 +1977,6 @@ static void render_ritual(Emu *e)
 
     /* Крупная анимация выбранного/активного ритуала. */
     fb_frame(e, 14, 22, 212, 130, locked ? EMU_COL_FG_DIM : EMU_COL_GOLD);
-    fb_rect(e, 15, 23, 210, 128, EMU_COL_BG);
     draw_fighter_anim(e, 72, 34, 1, 100, preview_kind);
     fb_rect(e, 16, 23, 208, 10, EMU_COL_DARK);
     fb_text_center(e, 24, NAMES[cursor], EMU_COL_GOLD_BRIGHT, 1);
