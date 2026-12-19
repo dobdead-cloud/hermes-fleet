@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-12-19T18:37:00Z",
+  "project": "wahagotchi v3",
+  "wave": "wave2_backgrounds",
+  "model": "openai/gpt-image-2.5-flare",
+  "price_rub_each": 4.0,
+  "generated": [
+    {"key": "bg_title", "file": "bg_title.png", "attempts": 2, "note": "вторая попытка: геральдическая крылатая капля вместо орла; без флагов/аквилы"},
+    {"key": "bg_radar", "file": "bg_radar.png", "attempts": 1},
+    {"key": "bg_results", "file": "bg_results.png", "attempts": 1},
+    {"key": "bg_memorial", "file": "bg_memorial.png", "attempts": 1},
+    {"key": "bg_apothecary", "file": "bg_apothecary.png", "attempts": 1},
+    {"key": "bg_chalice", "file": "bg_chalice.png", "attempts": 1}
+  ],
+  "postprocess": "1K 1:1 -> 240x240 NEAREST + Brightness 0.65",
+  "cost_rub": 28.0,
+  "prompts": {
+    "bg_title": "16-bit retro pixel art title screen background, dark gothic Warhammer 40k Blood Angels battle-barge sanctuary: a huge ornate circular stained-glass rose window high on the back wall showing a single giant glowing crimson blood drop flanked by two spread white feathered angel wings (heraldic winged blood drop, NOT a bird, NOT an eagle, NOT a double-headed eagle, NO aquila), deep starfield night sky behind the glass, tall stone gothic arches and candle sconces on the sides, cold green cogitator glow and warm red-gold highlights, dark empty stone floor and dark clean centre area for text, NO flags, NO banners, NO birds, NO eagle, NO aquila, NO text, crisp GBA pixel art style, 1:1 square.",
+    "bg_radar": "16-bit retro pixel art background, dark gothic Warhammer 40k brass and iron cogitator console, ornate riveted frame with small skulls and cables around the outer edges, a large round black glass screen with faint dark-green phosphor glow precisely centered, NO grid, NO radar lines, NO blips, NO text, dark corners, crisp GBA pixel art style, 1:1 square.",
+    "bg_results": "16-bit retro pixel art background, dark gothic Warhammer 40k tactical data-slate and astropathic star-map table: aged dark metal and parchment map of a sector with faint red route lines on the outer edges, red wax purity seals and brass corners in the corners, a flickering candle, very dark clean central area for result text, NO text, NO legible letters, crisp GBA pixel art style, 1:1 square.",
+    "bg_memorial": "16-bit retro pixel art background, dark gothic Warhammer 40k memorial crypt wall: rows of blank brass memorial plaques and stone niches on both sides, tall flickering candles on iron stands, deep shadows, a dark empty central stone wall panel for names, NO legible text, crisp GBA pixel art style, 1:1 square.",
+    "bg_apothecary": "16-bit retro pixel art background, dark gothic Warhammer 40k Space Marine apothecarion med-bay: pale marble arches and steel gothic ribs, glass racks of blood vials and medical servo-arms on the sides, dim clean pale white-green surgical light from above, dark clean floor in the centre for a character sprite, NO text, crisp GBA pixel art style, 1:1 square.",
+    "bg_chalice": "16-bit retro pixel art background, dark gothic Warhammer 40k Blood Angels reliquary: a great ornate golden blood chalice on a stone altar high in the background, deep crimson stained glass with angel wings, votive candles, gothic columns on the sides, dark central aisle for a character sprite, NO flags, NO banners, NO aquila, NO text, crisp GBA pixel art style, 1:1 square."
+  }
+}

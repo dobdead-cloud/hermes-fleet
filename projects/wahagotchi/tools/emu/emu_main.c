@@ -1574,7 +1574,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
     t_check(&t, WAH_V3_GEN_SPRITES_COUNT == 54 && WAH_V3_GEN_SPRITE_RANKS == 9 &&
                   WAH_V3_GEN_SPRITE_STATES == 6 && WAH_V3_GEN_ANIM_COUNT == 54 &&
-                  WAH_V3_GEN_BG_COUNT == 6,
+                  WAH_V3_GEN_BG_COUNT == 12,
             "M: генеральный пак — 54 спрайта (9x6), 54 кадра f2, 6 фонов");
     t_check(&t, wah_v3_gen_sprites[0].w == 96 && wah_v3_gen_sprites[0].h == 112 &&
                   wah_v3_gen_anim[0].w == 96 && wah_v3_gen_anim[0].h == 112 &&

@@ -1955,7 +1955,13 @@ static void render_ritual(Emu *e)
     if (in_list && e->ritual_card) {
         fb_clear(e, EMU_COL_BG);
     } else {
-        draw_bg(e, (preview_kind == 1 || preview_kind == 2) ? WAH_V3_GEN_BG_FORGE : WAH_V3_GEN_BG_CHAPEL);
+        {
+            int rid_bg = WAH_V3_GEN_BG_FORGE;
+            if (preview_kind == 2) rid_bg = WAH_V3_GEN_BG_APOTHECARY;
+            else if (preview_kind == 3) rid_bg = WAH_V3_GEN_BG_CHALICE;
+            else if (preview_kind >= 4) rid_bg = WAH_V3_GEN_BG_CHAPEL;
+            draw_bg(e, rid_bg);
+        }
     }
     render_page_header(e, EMU_PAGE_RITUAL);
     snprintf(buf, sizeof(buf), "РЕКВ: %u", (unsigned)e->g.progress.requisitionPoints);
@@ -2571,7 +2577,7 @@ static void render_radar(Emu *e)
     uint32_t crit_window = wah_combat_crit_window_ms(&e->g);
     int boss_idx = -1;
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_RADAR);
     /* Круг 176x176 (R=88) полностью открыт; HUD — только вне окружности. */
     fb_circle(e, cx, cy, EMU_RADAR_R, EMU_COL_FG_DIM);
     fb_circle(e, cx, cy, EMU_RADAR_R - 2, color_shade(EMU_COL_FG, 45));
@@ -2792,7 +2798,7 @@ static void render_result(Emu *e)
     int is_evac = (rep->kind == WAH_REPORT_EVAC || rep->evac) ? 1 : 0;
     int is_patrol = (rep->kind == WAH_REPORT_PATROL) ? 1 : 0;
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_RESULTS);
     fb_frame(e, 4, 4, 232, 232, EMU_COL_GOLD);
     if (is_evac) {
         fb_frame(e, 44, 8, 152, 16, EMU_COL_RED);
@@ -2863,7 +2869,7 @@ static void render_death(Emu *e)
     uint8_t cause = e->g.deathCause;
     const wah_memorial_entry *me = NULL;
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_MEMORIAL);
     fb_frame(e, 6, 6, 228, 228, EMU_COL_RED);
     draw_v3_scaled(e, &wah_v3_icons[IC_SKULL], 104, 16, 2, 100);
     fb_text_center(e, 56, "ГИБЕЛЬ", EMU_COL_RED_BRIGHT, 2);
@@ -2892,7 +2898,7 @@ static void render_memorial(Emu *e)
     int i;
     char buf[64];
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_MEMORIAL);
     fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
     draw_icon(e, IC_MEMORIAL, 3, 2, 100);
     fb_text(e, 23, 4, "МЕМОРИАЛ", EMU_COL_RED_BRIGHT, 2);
@@ -2989,13 +2995,8 @@ static void render_title(Emu *e)
     int phase = ((int)(e->now_ms / 500.0)) & 1;
     int sway = phase ? 1 : 0;
 
-    fb_clear(e, EMU_COL_BG);
-    /* T-0057: эмблема 72x72 по центру сверху, знамёна приглушённо по краям */
-    draw_extra(e, WAH_V3_EXTRA_BANNER_LEFT, 3, 6 + sway, 65);
-    draw_extra(e, WAH_V3_EXTRA_BANNER_RIGHT, 205, 6 + (1 - sway), 65);
-    draw_extra(e, WAH_V3_EXTRA_EMBLEM_BA, 84, 4, 100);
-    fb_frame(e, 16, 78, 208, 38, EMU_COL_GOLD);
-    fb_frame(e, 19, 81, 202, 32, EMU_COL_FG_DIM);
+    draw_bg(e, WAH_V3_GEN_BG_TITLE);
+    (void)sway;
     fb_text_center(e, 86, "WAHAGOTCHI", EMU_COL_FG, 2);
     fb_text_center(e, 104, "BLOOD ANGELS // v3.0", EMU_COL_GOLD_BRIGHT, 1);
     if (!e->had_save || e->g.newRecruit) {
@@ -3005,7 +3006,6 @@ static void render_title(Emu *e)
     }
     fb_text_center(e, 128, status, EMU_COL_WHITE, 1);
     fb_rect(e, 40, 140, 160, 1, EMU_COL_FG_DIM);
-    fb_text_center(e, 150, "ЭМБЛЕМА КРОВАВЫХ АНГЕЛОВ", color_shade(EMU_COL_STEEL, 70), 1);
     fb_text_center(e, 188, "[B] START",
                    phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 72), 2);
 }
@@ -3019,8 +3019,7 @@ static void render_boot(Emu *e)
     if (pct > 100) {
         pct = 100;
     }
-    fb_clear(e, EMU_COL_BG);
-    draw_extra(e, WAH_V3_EXTRA_EMBLEM_BA, 84, 38, 70);
+    draw_bg(e, WAH_V3_GEN_BG_TITLE);
     fb_text_center(e, 118, "WAHAGOTCHI", EMU_COL_FG, 2);
     fb_text_center(e, 136, "BLOOD ANGELS // v3.0", EMU_COL_GOLD, 1);
     bar(e, 40, 166, 160, 8, pct, 100, EMU_COL_FG);
