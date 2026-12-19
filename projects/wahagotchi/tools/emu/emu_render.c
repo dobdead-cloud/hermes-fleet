@@ -547,11 +547,17 @@ static int asset_state_index(const wah_game *g, const Emu *e)
 
     /* T-0066: активный ритуал важнее состояния спрайта: идёт ремонт — спрайт
      * ремонта, после него — состояние бойца (Рота/ярость/ранение/жажда). */
-    if (rk == 1 || rk == 2) {
-        return 1; /* кузня / медблок */
+    if (rk == 1) {
+        return 1; /* ремонт */
     }
-    if (rk == 3 || rk == 4) {
-        return 2; /* чаша / молитва */
+    if (rk == 2) {
+        return 6; /* апотекарион (новое состояние) */
+    }
+    if (rk == 3) {
+        return 7; /* красная чаша (новое состояние) */
+    }
+    if (rk == 4) {
+        return 2; /* молитва */
     }
     if (r == WAH_RANK_DEATH_COMPANY) {
         return 4; /* Рота Смерти */
@@ -586,7 +592,7 @@ int emu_bridge_sprite_index(const Emu *e)
     }
     rank = asset_rank_index(&e->g);
     state = asset_state_index(&e->g, e);
-    return rank * WAH_V3_SPRITE_STATES + state;
+    return rank * WAH_V3_GEN_SPRITE_STATES + state;
 }
 
 static void fb_clear_black(Emu *e, int x, int y, int w, int h)
@@ -686,6 +692,10 @@ int emu_marine_anim_frame(int state, double now_ms)
         return (t / EMU_ANIM_THIRST_MS) % 3;
     case 4:
         return (t / EMU_ANIM_RAGE_MS) % 3;
+    case 6:
+        return (t / EMU_ANIM_REPAIR_MS) % 2; /* апотекарион */
+    case 7:
+        return (t / EMU_ANIM_PRAY_MS) % 2;   /* красная чаша */
     default:
         return (t / EMU_ANIM_WOUND_MS) % 2;
     }
@@ -1061,11 +1071,25 @@ static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int r
                 g->marine.rank == WAH_RANK_DREADNOUGHT_LIB);
 
     if (ritual_kind >= 1 && ritual_kind <= 4) {
-        state = (ritual_kind == 1 || ritual_kind == 2) ? 1 : 2;
+        state = (ritual_kind == 1) ? 1 : (ritual_kind == 2) ? 6 :
+                (ritual_kind == 3) ? 7 : 2;
         eff = ritual_kind;
     } else {
         state = asset_state_index(g, e);
         eff = emu_ritual_active_kind(e);
+    }
+    /* T-0066: новый пак — 8 состояний, 2-кадровая ИИ-анимация. */
+    {
+        int gidx = rank * WAH_V3_GEN_SPRITE_STATES + state;
+        int gf;
+        const WahV3Image *gimg;
+        if (gidx < 0 || gidx >= WAH_V3_GEN_SPRITES_COUNT) {
+            gidx = 0;
+        }
+        gf = emu_marine_anim_frame(state, e->now_ms) & 1;
+        gimg = gf ? &wah_v3_gen_anim[gidx] : &wah_v3_gen_sprites[gidx];
+        draw_v3_scaled(e, gimg, x, y, scale, bright);
+        return;
     }
     idx = rank * WAH_V3_SPRITE_STATES + state;
     if (idx < 0 || idx >= WAH_V3_SPRITES_COUNT) {
@@ -1243,7 +1267,7 @@ static void draw_fighter_sprite(Emu *e, int x, int y, int scale, int bright)
 {
     int rank = asset_rank_index(&e->g);
     int state = asset_state_index(&e->g, e);
-    int idx = rank * WAH_V3_SPRITE_STATES + state;
+    int idx = rank * WAH_V3_GEN_SPRITE_STATES + state;
     if (idx < 0 || idx >= WAH_V3_GEN_SPRITES_COUNT) {
         idx = 0;
     }

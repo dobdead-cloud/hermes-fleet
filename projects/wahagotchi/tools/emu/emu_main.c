@@ -1077,6 +1077,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     emu_render(&e);
     t_check(&t, 1 && 1,
             "D: T-0059 — активный Ремонт (kind=1): свечей нет");
+    t_check(&t, emu_bridge_sprite_state(&e) == 1,
+            "D: T-0066 — Ремонт -> спрайт repair (state 1)");
     t_shot(&t, "ritual_active");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
@@ -1095,6 +1097,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     emu_render(&e);
     t_check(&t, 1 && 1,
             "D: T-0059 — активный Апотекарион (kind=2): свечей нет");
+    t_check(&t, emu_bridge_sprite_state(&e) == 6 &&
+                  emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT,
+            "D: T-0066 — Апотекарион -> спрайт apothecary (state 6)");
+    t_shot(&t, "t0066_apothecary_active");
     t_frames(&t, 100, 0);
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.hp == 60u &&
                   e.g.progress.requisitionPoints == 70u,
@@ -1107,6 +1113,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     emu_render(&e);
     t_check(&t, 1 && 1,
             "D: T-0059 — активная Красная чаша (kind=3): свечей нет");
+    t_check(&t, emu_bridge_sprite_state(&e) == 7,
+            "D: T-0066 — Красная чаша -> спрайт chalice (state 7)");
+    t_shot(&t, "t0066_chalice_active");
     t_frames(&t, 100, 0);
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.thirst == 40u &&
                   e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 10u,
@@ -1129,6 +1138,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     emu_render(&e);
     t_check(&t, 1 && 1,
             "D: T-0059 — активная Молитва (kind=4): свечи видны и не гаснут");
+    t_check(&t, emu_bridge_sprite_state(&e) == 2,
+            "D: T-0066 — Молитва -> спрайт pray (state 2)");
     t_shot(&t, "t0059_pray_active");
     t_shot(&t, "ritual_prayer");
     {
@@ -1572,8 +1583,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE,
             "M: MAIN на 1/7 МОСТИК");
 
-    t_check(&t, WAH_V3_GEN_SPRITES_COUNT == 54 && WAH_V3_GEN_SPRITE_RANKS == 9 &&
-                  WAH_V3_GEN_SPRITE_STATES == 6 && WAH_V3_GEN_ANIM_COUNT == 54 &&
+    t_check(&t, WAH_V3_GEN_SPRITES_COUNT == 72 && WAH_V3_GEN_SPRITE_RANKS == 9 &&
+                  WAH_V3_GEN_SPRITE_STATES == 8 && WAH_V3_GEN_ANIM_COUNT == 72 &&
                   WAH_V3_GEN_BG_COUNT == 12,
             "M: генеральный пак — 54 спрайта (9x6), 54 кадра f2, 6 фонов");
     t_check(&t, wah_v3_gen_sprites[0].w == 96 && wah_v3_gen_sprites[0].h == 112 &&
@@ -1621,9 +1632,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, emu_bridge_sprite_state(&e) == 4 && emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT,
                 "M: Рота Смерти -> ярость");
         e.g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
-        t_check(&t, emu_bridge_sprite_index(&e) / 6 == 7, "M: Фуриозо — ряд 7 нового пака");
+        t_check(&t, emu_bridge_sprite_index(&e) / WAH_V3_GEN_SPRITE_STATES == 7, "M: Фуриозо — ряд 7 нового пака");
         e.g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
-        t_check(&t, emu_bridge_sprite_index(&e) / 6 == 8, "M: Библиарий-дредноут — ряд 8");
+        t_check(&t, emu_bridge_sprite_index(&e) / WAH_V3_GEN_SPRITE_STATES == 8, "M: Библиарий-дредноут — ряд 8");
         e.g.marine.rank = keep_rank;
     }
     t_shot(&t, "t0066_bridge_calm");

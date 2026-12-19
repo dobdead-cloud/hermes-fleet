@@ -1,0 +1,45 @@
+{
+  "generated_at": "2026-12-19T19:20:00Z",
+  "project": "wahagotchi v3",
+  "task": "T-0066 states 7-8: apothecary + chalice",
+  "ranks": ["scout", "devastator", "stormtrooper", "tactical", "sergeant", "terminator", "sanguinary", "dread_furioso", "dread_librarian"],
+  "new_states": {
+    "apothecary": {
+      "index": 6,
+      "ritual_kind": 2,
+      "sprites": 9,
+      "description": "апотекарион: белый наплечник/рука с красным крестом, серебряный нартециум (шприцы/сверло), бинт, ампула с кровью, холодный бело-синий хирургический свет; у дредноутов — белая мед-рука с крестом и диагностический люк",
+      "model_base_attempt": "google/gemini-nano-banana-3",
+      "attempts": {"v1_all9": 27.0, "v2_all9_stronger": 27.0, "v3_scout_sanguinary_dread_librarian": 9.0},
+      "prompt_v2_regular": "Edit this 16-bit pixel art sprite: turn the warrior into an APOTHECARY (Space Marine medic) during treatment. Keep the same character, face/helmet, body pose, proportions and thick 1-pixel dark outline, BUT clearly repaint the entire arm and shoulder pad on the viewer right side pure white, with a bold bright red apothecary cross on the shoulder pad; replace that hand with a large silver narthecium gauntlet showing clear syringes and a drill; wrap a white bandage around the other upper arm; hang a small glass vial of dark red blood at the belt; add a bright cold white-blue surgical lamp glow behind the head. These medical details must be large and clearly visible. Solid flat neon green chroma background (#00FF00), 3:4 aspect ratio.",
+      "prompt_v2_dread": "Edit this 16-bit pixel art sprite of a Dreadnought walker: turn it into an APOTHECARY Dreadnought. Keep the same walker chassis, colours, pose and thick 1-pixel dark outline, BUT clearly repaint one entire arm and its shoulder bright white with a bold red apothecary cross, and replace that arm with a huge silver medical narthecium arm showing big syringes and a drill; open a small chest access hatch with glowing amber diagnostic lights; add bright cold white-blue surgical lamps glowing above it. These medical details must be large and clearly visible. Solid flat neon green chroma background (#00FF00), 3:4 aspect ratio."
+    },
+    "chalice": {
+      "index": 7,
+      "ritual_kind": 3,
+      "sprites": 9,
+      "description": "красная чаша: большая золотая чаша с тёмно-бордовой кровью в поднятой руке, капли с края, золотисто-красное свечение; у дредноутов — чаша в поднятом силовом кулаке",
+      "attempts": {"v1_all9": 27.0},
+      "prompt_regular": "Edit this 16-bit pixel art sprite: the warrior holds up a large ornate golden blood chalice filled with dark crimson blood in his raised right hand at chest height; bright red highlights on the blood, a few dark drops falling from the cup rim, warm golden-red glow; keep the exact same character, face/helmet, armour colours, proportions, pose basis and thick 1-pixel dark outline. Solid flat neon green chroma background (#00FF00), 3:4 aspect ratio.",
+      "prompt_dread": "Edit this 16-bit pixel art sprite of a Dreadnought walker: its right mechanical power fist raises a large ornate golden blood chalice with dark crimson blood, bright red highlights, a few dark drops falling, warm golden-red glow; keep exact same walker, chassis, colours, pose basis and thick 1-pixel dark outline. Solid flat neon green chroma background (#00FF00), 3:4 aspect ratio."
+    }
+  },
+  "anim_frames_f2": {
+    "count": 18,
+    "model": "google/gemini-nano-banana-3",
+    "cost_rub": 54.0,
+    "note": "2-кадровая ИИ-анимация: f1 = принятый спрайт, f2 = эффект (свет лампы/ампулы/блики у апотекариона; свечение крови и капли у чаши); сборка build_anim78.py (база + слой ИИ, палитра базы + до 4 эффектных цветов)"
+  },
+  "postprocess": "chroma key #00FF00 -> crop -> fit <=92x102 -> 96x112 feet y=110, cx=48 -> 16 colours MEDIANCUT dither NONE; restore lens holes for helmeted ranks",
+  "total_cost_rub": 144.0,
+  "files": {
+    "sprites": "sprites/{rank}_{apothecary|chalice}.png (18 new, total 72)",
+    "contact_sheets": ["../sheet_apothecary.png", "../sheet_chalice.png"],
+    "in_game": "../sheet_states78_in_game.png"
+  },
+  "logic": {
+    "ritual_kind_to_state": {"1": 1, "2": 6, "3": 7, "4": 2},
+    "priority": "active ritual -> ritual sprite; otherwise DC(4)/rage(4)/wounded(5)/thirst(3)/calm(0)",
+    "asset_constants": {"sprites_count": 72, "ranks": 9, "states": 8, "anim_count": 72}
+  }
+}
