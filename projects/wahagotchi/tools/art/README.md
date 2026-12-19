@@ -8,6 +8,7 @@
 | `pack_assets.py` | PNG → `tools/emu/assets_data.h/.c`: палитры RGB565 + упакованные ниблы 4bpp (компилируются в эмулятор/Android/прошивку) |
 | `gen_scores.py` | `assets/audio/jingles.json` (8 джинглов) + `assets/audio/sfx.json` (8 SFX) → `tools/emu/scores_generated.h` (нотные партитуры для `sound.c`) |
 | `qa_assets.py` | QA: 4bpp/16 цветов, tRNS-альфа (индекс 0) у спрайтов/иконок, размеры, якоря у ног, 6 фонов по отсекам, шрифт с кириллицей (32 заглавных + Ё; строчные нормализуются в рендере), 8 джинглов + 8 SFX (частоты/длительности/амплитуды), лимит ассетов ≤ 8 МБ |
+| `check_gen_assets.py` | QA gen-артпака (T-0068): 72 спрайта `visual/v3/gen/sprites/{rank}_{state}.png` (96×112 RGBA, якорь: низ bbox y=110, центр x=48±1, ≤16 цветов), 12 фонов `bg/bg_*.png` (240×240, без alpha), сверка с `assets/v3/assets_v3_gen_data.c/.h` (макросы, имена и порядок 72/72/12, 18 новых состояний), палитра ≤16 в 4bpp-данных и `visual/v3/gen/ledger.json`; код 0 = PASS, 1 = FAIL; `--selftest` — самопроверка; `--strict-png-palette` — считать >16 цветов в исходных PNG ошибкой (по умолчанию WARN) |
 
 ```bash
 python3 tools/art/gen_assets.py      # перерисовать PNG + manifest

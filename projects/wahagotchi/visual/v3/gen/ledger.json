@@ -1,0 +1,108 @@
+{
+ "project": "wahagotchi v3",
+ "task": "T-0066 (свод в ledger — T-0068)",
+ "updated": "2026-12-19",
+ "currency": "RUB",
+ "source": "Polza.ai media API. Суммы — usage.cost_rub из сохранённых JSON-ответов (каталоги polza_* в scratch-каталоге VM), сверено с visual/v3/gen/{manifest.json,states78_manifest.json,wave2_manifest.json}.",
+ "counts": {
+  "sprites": 72,
+  "anim_frames": 72,
+  "backgrounds": 12,
+  "ranks": 9,
+  "states": 8,
+  "new_states": 18
+ },
+ "models": {
+  "openai/gpt-image-2.5-flare": {"price_rub": 4.0, "role": "базовые спрайты (calm) и фоны, 1K"},
+  "google/gemini-nano-banana-3": {"price_rub": 3.0, "role": "правка спрайта: состояния 1-7 и кадры f2"},
+  "qwen/qwen-image-3-pro": {"price_rub": 4.86, "role": "тест f2, в пак не пошёл"},
+  "black-forest-labs/flux-3-image-klein": {"price_rub": 1.2, "role": "тест f2, в пак не пошёл"}
+ },
+ "stages": [
+  {
+   "id": "pilot",
+   "date": "2026-12-19",
+   "model": "google/gemini-nano-banana-3 + openai/gpt-image-2.5-flare",
+   "what": "пилот: 5 спрайтов Скаута (repair, pray, thirst, rage, wounded) + фон bg_bridge",
+   "sprites": 5,
+   "anim_frames": 0,
+   "backgrounds": 1,
+   "json_requests": 6,
+   "cost_rub_json": 19.0,
+   "models_detail": {"google/gemini-nano-banana-3": 5, "openai/gpt-image-2.5-flare": 1}
+  },
+  {
+   "id": "batch",
+   "date": "2026-12-19",
+   "model": "openai/gpt-image-2.5-flare (базы, фоны) + google/gemini-nano-banana-3 (состояния)",
+   "what": "7 базовых спрайтов рангов (calm) + 5 фонов (drop_bay, forge, chapel, cogitator, space_hulk) + состояния repair/pray/thirst/rage/wounded для 8 рангов + 2 состояния Скаута (repair, wounded). Включает попытки v2/v3 (thirst, wounded), которые не пошли в пак.",
+   "sprites": 49,
+   "anim_frames": 0,
+   "backgrounds": 5,
+   "json_requests": 66,
+   "cost_rub_json": 210.0,
+   "models_detail": {"google/gemini-nano-banana-3": 54, "openai/gpt-image-2.5-flare": 12},
+   "note": "manifest.json содержит 82 записи на 259.00 руб. (в нём 10 дублирующихся id учтены дважды, +30.00 руб. к 229.00 руб. уникальных pilot+batch). Уникальных ответов API в pilot+batch — 72 шт., из них pilot 6 / batch 66."
+  },
+  {
+   "id": "bg_wave2",
+   "date": "2026-12-19",
+   "model": "openai/gpt-image-2.5-flare",
+   "what": "волна 2 фонов: bg_title, bg_radar, bg_results, bg_memorial, bg_apothecary, bg_chalice",
+   "sprites": 0,
+   "anim_frames": 0,
+   "backgrounds": 6,
+   "json_requests": 6,
+   "cost_rub_json": 24.0,
+   "models_detail": {"openai/gpt-image-2.5-flare": 6},
+   "note": "wave2_manifest.json фиксирует 7 попыток (bg_title — 2) на 28.00 руб.; сохранённых JSON 6 (24.00 руб.), ответ второй попытки bg_title перезаписан скриптом regen_title.py."
+  },
+  {
+   "id": "states78",
+   "date": "2026-12-19",
+   "model": "google/gemini-nano-banana-3",
+   "what": "состояния 6-7 (apothecary, chalice) для 9 рангов: 18 спрайтов; v1 (18 вызовов) + перегенерация апотекариона v2 (9) + v3 (3)",
+   "sprites": 18,
+   "anim_frames": 0,
+   "backgrounds": 0,
+   "json_requests": 30,
+   "cost_rub_json": 90.0,
+   "models_detail": {"google/gemini-nano-banana-3": 30},
+   "note": "states78_manifest.json total_cost_rub=144.00 = 90.00 (эти 18 спрайтов) + 54.00 (18 кадров f2, учтены в этапе anim_f2)."
+  },
+  {
+   "id": "anim_f2",
+   "date": "2026-12-19",
+   "model": "google/gemini-nano-banana-3",
+   "what": "кадр 2 (f2) для всех 72 спрайтов: 54 старых состояния (states 1-6) + 18 новых (apothecary, chalice)",
+   "sprites": 0,
+   "anim_frames": 72,
+   "backgrounds": 0,
+   "json_requests": 72,
+   "cost_rub_json": 216.0,
+   "models_detail": {"google/gemini-nano-banana-3": 72}
+  },
+  {
+   "id": "anim_experiments",
+   "date": "2026-12-19",
+   "model": "google/gemini-nano-banana-3 + qwen/qwen-image-3-pro + black-forest-labs/flux-3-image-klein",
+   "what": "тесты кадра f2 (calm-пробники 9 рангов, сравнение gemini/qwen/flux для девастатора) — в финальный пак не пошли",
+   "sprites": 0,
+   "anim_frames": 0,
+   "backgrounds": 0,
+   "json_requests": 12,
+   "cost_rub_json": 36.06,
+   "models_detail": {"google/gemini-nano-banana-3": 10, "qwen/qwen-image-3-pro": 1, "black-forest-labs/flux-3-image-klein": 1}
+  }
+ ],
+ "totals": {
+  "sprites": 72,
+  "anim_frames": 72,
+  "backgrounds": 12,
+  "json_requests": 192,
+  "cost_rub_json": 595.06,
+  "cost_rub_json_raw_files": 625.06,
+  "cost_rub_claimed_balance": 641.06,
+  "note": "cost_rub_json — сумма usage.cost_rub по уникальным id ответов (192 операции, 202 JSON-файла: 10 файлов — копии тех же ответов, +30.00 руб., отсюда cost_rub_json_raw_files=625.06). В T-0066 зафиксировано 641.06 руб. по балансу Polza (остаток 58.94 руб.); разница с JSON-историей 46.00 руб. (7.2%) — это вызовы, чьи JSON-ответы перезаписаны при повторных попытках (подтверждено: bg_title 2 попытки, сохранена 1, +4.00 руб.; redo_thirst2.py пишет в тот же frames/raw/<rank>_thirst.json) либо не сохранялись; проверить по API без нового расхода нельзя, Polza в T-0068 не вызывалась. Для отчётности принимается балансовая 641.06 руб., подтверждённая JSON часть — 595.06 руб."
+ }
+}
