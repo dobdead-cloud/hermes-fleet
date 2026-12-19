@@ -298,6 +298,58 @@ static void draw_v3_scaled(Emu *e, const WahV3Image *img, int dx, int dy, int sc
     }
 }
 
+/* ==== T-0070: gen-пакет — 8bpp с палитрой (спрайты/кадры) и 16bpp RGB565 (фоны) ==== */
+
+static void draw_gen_scaled(Emu *e, const WahV3GenImage *img, int dx, int dy, int scale,
+                            int bright)
+{
+    int x;
+    int y;
+    if (img == NULL || img->pixels == NULL || scale <= 0) {
+        return;
+    }
+    if (img->bpp == 8) {
+        if (img->palette == NULL) {
+            return;
+        }
+        for (y = 0; y < (int)img->h; y++) {
+            const uint8_t *src = img->pixels + (size_t)y * (size_t)img->w;
+            for (x = 0; x < (int)img->w; x++) {
+                uint8_t idx = src[x];
+                uint16_t c;
+                if (idx == img->transparent || idx >= img->palette_len) {
+                    continue;
+                }
+                c = img->palette[idx];
+                if (bright < 100) {
+                    c = color_shade(c, bright);
+                }
+                if (scale == 1) {
+                    fb_px(e, dx + x, dy + y, c);
+                } else {
+                    fb_rect(e, dx + x * scale, dy + y * scale, scale, scale, c);
+                }
+            }
+        }
+    } else if (img->bpp == 16) {
+        for (y = 0; y < (int)img->h; y++) {
+            const uint8_t *src = img->pixels + (size_t)y * (size_t)img->w * 2u;
+            for (x = 0; x < (int)img->w; x++) {
+                uint16_t c = (uint16_t)((uint16_t)src[x * 2] |
+                                        ((uint16_t)src[x * 2 + 1] << 8));
+                if (bright < 100) {
+                    c = color_shade(c, bright);
+                }
+                if (scale == 1) {
+                    fb_px(e, dx + x, dy + y, c);
+                } else {
+                    fb_rect(e, dx + x * scale, dy + y * scale, scale, scale, c);
+                }
+            }
+        }
+    }
+}
+
 static void draw_v3(Emu *e, const WahV3Image *img, int x, int y, int bright)
 {
     draw_v3_scaled(e, img, x, y, 1, bright);
@@ -309,7 +361,7 @@ static void draw_bg(Emu *e, int id)
     if (id < 0 || id >= WAH_V3_GEN_BG_COUNT) {
         return;
     }
-    draw_v3_scaled(e, &wah_v3_gen_bg[id], 0, 0, 1, 100);
+    draw_gen_scaled(e, &wah_v3_gen_bg[id], 0, 0, 1, 100);
 }
 
 static void draw_icon(Emu *e, int icon, int x, int y, int bright)
@@ -926,13 +978,13 @@ static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int r
     {
         int gidx = rank * WAH_V3_GEN_SPRITE_STATES + state;
         int gf;
-        const WahV3Image *gimg;
+        const WahV3GenImage *gimg;
         if (gidx < 0 || gidx >= WAH_V3_GEN_SPRITES_COUNT) {
             gidx = 0;
         }
         gf = emu_marine_anim_frame(state, e->now_ms) & 1;
         gimg = gf ? &wah_v3_gen_anim[gidx] : &wah_v3_gen_sprites[gidx];
-        draw_v3_scaled(e, gimg, x, y, scale, bright);
+        draw_gen_scaled(e, gimg, x, y, scale, bright);
         return;
     }
     idx = rank * WAH_V3_SPRITE_STATES + state;
@@ -947,13 +999,13 @@ static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int r
     {
         int gidx = idx;
         int gf;
-        const WahV3Image *gimg;
+        const WahV3GenImage *gimg;
         if (gidx < 0 || gidx >= WAH_V3_GEN_SPRITES_COUNT) {
             gidx = 0;
         }
         gf = emu_marine_anim_frame(state, e->now_ms) & 1;
         gimg = gf ? &wah_v3_gen_anim[gidx] : &wah_v3_gen_sprites[gidx];
-        draw_v3_scaled(e, gimg, x, y, scale, bright);
+        draw_gen_scaled(e, gimg, x, y, scale, bright);
         return;
     }
     t = (int)fmod(e->now_ms, 3600000.0);
@@ -1115,7 +1167,7 @@ static void draw_fighter_sprite(Emu *e, int x, int y, int scale, int bright)
     if (idx < 0 || idx >= WAH_V3_GEN_SPRITES_COUNT) {
         idx = 0;
     }
-    draw_v3_scaled(e, &wah_v3_gen_sprites[idx], x, y, scale, bright);
+    draw_gen_scaled(e, &wah_v3_gen_sprites[idx], x, y, scale, bright);
 }
 
 /* ==== Текст (UTF-8, шрифт 6x8) ==== */

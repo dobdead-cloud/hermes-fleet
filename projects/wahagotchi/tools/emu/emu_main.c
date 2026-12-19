@@ -350,36 +350,36 @@ static int candles_zone_pixels(const Emu *e, int x0, int y0, int x1, int y1)
 #define SELFTEST_CLUSTER_FLAME 0xF734u
 #define SELFTEST_SINGLE_FLAME 0xFC2Cu
 
-/* T-0066: пиксель фонового ассета (4bpp, палитра). */
-static uint16_t bg_asset_pixel(const WahV3Image *img, int x, int y)
+/* T-0070: пиксель фонового ассета (16bpp raw RGB565 little-endian). */
+static uint16_t bg_asset_pixel(const WahV3GenImage *img, int x, int y)
 {
-    int stride = ((int)img->w + 1) / 2;
-    uint8_t byte = img->pixels[y * stride + (x >> 1)];
-    uint8_t idx = (x & 1) ? (uint8_t)(byte & 0x0Fu) : (uint8_t)(byte >> 4);
-    if (idx == img->transparent) {
+    const uint8_t *p;
+    if (img == NULL || img->pixels == NULL || img->bpp != 16 || img->w <= 0 || img->h <= 0) {
         return EMU_COL_BG;
     }
-    return img->palette[idx];
+    p = img->pixels + ((size_t)y * (size_t)img->w + (size_t)x) * 2u;
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
 }
 
-/* T-0066: число непрозрачных пикселей ассета (0 — пустой/битый). */
-static int img_opaque_pixels(const WahV3Image *img)
+/* T-0070: число непрозрачных пикселей ассета (0 — пустой/битый). */
+static int img_opaque_pixels(const WahV3GenImage *img)
 {
-    int stride;
     int n = 0;
     int x;
     int y;
-    if (img == NULL || img->pixels == NULL || img->palette == NULL || img->w <= 0 ||
-        img->h <= 0) {
+    if (img == NULL || img->pixels == NULL || img->w == 0 || img->h == 0) {
         return 0;
     }
-    stride = ((int)img->w + 1) / 2;
+    if (img->bpp == 16) {
+        return img->transparent == 0xFF ? (int)img->w * (int)img->h : 0;
+    }
+    if (img->bpp != 8 || img->palette == NULL) {
+        return 0;
+    }
     for (y = 0; y < (int)img->h; y++) {
-        const uint8_t *src = img->pixels + (size_t)y * (size_t)stride;
+        const uint8_t *src = img->pixels + (size_t)y * (size_t)img->w;
         for (x = 0; x < (int)img->w; x++) {
-            uint8_t idx = (x & 1) ? (uint8_t)(src[x >> 1] & 0x0Fu)
-                                  : (uint8_t)(src[x >> 1] >> 4);
-            if (idx != img->transparent) {
+            if (src[x] != img->transparent) {
                 n++;
             }
         }
@@ -387,15 +387,15 @@ static int img_opaque_pixels(const WahV3Image *img)
     return n;
 }
 
-/* T-0066: различаются ли пиксели двух 4bpp-ассетов одинакового размера. */
-static int img_pixels_differ(const WahV3Image *a, const WahV3Image *b)
+/* T-0070: различаются ли пиксели двух gen-ассетов одинакового размера. */
+static int img_pixels_differ(const WahV3GenImage *a, const WahV3GenImage *b)
 {
     size_t bytes;
     if (a == NULL || b == NULL || a->pixels == NULL || b->pixels == NULL ||
-        a->w != b->w || a->h != b->h) {
+        a->w != b->w || a->h != b->h || a->bpp != b->bpp) {
         return 0;
     }
-    bytes = (size_t)(a->w * a->h) / 2u;
+    bytes = (size_t)a->w * (size_t)a->h * (a->bpp == 16 ? 2u : 1u);
     return memcmp(a->pixels, b->pixels, bytes) != 0;
 }
 
@@ -424,14 +424,14 @@ static int ritual_bg_id(const Emu *e)
 /* T-0066: фон id совпал с кадром на участке без UI (x=0..12, y=21..155). */
 static int bg_region_matches_id(const Emu *e, int id)
 {
-    const WahV3Image *img;
+    const WahV3GenImage *img;
     int x;
     int y;
     if (id < 0 || id >= WAH_V3_GEN_BG_COUNT) {
         return 0;
     }
     img = &wah_v3_gen_bg[id];
-    if (img->pixels == NULL || img->palette == NULL || img->w != EMU_W || img->h != EMU_H) {
+    if (img->pixels == NULL || img->bpp != 16 || img->w != EMU_W || img->h != EMU_H) {
         return 0;
     }
     for (y = 21; y <= 155; y++) {
@@ -462,7 +462,7 @@ static int bg_region_only(const Emu *e, int id)
 /* T-0059: отличия прямоугольника от фонового ассета (без свечей — 0). */
 static int candle_zone_vs_bg(const Emu *e, int bg_id, int x0, int y0, int x1, int y1)
 {
-    const WahV3Image *img;
+    const WahV3GenImage *img;
     int n = 0;
     int x;
     int y;
@@ -470,7 +470,7 @@ static int candle_zone_vs_bg(const Emu *e, int bg_id, int x0, int y0, int x1, in
         return -1;
     }
     img = &wah_v3_gen_bg[bg_id];
-    if (img->pixels == NULL || img->palette == NULL) {
+    if (img->pixels == NULL || img->bpp != 16) {
         return -1;
     }
     for (y = y0; y <= y1; y++) {
@@ -1804,13 +1804,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         int ok_bg_opaque = 1;
         int ok_frames_differ = 1;
         for (i = 0; i < WAH_V3_GEN_SPRITES_COUNT; i++) {
-            const WahV3Image *sp = &wah_v3_gen_sprites[i];
-            const WahV3Image *an = &wah_v3_gen_anim[i];
-            if (sp->w != 96 || sp->h != 112 || sp->pixels == NULL || sp->palette == NULL) {
+            const WahV3GenImage *sp = &wah_v3_gen_sprites[i];
+            const WahV3GenImage *an = &wah_v3_gen_anim[i];
+            if (sp->w != 96 || sp->h != 112 || sp->pixels == NULL || sp->palette == NULL ||
+                sp->bpp != 8 || sp->transparent != 0 || sp->palette_len < 2) {
                 ok_sprites = 0;
             }
             if (an->w != 96 || an->h != 112 || an->pixels == NULL ||
-                an->palette == NULL) {
+                an->palette == NULL || an->bpp != 8 || an->transparent != 0 ||
+                an->palette_len < 2) {
                 ok_anim = 0;
             }
             if (!img_pixels_differ(sp, an)) {
@@ -1818,9 +1820,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             }
         }
         for (i = 0; i < WAH_V3_GEN_BG_COUNT; i++) {
-            const WahV3Image *bg = &wah_v3_gen_bg[i];
+            const WahV3GenImage *bg = &wah_v3_gen_bg[i];
             if (bg->w != 240 || bg->h != 240 || bg->pixels == NULL ||
-                bg->palette == NULL) {
+                bg->bpp != 16 || bg->palette != NULL || bg->palette_len != 0u ||
+                bg->transparent != 0xFFu) {
                 ok_bg = 0;
             } else if (img_opaque_pixels(bg) != 240 * 240) {
                 ok_bg_opaque = 0;
