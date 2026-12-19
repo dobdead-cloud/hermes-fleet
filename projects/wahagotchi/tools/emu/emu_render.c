@@ -332,162 +332,6 @@ static void draw_extra(Emu *e, int idx, int x, int y, int bright)
     draw_v3(e, &wah_v3_extra[idx], x, y, bright);
 }
 
-/* Nearest-поворот вокруг опорной точки (ax,ay) исходника -> (dx,dy) экрана. */
-static void draw_extra_rot(Emu *e, int idx, int ax, int ay, int dx, int dy,
-                           double deg, int bright)
-{
-    (void)e; (void)idx; (void)ax; (void)ay; (void)dx; (void)dy; (void)deg; (void)bright;
-    return; /* T-0066: помощники убраны */
-    const WahV3Image *img;
-    double rad;
-    double cs;
-    double sn;
-    int corners_x[4];
-    int corners_y[4];
-    int min_x;
-    int max_x;
-    int min_y;
-    int max_y;
-    int stride;
-    int X;
-    int Y;
-
-    if (idx < 0 || idx >= WAH_V3_EXTRA_COUNT) {
-        return;
-    }
-    img = &wah_v3_extra[idx];
-    if (img->pixels == NULL || img->palette == NULL) {
-        return;
-    }
-    rad = deg * PI_D / 180.0;
-    cs = cos(rad);
-    sn = sin(rad);
-    corners_x[0] = 0;
-    corners_y[0] = 0;
-    corners_x[1] = (int)img->w;
-    corners_y[1] = 0;
-    corners_x[2] = 0;
-    corners_y[2] = (int)img->h;
-    corners_x[3] = (int)img->w;
-    corners_y[3] = (int)img->h;
-    min_x = EMU_W;
-    max_x = -1;
-    min_y = EMU_H;
-    max_y = -1;
-    {
-        int i;
-        for (i = 0; i < 4; i++) {
-            double rx = (double)(corners_x[i] - ax);
-            double ry = (double)(corners_y[i] - ay);
-            int px = dx + (int)floor(rx * cs - ry * sn + 0.5);
-            int py = dy + (int)floor(rx * sn + ry * cs + 0.5);
-            if (px < min_x) {
-                min_x = px;
-            }
-            if (px > max_x) {
-                max_x = px;
-            }
-            if (py < min_y) {
-                min_y = py;
-            }
-            if (py > max_y) {
-                max_y = py;
-            }
-        }
-    }
-    if (min_x < 0) {
-        min_x = 0;
-    }
-    if (min_y < 0) {
-        min_y = 0;
-    }
-    if (max_x > EMU_W - 1) {
-        max_x = EMU_W - 1;
-    }
-    if (max_y > EMU_H - 1) {
-        max_y = EMU_H - 1;
-    }
-    stride = ((int)img->w + 1) / 2;
-    for (Y = min_y; Y <= max_y; Y++) {
-        for (X = min_x; X <= max_x; X++) {
-            double rx = (double)(X - dx);
-            double ry = (double)(Y - dy);
-            int sx = ax + (int)floor(rx * cs + ry * sn + 0.5);
-            int sy = ay + (int)floor(-rx * sn + ry * cs + 0.5);
-            uint8_t v;
-            uint8_t pi;
-            uint16_t c;
-            if (sx < 0 || sx >= (int)img->w || sy < 0 || sy >= (int)img->h) {
-                continue;
-            }
-            v = img->pixels[(size_t)sy * (size_t)stride + (size_t)(sx >> 1)];
-            pi = (sx & 1) ? (uint8_t)(v & 0x0Fu) : (uint8_t)(v >> 4);
-            if (pi == img->transparent) {
-                continue;
-            }
-            c = img->palette[pi];
-            if (bright < 100) {
-                c = color_shade(c, bright);
-            }
-            fb_px(e, X, Y, c);
-        }
-    }
-}
-
-static void extra_map_point(int ax, int ay, int dx, int dy, int sx, int sy,
-                            double deg, int *ox, int *oy)
-{
-    double rad = deg * PI_D / 180.0;
-    double cs = cos(rad);
-    double sn = sin(rad);
-    double rx = (double)(sx - ax);
-    double ry = (double)(sy - ay);
-    *ox = dx + (int)floor(rx * cs - ry * sn + 0.5);
-    *oy = dy + (int)floor(rx * sn + ry * cs + 0.5);
-}
-
-static const int EXTRA_ARM_EXT[5] = { 0, 45, 100, 45, 0 };
-
-/* Серво-рука T-0057: 5 кадров, 6 fps (167 мс), согнута -> прямая -> согнута.
- * side < 0 — слева (зеркальный ассет), side > 0 — справа. */
-static void draw_servo_arm_extra(Emu *e, int side, int sx, int sy)
-{
-    int frame = ((int)(e->now_ms / 167.0)) % 5;
-    int ext = EXTRA_ARM_EXT[frame];
-    int idx = (side < 0) ? WAH_V3_EXTRA_SERVO_ARM_MIRROR : WAH_V3_EXTRA_SERVO_ARM;
-    const WahV3Image *img = &wah_v3_extra[idx];
-    int ax = (side < 0) ? (int)(img->w / 4) : ((int)img->w - (int)img->w / 4);
-    int ay = 10;
-    double deg = (side < 0) ? -(double)ext * 10.0 / 100.0
-                            : (double)ext * 10.0 / 100.0;
-    int shift_x = (side < 0 ? 1 : -1) * (ext * 4 + 50) / 100;
-    int shift_y = (ext * 2 + 50) / 100;
-    int dx = sx + ax + shift_x;
-    int dy = sy + ay + shift_y;
-
-    draw_extra_rot(e, idx, ax, ay, dx, dy, deg, 100);
-    if (ext >= 100) {
-        int claw_sx = (side < 0) ? 57 : 10;
-        int claw_sy = 123;
-        int cx;
-        int cy;
-        int k;
-        extra_map_point(ax, ay, dx, dy, claw_sx, claw_sy, deg, &cx, &cy);
-        /* короткая искра касания: крест + диагональные лучи */
-        for (k = -3; k <= 3; k++) {
-            uint16_t c = (k & 1) ? EMU_COL_GOLD_BRIGHT : EMU_COL_WHITE;
-            fb_px(e, cx + k, cy, c);
-            fb_px(e, cx, cy + k, c);
-        }
-        for (k = 1; k <= 2; k++) {
-            fb_px(e, cx + k, cy + k, EMU_COL_GOLD_BRIGHT);
-            fb_px(e, cx - k, cy - k, EMU_COL_GOLD_BRIGHT);
-            fb_px(e, cx + k, cy - k, EMU_COL_WHITE);
-            fb_px(e, cx - k, cy + k, EMU_COL_WHITE);
-        }
-    }
-}
-
 static void draw_servitor_human(Emu *e, int x, int y, int bright)
 {
     int blink = (int)fmod(e->now_ms, 2500.0);
@@ -1631,6 +1475,10 @@ static void render_quote(Emu *e, int x, int y, int w, int h)
     char wrapped[3][EMU_TEXT_MAX];
     int n = 0;
     int i;
+
+    (void)x;
+    (void)w;
+    (void)h;
 
     ln = pick_line(e, mood_cat(e), (uint32_t)(e->g.marine.killsTotal + e->g.marine.level +
                                               (e->epoch / 47u)));

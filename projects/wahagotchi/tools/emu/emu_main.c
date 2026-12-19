@@ -325,7 +325,8 @@ static int splash_bright_pixels(const Emu *e)
     return n;
 }
 
-/* T-0059: не-фоновые пиксели в прямоугольнике (свечи-алтарь 3/7 РИТУАЛ). */
+/* T-0059: пиксели в прямоугольнике, отличные от EMU_COL_BG (карточка-подменю:
+ * фон очищается в EMU_COL_BG, поэтому свечей там быть не должно). */
 static int candles_zone_pixels(const Emu *e, int x0, int y0, int x1, int y1)
 {
     int n = 0;
@@ -344,20 +345,161 @@ static int candles_zone_pixels(const Emu *e, int x0, int y0, int x1, int y1)
     return n;
 }
 
+/* T-0059: цвета пламени из палитр ассетов свечей (уникальны относительно
+ * 12 фонов T-0066 — маска пламени с учётом фона). */
+#define SELFTEST_CLUSTER_FLAME 0xF734u
+#define SELFTEST_SINGLE_FLAME 0xFC2Cu
+
+/* T-0066: пиксель фонового ассета (4bpp, палитра). */
+static uint16_t bg_asset_pixel(const WahV3Image *img, int x, int y)
+{
+    int stride = ((int)img->w + 1) / 2;
+    uint8_t byte = img->pixels[y * stride + (x >> 1)];
+    uint8_t idx = (x & 1) ? (uint8_t)(byte & 0x0Fu) : (uint8_t)(byte >> 4);
+    if (idx == img->transparent) {
+        return EMU_COL_BG;
+    }
+    return img->palette[idx];
+}
+
+/* T-0066: число непрозрачных пикселей ассета (0 — пустой/битый). */
+static int img_opaque_pixels(const WahV3Image *img)
+{
+    int stride;
+    int n = 0;
+    int x;
+    int y;
+    if (img == NULL || img->pixels == NULL || img->palette == NULL || img->w <= 0 ||
+        img->h <= 0) {
+        return 0;
+    }
+    stride = ((int)img->w + 1) / 2;
+    for (y = 0; y < (int)img->h; y++) {
+        const uint8_t *src = img->pixels + (size_t)y * (size_t)stride;
+        for (x = 0; x < (int)img->w; x++) {
+            uint8_t idx = (x & 1) ? (uint8_t)(src[x >> 1] & 0x0Fu)
+                                  : (uint8_t)(src[x >> 1] >> 4);
+            if (idx != img->transparent) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
+/* T-0066: различаются ли пиксели двух 4bpp-ассетов одинакового размера. */
+static int img_pixels_differ(const WahV3Image *a, const WahV3Image *b)
+{
+    size_t bytes;
+    if (a == NULL || b == NULL || a->pixels == NULL || b->pixels == NULL ||
+        a->w != b->w || a->h != b->h) {
+        return 0;
+    }
+    bytes = (size_t)(a->w * a->h) / 2u;
+    return memcmp(a->pixels, b->pixels, bytes) != 0;
+}
+
+/* T-0066: фон ритуала (та же логика, что в render_ritual). */
+static int ritual_bg_id(const Emu *e)
+{
+    int act = emu_ritual_active_kind(e);
+    int cursor = e->ritual_cursor;
+    int kind;
+    if (cursor < 0 || cursor > 3) {
+        cursor = 0;
+    }
+    kind = (act != 0) ? act : (cursor + 1);
+    if (kind == 2) {
+        return WAH_V3_GEN_BG_APOTHECARY;
+    }
+    if (kind == 3) {
+        return WAH_V3_GEN_BG_CHALICE;
+    }
+    if (kind >= 4) {
+        return WAH_V3_GEN_BG_CHAPEL;
+    }
+    return WAH_V3_GEN_BG_FORGE;
+}
+
+/* T-0066: фон id совпал с кадром на участке без UI (x=0..12, y=21..155). */
+static int bg_region_matches_id(const Emu *e, int id)
+{
+    const WahV3Image *img;
+    int x;
+    int y;
+    if (id < 0 || id >= WAH_V3_GEN_BG_COUNT) {
+        return 0;
+    }
+    img = &wah_v3_gen_bg[id];
+    if (img->pixels == NULL || img->palette == NULL || img->w != EMU_W || img->h != EMU_H) {
+        return 0;
+    }
+    for (y = 21; y <= 155; y++) {
+        for (x = 0; x <= 12; x++) {
+            if (e->fb[y * EMU_W + x] != bg_asset_pixel(img, x, y)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/* T-0066: на участке без UI ровно один фон, и это id. */
+static int bg_region_only(const Emu *e, int id)
+{
+    int i;
+    int n = 0;
+    int found = -1;
+    for (i = 0; i < WAH_V3_GEN_BG_COUNT; i++) {
+        if (bg_region_matches_id(e, i)) {
+            n++;
+            found = i;
+        }
+    }
+    return n == 1 && found == id;
+}
+
+/* T-0059: отличия прямоугольника от фонового ассета (без свечей — 0). */
+static int candle_zone_vs_bg(const Emu *e, int bg_id, int x0, int y0, int x1, int y1)
+{
+    const WahV3Image *img;
+    int n = 0;
+    int x;
+    int y;
+    if (bg_id < 0 || bg_id >= WAH_V3_GEN_BG_COUNT) {
+        return -1;
+    }
+    img = &wah_v3_gen_bg[bg_id];
+    if (img->pixels == NULL || img->palette == NULL) {
+        return -1;
+    }
+    for (y = y0; y <= y1; y++) {
+        for (x = x0; x <= x1; x++) {
+            if (x < 0 || x >= EMU_W || y < 0 || y >= EMU_H) {
+                continue;
+            }
+            if (e->fb[y * EMU_W + x] != bg_asset_pixel(img, x, y)) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
 /* Группа свечей справа внизу рамки 3/7 (x=178..215, y=100..147). */
 static int candles_cluster_pixels(const Emu *e)
 {
-    return candles_zone_pixels(e, EMU_CANDLE_CLUSTER_X, EMU_CANDLE_CLUSTER_Y,
-                               EMU_CANDLE_CLUSTER_X + EMU_CANDLE_CLUSTER_W - 1,
-                               EMU_CANDLE_CLUSTER_Y + EMU_CANDLE_CLUSTER_H - 1);
+    return candle_zone_vs_bg(e, ritual_bg_id(e), EMU_CANDLE_CLUSTER_X, EMU_CANDLE_CLUSTER_Y,
+                             EMU_CANDLE_CLUSTER_X + EMU_CANDLE_CLUSTER_W - 1,
+                             EMU_CANDLE_CLUSTER_Y + EMU_CANDLE_CLUSTER_H - 1);
 }
 
-/* Одиночная свеча слева внизу: верх пламени (y=93..100 — строки, свободные
- * и от текста карточки-подменю, и от заголовка/таймера). */
+/* Одиночная свеча слева внизу: x=23..53, y=90..147 (запас ±3 px по краям). */
 static int candle_single_pixels(const Emu *e)
 {
-    return candles_zone_pixels(e, EMU_CANDLE_SINGLE_X - 3, 93,
-                               EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3, 100);
+    return candle_zone_vs_bg(e, ritual_bg_id(e), EMU_CANDLE_SINGLE_X - 3,
+                             EMU_CANDLE_SINGLE_Y, EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3,
+                             EMU_CANDLE_SINGLE_Y + EMU_CANDLE_SINGLE_H - 1);
 }
 
 /* T-0064: пиксели цвета в прямоугольнике фреймбуфера. */
@@ -1015,26 +1157,65 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.page = EMU_PAGE_RITUAL;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST && e.ritual_card == 0, "D: Ритуал — селектор 4 подразделов");
-    /* T-0059: свечи-алтарь только у «МОЛИТВА» (селектор 3/7). */
+    /* T-0059: свечи-алтарь только у «МОЛИТВА» (селектор 3/7); фон сверяется
+     * с ассетом T-0066 по участку без UI. */
     emu_render(&e);
-    t_check(&t, 1 && 1,
-            "D: T-0059 — на 1 РЕМОНТ свечей нет");
+    t_check(&t, e.ritual_cursor == 0 && candles_cluster_pixels(&e) == 0 &&
+                  candle_single_pixels(&e) == 0,
+            "D: T-0059 — на 1 РЕМОНТ свечей нет (обе зоны чисты)");
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_FORGE),
+            "D: T-0066 — 1 РЕМОНТ рисует фон кузни (bg_forge)");
+    t_check(&t, fb_count_col(&e, EMU_CANDLE_CLUSTER_X, EMU_CANDLE_CLUSTER_Y,
+                             EMU_CANDLE_CLUSTER_X + EMU_CANDLE_CLUSTER_W - 1,
+                             EMU_CANDLE_CLUSTER_Y + EMU_CANDLE_CLUSTER_H - 1,
+                             SELFTEST_CLUSTER_FLAME) == 0,
+            "D: T-0059 — без свечей нет пламени в зоне группы");
     t_shot(&t, "t0059_ritual_other");
     t_tap(&t, SDLK_RIGHT);
     emu_render(&e);
-    t_check(&t, e.ritual_cursor == 1 && 1 &&
-                  1,
-            "D: T-0059 — на 2 АПОТЕКАРИОН свечей нет");
+    t_check(&t, e.ritual_cursor == 1 && candles_cluster_pixels(&e) == 0 &&
+                  candle_single_pixels(&e) == 0,
+            "D: T-0059 — на 2 АПОТЕКАРИОН свечей нет (обе зоны чисты)");
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_APOTHECARY),
+            "D: T-0066 — 2 АПОТЕКАРИОН рисует фон апотекариона");
     t_tap(&t, SDLK_RIGHT);
     emu_render(&e);
-    t_check(&t, e.ritual_cursor == 2 && 1 &&
-                  1,
-            "D: T-0059 — на 3 КРАСНАЯ ЧАША свечей нет");
+    t_check(&t, e.ritual_cursor == 2 && candles_cluster_pixels(&e) == 0 &&
+                  candle_single_pixels(&e) == 0,
+            "D: T-0059 — на 3 КРАСНАЯ ЧАША свечей нет (обе зоны чисты)");
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_CHALICE),
+            "D: T-0066 — 3 КРАСНАЯ ЧАША рисует фон чаши");
     t_tap(&t, SDLK_RIGHT);
     emu_render(&e);
-    t_check(&t, e.ritual_cursor == 3 && 1 &&
-                  1,
+    t_check(&t, e.ritual_cursor == 3 && candles_cluster_pixels(&e) > 0 &&
+                  candle_single_pixels(&e) > 0,
             "D: T-0059 — на 4 МОЛИТВА свечи видны (группа справа, одиночная слева)");
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_CHAPEL),
+            "D: T-0066 — 4 МОЛИТВА рисует фон капеллы");
+    {
+        int ncl = fb_count_col(&e, EMU_CANDLE_CLUSTER_X, EMU_CANDLE_CLUSTER_Y,
+                               EMU_CANDLE_CLUSTER_X + EMU_CANDLE_CLUSTER_W - 1,
+                               EMU_CANDLE_CLUSTER_Y + EMU_CANDLE_CLUSTER_H - 1,
+                               SELFTEST_CLUSTER_FLAME);
+        int sumy = fb_sum_y_col(&e, EMU_CANDLE_CLUSTER_X, EMU_CANDLE_CLUSTER_Y,
+                                EMU_CANDLE_CLUSTER_X + EMU_CANDLE_CLUSTER_W - 1,
+                                EMU_CANDLE_CLUSTER_Y + EMU_CANDLE_CLUSTER_H - 1,
+                                SELFTEST_CLUSTER_FLAME);
+        t_check(&t, ncl > 0 && sumy >= 0 && sumy / ncl < EMU_CANDLE_CLUSTER_Y + 16,
+                "D: T-0059 — пламя группы (0xF734) в верхних рядах зоны");
+    }
+    {
+        int nsg = fb_count_col(&e, EMU_CANDLE_SINGLE_X - 3, EMU_CANDLE_SINGLE_Y,
+                               EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3,
+                               EMU_CANDLE_SINGLE_Y + EMU_CANDLE_SINGLE_H - 1,
+                               SELFTEST_SINGLE_FLAME);
+        int sumy = fb_sum_y_col(&e, EMU_CANDLE_SINGLE_X - 3, EMU_CANDLE_SINGLE_Y,
+                                EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3,
+                                EMU_CANDLE_SINGLE_Y + EMU_CANDLE_SINGLE_H - 1,
+                                SELFTEST_SINGLE_FLAME);
+        t_check(&t, nsg > 0 && sumy >= 0 && sumy / nsg < EMU_CANDLE_SINGLE_Y + 18,
+                "D: T-0059 — пламя одиночной свечи (0xFC2C) в верхних рядах зоны");
+    }
     t_shot(&t, "t0059_ritual_pray");
     {
         static uint16_t snap[EMU_W * 8];
@@ -1060,14 +1241,18 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_LEFT);
     t_tap(&t, SDLK_LEFT);
     emu_render(&e);
-    t_check(&t, e.ritual_cursor == 0 && 1 &&
-                  1,
+    t_check(&t, e.ritual_cursor == 0 && candles_cluster_pixels(&e) == 0 &&
+                  candle_single_pixels(&e) == 0,
             "D: T-0059 — возврат на 1 РЕМОНТ: свечи снова скрыты");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_card == 1, "D: карточка Ремонта с эффектами/ценой");
     emu_render(&e);
-    t_check(&t, 1 && 1,
-            "D: T-0059 — в карточке-подменю свечи не рисуются поверх");
+    t_check(&t, candles_zone_pixels(&e, EMU_CANDLE_CLUSTER_X, EMU_CANDLE_CLUSTER_Y,
+                                    EMU_CANDLE_CLUSTER_X + EMU_CANDLE_CLUSTER_W - 1,
+                                    EMU_CANDLE_CLUSTER_Y + EMU_CANDLE_CLUSTER_H - 1) == 0 &&
+                  candles_zone_pixels(&e, EMU_CANDLE_SINGLE_X - 3, 93,
+                                      EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3, 100) == 0,
+            "D: T-0059 — в карточке-подменю (Ремонт) свечи не рисуются поверх");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_quick_kind == 1 && e.g.marine.armor == 20u,
             "D: Ремонт — таймер 3 с пошёл, эффект по завершении");
@@ -1075,9 +1260,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "D: Ремонт — ОСТАЛОСЬ ~00:03");
     t_check(&t, emu_ritual_active_kind(&e) == 1, "D: активен ритуал #1");
     emu_render(&e);
-    t_check(&t, 1 && 1,
+    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
             "D: T-0059 — активный Ремонт (kind=1): свечей нет");
-    t_check(&t, emu_bridge_sprite_state(&e) == 1,
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_FORGE),
+            "D: T-0066 — активный Ремонт (kind=1): фон кузни");
+    t_check(&t, emu_bridge_sprite_state(&e) == 1 &&
+                  emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT &&
+                  emu_bridge_sprite_index(&e) % WAH_V3_GEN_SPRITE_STATES == 1,
             "D: T-0066 — Ремонт -> спрайт repair (state 1)");
     t_shot(&t, "ritual_active");
     t_tap(&t, SDLK_RIGHT);
@@ -1095,10 +1284,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.ritual_quick_kind == 2 && e.g.marine.hp == 50u,
             "D: Апотекарион — таймер 3 с");
     emu_render(&e);
-    t_check(&t, 1 && 1,
+    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
             "D: T-0059 — активный Апотекарион (kind=2): свечей нет");
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_APOTHECARY),
+            "D: T-0066 — активный Апотекарион (kind=2): фон апотекариона");
     t_check(&t, emu_bridge_sprite_state(&e) == 6 &&
-                  emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT,
+                  emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT &&
+                  emu_bridge_sprite_index(&e) % WAH_V3_GEN_SPRITE_STATES == 6,
             "D: T-0066 — Апотекарион -> спрайт apothecary (state 6)");
     t_shot(&t, "t0066_apothecary_active");
     t_frames(&t, 100, 0);
@@ -1111,9 +1303,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.ritual_quick_kind == 3 && e.g.marine.thirst == 60u,
             "D: Красная чаша — таймер 3 с, TH пока 60");
     emu_render(&e);
-    t_check(&t, 1 && 1,
+    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
             "D: T-0059 — активная Красная чаша (kind=3): свечей нет");
-    t_check(&t, emu_bridge_sprite_state(&e) == 7,
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_CHALICE),
+            "D: T-0066 — активная Красная чаша (kind=3): фон чаши");
+    t_check(&t, emu_bridge_sprite_state(&e) == 7 &&
+                  emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT &&
+                  emu_bridge_sprite_index(&e) % WAH_V3_GEN_SPRITE_STATES == 7,
             "D: T-0066 — Красная чаша -> спрайт chalice (state 7)");
     t_shot(&t, "t0066_chalice_active");
     t_frames(&t, 100, 0);
@@ -1123,9 +1319,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
     emu_render(&e);
-    t_check(&t, e.ritual_card == 1 && 1 &&
-                  1,
-            "D: T-0059 — карточка Молитвы: свечи не рисуются поверх (перекрыты)");
+    t_check(&t, e.ritual_card == 1 &&
+                  candles_zone_pixels(&e, EMU_CANDLE_CLUSTER_X, EMU_CANDLE_CLUSTER_Y,
+                                      EMU_CANDLE_CLUSTER_X + EMU_CANDLE_CLUSTER_W - 1,
+                                      EMU_CANDLE_CLUSTER_Y + EMU_CANDLE_CLUSTER_H - 1) == 0 &&
+                  candles_zone_pixels(&e, EMU_CANDLE_SINGLE_X - 3, 93,
+                                      EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3, 100) == 0,
+            "D: T-0059 — карточка Молитвы: свечи не рисуются поверх (зоны пусты)");
     t_shot(&t, "t0059_card");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART &&
@@ -1136,9 +1336,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "D: Молитва активна — остальные серые/недоступны");
     t_check(&t, emu_ritual_remaining_ms(&e) > 0.0, "D: таймер Молитвы тикает");
     emu_render(&e);
-    t_check(&t, 1 && 1,
+    t_check(&t, candles_cluster_pixels(&e) > 0 && candle_single_pixels(&e) > 0,
             "D: T-0059 — активная Молитва (kind=4): свечи видны и не гаснут");
-    t_check(&t, emu_bridge_sprite_state(&e) == 2,
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_CHAPEL),
+            "D: T-0066 — активная Молитва (kind=4): фон капеллы");
+    t_check(&t, emu_bridge_sprite_state(&e) == 2 &&
+                  emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT &&
+                  emu_bridge_sprite_index(&e) % WAH_V3_GEN_SPRITE_STATES == 2,
             "D: T-0066 — Молитва -> спрайт pray (state 2)");
     t_shot(&t, "t0059_pray_active");
     t_shot(&t, "ritual_prayer");
@@ -1576,7 +1780,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
     WAH_PRINTF("selftest: H save/load title-status=ok\n");
 
-    /* ==== M. T-0066: новое поколение арта — 54 спрайта, 54 кадра анимации, 6 фонов ==== */
+    /* ==== M. T-0066: новое поколение арта — 72 спрайта, 72 кадра анимации, 12 фонов ==== */
     emu_init(&e, seed + 21u, NULL, 1);
     emu_finish_boot(&e);
     t_tap(&t, SDLK_SPACE);
@@ -1586,12 +1790,107 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, WAH_V3_GEN_SPRITES_COUNT == 72 && WAH_V3_GEN_SPRITE_RANKS == 9 &&
                   WAH_V3_GEN_SPRITE_STATES == 8 && WAH_V3_GEN_ANIM_COUNT == 72 &&
                   WAH_V3_GEN_BG_COUNT == 12,
-            "M: генеральный пак — 54 спрайта (9x6), 54 кадра f2, 6 фонов");
+            "M: генеральный пак — 72 спрайта (9x8), 72 кадра f2, 12 фонов");
     t_check(&t, wah_v3_gen_sprites[0].w == 96 && wah_v3_gen_sprites[0].h == 112 &&
                   wah_v3_gen_anim[0].w == 96 && wah_v3_gen_anim[0].h == 112 &&
                   wah_v3_gen_bg[WAH_V3_GEN_BG_BRIDGE].w == 240 &&
                   wah_v3_gen_bg[WAH_V3_GEN_BG_BRIDGE].h == 240,
             "M: размеры 96x112 (спрайт/кадр) и 240x240 (фон)");
+    {
+        int i;
+        int ok_sprites = 1;
+        int ok_anim = 1;
+        int ok_bg = 1;
+        int ok_bg_opaque = 1;
+        int ok_frames_differ = 1;
+        for (i = 0; i < WAH_V3_GEN_SPRITES_COUNT; i++) {
+            const WahV3Image *sp = &wah_v3_gen_sprites[i];
+            const WahV3Image *an = &wah_v3_gen_anim[i];
+            if (sp->w != 96 || sp->h != 112 || sp->pixels == NULL || sp->palette == NULL) {
+                ok_sprites = 0;
+            }
+            if (an->w != 96 || an->h != 112 || an->pixels == NULL ||
+                an->palette == NULL) {
+                ok_anim = 0;
+            }
+            if (!img_pixels_differ(sp, an)) {
+                ok_frames_differ = 0;
+            }
+        }
+        for (i = 0; i < WAH_V3_GEN_BG_COUNT; i++) {
+            const WahV3Image *bg = &wah_v3_gen_bg[i];
+            if (bg->w != 240 || bg->h != 240 || bg->pixels == NULL ||
+                bg->palette == NULL) {
+                ok_bg = 0;
+            } else if (img_opaque_pixels(bg) != 240 * 240) {
+                ok_bg_opaque = 0;
+            }
+        }
+        t_check(&t, ok_sprites, "M: все 72 спрайта 96x112, пиксели и палитры на месте");
+        t_check(&t, ok_anim, "M: все 72 кадра анимации 96x112");
+        t_check(&t, ok_bg, "M: все 12 фонов 240x240");
+        t_check(&t, ok_bg_opaque, "M: 12 фонов непрозрачные (240x240)");
+        t_check(&t, ok_frames_differ,
+                "M: 72 кадра f2 отличаются от статичных спрайтов (2-кадровая анимация)");
+    }
+    {
+        int i;
+        int j;
+        int distinct = 1;
+        for (i = 0; i < WAH_V3_GEN_BG_COUNT; i++) {
+            for (j = i + 1; j < WAH_V3_GEN_BG_COUNT; j++) {
+                if (!img_pixels_differ(&wah_v3_gen_bg[i], &wah_v3_gen_bg[j])) {
+                    distinct = 0;
+                }
+            }
+        }
+        t_check(&t, distinct, "M: 12 фонов попарно различаются");
+    }
+    /* T-0066: новые состояния 6 (apothecary) и 7 (chalice) у всех 9 рангов. */
+    {
+        int r;
+        int ok6 = 1;
+        int ok7 = 1;
+        int ok_distinct = 1;
+        for (r = 0; r < WAH_V3_GEN_SPRITE_RANKS; r++) {
+            int i6 = r * WAH_V3_GEN_SPRITE_STATES + 6;
+            int i7 = r * WAH_V3_GEN_SPRITE_STATES + 7;
+            int i0 = r * WAH_V3_GEN_SPRITE_STATES;
+            if (i6 >= WAH_V3_GEN_SPRITES_COUNT || i7 >= WAH_V3_GEN_SPRITES_COUNT) {
+                ok6 = 0;
+                ok7 = 0;
+                continue;
+            }
+            if (wah_v3_gen_sprites[i6].w != 96 || wah_v3_gen_sprites[i6].h != 112 ||
+                img_opaque_pixels(&wah_v3_gen_sprites[i6]) == 0 ||
+                img_opaque_pixels(&wah_v3_gen_anim[i6]) == 0 ||
+                strstr(wah_v3_gen_sprites_names[i6], "apothecary") == NULL ||
+                strstr(wah_v3_gen_anim_names[i6], "apothecary") == NULL) {
+                ok6 = 0;
+            }
+            if (wah_v3_gen_sprites[i7].w != 96 || wah_v3_gen_sprites[i7].h != 112 ||
+                img_opaque_pixels(&wah_v3_gen_sprites[i7]) == 0 ||
+                img_opaque_pixels(&wah_v3_gen_anim[i7]) == 0 ||
+                strstr(wah_v3_gen_sprites_names[i7], "chalice") == NULL ||
+                strstr(wah_v3_gen_anim_names[i7], "chalice") == NULL) {
+                ok7 = 0;
+            }
+            if (!img_pixels_differ(&wah_v3_gen_sprites[i6], &wah_v3_gen_sprites[i0]) ||
+                !img_pixels_differ(&wah_v3_gen_sprites[i7], &wah_v3_gen_sprites[i0]) ||
+                !img_pixels_differ(&wah_v3_gen_sprites[i6], &wah_v3_gen_sprites[i7])) {
+                ok_distinct = 0;
+            }
+        }
+        t_check(&t, ok6, "M: состояние 6 apothecary есть у всех 9 рангов (спрайт и кадр)");
+        t_check(&t, ok7, "M: состояние 7 chalice есть у всех 9 рангов (спрайт и кадр)");
+        t_check(&t, ok_distinct,
+                "M: состояния 6/7 не пусты и не совпадают с calm/между собой");
+    }
+    t_check(&t, strcmp(wah_v3_gen_bg_names[WAH_V3_GEN_BG_FORGE], "bg_forge") == 0 &&
+                  strcmp(wah_v3_gen_bg_names[WAH_V3_GEN_BG_APOTHECARY], "bg_apothecary") == 0 &&
+                  strcmp(wah_v3_gen_bg_names[WAH_V3_GEN_BG_CHALICE], "bg_chalice") == 0 &&
+                  strcmp(wah_v3_gen_bg_names[WAH_V3_GEN_BG_CHAPEL], "bg_chapel") == 0,
+            "M: имена фонов ритуала — bg_forge/bg_apothecary/bg_chalice/bg_chapel");
 
     t_check(&t, EMU_ANIM_IDLE_MS == 700 && EMU_ANIM_REPAIR_MS == 250 &&
                   EMU_ANIM_PRAY_MS == 900 && EMU_ANIM_THIRST_MS == 180 &&
@@ -1600,6 +1899,28 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, emu_marine_anim_frame(0, 700.0) == 1 &&
                   emu_marine_anim_frame(0, 1400.0) == 0,
             "M: покой — 2 кадра по 700 мс");
+    /* T-0066: смена кадра 2-кадровой анимации на Мостике (окно 96x112). */
+    {
+        static uint16_t snap[96 * 112];
+        double keep_ms = e.now_ms;
+        int diff_frame;
+        int diff_repeat;
+        e.now_ms = 0.0;
+        emu_render(&e);
+        fb_take_snap(&e, 4, 53, snap);
+        e.now_ms = 710.0;
+        emu_render(&e);
+        diff_frame = fb_diff_snap(&e, 4, 53, snap, 0, 112);
+        e.now_ms = 1400.0;
+        emu_render(&e);
+        diff_repeat = fb_diff_snap(&e, 4, 53, snap, 0, 112);
+        e.now_ms = keep_ms;
+        emu_render(&e);
+        t_check(&t, diff_frame > 0,
+                "M: T-0066 — 2-кадровая анимация: окно Мостика меняется за 710 мс");
+        t_check(&t, diff_repeat == 0,
+                "M: T-0066 — кадр 0 анимации повторяется через 1400 мс");
+    }
 
     /* Приоритет состояний. */
     {
@@ -1659,7 +1980,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
     }
-    WAH_PRINTF("selftest: M T-0066 gen art (54 sprites/anim, 6 bg, 2-frame anim)=ok\n");
+    WAH_PRINTF("selftest: M T-0066 gen art (72 sprites/anim, 12 bg, 2-frame anim)=ok\n");
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
