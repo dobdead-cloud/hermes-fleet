@@ -5,7 +5,7 @@
 горизонта --horizon-days (по умолчанию 30 игровых суток). Правила и числа
 зеркалят SPEC v3.2 §10 и ядро C99 (core/*.c): LEVEL_XP, 7 ступеней, условие
 Сангвинарной гвардии, пол Ярости, срыв 75% → Рота Смерти (3 вылазки),
-Дредноут 15% (+15% Череп, 100% Саркофаг; Фуриозо/Библиарий), Ритуал, радар
+Дредноут 75% с любой ступени, включая Скаута (+15% Череп, 100% Саркофаг; Фуриозо/Библиарий), Ритуал, радар
 (нагрев/охлаждение/крит/окно, Патриарх 04:30), патрули 1/2/3 ч, пассивный
 рост TH/RG.
 
@@ -363,9 +363,9 @@ class Life:
             self.had_black_rage = True
 
     def try_dread(self) -> bool:
-        if self.rank not in (5, 6):
+        if self.rank in (7, 8, 9):
             return False
-        chance = 15 + self.param_sum("dread_save_bonus_pct")
+        chance = 75 + self.param_sum("dread_save_bonus_pct")
         if self.param_has("dread_save_guarantee"):
             chance = 100
         chance = max(0, min(100, chance))

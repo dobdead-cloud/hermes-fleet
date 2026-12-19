@@ -128,10 +128,12 @@ int wah_progression_try_dread(wah_game *g)
         return 0;
     }
     m = &g->marine;
-    if (m->rank != WAH_RANK_TERMINATOR && m->rank != WAH_RANK_SANGUINARY_GUARD) {
+    if (m->rank == WAH_RANK_DEATH_COMPANY ||
+        m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+        m->rank == WAH_RANK_DREADNOUGHT_LIB) {
         return 0;
     }
-    chance = 15 + (int)wah_relic_param_sum(&g->progress, WCH_RP_DREAD_SAVE_BONUS_PCT);
+    chance = 75 + (int)wah_relic_param_sum(&g->progress, WCH_RP_DREAD_SAVE_BONUS_PCT);
     if (wah_relic_param_has(&g->progress, WCH_RP_DREAD_SAVE_GUARANTEE)) {
         chance = 100;
     }
@@ -205,13 +207,6 @@ int wah_progression_handle_zero_hp(wah_game *g)
         return 0;
     }
     rank = g->marine.rank;
-    if (rank == WAH_RANK_TERMINATOR || rank == WAH_RANK_SANGUINARY_GUARD) {
-        if (wah_progression_try_dread(g)) {
-            return 1;
-        }
-        wah_progression_kill_marine(g, WAH_DEATH_SORTIE);
-        return 2;
-    }
     if (rank == WAH_RANK_DEATH_COMPANY) {
         wah_progression_kill_marine(g, WAH_DEATH_DEATH_COMPANY);
         return 2;
@@ -219,6 +214,11 @@ int wah_progression_handle_zero_hp(wah_game *g)
     if (rank == WAH_RANK_DREADNOUGHT_FURIOSO || rank == WAH_RANK_DREADNOUGHT_LIB) {
         wah_progression_kill_marine(g, WAH_DEATH_DREAD);
         return 2;
+    }
+    /* Дредноут доступен с любой ступени, включая Скаута (владелец 2026-12-19):
+     * базовый шанс спасения 75% (+15% Череп Литониуса, 100% Саркофаг Фуриозо). */
+    if (wah_progression_try_dread(g)) {
+        return 1;
     }
     wah_progression_kill_marine(g, WAH_DEATH_SORTIE);
     return 2;

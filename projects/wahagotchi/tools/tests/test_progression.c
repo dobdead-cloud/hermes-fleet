@@ -137,8 +137,25 @@ int main(void)
     CHECK(g.progress.requisitionPoints == 77u);
     CHECK(wah_achievement_has(&g.progress, 9u)); /* Клятва Роты Смерти */
 
-    /* Смерть на низком ранге: Мемориал → новый Скаут, прогресс сохранён */
-    game_init(&g, 8u, 0u);
+    /* Смерть на низком ранге: Мемориал → новый Скаут, прогресс сохранён.
+     * С 2026-12-19 Дредноут возможен с любой ступени (75%), поэтому ищем
+     * сид, на котором бросок не спас: так проверяем именно ветку смерти. */
+    {
+        uint64_t death_seed = 0u;
+        uint64_t s;
+        for (s = 1u; s <= 500u; s++) {
+            game_init(&g2, s, 0u);
+            g2.marine.rank = WAH_RANK_STORMTROOPER;
+            g2.marine.level = 6u;
+            g2.marine.hp = 0u;
+            if (wah_progression_handle_zero_hp(&g2) == 2) {
+                death_seed = s;
+                break;
+            }
+        }
+        CHECK(death_seed != 0u);
+        game_init(&g, death_seed, 0u);
+    }
     (void)wah_relic_unlock(&g.progress, 12u);
     g.progress.requisitionPoints = 55u;
     g.marine.rank = WAH_RANK_STORMTROOPER;
@@ -188,11 +205,31 @@ int main(void)
     CHECK(wah_progression_handle_zero_hp(&g) == 1);
     CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_LIB);
 
-    /* Базовый шанс спасения 15%: без реликвий есть и спасения, и гибели */
+    /* Дредноут со Скаута: даже на 1-й ступени бросок HP=0 идёт в спасение */
+    game_init(&g, 12u, 0u);
+    (void)wah_relic_unlock(&g.progress, 36u); /* Саркофаг Фуриозо — 100% */
+    g.marine.rank = WAH_RANK_SCOUT;
+    g.marine.level = 1u;
+    g.marine.hp = 0u;
+    g.marine.rage = 60u;
+    CHECK(wah_progression_handle_zero_hp(&g) == 1);
+    CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO);
+    CHECK(g.marine.hp == 100u && g.marine.armor == 100u);
+
+    game_init(&g, 13u, 0u);
+    (void)wah_relic_unlock(&g.progress, 36u);
+    g.marine.rank = WAH_RANK_SCOUT;
+    g.marine.level = 1u;
+    g.marine.hp = 0u;
+    g.marine.rage = 10u;
+    CHECK(wah_progression_handle_zero_hp(&g) == 1);
+    CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_LIB);
+
+    /* Базовый шанс спасения 75%: без реликвий в 400 бросках большинство спасается */
     for (i = 1; i <= 400; i++) {
         game_init(&g2, (uint64_t)i * 2654435761u, 0u);
-        g2.marine.rank = WAH_RANK_TERMINATOR;
-        g2.marine.level = 15u;
+        g2.marine.rank = WAH_RANK_SCOUT;
+        g2.marine.level = 1u;
         g2.marine.hp = 0u;
         if (wah_progression_handle_zero_hp(&g2) == 1) {
             saved_yes++;
@@ -200,9 +237,10 @@ int main(void)
             saved_no++;
         }
     }
-    CHECK(saved_yes > 20);
-    CHECK(saved_no > 200);
-    CHECK(saved_yes < 140);
+    CHECK(saved_yes > 240);
+    CHECK(saved_yes < 360);
+    CHECK(saved_no > 40);
+    CHECK(saved_no < 160);
 
     /* Череп Литониуса (#22 index 21) добавляет +15% к шансу */
     game_init(&g, 11u, 0u);
