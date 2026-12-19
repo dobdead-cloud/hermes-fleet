@@ -545,8 +545,14 @@ static int asset_state_index(const wah_game *g, const Emu *e)
     uint8_t r = g->marine.rank;
     int rk = (e != NULL) ? emu_ritual_active_kind(e) : 0;
 
-    /* T-0066: состояние бойца важнее ритуала — спрайт показывает его состояние
-     * (Рота/ярость/ранение/жажда), а подпись на Мостике — что он делает. */
+    /* T-0066: активный ритуал важнее состояния спрайта: идёт ремонт — спрайт
+     * ремонта, после него — состояние бойца (Рота/ярость/ранение/жажда). */
+    if (rk == 1 || rk == 2) {
+        return 1; /* кузня / медблок */
+    }
+    if (rk == 3 || rk == 4) {
+        return 2; /* чаша / молитва */
+    }
     if (r == WAH_RANK_DEATH_COMPANY) {
         return 4; /* Рота Смерти */
     }
@@ -558,12 +564,6 @@ static int asset_state_index(const wah_game *g, const Emu *e)
     }
     if (g->marine.thirst > 65u) {
         return 3; /* приступ красной жажды */
-    }
-    if (rk == 1 || rk == 2) {
-        return 1; /* кузня / медблок */
-    }
-    if (rk == 3 || rk == 4) {
-        return 2; /* чаша / молитва */
     }
     return 0; /* покой */
 }
