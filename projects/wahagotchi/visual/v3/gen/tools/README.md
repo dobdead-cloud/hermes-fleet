@@ -45,7 +45,7 @@ calm, repair, pray, thirst, rage, wounded, apothecary, chalice), 72 кадра
 | `build_anim.py` | сборка f1 = спрайт, f2 = ИИ-эффект + ручные штрихи/дыхание, общая палитра, GIF 288×336 в `WORK/polza_anim/final/` |
 | `build_anim78.py` | то же для 18 новых состояний |
 | `polza_bg2.py` | волна 2 фонов: bg_title, bg_radar, bg_results, bg_memorial, bg_apothecary, bg_chalice (gpt-image, 1:1) |
-| `pack_gen_assets.py` | упаковка PNG → `assets/v3/assets_v3_gen_data.c/.h`: 4bpp, 16 цветов (0 — прозрачный), палитры RGB565, массивы `wah_v3_gen_{sprites,anim,bg}` и имена |
+| `pack_gen_assets.py` | упаковка PNG → `assets/v3/assets_v3_gen_data.c/.h` (T-0070, `WahV3GenImage`): спрайты и кадры — 8bpp palette-indexed (палитра из фактических непрозрачных цветов PNG, индекс 0 прозрачный, RGB565, без квантования; >255 цветов — ошибка), фоны — 16bpp RGB565 raw little-endian без палитры; массивы `wah_v3_gen_{sprites,anim,bg}` и имена |
 
 ## Порядок запуска (воспроизведение)
 
@@ -74,4 +74,5 @@ python tools/art/check_gen_assets.py               # QA-гейт (T-0068), ко�
 - `process_batch.py` и `pack_gen_assets.py` пишут в `visual/v3/gen/…` и `assets/v3/…`
   репозитория — запускать осознанно, это меняет коммитимые файлы.
 - `check_gen_assets.py` проверяет и PNG-исходники, и упакованные C-массивы
-  (включая палитру ≤16 цветов в 4bpp-данных).
+  (8bpp-палитры спрайтов/кадров без потерь против PNG, 16bpp RGB565 фонов
+  пиксель в пиксель; лимита 16 цветов нет — T-0070).
