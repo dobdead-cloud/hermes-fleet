@@ -1716,24 +1716,10 @@ static void render_bridge(Emu *e)
         bar(e, 124, y + 13, 108, 5, (int)values[i], (int)maxv[i], col);
     }
     rk = emu_ritual_active_kind(e);
-    if (m->rank == WAH_RANK_DEATH_COMPANY) {
-        fb_text(e, 104, 148, "РОТА СМЕРТИ", EMU_COL_RED_BRIGHT, 1);
-    } else if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
-               m->rank == WAH_RANK_DREADNOUGHT_LIB) {
-        fb_text(e, 104, 148, "ДРЕДНОУТ", EMU_COL_GOLD_BRIGHT, 1);
-    } else if (rk >= 1 && rk <= 4) {
-        char tbuf[32];
-        snprintf(buf, sizeof(buf), "РИТУАЛ: %s", RITUAL_NAMES[rk]);
-        fb_text(e, 104, 148, buf, EMU_COL_GOLD_BRIGHT, 1);
-        format_remaining(tbuf, sizeof(tbuf), emu_ritual_remaining_ms(e));
-        fb_text(e, 104, 157, tbuf, EMU_COL_WHITE, 1);
-    }
-
-    render_quote(e, 4, 166, 232, 30);
-
     {
         const char *alarm = "СПОКОЙНО";
         uint16_t acol = color_shade(EMU_COL_FG, 75);
+        char tbuf[32];
         if (m->rank == WAH_RANK_DEATH_COMPANY) {
             alarm = "ТРЕВОГА: РОТА СМЕРТИ";
             acol = EMU_COL_RED_BRIGHT;
@@ -1744,7 +1730,7 @@ static void render_bridge(Emu *e)
             alarm = "ТРЕВОГА: КРАСНАЯ ЖАЖДА";
             acol = EMU_COL_RED_BRIGHT;
         } else if (rk >= 1 && rk <= 4) {
-            snprintf(buf, sizeof(buf), "ТРЕВОГА: РИТУАЛ %s", RITUAL_NAMES[rk]);
+            snprintf(buf, sizeof(buf), "ТРЕВОГА: %s", RITUAL_NAMES[rk]);
             alarm = buf;
             acol = EMU_COL_RED_BRIGHT;
         } else if (m->activeActionType == WAH_ACTION_SORTIE) {
@@ -1757,11 +1743,22 @@ static void render_bridge(Emu *e)
             alarm = "ТРЕВОГА: РАНЕНИЕ";
             acol = EMU_COL_RED_BRIGHT;
         } else if (e->g.progress.dailyQuestProgress > 0u && !e->g.progress.dailyQuestClaimed) {
-            alarm = "ПРИКАЗ ДНЯ ГОТОВ К СДАЧЕ";
+            alarm = "ПРИКАЗ ДНЯ ГОТОВ";
             acol = EMU_COL_RED_BRIGHT;
         }
-        fb_text_center(e, 199, alarm, acol, 1);
+        /* T-0066: состояние бойца — справа под шкалами, выше цитаты */
+        fb_text(e, 104, 148, alarm, acol, 1);
+        if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+            m->rank == WAH_RANK_DREADNOUGHT_LIB) {
+            fb_text(e, 104, 157, "ДРЕДНОУТ", EMU_COL_GOLD_BRIGHT, 1);
+        } else if (rk >= 1 && rk <= 4) {
+            format_remaining(tbuf, sizeof(tbuf), emu_ritual_remaining_ms(e));
+            fb_text(e, 104, 157, tbuf, EMU_COL_WHITE, 1);
+        }
     }
+
+    render_quote(e, 4, 166, 232, 30);
+
     fb_text_center(e, 210, EMU_HINT_BRIDGE, EMU_COL_FG, 1);
     render_footer(e, NULL);
 }
