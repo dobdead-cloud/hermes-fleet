@@ -1,38 +1,34 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""QA-скрипт gen-артпака «Вахагочи» (T-0068).
+"""QA-скрипт gen-артпака «Вахагочи» (T-0068 → T-0070).
 
 Проверяет visual/v3/gen (PNG-исходники) и assets/v3/assets_v3_gen_data.{c,h}
-(упакованные 4bpp-таблицы, которые реально уходят в эмулятор/прошивку):
+(упакованные данные WahV3GenImage, которые уходят в эмулятор/прошивку):
 
   * 72 спрайта sprites/{rank}_{state}.png: 9 рангов x 8 состояний
     (calm, repair, pray, thirst, rage, wounded, apothecary, chalice),
-    96x112 RGBA, непустые, нижняя граница bbox на y=110, центр bbox x=48 (+-1),
-    непрозрачных цветов <= 16 (см. ниже про палитру);
-  * 12 фонов bg/bg_*.png: 240x240, без alpha-мусора (RGB или alpha=255),
-    цветов <= 16 (см. ниже);
-  * C-массивы: WAH_V3_GEN_SPRITES_COUNT==72, SPRITE_RANKS==9,
-    SPRITE_STATES==8, ANIM_COUNT==72, BG_COUNT==12; имена и порядок
-    элементов совпадают с ожидаемыми; 18 новых состояний (apothecary,
-    chalice) на месте и в спрайтах, и в кадрах; у каждой записи верные
-    w/h, палитра из 16 цветов и длина пиксельного массива;
-  * упакованная палитра: в C-данных <= 16 цветов на образ (4bpp);
-  * ledger.json (если есть): итоги 72 спрайта / 72 кадра / 12 фонов,
-    сумма этапов == итогу, стоимости числовые.
-
-Палитра исходных PNG: спрайты и фоны в репозитории могут быть богаче
-16 цветов (фон — truecolor после NEAREST-ресайза, у части спрайтов 17-й
-цвет добавлен restore_lens); квантование в 16 цветов делает упаковщик
-pack_gen_assets.py. Поэтому по умолчанию превышение палитры в PNG —
-предупреждение (WARN) с точными числами, а жёсткая проверка <=16 идёт по
-упакованным C-массивам. Флаг --strict-png-palette поднимает WARN до ERROR.
+    96x112 RGBA, непустые, нижняя граница bbox на y=110, центр bbox x=48 (+-1).
+    Лимита 16 цветов НЕТ (T-0070: «цвета не режем»);
+  * 12 фонов bg/bg_*.png: 240x240, без alpha-мусора (RGB или alpha=255);
+  * C-массивы WahV3GenImage: макросы 72/9/8/72/12; имена и порядок совпадают;
+    18 новых состояний (apothecary, chalice) в спрайтах и кадрах;
+  * спрайты и кадры анимации: bpp=8, transparent=0, palette_len = число
+    уникальных непрозрачных цветов PNG + 1; палитра C (RGB565) без потерь
+    совпадает с палитрой PNG (набор цветов равен, пиксель в пиксель);
+    длина pixels == w*h, все индексы < palette_len;
+    (кадры f2: если задан --anim DIR с PNG-кадрами — сверка такая же;
+     иначе структурные проверки, см. ниже);
+  * фоны: bpp=16, transparent=0xFF, palette=NULL, palette_len=0,
+    длина pixels == w*h*2, каждый пиксель RGB565 (little-endian) равен
+    (r>>3, g>>2, b>>3) исходного PNG;
+  * ledger.json (если есть): итоги 72/72/12, сумма этапов == итогу.
 
 Код возврата: 0 — ошибок нет (PASS), 1 — есть ошибки (FAIL).
 Только stdlib (zlib/struct/re/json): PIL не требуется.
 
 Использование:
     python tools/art/check_gen_assets.py [--gen DIR] [--assets DIR]
-        [--ledger FILE] [--strict-png-palette] [--quiet] [--selftest]
+        [--anim DIR] [--ledger FILE] [--quiet] [--selftest]
 """
 import argparse
 import json
@@ -56,11 +52,14 @@ BG_W, BG_H = 240, 240
 ANCHOR_X = 48
 ANCHOR_Y = 110          # нижняя строка bbox (y=110 при высоте 112)
 CENTER_TOL = 1.0        # центр bbox x=48 +-1 px
-MAX_COLORS = 16
-ANCHOR_COLORS = 0
+MAX_PALETTE_LEN = 256   # индекс 0 прозрачный + до 255 непрозрачных цветов
 
 EXPECTED_SPRITE_NAMES = ['%s_%s' % (r, s) for r in RANKS for s in STATES]
 EXPECTED_ANIM_NAMES = ['%s_%s_f2' % (r, s) for r in RANKS for s in STATES]
+
+
+def rgb565(c):
+    return ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3)
 
 
 # --------------------------------------------------------------------------
@@ -146,7 +145,7 @@ def png_read(path):
 
 
 def png_rgba_rows(img):
-    """Итератор (x, r, g, b, a) по всем пикселям (8-bit, non-interlaced)."""
+    """Итератор (x, y, r, g, b, a) по всем пикселям (8-bit, non-interlaced)."""
     ct, bd = img['color_type'], img['bit_depth']
     w = img['w']
     for y, row in enumerate(img['rows']):
@@ -199,9 +198,9 @@ def png_write(path, w, h, color_type, rows):
 
 
 # --------------------------------------------------------------------------
-# checks
+# checks: PNG-исходники
 # --------------------------------------------------------------------------
-def check_png_art(gen_dir, strict_png_palette):
+def check_png_art(gen_dir):
     errors, warnings, info = [], [], {}
     sp_dir = os.path.join(gen_dir, 'sprites')
     bg_dir = os.path.join(gen_dir, 'bg')
@@ -220,8 +219,7 @@ def check_png_art(gen_dir, strict_png_palette):
         present_bg = set(f for f in os.listdir(bg_dir) if f.lower().endswith('.png'))
 
     # --- sprites
-    sp_min_px, sp_max_colors = 10 ** 9, 0
-    sp_over_palette = []
+    sp_min_px, sp_max_colors, sp_min_colors = 10 ** 9, 0, 10 ** 9
     sp_semi = 0
     sp_ok = 0
     for name in EXPECTED_SPRITE_NAMES:
@@ -278,16 +276,11 @@ def check_png_art(gen_dir, strict_png_palette):
         ncol = len(colors)
         sp_min_px = min(sp_min_px, opaque_px)
         sp_max_colors = max(sp_max_colors, ncol)
-        if ncol > MAX_COLORS:
-            sp_over_palette.append((name, ncol))
+        sp_min_colors = min(sp_min_colors, ncol)
+        if ncol > 255:
+            errors.append('спрайт %s: %d уникальных непрозрачных цветов (>255) — '
+                          'не влезает в 8bpp палитру' % (fn, ncol))
         sp_ok += 1
-
-    if sp_over_palette:
-        msg = ('палитра исходных PNG: %d спрайтов имеют >%d непрозрачных цветов (%s)'
-               % (len(sp_over_palette), MAX_COLORS,
-                  ', '.join('%s=%d' % (n, c) for n, c in sp_over_palette[:6]) +
-                  ('...' if len(sp_over_palette) > 6 else '')))
-        (errors if strict_png_palette else warnings).append(msg)
 
     extra_sp = sorted(present_sp - expected_sp)
     if extra_sp:
@@ -295,13 +288,12 @@ def check_png_art(gen_dir, strict_png_palette):
     info['sprites'] = {'checked': sp_ok, 'expected': len(EXPECTED_SPRITE_NAMES),
                        'min_opaque_px': sp_min_px if sp_ok else 0,
                        'max_png_colors': sp_max_colors,
-                       'png_over_16': len(sp_over_palette),
+                       'min_png_colors': sp_min_colors if sp_ok else 0,
                        'semi_transparent': sp_semi}
 
     # --- backgrounds
     bg_ok = 0
-    bg_over_palette = []
-    bg_max_colors = 0
+    bg_max_colors, bg_min_colors = 0, 10 ** 9
     for name in BG_NAMES:
         fn = name + '.png'
         path = os.path.join(bg_dir, fn)
@@ -338,31 +330,27 @@ def check_png_art(gen_dir, strict_png_palette):
                           % (fn, bad_alpha, transparent, semi))
         ncol = len(colors)
         bg_max_colors = max(bg_max_colors, ncol)
-        if ncol > MAX_COLORS:
-            bg_over_palette.append((name, ncol))
+        bg_min_colors = min(bg_min_colors, ncol)
         bg_ok += 1
-
-    if bg_over_palette:
-        msg = ('палитра исходных PNG: %d фонов имеют >%d цветов (truecolor, до %d цветов; '
-               'квантование в 16 делает pack_gen_assets.py)'
-               % (len(bg_over_palette), MAX_COLORS, bg_max_colors))
-        (errors if strict_png_palette else warnings).append(msg)
 
     extra_bg = sorted(present_bg - expected_bg)
     if extra_bg:
         warnings.append('лишние файлы в bg/: %s' % ', '.join(extra_bg))
     info['backgrounds'] = {'checked': bg_ok, 'expected': len(BG_NAMES),
                            'max_png_colors': bg_max_colors,
-                           'png_over_16': len(bg_over_palette)}
+                           'min_png_colors': bg_min_colors if bg_ok else 0}
     return errors, warnings, info
 
 
+# --------------------------------------------------------------------------
+# checks: C-массивы WahV3GenImage
+# --------------------------------------------------------------------------
 def _parse_c_arrays(assets_dir):
-    """Разобрать assets_v3_gen_data.c/.h: макросы, PAL/PIX, WahV3Image, имена."""
+    """Разобрать assets_v3_gen_data.c/.h: макросы, PAL/PIX, WahV3GenImage, имена."""
     hpath = os.path.join(assets_dir, 'assets_v3_gen_data.h')
     cpath = os.path.join(assets_dir, 'assets_v3_gen_data.c')
-    out = {'errors': [], 'macros': {}, 'pal': {}, 'pix': {}, 'images': {},
-           'names': {}, 'pal_lens': {}, 'pix_lens': {}, 'enum_bg': {}}
+    out = {'errors': [], 'macros': {}, 'pal': {}, 'pal_lens': {}, 'pix': {},
+           'pix_lens': {}, 'images': {}, 'names': {}, 'enum_bg': {}}
     if not os.path.isfile(hpath):
         out['errors'].append('нет %s' % hpath)
     if not os.path.isfile(cpath):
@@ -371,31 +359,35 @@ def _parse_c_arrays(assets_dir):
         return out
     htext = open(hpath, encoding='utf-8').read()
     ctext = open(cpath, encoding='utf-8').read()
+    out['hdr_has_type'] = bool(re.search(r'\}\s*WahV3GenImage\s*;', htext))
     for m in re.finditer(r'#define\s+(WAH_V3_GEN_\w+)\s+(\d+)', htext):
         out['macros'][m.group(1)] = int(m.group(2))
     for m in re.finditer(r'(WAH_V3_GEN_BG_\w+)\s*=\s*(\d+)', htext):
         out['enum_bg'][m.group(1)] = int(m.group(2))
-    # PAL arrays
     for m in re.finditer(r'static const uint16_t (PAL_\w+)\[(\d+)\]\s*=\s*\{([^}]*)\};', ctext):
         vals = [int(v, 16) for v in re.findall(r'0x[0-9A-Fa-f]+', m.group(3))]
         out['pal'][m.group(1)] = vals
         out['pal_lens'][m.group(1)] = int(m.group(2))
-    # PIX arrays: только длина + множество использованных нибблов (не храним все байты)
-    for m in re.finditer(r'static const uint8_t (PIX_\w+)\[(\d+)\]\s*=\s*\{(.*?)\};',
-                         ctext, re.S):
-        body = m.group(3)
-        out['pix_lens'][m.group(1)] = (int(m.group(2)), body)
-    # images arrays
-    for m in re.finditer(r'const WahV3Image (wah_v3_gen_\w+)\[(\d+)\]\s*=\s*\{(.*?)\n\};',
+    for m in re.finditer(r'static const uint8_t (PIX_\w+)\[(\d+)\]\s*=\s*\{(.*?)\};', ctext, re.S):
+        body = m.group(3).replace('0x', '').replace('0X', '')
+        body = re.sub(r'[^0-9A-Fa-f]', '', body)
+        try:
+            raw = bytes.fromhex(body)
+        except ValueError:
+            raw = b''
+        out['pix'][m.group(1)] = raw
+        out['pix_lens'][m.group(1)] = int(m.group(2))
+    for m in re.finditer(r'const WahV3GenImage (wah_v3_gen_\w+)\[(\d+)\]\s*=\s*\{(.*?)\n\};',
                          ctext, re.S):
         entries = []
-        for em in re.finditer(r'\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\}',
-                              m.group(3)):
+        for em in re.finditer(
+                r'\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\}',
+                m.group(3)):
             entries.append({'w': int(em.group(1)), 'h': int(em.group(2)),
-                            'transparent': int(em.group(3)),
-                            'pal': em.group(4), 'pix': em.group(5)})
+                            'bpp': int(em.group(3)), 'transparent': int(em.group(4)),
+                            'palette_len': int(em.group(5)),
+                            'pal': em.group(6), 'pix': em.group(7)})
         out['images'][m.group(1)] = {'declared': int(m.group(2)), 'entries': entries}
-    # names arrays
     for m in re.finditer(r'const char \*const (wah_v3_gen_\w+_names)\[(\d+)\]\s*=\s*\{(.*?)\n\};',
                          ctext, re.S):
         names = re.findall(r'"([^"]*)"', m.group(3))
@@ -403,12 +395,100 @@ def _parse_c_arrays(assets_dir):
     return out
 
 
-def check_c_arrays(assets_dir):
+def _cmp_png_indexed(path, w, h, pal, pix, transparent, tag):
+    """Сверка 8bpp палитровой записи C с PNG без потерь. Вернуть список ошибок."""
+    errs = []
+    try:
+        img = png_read(path)
+    except Exception as e:
+        return ['C: %s — PNG %s не читается (%s)' % (tag, path, e)]
+    if (img['w'], img['h']) != (w, h):
+        return ['C: %s — размер PNG %dx%d не совпадает с записью %dx%d'
+                % (tag, img['w'], img['h'], w, h)]
+    colors = set()
+    exp = [None] * (w * h)
+    for x, y, r, g, b, a in png_rgba_rows(img):
+        if a >= 128:
+            colors.add((r, g, b))
+            exp[y * w + x] = rgb565((r, g, b))
+        else:
+            exp[y * w + x] = None
+    if len(pal) != len(colors) + 1:
+        errs.append('C: %s — palette_len=%d, а уникальных непрозрачных цветов PNG %d (+1 прозрачный)'
+                    % (tag, len(pal), len(colors)))
+    if pal and pal[0] != 0:
+        errs.append('C: %s — palette[0]=0x%04X, ожидался 0 (прозрачный)' % (tag, pal[0]))
+    exp_set = set(rgb565(c) for c in colors)
+    got_set = set(pal[1:])
+    if exp_set != got_set:
+        miss = sorted(exp_set - got_set)
+        extra = sorted(got_set - exp_set)
+        errs.append('C: %s — палитра не совпадает с PNG: нет %d цветов (%s), лишних %d (%s)'
+                    % (tag, len(miss), ', '.join('0x%04X' % v for v in miss[:4]),
+                       len(extra), ', '.join('0x%04X' % v for v in extra[:4])))
+    if len(errs) < 3:
+        bad = 0
+        first = None
+        for i, e in enumerate(exp):
+            idx = pix[i]
+            if e is None:
+                if idx != transparent:
+                    bad += 1
+                    if first is None:
+                        first = (i % w, i // w, idx, None)
+            else:
+                if idx >= len(pal) or pal[idx] != e:
+                    bad += 1
+                    if first is None:
+                        first = (i % w, i // w, idx, e)
+        if bad:
+            errs.append('C: %s — %d пикселей не совпадают с PNG (первый x=%d y=%d idx=%s, '
+                        'ожидался цвет %s)' % (tag, bad, first[0], first[1], first[2],
+                                               '0x%04X' % first[3] if first[3] is not None else 'прозрачный'))
+    return errs
+
+
+def _cmp_png_rgb565(path, w, h, pix, tag):
+    """Сверка 16bpp raw RGB565 (LE) записи C с PNG пиксель в пиксель."""
+    try:
+        img = png_read(path)
+    except Exception as e:
+        return ['C: %s — PNG %s не читается (%s)' % (tag, path, e)]
+    if (img['w'], img['h']) != (w, h):
+        return ['C: %s — размер PNG %dx%d не совпадает с записью %dx%d'
+                % (tag, img['w'], img['h'], w, h)]
+    exp = bytearray(w * h * 2)
+    o = 0
+    for x, y, r, g, b, a in png_rgba_rows(img):
+        if a != 255:
+            return ['C: %s — PNG содержит пиксель с alpha=%d' % (tag, a)]
+        c = rgb565((r, g, b))
+        exp[o] = c & 0xFF
+        exp[o + 1] = (c >> 8) & 0xFF
+        o += 2
+    if bytes(exp) == pix:
+        return []
+    bad = 0
+    first = None
+    for i in range(0, min(len(exp), len(pix)), 2):
+        if exp[i:i + 2] != pix[i:i + 2]:
+            bad += 1
+            if first is None:
+                px = i // 2
+                first = (px % w, px // w,
+                         pix[i] | (pix[i + 1] << 8), exp[i] | (exp[i + 1] << 8))
+    return ['C: %s — %d пикселей RGB565 не совпадают с PNG (первый x=%d y=%d: 0x%04X, ожидался 0x%04X)'
+            % (tag, bad, first[0], first[1], first[2], first[3])]
+
+
+def check_c_arrays(assets_dir, gen_dir=None, anim_dir=None):
     errors, warnings, info = [], [], {}
     c = _parse_c_arrays(assets_dir)
     errors.extend(c['errors'])
     if c['errors']:
         return errors, warnings, info
+    if not c.get('hdr_has_type'):
+        errors.append('C-заголовок: нет typedef struct { ... } WahV3GenImage')
     mac = c['macros']
     n_sprites = len(RANKS) * len(STATES)
     n_new = len(RANKS) * len([s for s in STATES if s in NEW_STATES])
@@ -433,13 +513,13 @@ def check_c_arrays(assets_dir):
 
     groups = [
         ('wah_v3_gen_sprites', 'wah_v3_gen_sprites_names', EXPECTED_SPRITE_NAMES,
-         SPRITE_W, SPRITE_H, 'спрайты', 0),
+         SPRITE_W, SPRITE_H, 8, 0),
         ('wah_v3_gen_anim', 'wah_v3_gen_anim_names', EXPECTED_ANIM_NAMES,
-         SPRITE_W, SPRITE_H, 'кадры', 0),
-        ('wah_v3_gen_bg', 'wah_v3_gen_bg_names', BG_NAMES, BG_W, BG_H, 'фоны', 0),
+         SPRITE_W, SPRITE_H, 8, 0),
+        ('wah_v3_gen_bg', 'wah_v3_gen_bg_names', BG_NAMES, BG_W, BG_H, 16, 0xFF),
     ]
     stats = {}
-    for arrname, namesname, expected_names, w, h, label, transparent in groups:
+    for arrname, namesname, expected_names, w, h, exp_bpp, exp_transp in groups:
         img = c['images'].get(arrname)
         nm = c['names'].get(namesname)
         if not img:
@@ -466,45 +546,87 @@ def check_c_arrays(assets_dir):
         entries = img['entries']
         if len(entries) != len(names):
             errors.append('C: %s — %d записей, имён %d' % (arrname, len(entries), len(names)))
-        max_colors = 0
+        max_pal, png_checked, png_unchecked = 0, 0, 0
         for i, e in enumerate(entries):
             tag = '%s[%d]' % (arrname, i)
+            ename = names[i] if i < len(names) else None
             if (e['w'], e['h']) != (w, h):
                 errors.append('C: %s размер %dx%d, ожидалось %dx%d'
                               % (tag, e['w'], e['h'], w, h))
-            if e['transparent'] != transparent:
-                errors.append('C: %s transparent=%d, ожидалось %d'
-                              % (tag, e['transparent'], transparent))
-            pal = c['pal'].get(e['pal'])
-            if pal is None:
-                errors.append('C: %s ссылается на несуществующую палитру %s' % (tag, e['pal']))
-                continue
-            if len(pal) != 16 or c['pal_lens'].get(e['pal']) != 16:
-                errors.append('C: %s палитра %s длиной %d (ожидалось 16)'
-                              % (tag, e['pal'], len(pal)))
-            px = c['pix_lens'].get(e['pix'])
+            if e['bpp'] != exp_bpp:
+                errors.append('C: %s bpp=%d, ожидалось %d' % (tag, e['bpp'], exp_bpp))
+            px = c['pix'].get(e['pix'])
             if px is None:
                 errors.append('C: %s ссылается на несуществующий массив %s' % (tag, e['pix']))
                 continue
-            declared_len, body = px
-            need = ((w + 1) // 2) * h
-            if declared_len != need:
-                errors.append('C: %s %s длиной %d, ожидалось %d байт'
-                              % (tag, e['pix'], declared_len, need))
-            used_idx = set()
-            for tok in re.findall(r'0x[0-9A-Fa-f]{1,2}', body):
-                v = int(tok, 16)
-                if v >> 4:
-                    used_idx.add(v >> 4)
-                if v & 0xF:
-                    used_idx.add(v & 0xF)
-            used_colors = set(pal[i] for i in used_idx if i < len(pal))
-            max_colors = max(max_colors, len(used_colors))
-            if len(used_colors) > MAX_COLORS:
-                errors.append('C: %s использует %d цветов (>%d)' % (tag, len(used_colors), MAX_COLORS))
-            if len(pal) > MAX_COLORS:
-                errors.append('C: %s палитра %d цветов (>%d)' % (tag, len(pal), MAX_COLORS))
-        stats[arrname] = {'entries': len(entries), 'max_used_colors': max_colors}
+            if c['pix_lens'].get(e['pix']) != len(px):
+                errors.append('C: %s %s — объявленная длина %d не совпадает с числом байт %d'
+                              % (tag, e['pix'], c['pix_lens'].get(e['pix']), len(px)))
+            if exp_bpp == 16:
+                if e['transparent'] != 0xFF:
+                    errors.append('C: %s transparent=%d, ожидалось 255 (0xFF)'
+                                  % (tag, e['transparent']))
+                if e['palette_len'] != 0:
+                    errors.append('C: %s palette_len=%d, ожидалось 0' % (tag, e['palette_len']))
+                if e['pal'] != 'NULL':
+                    errors.append('C: %s palette=%s, ожидалось NULL' % (tag, e['pal']))
+                if len(px) != w * h * 2:
+                    errors.append('C: %s %s длиной %d, ожидалось %d байт (w*h*2)'
+                                  % (tag, e['pix'], len(px), w * h * 2))
+                elif gen_dir and ename is not None:
+                    path = os.path.join(gen_dir, 'bg', ename + '.png')
+                    if os.path.isfile(path):
+                        errs = _cmp_png_rgb565(path, w, h, px, tag)
+                        errors.extend(errs)
+                        if not errs:
+                            png_checked += 1
+                    else:
+                        png_unchecked += 1
+            else:
+                if e['transparent'] != 0:
+                    errors.append('C: %s transparent=%d, ожидалось 0' % (tag, e['transparent']))
+                if e['pal'] == 'NULL':
+                    errors.append('C: %s palette=NULL, у 8bpp должна быть палитра' % tag)
+                    continue
+                pal = c['pal'].get(e['pal'])
+                if pal is None:
+                    errors.append('C: %s ссылается на несуществующую палитру %s' % (tag, e['pal']))
+                    continue
+                if c['pal_lens'].get(e['pal']) != len(pal):
+                    errors.append('C: палитра %s объявлена [%d], а значений %d'
+                                  % (e['pal'], c['pal_lens'].get(e['pal']), len(pal)))
+                if e['palette_len'] != len(pal):
+                    errors.append('C: %s palette_len=%d, а палитра %s длиной %d'
+                                  % (tag, e['palette_len'], e['pal'], len(pal)))
+                if len(pal) < 2 or len(pal) > MAX_PALETTE_LEN:
+                    errors.append('C: %s палитра длиной %d (ожидалось 2..%d)'
+                                  % (tag, len(pal), MAX_PALETTE_LEN))
+                if pal and pal[0] != 0:
+                    errors.append('C: %s palette[0]=0x%04X, ожидался 0 (прозрачный)'
+                                  % (tag, pal[0]))
+                max_pal = max(max_pal, len(pal))
+                if len(px) != w * h:
+                    errors.append('C: %s %s длиной %d, ожидалось %d байт (w*h)'
+                                  % (tag, e['pix'], len(px), w * h))
+                    continue
+                if pal:
+                    mx = max(px) if px else 0
+                    if mx >= len(pal):
+                        errors.append('C: %s индекс %d >= palette_len %d' % (tag, mx, len(pal)))
+                if gen_dir and ename is not None:
+                    if arrname == 'wah_v3_gen_sprites':
+                        path = os.path.join(gen_dir, 'sprites', ename + '.png')
+                    else:
+                        path = os.path.join(anim_dir, ename + '.png') if anim_dir else None
+                    if path and os.path.isfile(path):
+                        errs = _cmp_png_indexed(path, w, h, pal, px, e['transparent'], tag)
+                        errors.extend(errs)
+                        if not errs:
+                            png_checked += 1
+                    else:
+                        png_unchecked += 1
+        stats[arrname] = {'entries': len(entries), 'max_palette_len': max_pal,
+                          'png_checked': png_checked, 'png_unchecked': png_unchecked}
     info['c'] = stats
 
     # 18 новых состояний: apothecary/chalice — в спрайтах и в кадрах
@@ -584,9 +706,9 @@ def check_ledger(ledger_path):
 # --------------------------------------------------------------------------
 # report
 # --------------------------------------------------------------------------
-def run_checks(gen_dir, assets_dir, ledger_path, strict_png_palette):
-    e1, w1, i1 = check_png_art(gen_dir, strict_png_palette)
-    e2, w2, i2 = check_c_arrays(assets_dir)
+def run_checks(gen_dir, assets_dir, ledger_path, anim_dir=None):
+    e1, w1, i1 = check_png_art(gen_dir)
+    e2, w2, i2 = check_c_arrays(assets_dir, gen_dir=gen_dir, anim_dir=anim_dir)
     e3, w3, i3 = check_ledger(ledger_path)
     info = {'png': i1, 'c': i2.get('c', {}), 'new_states': i2.get('new_states'),
             'ledger': i3.get('ledger')}
@@ -599,19 +721,20 @@ def print_report(errors, warnings, info, quiet=False):
     sp = png.get('sprites', {})
     bg = png.get('backgrounds', {})
     if sp:
-        print('спрайты: проверено %d/%d; PNG-палитра max %d цв.; >16 цв. в %d; '
+        print('спрайты: проверено %d/%d; PNG-палитра %d..%d цв.; '
               'полупрозрачных спрайтов %d; min непрозрачных px %d'
-              % (sp.get('checked', 0), sp.get('expected', 0), sp.get('max_png_colors', 0),
-                 sp.get('png_over_16', 0), sp.get('semi_transparent', 0),
+              % (sp.get('checked', 0), sp.get('expected', 0), sp.get('min_png_colors', 0),
+                 sp.get('max_png_colors', 0), sp.get('semi_transparent', 0),
                  sp.get('min_opaque_px', 0)))
     if bg:
-        print('фоны: проверено %d/%d; PNG-палитра max %d цв.; >16 цв. в %d'
-              % (bg.get('checked', 0), bg.get('expected', 0), bg.get('max_png_colors', 0),
-                 bg.get('png_over_16', 0)))
+        print('фоны: проверено %d/%d; PNG-палитра %d..%d цв.'
+              % (bg.get('checked', 0), bg.get('expected', 0), bg.get('min_png_colors', 0),
+                 bg.get('max_png_colors', 0)))
     c = info.get('c', {})
     for arr, st in c.items():
-        print('C %s: записей %d, max использовано цветов %d'
-              % (arr, st.get('entries', 0), st.get('max_used_colors', 0)))
+        print('C %s: записей %d, max палитра %d цв., сверено с PNG %d, без PNG %d'
+              % (arr, st.get('entries', 0), st.get('max_palette_len', 0),
+                 st.get('png_checked', 0), st.get('png_unchecked', 0)))
     ns = info.get('new_states')
     if ns:
         print('новые состояния: спрайтов %d/18, кадров %d/18' % (ns['sprites'], ns['anim']))
@@ -636,8 +759,7 @@ def print_report(errors, warnings, info, quiet=False):
 
 
 # --------------------------------------------------------------------------
-# selftest: строим синтетический мини-артпак и проверяем, что QA его принимает
-# и что порча якоря/размера ловится
+# selftest: синтетический мини-артпак — валидный принимается, порча ловится
 # --------------------------------------------------------------------------
 def _make_sprite(path, w=SPRITE_W, h=SPRITE_H, bottom=ANCHOR_Y, color=(200, 30, 30),
                  empty=False, extra_color=False):
@@ -657,66 +779,83 @@ def _make_sprite(path, w=SPRITE_W, h=SPRITE_H, bottom=ANCHOR_Y, color=(200, 30, 
     png_write(path, w, h, 6, rows)
 
 
+def _make_frame(path, w=SPRITE_W, h=SPRITE_H, bottom=ANCHOR_Y):
+    """Кадр f2: 18 цветов (шире старого лимита 16)."""
+    rows = []
+    for y in range(h):
+        row = bytearray()
+        for x in range(w):
+            if bottom - 20 < y <= bottom and 30 <= x <= 66:
+                col = ((7 + 11 * ((x * 3 + y) % 18)) % 256, 90, 160)
+                row += bytes(col + (255,))
+            else:
+                row += b'\x00\x00\x00\x00'
+        rows.append(bytes(row))
+    png_write(path, w, h, 6, rows)
+
+
 def _make_bg(path, w=BG_W, h=BG_H, color=(12, 14, 18)):
     rows = []
     for y in range(h):
         row = bytearray()
         for x in range(w):
-            row += bytes((color[0] ^ (x & 3), color[1] ^ (y & 3), color[2]))
+            row += bytes((color[0] ^ (x & 3), color[1] ^ (y & 3), (color[2] + (x * 7 + y * 3) % 29) & 0xFF))
         rows.append(bytes(row))
     png_write(path, w, h, 2, rows)
 
 
 def _sync_assets_from_gen(gen_dir, assets_dir, ranks, states, bg_names):
-    """Собрать минимальный C-файл под сгенерированные PNG (как pack_gen_assets)."""
-    def rgb565(c):
-        return ((c[0] >> 3) << 11) | ((c[1] >> 2) << 5) | (c[2] >> 3)
-    defs, sprites, anim, bgs = [], [], [], []
-    kind_lists = {
-        'sprites': (['%s_%s' % (r, s) for r in ranks for s in states],
-                    lambda n: '%s/sprites/%s.png' % (gen_dir, n)),
-        'anim': (['%s_%s_f2' % (r, s) for r in ranks for s in states],
-                 lambda n: '%s/sprites/%s.png' % (gen_dir, n.rsplit('_f2', 1)[0])),
-        'bg': (bg_names, lambda n: '%s/bg/%s.png' % (gen_dir, n)),
-    }
-    out_blocks = []
-    for kind, (names, pathf) in kind_lists.items():
-        ents = []
+    """Собрать минимальный C-файл в формате T-0070 под сгенерированные PNG."""
+    defs, kind_ents = [], {'sprites': [], 'anim': [], 'bg': []}
+    lists = [
+        ('sprites', ['%s_%s' % (r, s) for r in ranks for s in states],
+         lambda n: os.path.join(gen_dir, 'sprites', n + '.png')),
+        ('anim', ['%s_%s_f2' % (r, s) for r in ranks for s in states],
+         lambda n: os.path.join(gen_dir, 'frames', n + '.png')),
+        ('bg', bg_names, lambda n: os.path.join(gen_dir, 'bg', n + '.png')),
+    ]
+    for kind, names, pathf in lists:
         for i, n in enumerate(names):
             img = png_read(pathf(n))
             w, h = img['w'], img['h']
-            pal = [0] * 16
-            used = {(0, 0, 0): 0}
-            pix = bytearray((w + 1) // 2 * h)
-            idx_for = {}
-            for x, y, r, g, b, a in png_rgba_rows(img):
-                if a == 0:
-                    idx = 0
-                else:
-                    col = (r, g, b)
-                    if col not in used:
-                        if len(used) >= 16:
-                            idx = 1
-                        else:
-                            used[col] = len(used)
-                            pal[used[col]] = rgb565(col)
-                    idx = used.get(col, 1)
-                if x % 2 == 0:
-                    pix[y * ((w + 1) // 2) + x // 2] = (idx << 4) & 0xF0
-                else:
-                    pix[y * ((w + 1) // 2) + x // 2] |= idx & 0x0F
             pname, xname = 'PAL_gen_%s_%d' % (kind, i), 'PIX_gen_%s_%d' % (kind, i)
-            out_blocks.append('static const uint16_t %s[16] = {%s};'
-                              % (pname, ', '.join('0x%04X' % v for v in pal)))
-            out_blocks.append('static const uint8_t %s[%d] = {%s};'
-                              % (xname, len(pix), ','.join('0x%02X' % b for b in pix)))
-            ents.append((n, w, h, pname, xname))
+            if kind == 'bg':
+                pix = bytearray(w * h * 2)
+                o = 0
+                for x, y, r, g, b, a in png_rgba_rows(img):
+                    c = rgb565((r, g, b))
+                    pix[o] = c & 0xFF
+                    pix[o + 1] = (c >> 8) & 0xFF
+                    o += 2
+                defs.append('static const uint8_t %s[%d] = {%s};'
+                            % (xname, len(pix), ','.join('0x%02X' % v for v in pix)))
+                kind_ents[kind].append((n, w, h, 16, 255, 0, 'NULL', xname))
+            else:
+                cmap = {}
+                colors = []
+                pix = bytearray(w * h)
+                for x, y, r, g, b, a in png_rgba_rows(img):
+                    if a < 128:
+                        continue
+                    col = (r, g, b)
+                    if col not in cmap:
+                        colors.append(col)
+                        cmap[col] = len(colors)
+                    pix[y * w + x] = cmap[col]
+                pal = [0] + [rgb565(c) for c in colors]
+                defs.append('static const uint16_t %s[%d] = {%s};'
+                            % (pname, len(pal), ','.join('0x%04X' % v for v in pal)))
+                defs.append('static const uint8_t %s[%d] = {%s};'
+                            % (xname, len(pix), ','.join('0x%02X' % v for v in pix)))
+                kind_ents[kind].append((n, w, h, 8, 0, len(pal), pname, xname))
+    out_blocks = []
+    for kind, ents in kind_ents.items():
         arr = 'wah_v3_gen_%s' % kind
         nms = 'wah_v3_gen_%s_names' % kind
-        out_blocks.append('const WahV3Image %s[%d] = {\n%s\n};'
+        out_blocks.append('const WahV3GenImage %s[%d] = {\n%s\n};'
                           % (arr, len(ents),
-                             '\n'.join('    { %d, %d, %d, %s, %s },' % (w, h, 0 if kind != 'bg' else 0, p, x)
-                                       for _n, w, h, p, x in ents)))
+                             '\n'.join('    { %d, %d, %d, %d, %d, %s, %s },' % (w, h, bpp, tr, pl, p, x)
+                                       for _n, w, h, bpp, tr, pl, p, x in ents)))
         out_blocks.append('const char *const %s[%d] = {\n%s\n};'
                           % (nms, len(ents), '\n'.join('    "%s",' % n for n, *_ in ents)))
     hdr = ['#ifndef WAH_ASSETS_V3_GEN_DATA_H', '#define WAH_ASSETS_V3_GEN_DATA_H',
@@ -725,45 +864,52 @@ def _sync_assets_from_gen(gen_dir, assets_dir, ranks, states, bg_names):
            '#define WAH_V3_GEN_SPRITE_RANKS %d' % len(ranks),
            '#define WAH_V3_GEN_SPRITE_STATES %d' % len(states),
            '#define WAH_V3_GEN_ANIM_COUNT %d' % (len(ranks) * len(states)),
-           '#define WAH_V3_GEN_BG_COUNT %d' % len(bg_names), 'enum {']
+           '#define WAH_V3_GEN_BG_COUNT %d' % len(bg_names),
+           'typedef struct {', '    uint16_t w;', '    uint16_t h;', '    uint8_t bpp;',
+           '    uint8_t transparent;', '    uint16_t palette_len;',
+           '    const uint16_t *palette;', '    const uint8_t *pixels;',
+           '} WahV3GenImage;', 'enum {']
     for i, n in enumerate(bg_names):
         hdr.append('    WAH_V3_GEN_BG_%s = %d,' % (n[3:].upper(), i))
     hdr.append('};')
-    hdr += ['extern const WahV3Image wah_v3_gen_sprites[%d];' % (len(ranks) * len(states)),
+    hdr += ['extern const WahV3GenImage wah_v3_gen_sprites[%d];' % (len(ranks) * len(states)),
             'extern const char *const wah_v3_gen_sprites_names[%d];' % (len(ranks) * len(states)),
-            'extern const WahV3Image wah_v3_gen_anim[%d];' % (len(ranks) * len(states)),
+            'extern const WahV3GenImage wah_v3_gen_anim[%d];' % (len(ranks) * len(states)),
             'extern const char *const wah_v3_gen_anim_names[%d];' % (len(ranks) * len(states)),
-            'extern const WahV3Image wah_v3_gen_bg[%d];' % len(bg_names),
+            'extern const WahV3GenImage wah_v3_gen_bg[%d];' % len(bg_names),
             'extern const char *const wah_v3_gen_bg_names[%d];' % len(bg_names),
             '#endif']
     os.makedirs(assets_dir, exist_ok=True)
     open(os.path.join(assets_dir, 'assets_v3_gen_data.h'), 'w').write('\n'.join(hdr) + '\n')
     open(os.path.join(assets_dir, 'assets_v3_gen_data.c'), 'w').write(
-        '#include "assets_v3_gen_data.h"\n' + '\n'.join(out_blocks) + '\n')
+        '#include "assets_v3_gen_data.h"\n' + '\n'.join(defs) + '\n' + '\n'.join(out_blocks) + '\n')
 
 
 def selftest():
-    """Синтетический прогон: PASS на валидном мини-паке, FAIL на порче."""
-    global RANKS, STATES, BG_NAMES, EXPECTED_SPRITE_NAMES, EXPECTED_ANIM_NAMES, \
-        SPRITE_W, SPRITE_H, BG_W, BG_H, ANCHOR_Y
+    """Синтетический прогон: PASS на валидном мини-паке (17-й цвет сохраняется),
+    FAIL на порче палитры/индексов/bpp/длины/фона."""
+    global RANKS, STATES, BG_NAMES, EXPECTED_SPRITE_NAMES, EXPECTED_ANIM_NAMES
     failures = []
     tmp = tempfile.mkdtemp(prefix='wah_qa_selftest_')
     try:
         gen = os.path.join(tmp, 'gen')
         assets = os.path.join(tmp, 'assets')
         os.makedirs(os.path.join(gen, 'sprites'))
+        os.makedirs(os.path.join(gen, 'frames'))
         os.makedirs(os.path.join(gen, 'bg'))
         ranks = ['scout', 'devastator']
         states = ['calm', 'apothecary']
         bgs = ['bg_bridge', 'bg_title']
-        # временно подменяем ожидания (2x2 = 4 спрайта/кадра, 2 фона)
         saved = (RANKS, STATES, BG_NAMES, EXPECTED_SPRITE_NAMES, EXPECTED_ANIM_NAMES)
         RANKS, STATES, BG_NAMES = ranks, states, bgs
         EXPECTED_SPRITE_NAMES = ['%s_%s' % (r, s) for r in ranks for s in states]
         EXPECTED_ANIM_NAMES = ['%s_%s_f2' % (r, s) for r in ranks for s in states]
         try:
             for n in EXPECTED_SPRITE_NAMES:
-                _make_sprite(os.path.join(gen, 'sprites', n + '.png'))
+                _make_sprite(os.path.join(gen, 'sprites', n + '.png'),
+                             extra_color=(n == 'scout_calm'))
+            for n in EXPECTED_ANIM_NAMES:
+                _make_frame(os.path.join(gen, 'frames', n + '.png'))
             for n in bgs:
                 _make_bg(os.path.join(gen, 'bg', n + '.png'))
             _sync_assets_from_gen(gen, assets, ranks, states, bgs)
@@ -777,42 +923,84 @@ def selftest():
                                   'cost_rub_json_raw_files': 3.0,
                                   'cost_rub_claimed_balance': 3.0}},
                       open(ledger, 'w', encoding='utf-8'))
-            e, w, info = run_checks(gen, assets, ledger, strict_png_palette=False)
+            e, w, info = run_checks(gen, assets, ledger, anim_dir=os.path.join(gen, 'frames'))
             if e:
                 failures.append('валидный мини-пак не прошёл: %s' % e)
-            # порча 1: якорь сдвинут
+            if w:
+                failures.append('валидный мини-пак дал WARN: %s' % w)
+            # 17-й цвет спрайта сохранён: palette_len = 17 + 1 = 18
+            st = info.get('c', {}).get('wah_v3_gen_sprites', {})
+            if st.get('max_palette_len', 0) != 18:
+                failures.append('17-й цвет не сохранён: max палитра %d, ожидалось 18'
+                                % st.get('max_palette_len', 0))
+            if info.get('c', {}).get('wah_v3_gen_bg', {}).get('png_checked') != len(bgs):
+                failures.append('фоны не сверены с PNG пиксель в пиксель')
+            cpath = os.path.join(assets, 'assets_v3_gen_data.c')
+            orig = open(cpath, encoding='utf-8').read()
+
+            def run_c(text):
+                open(cpath, 'w', encoding='utf-8').write(text)
+                return check_c_arrays(assets, gen_dir=gen, anim_dir=os.path.join(gen, 'frames'))[0]
+
+            # порча 1: палитра усечена (у scout_calm отброшен последний цвет: 17 вместо 17+1)
+            m = re.search(r'static const uint16_t PAL_gen_sprites_0\[18\] = \{([^}]*)\};', orig)
+            vals = [v.strip() for v in m.group(1).split(',') if v.strip()]
+            t = orig[:m.start()] + 'static const uint16_t PAL_gen_sprites_0[%d] = {%s};' % (
+                len(vals) - 1, ', '.join(vals[:-1])) + orig[m.end():]
+            t = t.replace('{ 96, 112, 8, 0, 18, PAL_gen_sprites_0,',
+                          '{ 96, 112, 8, 0, %d, PAL_gen_sprites_0,' % (len(vals) - 1), 1)
+            if not any('palette_len=17' in x for x in run_c(t)):
+                failures.append('усечение палитры не поймано')
+            # порча 2: подмена цвета в палитре
+            t = orig.replace('PAL_gen_sprites_0[18] = {0x0000,',
+                             'PAL_gen_sprites_0[18] = {0x0000, 0xF800,', 1)
+            if not any('палитра не совпадает с PNG' in x for x in run_c(t)):
+                failures.append('подмена палитры не поймана')
+            # порча 3: неверный bpp
+            t = orig.replace('{ 96, 112, 8, 0,', '{ 96, 112, 4, 0,', 1)
+            if not any('bpp=4' in x for x in run_c(t)):
+                failures.append('неверный bpp не пойман')
+            # порча 4: неверная длина пикселей
+            t = orig.replace('PIX_gen_sprites_0[10752] = {', 'PIX_gen_sprites_0[10751] = {', 1)
+            if not any('длиной' in x or 'объявленная длина' in x for x in run_c(t)):
+                failures.append('неверная длина пикселей не поймана')
+            # порча 5: подмена индекса пикселя (вне палитры)
+            m = re.search(r'PIX_gen_sprites_0\[10752\] = \{(.*?)\};', orig, re.S)
+            tok = re.search(r'0x[0-9A-Fa-f]{2}', m.group(1))
+            t = orig[:m.start(1)] + m.group(1)[:tok.start()] + '0xFF' + m.group(1)[tok.end():] + orig[m.end(1):]
+            if not any('не совпадают с PNG' in x or 'индекс' in x for x in run_c(t)):
+                failures.append('подмена индекса пикселя не поймана')
+            # порча 6: неверный пиксель фона (RGB565)
+            m = re.search(r'PIX_gen_bg_0\[115200\] = \{(.*?)\};', orig, re.S)
+            tok = re.search(r'0x[0-9A-Fa-f]{2}', m.group(1))
+            new = '0x00' if tok.group(0).upper() != '0X00' and tok.group(0).upper() != '0x00' else '0xFF'
+            t = orig[:m.start(1)] + m.group(1)[:tok.start()] + new + m.group(1)[tok.end():] + orig[m.end(1):]
+            if not any('RGB565 не совпадают' in x for x in run_c(t)):
+                failures.append('подмена пикселя фона не поймана')
+
+            # порчи PNG-арта
             _make_sprite(os.path.join(gen, 'sprites', 'scout_calm.png'), bottom=ANCHOR_Y - 3)
-            e2, _, _ = check_png_art(gen, strict_png_palette=False)
+            e2, _, _ = check_png_art(gen)
             if not any('bbox y=' in x for x in e2):
                 failures.append('порча якоря y не поймана')
             _make_sprite(os.path.join(gen, 'sprites', 'scout_calm.png'))
-            # порча 2: лишний 17-й цвет
-            _make_sprite(os.path.join(gen, 'sprites', 'scout_calm.png'), extra_color=True)
-            e3, _, _ = check_png_art(gen, strict_png_palette=True)
-            if not any('палитра исходных PNG' in x for x in e3):
-                failures.append('--strict-png-palette не ловит 17-й цвет')
-            _make_sprite(os.path.join(gen, 'sprites', 'scout_calm.png'))
-            # порча 3: пустой спрайт
             _make_sprite(os.path.join(gen, 'sprites', 'scout_calm.png'), empty=True)
-            e4, _, _ = check_png_art(gen, strict_png_palette=False)
+            e4, _, _ = check_png_art(gen)
             if not any('пустой' in x for x in e4):
                 failures.append('пустой спрайт не пойман')
             _make_sprite(os.path.join(gen, 'sprites', 'scout_calm.png'))
-            # порча 4: фон с alpha-мусором
             rows = [bytes([10, 10, 10, 255] * BG_W) for _ in range(BG_H)]
             rows[5] = bytes([10, 10, 10, 255] * (BG_W - 1) + [1, 2, 3, 128])
             png_write(os.path.join(gen, 'bg', 'bg_bridge.png'), BG_W, BG_H, 6, rows)
-            e5, _, _ = check_png_art(gen, strict_png_palette=False)
+            e5, _, _ = check_png_art(gen)
             if not any('alpha-мусор' in x for x in e5):
                 failures.append('alpha-мусор фона не пойман')
             _make_bg(os.path.join(gen, 'bg', 'bg_bridge.png'))
-            # порча 5: переименовано в C
-            cpath = os.path.join(assets, 'assets_v3_gen_data.c')
-            t = open(cpath, encoding='utf-8').read().replace('"scout_apothecary"', '"scout_chalice"', 1)
-            open(cpath, 'w', encoding='utf-8').write(t)
-            e6, _, _ = check_c_arrays(assets)
-            if not any('ожидалось' in x for x in e6):
+            # порча 7: переименовано в C
+            t = orig.replace('"scout_apothecary"', '"scout_chalice"', 1)
+            if not any('ожидалось' in x for x in run_c(t)):
                 failures.append('подмена имени в C не поймана')
+            open(cpath, 'w', encoding='utf-8').write(orig)
         finally:
             RANKS, STATES, BG_NAMES, EXPECTED_SPRITE_NAMES, EXPECTED_ANIM_NAMES = saved
     finally:
@@ -836,27 +1024,30 @@ def selftest():
             print('SELFTEST FAIL: ' + f)
         print('SELFTEST: FAIL')
         return 1
-    print('SELFTEST: PASS (валидный мини-пак принят; 5 видов порчи пойманы)')
+    print('SELFTEST: PASS (валидный мини-пак с 17 цветами принят; порчи палитры/индексов/bpp/'
+          'длины/фона/имени/якоря/пустого спрайта/alpha-мусора пойманы)')
     return 0
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description='QA gen-артпака «Вахагочи» (T-0068)')
+    ap = argparse.ArgumentParser(description='QA gen-артпака «Вахагочи» (T-0068 → T-0070)')
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--gen', default=os.path.join(root, 'visual', 'v3', 'gen'),
                     help='каталог visual/v3/gen (по умолчанию из корня репо)')
     ap.add_argument('--assets', default=os.path.join(root, 'assets', 'v3'),
                     help='каталог assets/v3 с assets_v3_gen_data.c/.h')
+    ap.add_argument('--anim', default=None,
+                    help='необязательный каталог PNG-кадров f2 для полной сверки палитры кадров')
     ap.add_argument('--ledger', default=None, help='путь к ledger.json (по умолчанию <gen>/ledger.json)')
     ap.add_argument('--strict-png-palette', action='store_true',
-                    help='считать превышение 16 цветов в исходных PNG ошибкой (а не WARN)')
+                    help='устаревший флаг (T-0068): лимита 16 цветов больше нет (T-0070), оставлен для совместимости')
     ap.add_argument('--quiet', action='store_true', help='печатать не более 20 ошибок')
     ap.add_argument('--selftest', action='store_true', help='самопроверка скрипта на синтетике')
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
     ledger = a.ledger or os.path.join(a.gen, 'ledger.json')
-    errors, warnings, info = run_checks(a.gen, a.assets, ledger, a.strict_png_palette)
+    errors, warnings, info = run_checks(a.gen, a.assets, ledger, anim_dir=a.anim)
     print_report(errors, warnings, info, quiet=a.quiet)
     return 1 if errors else 0
 
