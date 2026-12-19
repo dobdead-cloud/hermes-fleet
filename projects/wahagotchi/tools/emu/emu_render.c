@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "assets_v3_data.h"
+#include "assets_v3_gen_data.h"
 #include "assets_v3_candles_data.h"
 #include "assets_v3_drop_pod_data.h"
 #include "assets_v3_extra_data.h"
@@ -302,6 +303,15 @@ static void draw_v3(Emu *e, const WahV3Image *img, int x, int y, int bright)
     draw_v3_scaled(e, img, x, y, 1, bright);
 }
 
+/* T-0066: фон 240x240 (новый графический пак). */
+static void draw_bg(Emu *e, int id)
+{
+    if (id < 0 || id >= WAH_V3_GEN_BG_COUNT) {
+        return;
+    }
+    draw_v3_scaled(e, &wah_v3_gen_bg[id], 0, 0, 1, 100);
+}
+
 static void draw_icon(Emu *e, int icon, int x, int y, int bright)
 {
     if (icon < 0 || icon >= WAH_V3_ICONS_COUNT) {
@@ -516,7 +526,13 @@ static int asset_rank_index(const wah_game *g)
         uint8_t br = wah_marine_base_rank(&g->marine);
         return (br <= WAH_RANK_SANGUINARY_GUARD) ? (int)br : 6;
     }
-    return 6; /* Дредноут: пока спрайт Гвардии */
+    if (r == WAH_RANK_DREADNOUGHT_FURIOSO) {
+        return 7;
+    }
+    if (r == WAH_RANK_DREADNOUGHT_LIB) {
+        return 8;
+    }
+    return 6;
 }
 
 static int asset_state_index(const wah_game *g, const Emu *e)
@@ -525,11 +541,7 @@ static int asset_state_index(const wah_game *g, const Emu *e)
     uint8_t r = g->marine.rank;
     int rk = (e != NULL) ? emu_ritual_active_kind(e) : 0;
 
-    /* T-0064: приоритет состояний — дредноут как раньше, затем активный
-     * ритуал, Рота Смерти, чёрная ярость, крит. ранение, жажда, покой. */
-    if (r == WAH_RANK_DREADNOUGHT_FURIOSO || r == WAH_RANK_DREADNOUGHT_LIB) {
-        return 4;
-    }
+    /* T-0066: у дредноутов свои 6 состояний в новом паке. */
     if (rk == 1 || rk == 2) {
         return 1; /* кузня / медблок */
     }
@@ -1058,6 +1070,20 @@ static void draw_fighter_anim(Emu *e, int x, int y, int scale, int bright, int r
     if (img == NULL || img->pixels == NULL || img->palette == NULL) {
         return;
     }
+    /* T-0066: новое поколение — 2-кадровая ИИ-анимация из wah_v3_gen_sprites/anim. */
+    {
+        int gidx = idx;
+        int gf;
+        const WahV3Image *gimg;
+        if (gidx < 0 || gidx >= WAH_V3_GEN_SPRITES_COUNT) {
+            gidx = 0;
+        }
+        gf = emu_marine_anim_frame(state, e->now_ms) & 1;
+        gimg = gf ? &wah_v3_gen_anim[gidx] : &wah_v3_gen_sprites[gidx];
+        fb_clear_black(e, x - 5, y - 5, 96 * scale + 10, 112 * scale + 10);
+        draw_v3_scaled(e, gimg, x, y, scale, bright);
+        return;
+    }
     t = (int)fmod(e->now_ms, 3600000.0);
     if (t < 0) {
         t = 0;
@@ -1214,10 +1240,10 @@ static void draw_fighter_sprite(Emu *e, int x, int y, int scale, int bright)
     int rank = asset_rank_index(&e->g);
     int state = asset_state_index(&e->g, e);
     int idx = rank * WAH_V3_SPRITE_STATES + state;
-    if (idx < 0 || idx >= WAH_V3_SPRITES_COUNT) {
+    if (idx < 0 || idx >= WAH_V3_GEN_SPRITES_COUNT) {
         idx = 0;
     }
-    draw_v3_scaled(e, &wah_v3_sprites[idx], x, y, scale, bright);
+    draw_v3_scaled(e, &wah_v3_gen_sprites[idx], x, y, scale, bright);
 }
 
 /* ==== Текст (UTF-8, шрифт 6x8) ==== */
@@ -1636,7 +1662,7 @@ static void render_bridge(Emu *e)
     uint32_t next_xp;
     int xp_pct;
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_BRIDGE);
     fb_rect(e, 0, 0, EMU_W, 18, EMU_COL_DARK);
     draw_icon(e, IC_PAGE_BRIDGE, 3, 1, 100);
     fb_text(e, 23, 5, "МОСТИК", EMU_COL_FG, 1);
@@ -1746,7 +1772,7 @@ static void render_sortie_base(Emu *e)
     int blink = ((int)(e->now_ms / 450.0)) & 1;
     char buf[64];
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_DROP_BAY);
     render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
     fb_frame(e, 14, 35, 212, 128, EMU_COL_FG_DIM);
@@ -1921,7 +1947,11 @@ static void render_ritual(Emu *e)
     if (locked && act >= 1 && act <= 4) {
         cursor = act - 1;
     }
-    fb_clear(e, EMU_COL_BG);
+    if (in_list && e->ritual_card) {
+        fb_clear(e, EMU_COL_BG);
+    } else {
+        draw_bg(e, (preview_kind == 1 || preview_kind == 2) ? WAH_V3_GEN_BG_FORGE : WAH_V3_GEN_BG_CHAPEL);
+    }
     render_page_header(e, EMU_PAGE_RITUAL);
     snprintf(buf, sizeof(buf), "РЕКВ: %u", (unsigned)e->g.progress.requisitionPoints);
     fb_text_right(e, 236, 6, buf, EMU_COL_GOLD_BRIGHT, 1);
@@ -2025,7 +2055,7 @@ static void render_dossier(Emu *e)
         br = WAH_RANK_SANGUINARY_GUARD;
     }
     w = wah_combat_weapon(br);
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_COGITATOR);
     render_page_header(e, EMU_PAGE_DOSSIER);
 
     snprintf(buf, sizeof(buf), "РАНГ: %s   УР. %u/20", wah_rank_name(m->rank),
@@ -2118,7 +2148,7 @@ static void render_reliquary(Emu *e)
     int idx = e->relic_tab * 10 + e->relic_cursor;
     const wah_content_relic *rec = &wch_relics[idx];
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_COGITATOR);
     render_page_header(e, EMU_PAGE_RELIQUARY);
     snprintf(buf, sizeof(buf), "РЕЛИКВАРИЙ %d/40", total);
     fb_text(e, 4, 22, buf, EMU_COL_GOLD_BRIGHT, 1);
@@ -2253,7 +2283,7 @@ static void render_chronicle(Emu *e)
     static const char *const TABS[3] = { "ЛОГ", "МЕМОРИАЛ", "ДОСТИЖЕНИЯ" };
     int i;
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_COGITATOR);
     render_page_header(e, EMU_PAGE_CHRONICLE);
     for (i = 0; i < 3; i++) {
         int x = 4 + i * 78;
@@ -2380,7 +2410,7 @@ static void render_cogitator(Emu *e)
     char sub[4][64];
     int i;
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_COGITATOR);
     render_page_header(e, EMU_PAGE_COGITATOR);
     snprintf(value[0], sizeof(value[0]), "ЯРКОСТЬ: %d%%", BRIGHT[e->brightness_idx % 4]);
     snprintf(sub[0], sizeof(sub[0]), "ПОДСВЕТКА ЭКРАНА");
@@ -2929,7 +2959,7 @@ static void render_patrol_away(Emu *e)
     uint32_t rem = (end > now) ? (end - now) : 0u;
     char buf[80];
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_SPACE_HULK);
     render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 28, "АВТОНОМНЫЙ ПАТРУЛЬ", EMU_COL_GOLD_BRIGHT, 1);
     draw_v3_scaled(e, &wah_v3_icons[IC_CLOCK], 104, 46, 2, 100);

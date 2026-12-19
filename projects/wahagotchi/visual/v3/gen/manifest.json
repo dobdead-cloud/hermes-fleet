@@ -1,0 +1,500 @@
+{
+ "generated_at": "2026-12-19T15:07:24Z",
+ "project": "wahagotchi v3",
+ "pilot": {},
+ "batch": {
+  "base_dread_furioso": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245558477081440257"
+  },
+  "base_dread_librarian": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245558570911690753"
+  },
+  "base_sanguinary": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245558464388952065"
+  },
+  "base_sergeant": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245558341941751809"
+  },
+  "base_stormtrooper": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245558341876477953"
+  },
+  "base_tactical": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245558341869662209"
+  },
+  "base_terminator": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245558461164580865"
+  },
+  "bg_chapel": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245560735077134337"
+  },
+  "bg_cogitator": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245560850292830209"
+  },
+  "bg_drop_bay": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245560735110164481"
+  },
+  "bg_forge": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245560735096139777"
+  },
+  "bg_space_hulk": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245560850867187713"
+  },
+  "devastator_pray": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245558713191133185"
+  },
+  "devastator_rage": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245558713131102209"
+  },
+  "devastator_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245558713204895745"
+  },
+  "devastator_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245570900763635713"
+  },
+  "devastator_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245567282146996225"
+  },
+  "devastator_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245570900763635713"
+  },
+  "devastator_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245558854482030593"
+  },
+  "dread_furioso_pray": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560077160706049"
+  },
+  "dread_furioso_rage": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560140312637441"
+  },
+  "dread_furioso_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559988549218305"
+  },
+  "dread_furioso_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571393199960065"
+  },
+  "dread_furioso_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245568196985122817"
+  },
+  "dread_furioso_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571393199960065"
+  },
+  "dread_furioso_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560229429538817"
+  },
+  "dread_librarian_pray": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560259701010433"
+  },
+  "dread_librarian_rage": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560382426476545"
+  },
+  "dread_librarian_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560233016848385"
+  },
+  "dread_librarian_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571437805334529"
+  },
+  "dread_librarian_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245568348494393345"
+  },
+  "dread_librarian_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571437805334529"
+  },
+  "dread_librarian_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560396203978753"
+  },
+  "sanguinary_pray": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559831383666689"
+  },
+  "sanguinary_rage": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245564527949017089"
+  },
+  "sanguinary_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559770868772865"
+  },
+  "sanguinary_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571365865422849"
+  },
+  "sanguinary_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245568118033383425"
+  },
+  "sanguinary_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571365865422849"
+  },
+  "sanguinary_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559958925504513"
+  },
+  "scout_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560454834319361"
+  },
+  "scout_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245570900699017217"
+  },
+  "scout_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245568007458156545"
+  },
+  "scout_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245570900699017217"
+  },
+  "scout_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245560541520359425"
+  },
+  "sergeant_pray": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559311725391873"
+  },
+  "sergeant_rage": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559395942952961"
+  },
+  "sergeant_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559240240558081"
+  },
+  "sergeant_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571143834824705"
+  },
+  "sergeant_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245567896158760961"
+  },
+  "sergeant_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571143834824705"
+  },
+  "sergeant_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559407304011777"
+  },
+  "stormtrooper_pray": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245558859346898945"
+  },
+  "stormtrooper_rage": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245558996977741825"
+  },
+  "stormtrooper_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245558855317876737"
+  },
+  "stormtrooper_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245570900974661633"
+  },
+  "stormtrooper_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245567682656104449"
+  },
+  "stormtrooper_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245570900974661633"
+  },
+  "stormtrooper_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245582929295212545"
+  },
+  "stormtrooper_wounded_poseonly": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245582329055834113"
+  },
+  "stormtrooper_wounded_v2": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245579016302391297"
+  },
+  "stormtrooper_wounded_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245582929295212545"
+  },
+  "tactical_pray": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559065131249665"
+  },
+  "tactical_rage": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559177180377089"
+  },
+  "tactical_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559028418506753"
+  },
+  "tactical_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571120727748609"
+  },
+  "tactical_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245567682649550849"
+  },
+  "tactical_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571120727748609"
+  },
+  "tactical_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559210275926017"
+  },
+  "terminator_pray": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559554727768065"
+  },
+  "terminator_rage": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559704623411201"
+  },
+  "terminator_repair": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559459287953409"
+  },
+  "terminator_thirst": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571188456583169"
+  },
+  "terminator_thirst_new": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245567950737276929"
+  },
+  "terminator_thirst_v3": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245571188456583169"
+  },
+  "terminator_wounded": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245559711916126209"
+  },
+  "bg_bridge_resp": {
+   "model": "openai/gpt-image-2.5-flare",
+   "status": "completed",
+   "cost_rub": 4.0,
+   "id": "gen_2245553741826781185"
+  },
+  "scout_pray_resp": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245554727470002177"
+  },
+  "scout_rage_resp": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245555072616132609"
+  },
+  "scout_repair_resp": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245554103366217729"
+  },
+  "scout_thirst_resp": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245554874668838913"
+  },
+  "scout_wounded_resp": {
+   "model": "google/gemini-nano-banana-3",
+   "status": "completed",
+   "cost_rub": 3.0,
+   "id": "gen_2245555201569746945"
+  }
+ },
+ "total_cost_rub_in_json": 259.0
+}
