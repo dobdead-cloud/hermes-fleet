@@ -36,6 +36,9 @@ python3 tools/sim/simulate.py --all-scenarios --json build/sim_T-0069.json
 | `active_only` | «только активные вылазки»: внимательный, только вылазки 2/3/5 мин |
 | `scout_novice` | «новичок-Скаут»: только 1-я ступень (ур. 1, тир I), без опеки |
 | `scout_careful` | Скаут-новичок под опекой (контрольный) |
+| `heal_only` | Контроль политики: лечение/ремонт, но без Чаши/Молитвы/Искусства |
+| `active_only_mid` | «Только актив» со старта 9 ур. (Тактик, доступны 3/5 мин) |
+| `active_only_vet` | «Только актив» со старта 15 ур. (Терминатор, 3/5 мин) |
 
 ## Модель
 
@@ -65,6 +68,24 @@ python3 tools/sim/simulate.py --all-scenarios --json build/sim_T-0069.json
 реквизиции и минуты Искусства/Молитвы на опеку, средние реликвии/уровень/фраги,
 число бросков срыва и сопротивлений, причины гибели, финальные/максимальные
 ранги, суммарные активности.
+
+## T-0074: многопроходный стенд и диагностика
+
+- `POLICY_VERSION` фиксируется в каждом JSON (`t73.1-2026-12-20`); при правках
+  политики бота менять версию и сравнивать только на одной версии.
+- `python3 tools/sim/balance_bench.py --seeds 5 --lives 1000   --horizon-days 30 --scenarios attentive,offline72,active_only,... --json out.json`
+  — параллельный multi-seed прогон, mean / std / 95% CI по каждому сценарию.
+- `python3 tools/sim/balance_check.py out.json` — PASS/FAIL по целям:
+  attentive 12–15% смерть и Гвардия ≥20%; offline72 <35%; active_only <45%;
+  patrols_only ≤1%. Ненулевой код возврата = баланс не принят.
+- Диагностика в JSON: `dc_entry_sources` (откуда срыв: `passive_tick`, `contact`,
+  `evac`, `patrol_end`, `chalice`, `boss_hit`), `dc_entry_ranks`,
+  `dc_death_contexts` (`dc_burn`, `patrol`, `contact`, ...), `death_contexts`,
+  `death_by_rank`, `death_level_buckets`, `rage_roll_sources`.
+- `simulate.py --scenario attentive --trace-deaths 1` печатает последние
+  события (действия, контакты, выгорание, лечение, смерть) первых N павших.
+- Контрольные сценарии: `heal_only` (только лечение/ремонт, без ритуалов),
+  `active_only_mid` / `active_only_vet` (проверка актива с 3/5-минутного ранга).
 
 ## Сверка с C-ядром
 

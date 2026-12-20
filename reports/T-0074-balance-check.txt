@@ -1,0 +1,7 @@
+policy=t73.1-2026-12-20 seeds=[20261217, 20261218, 20261219, 20261220, 20261221] lives=1000
+FAIL attentive.death_rate: 0.350±0.009 (цель 0.120..0.150)
+FAIL attentive.guard_rate: 0.157±0.009 (цель 0.200..1.000)
+PASS offline72.death_rate: 0.343±0.012 (цель 0.000..0.350)
+FAIL active_only.death_rate: 0.894±0.006 (цель 0.000..0.450)
+PASS patrols_only.death_rate: 0.000±0.000 (цель 0.000..0.010)
+ИТОГО: PASS 2, FAIL 3

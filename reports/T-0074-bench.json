@@ -1,0 +1,1181 @@
+{
+  "policy_version": "t73.1-2026-12-20",
+  "seed_base": 20261217,
+  "seeds": [
+    20261217,
+    20261218,
+    20261219,
+    20261220,
+    20261221
+  ],
+  "lives": 1000,
+  "horizon_days": 30,
+  "scenarios": {
+    "attentive": {
+      "per_seed": {
+        "20261217": {
+          "death_rate": 0.359,
+          "death_company_rate": 0.411,
+          "dreadnought_rate": 0.017,
+          "guard_rate": 0.152,
+          "mean_days_death": 7.74
+        },
+        "20261218": {
+          "death_rate": 0.342,
+          "death_company_rate": 0.401,
+          "dreadnought_rate": 0.01,
+          "guard_rate": 0.149,
+          "mean_days_death": 7.25
+        },
+        "20261219": {
+          "death_rate": 0.341,
+          "death_company_rate": 0.394,
+          "dreadnought_rate": 0.011,
+          "guard_rate": 0.146,
+          "mean_days_death": 7.05
+        },
+        "20261220": {
+          "death_rate": 0.362,
+          "death_company_rate": 0.424,
+          "dreadnought_rate": 0.013,
+          "guard_rate": 0.166,
+          "mean_days_death": 6.76
+        },
+        "20261221": {
+          "death_rate": 0.345,
+          "death_company_rate": 0.404,
+          "dreadnought_rate": 0.015,
+          "guard_rate": 0.17,
+          "mean_days_death": 6.97
+        }
+      },
+      "metrics": {
+        "death_rate": {
+          "mean": 0.3498,
+          "std": 0.0099,
+          "ci95": 0.0087,
+          "min": 0.341,
+          "max": 0.362
+        },
+        "death_company_rate": {
+          "mean": 0.4068,
+          "std": 0.0114,
+          "ci95": 0.01,
+          "min": 0.394,
+          "max": 0.424
+        },
+        "dreadnought_rate": {
+          "mean": 0.0132,
+          "std": 0.0029,
+          "ci95": 0.0025,
+          "min": 0.01,
+          "max": 0.017
+        },
+        "guard_rate": {
+          "mean": 0.1566,
+          "std": 0.0107,
+          "ci95": 0.0094,
+          "min": 0.146,
+          "max": 0.17
+        },
+        "mean_days_death": {
+          "mean": 7.154,
+          "std": 0.3717,
+          "ci95": 0.3258,
+          "min": 6.76,
+          "max": 7.74
+        },
+        "mean_req_care": {
+          "mean": 3590.98,
+          "std": 46.5378,
+          "ci95": 40.7922,
+          "min": 3523.45,
+          "max": 3651.15
+        },
+        "mean_art_min": {
+          "mean": 1227.204,
+          "std": 25.9491,
+          "ci95": 22.7454,
+          "min": 1189.67,
+          "max": 1258.55
+        },
+        "mean_relics": {
+          "mean": 17.498,
+          "std": 0.2531,
+          "ci95": 0.2219,
+          "min": 17.15,
+          "max": 17.84
+        },
+        "mean_level": {
+          "mean": 15.4,
+          "std": 0.1471,
+          "ci95": 0.129,
+          "min": 15.19,
+          "max": 15.58
+        },
+        "burial_events": {
+          "mean": 13.2,
+          "std": 2.8636,
+          "ci95": 2.51,
+          "min": 10.0,
+          "max": 17.0
+        },
+        "mean_dc_days": {
+          "mean": 3.042,
+          "std": 0.1372,
+          "ci95": 0.1202,
+          "min": 2.84,
+          "max": 3.16
+        },
+        "mean_dc_sorties": {
+          "mean": 16.382,
+          "std": 0.4888,
+          "ci95": 0.4284,
+          "min": 15.85,
+          "max": 17.09
+        }
+      },
+      "aggregate": {
+        "dc_entry_sources": {
+          "boss_hit": 2,
+          "contact": 229,
+          "evac": 707,
+          "passive_tick": 1096
+        },
+        "death_contexts": {
+          "black_rage/contact": 27,
+          "black_rage/evac": 16,
+          "black_rage/passive_tick": 9,
+          "boss_hit": 2,
+          "contact": 9,
+          "dc_burn": 591,
+          "patrol": 1095
+        },
+        "dc_death_contexts": {
+          "boss_hit": 1,
+          "contact": 1,
+          "dc_burn": 591,
+          "patrol": 1072
+        },
+        "death_by_rank": {
+          "Библиарий-дредноут": 48,
+          "Дредноут Фуриозо": 14,
+          "Опустошитель": 3,
+          "Рота Смерти": 1665,
+          "Сержант": 5,
+          "Тактик": 7,
+          "Терминатор": 1,
+          "Штурмовик": 6
+        },
+        "death_level_buckets": {
+          "1-2": 5,
+          "15-20": 765,
+          "3-8": 815,
+          "9-14": 164
+        },
+        "rage_roll_sources": {
+          "boss_hit": 2,
+          "contact": 339,
+          "evac": 964,
+          "passive_tick": 1464
+        }
+      },
+      "seeds": [
+        20261217,
+        20261218,
+        20261219,
+        20261220,
+        20261221
+      ]
+    },
+    "offline72": {
+      "per_seed": {
+        "20261217": {
+          "death_rate": 0.336,
+          "death_company_rate": 0.419,
+          "dreadnought_rate": 0.008,
+          "guard_rate": 0.0,
+          "mean_days_death": 10.37
+        },
+        "20261218": {
+          "death_rate": 0.335,
+          "death_company_rate": 0.401,
+          "dreadnought_rate": 0.011,
+          "guard_rate": 0.001,
+          "mean_days_death": 10.16
+        },
+        "20261219": {
+          "death_rate": 0.344,
+          "death_company_rate": 0.409,
+          "dreadnought_rate": 0.008,
+          "guard_rate": 0.0,
+          "mean_days_death": 10.04
+        },
+        "20261220": {
+          "death_rate": 0.367,
+          "death_company_rate": 0.441,
+          "dreadnought_rate": 0.015,
+          "guard_rate": 0.0,
+          "mean_days_death": 10.22
+        },
+        "20261221": {
+          "death_rate": 0.335,
+          "death_company_rate": 0.417,
+          "dreadnought_rate": 0.014,
+          "guard_rate": 0.0,
+          "mean_days_death": 9.64
+        }
+      },
+      "metrics": {
+        "death_rate": {
+          "mean": 0.3434,
+          "std": 0.0137,
+          "ci95": 0.012,
+          "min": 0.335,
+          "max": 0.367
+        },
+        "death_company_rate": {
+          "mean": 0.4174,
+          "std": 0.015,
+          "ci95": 0.0131,
+          "min": 0.401,
+          "max": 0.441
+        },
+        "dreadnought_rate": {
+          "mean": 0.0112,
+          "std": 0.0033,
+          "ci95": 0.0029,
+          "min": 0.008,
+          "max": 0.015
+        },
+        "guard_rate": {
+          "mean": 0.0002,
+          "std": 0.0004,
+          "ci95": 0.0004,
+          "min": 0.0,
+          "max": 0.001
+        },
+        "mean_days_death": {
+          "mean": 10.086,
+          "std": 0.2762,
+          "ci95": 0.2421,
+          "min": 9.64,
+          "max": 10.37
+        },
+        "mean_req_care": {
+          "mean": 2293.526,
+          "std": 45.7793,
+          "ci95": 40.1273,
+          "min": 2229.54,
+          "max": 2339.75
+        },
+        "mean_art_min": {
+          "mean": 882.798,
+          "std": 18.7482,
+          "ci95": 16.4336,
+          "min": 851.27,
+          "max": 898.25
+        },
+        "mean_relics": {
+          "mean": 10.474,
+          "std": 0.189,
+          "ci95": 0.1657,
+          "min": 10.16,
+          "max": 10.67
+        },
+        "mean_level": {
+          "mean": 12.608,
+          "std": 0.1314,
+          "ci95": 0.1152,
+          "min": 12.48,
+          "max": 12.81
+        },
+        "burial_events": {
+          "mean": 11.2,
+          "std": 3.2711,
+          "ci95": 2.8672,
+          "min": 8.0,
+          "max": 15.0
+        },
+        "mean_dc_days": {
+          "mean": 3.598,
+          "std": 0.2141,
+          "ci95": 0.1876,
+          "min": 3.36,
+          "max": 3.9
+        },
+        "mean_dc_sorties": {
+          "mean": 12.27,
+          "std": 0.415,
+          "ci95": 0.3638,
+          "min": 11.87,
+          "max": 12.94
+        }
+      },
+      "aggregate": {
+        "dc_entry_sources": {
+          "contact": 228,
+          "evac": 635,
+          "passive_tick": 1224
+        },
+        "death_contexts": {
+          "black_rage/contact": 22,
+          "black_rage/evac": 7,
+          "black_rage/passive_tick": 14,
+          "boss_hit": 1,
+          "contact": 8,
+          "dc_burn": 608,
+          "patrol": 1057
+        },
+        "dc_death_contexts": {
+          "boss_hit": 1,
+          "contact": 1,
+          "dc_burn": 608,
+          "patrol": 1042
+        },
+        "death_by_rank": {
+          "Библиарий-дредноут": 38,
+          "Дредноут Фуриозо": 13,
+          "Опустошитель": 3,
+          "Рота Смерти": 1652,
+          "Сержант": 3,
+          "Тактик": 4,
+          "Штурмовик": 4
+        },
+        "death_level_buckets": {
+          "1-2": 5,
+          "15-20": 667,
+          "3-8": 842,
+          "9-14": 203
+        },
+        "rage_roll_sources": {
+          "contact": 326,
+          "evac": 853,
+          "passive_tick": 1639
+        }
+      },
+      "seeds": [
+        20261217,
+        20261218,
+        20261219,
+        20261220,
+        20261221
+      ]
+    },
+    "active_only": {
+      "per_seed": {
+        "20261217": {
+          "death_rate": 0.905,
+          "death_company_rate": 0.479,
+          "dreadnought_rate": 0.383,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.43
+        },
+        "20261218": {
+          "death_rate": 0.893,
+          "death_company_rate": 0.47,
+          "dreadnought_rate": 0.4,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.02
+        },
+        "20261219": {
+          "death_rate": 0.892,
+          "death_company_rate": 0.474,
+          "dreadnought_rate": 0.402,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.24
+        },
+        "20261220": {
+          "death_rate": 0.887,
+          "death_company_rate": 0.459,
+          "dreadnought_rate": 0.403,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.15
+        },
+        "20261221": {
+          "death_rate": 0.895,
+          "death_company_rate": 0.455,
+          "dreadnought_rate": 0.408,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.16
+        }
+      },
+      "metrics": {
+        "death_rate": {
+          "mean": 0.8944,
+          "std": 0.0066,
+          "ci95": 0.0058,
+          "min": 0.887,
+          "max": 0.905
+        },
+        "death_company_rate": {
+          "mean": 0.4674,
+          "std": 0.0101,
+          "ci95": 0.0089,
+          "min": 0.455,
+          "max": 0.479
+        },
+        "dreadnought_rate": {
+          "mean": 0.3992,
+          "std": 0.0095,
+          "ci95": 0.0083,
+          "min": 0.383,
+          "max": 0.408
+        },
+        "guard_rate": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "mean_days_death": {
+          "mean": 2.2,
+          "std": 0.1508,
+          "ci95": 0.1322,
+          "min": 2.02,
+          "max": 2.43
+        },
+        "mean_req_care": {
+          "mean": 1975.556,
+          "std": 47.9257,
+          "ci95": 42.0087,
+          "min": 1910.34,
+          "max": 2023.83
+        },
+        "mean_art_min": {
+          "mean": 115.796,
+          "std": 1.6618,
+          "ci95": 1.4567,
+          "min": 113.61,
+          "max": 117.48
+        },
+        "mean_relics": {
+          "mean": 1.002,
+          "std": 0.046,
+          "ci95": 0.0404,
+          "min": 0.96,
+          "max": 1.07
+        },
+        "mean_level": {
+          "mean": 5.84,
+          "std": 0.1592,
+          "ci95": 0.1396,
+          "min": 5.71,
+          "max": 6.08
+        },
+        "burial_events": {
+          "mean": 399.2,
+          "std": 9.5237,
+          "ci95": 8.3479,
+          "min": 383.0,
+          "max": 408.0
+        },
+        "mean_dc_days": {
+          "mean": 3.892,
+          "std": 0.1287,
+          "ci95": 0.1128,
+          "min": 3.78,
+          "max": 4.07
+        },
+        "mean_dc_sorties": {
+          "mean": 16.418,
+          "std": 0.6683,
+          "ci95": 0.5858,
+          "min": 15.43,
+          "max": 17.22
+        }
+      },
+      "aggregate": {
+        "dc_entry_sources": {
+          "boss_hit": 1,
+          "contact": 325,
+          "evac": 801,
+          "passive_tick": 1210
+        },
+        "death_contexts": {
+          "black_rage/contact": 251,
+          "black_rage/evac": 40,
+          "black_rage/passive_tick": 1695,
+          "boss_hit": 2,
+          "contact": 2244,
+          "dc_burn": 240
+        },
+        "dc_death_contexts": {
+          "boss_hit": 1,
+          "contact": 1575,
+          "dc_burn": 240
+        },
+        "death_by_rank": {
+          "Библиарий-дредноут": 38,
+          "Дредноут Фуриозо": 1951,
+          "Опустошитель": 262,
+          "Рота Смерти": 1816,
+          "Сержант": 1,
+          "Скаут": 353,
+          "Штурмовик": 51
+        },
+        "death_level_buckets": {
+          "1-2": 1380,
+          "15-20": 579,
+          "3-8": 2428,
+          "9-14": 85
+        },
+        "rage_roll_sources": {
+          "boss_hit": 1,
+          "contact": 756,
+          "evac": 1125,
+          "passive_tick": 3900
+        }
+      },
+      "seeds": [
+        20261217,
+        20261218,
+        20261219,
+        20261220,
+        20261221
+      ]
+    },
+    "active_only_mid": {
+      "per_seed": {
+        "20261217": {
+          "death_rate": 0.866,
+          "death_company_rate": 0.751,
+          "dreadnought_rate": 0.197,
+          "guard_rate": 0.0,
+          "mean_days_death": 3.1
+        },
+        "20261218": {
+          "death_rate": 0.877,
+          "death_company_rate": 0.73,
+          "dreadnought_rate": 0.199,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.76
+        },
+        "20261219": {
+          "death_rate": 0.886,
+          "death_company_rate": 0.744,
+          "dreadnought_rate": 0.192,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.74
+        },
+        "20261220": {
+          "death_rate": 0.868,
+          "death_company_rate": 0.737,
+          "dreadnought_rate": 0.192,
+          "guard_rate": 0.001,
+          "mean_days_death": 2.69
+        },
+        "20261221": {
+          "death_rate": 0.895,
+          "death_company_rate": 0.738,
+          "dreadnought_rate": 0.182,
+          "guard_rate": 0.001,
+          "mean_days_death": 2.81
+        }
+      },
+      "metrics": {
+        "death_rate": {
+          "mean": 0.8784,
+          "std": 0.0122,
+          "ci95": 0.0107,
+          "min": 0.866,
+          "max": 0.895
+        },
+        "death_company_rate": {
+          "mean": 0.74,
+          "std": 0.0079,
+          "ci95": 0.0069,
+          "min": 0.73,
+          "max": 0.751
+        },
+        "dreadnought_rate": {
+          "mean": 0.1924,
+          "std": 0.0066,
+          "ci95": 0.0058,
+          "min": 0.182,
+          "max": 0.199
+        },
+        "guard_rate": {
+          "mean": 0.0004,
+          "std": 0.0005,
+          "ci95": 0.0005,
+          "min": 0.0,
+          "max": 0.001
+        },
+        "mean_days_death": {
+          "mean": 2.82,
+          "std": 0.1623,
+          "ci95": 0.1423,
+          "min": 2.69,
+          "max": 3.1
+        },
+        "mean_req_care": {
+          "mean": 2605.778,
+          "std": 191.1526,
+          "ci95": 167.5526,
+          "min": 2400.68,
+          "max": 2890.32
+        },
+        "mean_art_min": {
+          "mean": 60.176,
+          "std": 2.594,
+          "ci95": 2.2738,
+          "min": 57.23,
+          "max": 63.45
+        },
+        "mean_relics": {
+          "mean": 1.058,
+          "std": 0.0597,
+          "ci95": 0.0524,
+          "min": 0.99,
+          "max": 1.14
+        },
+        "mean_level": {
+          "mean": 11.95,
+          "std": 0.0515,
+          "ci95": 0.0451,
+          "min": 11.88,
+          "max": 12.02
+        },
+        "burial_events": {
+          "mean": 192.4,
+          "std": 6.5803,
+          "ci95": 5.7679,
+          "min": 182.0,
+          "max": 199.0
+        },
+        "mean_dc_days": {
+          "mean": 4.936,
+          "std": 0.4134,
+          "ci95": 0.3623,
+          "min": 4.45,
+          "max": 5.53
+        },
+        "mean_dc_sorties": {
+          "mean": 19.212,
+          "std": 1.2412,
+          "ci95": 1.0879,
+          "min": 17.52,
+          "max": 20.83
+        }
+      },
+      "aggregate": {
+        "dc_entry_sources": {
+          "boss_hit": 7,
+          "contact": 778,
+          "evac": 1260,
+          "passive_tick": 1655
+        },
+        "death_contexts": {
+          "black_rage/contact": 150,
+          "black_rage/evac": 31,
+          "black_rage/passive_tick": 781,
+          "boss_hit": 4,
+          "contact": 3031,
+          "dc_burn": 395
+        },
+        "dc_death_contexts": {
+          "boss_hit": 2,
+          "contact": 2695,
+          "dc_burn": 395
+        },
+        "death_by_rank": {
+          "Дредноут Фуриозо": 962,
+          "Рота Смерти": 3092,
+          "Сержант": 5,
+          "Тактик": 333
+        },
+        "death_level_buckets": {
+          "15-20": 1218,
+          "9-14": 3174
+        },
+        "rage_roll_sources": {
+          "boss_hit": 9,
+          "contact": 1219,
+          "evac": 1710,
+          "passive_tick": 3220
+        }
+      },
+      "seeds": [
+        20261217,
+        20261218,
+        20261219,
+        20261220,
+        20261221
+      ]
+    },
+    "active_only_vet": {
+      "per_seed": {
+        "20261217": {
+          "death_rate": 0.995,
+          "death_company_rate": 0.182,
+          "dreadnought_rate": 0.612,
+          "guard_rate": 0.0,
+          "mean_days_death": 0.99
+        },
+        "20261218": {
+          "death_rate": 0.985,
+          "death_company_rate": 0.198,
+          "dreadnought_rate": 0.601,
+          "guard_rate": 0.0,
+          "mean_days_death": 0.85
+        },
+        "20261219": {
+          "death_rate": 0.991,
+          "death_company_rate": 0.206,
+          "dreadnought_rate": 0.595,
+          "guard_rate": 0.0,
+          "mean_days_death": 0.98
+        },
+        "20261220": {
+          "death_rate": 0.991,
+          "death_company_rate": 0.207,
+          "dreadnought_rate": 0.583,
+          "guard_rate": 0.0,
+          "mean_days_death": 0.94
+        },
+        "20261221": {
+          "death_rate": 0.994,
+          "death_company_rate": 0.2,
+          "dreadnought_rate": 0.605,
+          "guard_rate": 0.0,
+          "mean_days_death": 1.01
+        }
+      },
+      "metrics": {
+        "death_rate": {
+          "mean": 0.9912,
+          "std": 0.0039,
+          "ci95": 0.0034,
+          "min": 0.985,
+          "max": 0.995
+        },
+        "death_company_rate": {
+          "mean": 0.1986,
+          "std": 0.01,
+          "ci95": 0.0088,
+          "min": 0.182,
+          "max": 0.207
+        },
+        "dreadnought_rate": {
+          "mean": 0.5992,
+          "std": 0.011,
+          "ci95": 0.0096,
+          "min": 0.583,
+          "max": 0.612
+        },
+        "guard_rate": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "mean_days_death": {
+          "mean": 0.954,
+          "std": 0.0635,
+          "ci95": 0.0556,
+          "min": 0.85,
+          "max": 1.01
+        },
+        "mean_req_care": {
+          "mean": 149.894,
+          "std": 3.4709,
+          "ci95": 3.0423,
+          "min": 146.24,
+          "max": 154.5
+        },
+        "mean_art_min": {
+          "mean": 227.512,
+          "std": 10.5601,
+          "ci95": 9.2563,
+          "min": 213.61,
+          "max": 240.48
+        },
+        "mean_relics": {
+          "mean": 0.45,
+          "std": 0.0255,
+          "ci95": 0.0223,
+          "min": 0.41,
+          "max": 0.48
+        },
+        "mean_level": {
+          "mean": 15.058,
+          "std": 0.0084,
+          "ci95": 0.0073,
+          "min": 15.05,
+          "max": 15.07
+        },
+        "burial_events": {
+          "mean": 599.2,
+          "std": 10.9636,
+          "ci95": 9.61,
+          "min": 583.0,
+          "max": 612.0
+        },
+        "mean_dc_days": {
+          "mean": 0.016,
+          "std": 0.0055,
+          "ci95": 0.0048,
+          "min": 0.01,
+          "max": 0.02
+        },
+        "mean_dc_sorties": {
+          "mean": 0.784,
+          "std": 0.0219,
+          "ci95": 0.0192,
+          "min": 0.77,
+          "max": 0.82
+        }
+      },
+      "aggregate": {
+        "dc_entry_sources": {
+          "contact": 50,
+          "evac": 608,
+          "passive_tick": 335
+        },
+        "death_contexts": {
+          "black_rage/contact": 244,
+          "black_rage/evac": 48,
+          "black_rage/passive_tick": 2660,
+          "boss_hit": 2,
+          "contact": 1891,
+          "dc_burn": 111
+        },
+        "dc_death_contexts": {
+          "contact": 882,
+          "dc_burn": 111
+        },
+        "death_by_rank": {
+          "Дредноут Фуриозо": 2952,
+          "Рота Смерти": 993,
+          "Терминатор": 1011
+        },
+        "death_level_buckets": {
+          "15-20": 4956
+        },
+        "rage_roll_sources": {
+          "contact": 391,
+          "evac": 866,
+          "passive_tick": 4010
+        }
+      },
+      "seeds": [
+        20261217,
+        20261218,
+        20261219,
+        20261220,
+        20261221
+      ]
+    },
+    "heal_only": {
+      "per_seed": {
+        "20261217": {
+          "death_rate": 0.853,
+          "death_company_rate": 0.997,
+          "dreadnought_rate": 0.001,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.79
+        },
+        "20261218": {
+          "death_rate": 0.874,
+          "death_company_rate": 0.999,
+          "dreadnought_rate": 0.001,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.72
+        },
+        "20261219": {
+          "death_rate": 0.869,
+          "death_company_rate": 1.0,
+          "dreadnought_rate": 0.0,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.7
+        },
+        "20261220": {
+          "death_rate": 0.882,
+          "death_company_rate": 0.997,
+          "dreadnought_rate": 0.003,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.82
+        },
+        "20261221": {
+          "death_rate": 0.871,
+          "death_company_rate": 0.999,
+          "dreadnought_rate": 0.001,
+          "guard_rate": 0.0,
+          "mean_days_death": 2.73
+        }
+      },
+      "metrics": {
+        "death_rate": {
+          "mean": 0.8698,
+          "std": 0.0106,
+          "ci95": 0.0093,
+          "min": 0.853,
+          "max": 0.882
+        },
+        "death_company_rate": {
+          "mean": 0.9984,
+          "std": 0.0013,
+          "ci95": 0.0012,
+          "min": 0.997,
+          "max": 1.0
+        },
+        "dreadnought_rate": {
+          "mean": 0.0012,
+          "std": 0.0011,
+          "ci95": 0.001,
+          "min": 0.0,
+          "max": 0.003
+        },
+        "guard_rate": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "mean_days_death": {
+          "mean": 2.752,
+          "std": 0.0507,
+          "ci95": 0.0444,
+          "min": 2.7,
+          "max": 2.82
+        },
+        "mean_req_care": {
+          "mean": 1725.47,
+          "std": 106.2707,
+          "ci95": 93.1503,
+          "min": 1629.46,
+          "max": 1896.82
+        },
+        "mean_art_min": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "mean_relics": {
+          "mean": 3.482,
+          "std": 0.0642,
+          "ci95": 0.0563,
+          "min": 3.38,
+          "max": 3.54
+        },
+        "mean_level": {
+          "mean": 4.174,
+          "std": 0.0607,
+          "ci95": 0.0532,
+          "min": 4.1,
+          "max": 4.26
+        },
+        "burial_events": {
+          "mean": 1.2,
+          "std": 1.0954,
+          "ci95": 0.9602,
+          "min": 0.0,
+          "max": 3.0
+        },
+        "mean_dc_days": {
+          "mean": 5.096,
+          "std": 0.2906,
+          "ci95": 0.2547,
+          "min": 4.83,
+          "max": 5.59
+        },
+        "mean_dc_sorties": {
+          "mean": 41.284,
+          "std": 1.4871,
+          "ci95": 1.3035,
+          "min": 39.38,
+          "max": 43.48
+        }
+      },
+      "aggregate": {
+        "dc_entry_sources": {
+          "contact": 887,
+          "evac": 183,
+          "passive_tick": 3241,
+          "patrol_end": 681
+        },
+        "death_contexts": {
+          "black_rage/contact": 3,
+          "black_rage/passive_tick": 3,
+          "contact": 1,
+          "dc_burn": 1552,
+          "patrol": 2790
+        },
+        "dc_death_contexts": {
+          "contact": 1,
+          "dc_burn": 1552,
+          "patrol": 2788
+        },
+        "death_by_rank": {
+          "Библиарий-дредноут": 1,
+          "Дредноут Фуриозо": 5,
+          "Рота Смерти": 4341,
+          "Скаут": 2
+        },
+        "death_level_buckets": {
+          "1-2": 340,
+          "3-8": 4009
+        },
+        "rage_roll_sources": {
+          "contact": 1144,
+          "evac": 228,
+          "passive_tick": 4351,
+          "patrol_end": 934
+        }
+      },
+      "seeds": [
+        20261217,
+        20261218,
+        20261219,
+        20261220,
+        20261221
+      ]
+    },
+    "patrols_only": {
+      "per_seed": {
+        "20261217": {
+          "death_rate": 0.0,
+          "death_company_rate": 0.0,
+          "dreadnought_rate": 0.0,
+          "guard_rate": 0.152,
+          "mean_days_death": 0.0
+        },
+        "20261218": {
+          "death_rate": 0.0,
+          "death_company_rate": 0.0,
+          "dreadnought_rate": 0.0,
+          "guard_rate": 0.112,
+          "mean_days_death": 0.0
+        },
+        "20261219": {
+          "death_rate": 0.0,
+          "death_company_rate": 0.0,
+          "dreadnought_rate": 0.0,
+          "guard_rate": 0.152,
+          "mean_days_death": 0.0
+        },
+        "20261220": {
+          "death_rate": 0.0,
+          "death_company_rate": 0.0,
+          "dreadnought_rate": 0.0,
+          "guard_rate": 0.133,
+          "mean_days_death": 0.0
+        },
+        "20261221": {
+          "death_rate": 0.0,
+          "death_company_rate": 0.0,
+          "dreadnought_rate": 0.0,
+          "guard_rate": 0.135,
+          "mean_days_death": 0.0
+        }
+      },
+      "metrics": {
+        "death_rate": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "death_company_rate": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "dreadnought_rate": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "guard_rate": {
+          "mean": 0.1368,
+          "std": 0.0165,
+          "ci95": 0.0145,
+          "min": 0.112,
+          "max": 0.152
+        },
+        "mean_days_death": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "mean_req_care": {
+          "mean": 3879.22,
+          "std": 4.3906,
+          "ci95": 3.8485,
+          "min": 3876.15,
+          "max": 3886.81
+        },
+        "mean_art_min": {
+          "mean": 2168.464,
+          "std": 3.5364,
+          "ci95": 3.0998,
+          "min": 2163.55,
+          "max": 2173.23
+        },
+        "mean_relics": {
+          "mean": 19.986,
+          "std": 0.205,
+          "ci95": 0.1797,
+          "min": 19.67,
+          "max": 20.22
+        },
+        "mean_level": {
+          "mean": 19.416,
+          "std": 0.0219,
+          "ci95": 0.0192,
+          "min": 19.39,
+          "max": 19.45
+        },
+        "burial_events": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "mean_dc_days": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "mean_dc_sorties": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci95": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      },
+      "aggregate": {
+        "dc_entry_sources": {},
+        "death_contexts": {},
+        "dc_death_contexts": {},
+        "death_by_rank": {},
+        "death_level_buckets": {},
+        "rage_roll_sources": {}
+      },
+      "seeds": [
+        20261217,
+        20261218,
+        20261219,
+        20261220,
+        20261221
+      ]
+    }
+  }
+}

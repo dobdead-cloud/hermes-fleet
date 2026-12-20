@@ -18,6 +18,8 @@
   active_only   «только активные вылазки»: внимательный, только вылазки
   scout_novice  «новичок-Скаут»: только 1-я ступень (Скаут), без опеки
   scout_careful Скаут-новичок под опекой (контрольный сценарий)
+  heal_only     Контроль политики: лечение/ремонт без Чаши/Молитвы/Искусства
+  active_only_mid/vet  «Только актив» со старта 9 / 15 ур. (проверка 3/5 мин)
 
 Запуск:
   python3 tools/sim/simulate.py
@@ -28,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import deque
 import pathlib
 import random
 import statistics
@@ -35,6 +38,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONTENT = HERE.parent / "content"
+POLICY_VERSION = "t73.1-2026-12-20"  # фиксируем политику бота для сравнений
 
 LEVEL_XP = [0, 125, 250, 533, 817, 1100, 1600, 2100, 2600, 3333,
             4067, 4800, 5867, 6933, 8000, 9500, 11000, 12500, 15000, 17500]
@@ -74,6 +78,13 @@ SCENARIOS = {
     "active_only": {"care": True, "activities": "sortie", "offline72": False, "scout_only": False},
     "scout_novice": {"care": False, "activities": "scout", "offline72": False, "scout_only": True},
     "scout_careful": {"care": True, "activities": "scout", "offline72": False, "scout_only": True},
+    # T-0073 стенд: контроль политики и честный актив со среднего/ветеранского ранга
+    "heal_only": {"care": True, "activities": "normal", "offline72": False,
+                  "scout_only": False, "ritual_care": False},
+    "active_only_mid": {"care": True, "activities": "sortie", "offline72": False,
+                        "scout_only": False, "start_level": 9},
+    "active_only_vet": {"care": True, "activities": "sortie", "offline72": False,
+                        "scout_only": False, "start_level": 15},
 }
 
 
@@ -130,6 +141,8 @@ class Life:
         self.activities = str(cfg["activities"])
         self.offline72 = bool(cfg["offline72"])
         self.scout_only = bool(cfg["scout_only"])
+        self.ritual_care = bool(cfg.get("ritual_care", True))
+        self.start_level = int(cfg.get("start_level", 1))
         self.rng = random.Random((seed * 1000003 + idx * 7919 + 17) & 0xFFFFFFFF)
         self.relics = [False] * 40
         self.achievements = set()
@@ -182,6 +195,31 @@ class Life:
         self.chalices = 0
         self.heals = 0
         self.repairs = 0
+        # диагностика срыва/гибели
+        self.dc_entry_source = None
+        self.dc_entry_rank = None
+        self.dc_entry_level = None
+        self.dc_entry_hp = 0
+        self.dc_sources = {}
+        self.rage_roll_sources = {}
+        self.death_context = None
+        self.death_rank = None
+        self.death_level = None
+        self.events = deque(maxlen=80)
+        if self.start_level > 1:
+            sl = min(20, self.start_level)
+            self.level = sl
+            self.rank = rank_for_level(sl)
+            self.xp = LEVEL_XP[sl - 1]
+            self.max_level = sl
+            self.max_rank = self.rank
+            self.hp = self.max_hp()
+            self.armor = self.max_armor()
+
+    def log_event(self, kind: str, **kw) -> None:
+        ev = {"t_min": int(self.time // 60), "kind": kind}
+        ev.update(kw)
+        self.events.append(ev)
 
     # --- прогресс и реликвии -------------------------------------------------
     def relic_has(self, idx: int) -> bool:
@@ -406,7 +444,7 @@ class Life:
             self.rage = 100
             self.rage_frac = 0
         elif not offline and self.rage >= 100 and not self.dead:
-            self.roll_rage()  # T-0071: онлайн-тик RG=100 → бросок
+            self.roll_rage("passive_tick")  # T-0071: онлайн-тик RG=100 → бросок
 
     def _dc_apply_time(self, dt: int, offline: bool) -> None:
         if self.rank != 7 or dt <= 0 or self.dead:
@@ -424,9 +462,11 @@ class Life:
                     break
                 self.hp = 1 if self.hp <= 4 else self.hp - 3
             else:
+                old_hp = self.hp
                 self.hp = max(0, self.hp - 3)
+                self.log_event("dc_burn", hp=self.hp, delta=self.hp - old_hp)
                 if self.hp == 0:
-                    self.handle_zero_hp("death_company")
+                    self.handle_zero_hp("sortie", "dc_burn")
                     break
 
     def advance_to(self, target: int, offline: bool = False) -> None:
@@ -446,9 +486,14 @@ class Life:
             self._dc_apply_time(target - start, offline)
 
     # --- срыв / Рота Смерти / Дредноут --------------------------------------
-    def enter_dc(self) -> None:
+    def enter_dc(self, source: str = "unknown") -> None:
         if self.first_dc_time is None:
             self.first_dc_time = self.time
+        self.dc_entry_source = source
+        self.dc_entry_rank = self.rank
+        self.dc_entry_level = self.level
+        self.dc_entry_hp = self.hp
+        self.dc_sources[source] = self.dc_sources.get(source, 0) + 1
         self.rank = 7
         self.dc_days_survived = 0
         self.dc_sorties_survived = 0
@@ -458,24 +503,35 @@ class Life:
         self.rage_frac = 0
         self.became_dc = True
         self.achievements.add("dc")
+        self.log_event("enter_dc", source=source, hp=self.hp, thirst=self.thirst,
+                       rank=self.dc_entry_rank, lvl=self.level)
 
-    def die(self, cause: str) -> None:
+    def die(self, cause: str, context: str | None = None) -> None:
         if self.dead:
             return
         self.dead = True
         self.cause = cause
+        self.death_context = context or cause
+        self.death_rank = self.rank
+        self.death_level = self.level
+        self.log_event("death", cause=cause, context=self.death_context,
+                       hp=self.hp, armor=self.armor, thirst=self.thirst,
+                       rage=self.rage, req=self.req, rank=self.rank)
+        if self.rank == 7:
+            self.rage = 100
 
-    def roll_rage(self) -> None:
+    def roll_rage(self, source: str = "unknown") -> None:
         if self.rank == 7 or self.rage < 100:
             return
         resist = self.param_sum("fall_resist_bonus_pct")
         chance = max(0, min(100, 75 - resist))
         self.rage_rolls += 1
+        self.rage_roll_sources[source] = self.rage_roll_sources.get(source, 0) + 1
         if self.rng.randrange(100) < chance:
             if self.rank in (8, 9):
-                self.die("black_rage")
+                self.die("black_rage", "black_rage/" + source)
             else:
-                self.enter_dc()
+                self.enter_dc(source)
         else:
             self.rage = 80
             self.rage_frac = 0
@@ -506,18 +562,19 @@ class Life:
         self.burial_events += 1
         return True
 
-    def handle_zero_hp(self, cause: str) -> bool:
+    def handle_zero_hp(self, cause: str, context: str | None = None) -> bool:
         if self.hp > 0:
             return False
+        ctx = context or cause
         if self.rank == 7:
-            self.die("death_company")
+            self.die("death_company", ctx)
             return True
         if self.rank in (8, 9):
-            self.die("dread")
+            self.die("dread", ctx)
             return True
         if self.try_dread():
             return False
-        self.die(cause)
+        self.die(cause, ctx)
         return True
 
     def dc_survived_sortie(self) -> None:
@@ -580,6 +637,7 @@ class Life:
         self.req_care += cost
         self.repairs += 1
         self.armor = min(maxar, self.armor + amount)
+        self.log_event("repair", armor=self.armor, cost=cost)
         return True
 
     def do_apothecary(self) -> bool:
@@ -599,6 +657,7 @@ class Life:
         self.req_care += cost
         self.heals += 1
         self.hp = min(maxhp, self.hp + amount)
+        self.log_event("apothecary", hp=self.hp, cost=cost)
         return True
 
     def do_chalice(self) -> bool:
@@ -607,12 +666,13 @@ class Life:
         self.req -= 20
         self.req_care += 20
         self.chalices += 1
+        self.log_event("chalice", thirst_before=self.thirst, rage_before=self.rage)
         all_b = max(0, self.param_sum("ritual_all_bonus_pct"))
         drop = 45 * (100 + all_b) // 100  # T-0071
         self.add_thirst(-drop)
         if not self.param_has("chalice_no_rage"):
             self.add_rage(6)  # T-0071
-            self.roll_rage()
+            self.roll_rage("chalice")
         return True
 
     def do_art(self) -> bool:
@@ -693,7 +753,7 @@ class Life:
         self.armor = max(0, self.armor - ar_eff - load_ar)
         self.hp = max(0, self.hp - hp_dmg)
         if self.hp == 0:
-            self.handle_zero_hp("patrol")
+            self.handle_zero_hp("patrol", "patrol")
             return
         if was_dc and self.hp > 0:
             # T-0072: каждые 10 фрагов в патруле +4 HP (не выше 100)
@@ -702,7 +762,7 @@ class Life:
                 self.dc_survived_sortie()
         # T-0071: онлайн-событие завершения патруля — бросок при RG=100
         if self.rage >= 100 and not self.dead:
-            self.roll_rage()
+            self.roll_rage("patrol_end")
         if self.dead:
             return
 
@@ -727,6 +787,8 @@ class Life:
 
     def do_sortie(self, minutes: int) -> None:
         import math
+        self.log_event("sortie_start", minutes=minutes, hp=self.hp, armor=self.armor,
+                       thirst=self.thirst, rage=self.rage, req=self.req)
         dur = minutes * 60
         self.advance_to(self.time + dur)
         if self.dead:
@@ -783,14 +845,15 @@ class Life:
             if was_dc:
                 dmg = (dmg * 120 + 99) // 100  # T-0072: прорыв к центру +20%
             self.apply_center_damage(dmg)
+            self.log_event("contact", dmg=dmg, hp=self.hp, armor=self.armor)
             if self.hp <= 0:
-                if self.handle_zero_hp("sortie"):
+                if self.handle_zero_hp("sortie", "contact"):
                     return
                 buried = True
                 break
             self.add_thirst(self._th_gain(5))  # T-0071: прорыв +5 TH
             self.center_rage()
-            self.roll_rage()
+            self.roll_rage("contact")
             if self.dead:
                 return
             if self.hp < self.max_hp() * self.evac_thr:
@@ -817,13 +880,13 @@ class Life:
                         self.armor = max(0, self.armor - self.max_armor() * pct // 100)
                         self.hp = max(0, self.hp - self.max_hp() * pct // 100)
                         if self.hp <= 0:
-                            if self.handle_zero_hp("sortie"):
+                            if self.handle_zero_hp("sortie", "boss_hit"):
                                 return
                             buried = True
                             break
                         self.add_thirst(self._th_gain(5))  # T-0071: удар босса = прорыв
                         self.center_rage()
-                        self.roll_rage()
+                        self.roll_rage("boss_hit")
                         if self.dead:
                             return
                         if self.hp < self.max_hp() * 0.40:
@@ -837,7 +900,7 @@ class Life:
             xp = frag_scaled * 30 // 100
             self.add_xp(xp)
             self.add_rage(15)
-            self.roll_rage()
+            self.roll_rage("evac")
             self.evacs += 1
             self.kills += kills
             if self.kills >= 1:
@@ -938,7 +1001,7 @@ class Life:
                         self.armor < maxar * 0.80 and self.req >= 1):
                     if self.do_repair():
                         acted = True
-                if not acted and self.rank != 7:
+                if not acted and self.rank != 7 and self.ritual_care:
                     if self.rage >= 80 or (self.thirst >= 70 and self.rage >= 55):
                         acted = self.do_art()
                     elif self.thirst >= 65 and self.req >= 20 and self.rage < 55:
@@ -998,11 +1061,37 @@ def summarize(lives, horizon_days, seed, scenario="attentive"):
     sub_l = sum(1 for l in lives if l.dread_sub == "librarian")
     total_rolls = sum(l.rage_rolls for l in lives)
     total_resists = sum(l.rage_resists for l in lives)
+    entry_sources = {}
+    entry_ranks = {}
+    death_contexts = {}
+    dc_death_contexts = {}
+    death_ranks = {}
+    death_level_buckets = {}
+    roll_sources = {}
+    for l in lives:
+        if l.became_dc:
+            src = l.dc_entry_source or "unknown"
+            entry_sources[src] = entry_sources.get(src, 0) + 1
+            rk = RANK_NAMES[l.dc_entry_rank] if l.dc_entry_rank is not None and l.dc_entry_rank < len(RANK_NAMES) else "?"
+            entry_ranks[rk] = entry_ranks.get(rk, 0) + 1
+        if l.dead:
+            ctx = l.death_context or "unknown"
+            death_contexts[ctx] = death_contexts.get(ctx, 0) + 1
+            rk = RANK_NAMES[l.death_rank] if l.death_rank is not None and l.death_rank < len(RANK_NAMES) else "?"
+            death_ranks[rk] = death_ranks.get(rk, 0) + 1
+            lvl = l.death_level or 1
+            bucket = "1-2" if lvl <= 2 else "3-8" if lvl <= 8 else "9-14" if lvl <= 14 else "15-20"
+            death_level_buckets[bucket] = death_level_buckets.get(bucket, 0) + 1
+            if l.cause == "death_company":
+                dc_death_contexts[ctx] = dc_death_contexts.get(ctx, 0) + 1
+        for k, v in l.rage_roll_sources.items():
+            roll_sources[k] = roll_sources.get(k, 0) + v
     return {
         "scenario": scenario,
         "seed": seed,
         "lives": n,
         "horizon_days": horizon_days,
+        "policy_version": POLICY_VERSION,
         "died": len(died),
         "survived": len(survived),
         "death_rate": round(death_rate, 4),
@@ -1040,6 +1129,14 @@ def summarize(lives, horizon_days, seed, scenario="attentive"):
         "burial_events": sum(l.burial_events for l in lives),
         "mean_dc_days": _mean([l.dc_days_survived for l in lives]),
         "mean_dc_sorties": _mean([l.dc_sorties_survived for l in lives]),
+        "dc_entry_sources": dict(sorted(entry_sources.items())),
+        "dc_entry_ranks": dict(sorted(entry_ranks.items())),
+        "dc_entry_hp_mean": _mean([l.dc_entry_hp for l in lives if l.became_dc]),
+        "death_contexts": dict(sorted(death_contexts.items())),
+        "dc_death_contexts": dict(sorted(dc_death_contexts.items())),
+        "death_by_rank": dict(sorted(death_ranks.items())),
+        "death_level_buckets": dict(sorted(death_level_buckets.items())),
+        "rage_roll_sources": dict(sorted(roll_sources.items())),
     }
 
 
@@ -1066,6 +1163,10 @@ def print_report(s):
         f"молитв/искусства {s['total_arts']}, реликвий {s['total_relics']}",
         f"погребений: {s.get('burial_events', 0)}; в Роте пережито дней (ср.): {s.get('mean_dc_days', 0):.2f}, "
         f"выходов (ср.): {s.get('mean_dc_sorties', 0):.2f}",
+        f"политика: {s.get('policy_version', '?')}; вход в Роту: {s.get('dc_entry_sources', {})}; "
+        f"гибель по контексту: {s.get('death_contexts', {})}; в Роте: {s.get('dc_death_contexts', {})}",
+        f"смерти по рангу: {s.get('death_by_rank', {})}; по уровню: {s.get('death_level_buckets', {})}; "
+        f"броски по источнику: {s.get('rage_roll_sources', {})}",
     ]
     print("\n".join(lines))
 
@@ -1078,6 +1179,8 @@ def main(argv=None) -> int:
     ap.add_argument("--scenario", type=str, default="attentive", choices=list(SCENARIOS))
     ap.add_argument("--all-scenarios", action="store_true")
     ap.add_argument("--json", type=str, default="")
+    ap.add_argument("--trace-deaths", type=int, default=0,
+                    help="напечатать последние события для первых N погибших (один сценарий)")
     args = ap.parse_args(argv)
     if args.lives <= 0:
         print("lives должно быть > 0", file=sys.stderr)
@@ -1112,6 +1215,14 @@ def main(argv=None) -> int:
         lives.append(life)
     summary = summarize(lives, args.horizon_days, args.seed, args.scenario)
     print_report(summary)
+    if args.trace_deaths > 0:
+        shown = 0
+        for l in lives:
+            if l.dead and shown < args.trace_deaths:
+                shown += 1
+                print(f"-- trace life #{shown}: died {l.cause}/{l.death_context} at {l.time/86400:.2f}d")
+                for ev in l.events:
+                    print("   ", ev)
     if args.json:
         out = pathlib.Path(args.json)
         out.parent.mkdir(parents=True, exist_ok=True)
