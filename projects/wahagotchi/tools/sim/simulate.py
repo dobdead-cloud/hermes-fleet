@@ -370,6 +370,8 @@ class Life:
         th_add = 100 * (100 + pct_th) // 100  # T-0071: +1 TH / 45 мин
         if self.rank == 9:
             th_add //= 2
+        if offline:
+            th_add //= 2  # T-0073: оффлайн TH +1/90 мин
         th_add = max(0, th_add)
         spill = False
         if self.thirst >= 100:
@@ -396,7 +398,7 @@ class Life:
                 rg_add //= 2  # T-0071: оффлайн-перелив TH->RG вдвое медленнее
             if rg_add > 0:
                 total = self.rage * 100 + self.rage_frac + rg_add
-                cap = 99 if offline else 100
+                cap = 85 if offline else 100  # T-0073: оффлайн-кап RG 85
                 self.rage = min(cap, total // 100)
                 self.rage_frac = total % 100 if self.rage < cap else 0
                 self.rage = max(self.rage, self.min_rage())
@@ -705,7 +707,7 @@ class Life:
             return
 
     def _sortie_relic(self, minutes: int) -> int:
-        chance_bp = 800 if minutes == 5 else 500
+        chance_bp = 3500 if minutes == 5 else 500  # T-0073: 35% за 5-мин вылазку
         if self.rng.randrange(10000) >= chance_bp:
             return -1
         open_t = self.open_tiers()
@@ -758,8 +760,8 @@ class Life:
             # T-0071: +0.5 TH за холостой выстрел в пустоту
             self.add_thirst_centi(self._th_gain_centi(50) * empty_misses)
         if kills:
-            # T-0071: +0.3 TH за фраг на радаре
-            self.add_thirst_centi(self._th_gain_centi(30) * kills)
+            # T-0073: +0.1 TH за фраг на радаре
+            self.add_thirst_centi(self._th_gain_centi(10) * kills)
         if was_dc and kills > 0:
             # T-0072: вампиризм — криты/парирования лечат (приближение симулятора)
             p_crit = min(0.60, 0.18 + 0.15 * crit_factor)
@@ -801,7 +803,7 @@ class Life:
                 p_boss = min(0.92, self.skill * 1.10)
                 if self.rng.random() < p_boss:
                     kills += 1
-                    self.add_thirst_centi(self._th_gain_centi(30))  # +0.3 TH за босса
+                    self.add_thirst_centi(self._th_gain_centi(10))  # T-0073: +0.1 TH за босса
                     self.achievements.add("patriarch")
                     # T-0071: победа над Патриархом — 25% шанс Пера (если тир IV открыт)
                     if self.open_tiers() >= 4 and not self.relics[32] and self.rng.randrange(100) < 25:
@@ -826,6 +828,9 @@ class Life:
                             return
                         if self.hp < self.max_hp() * 0.40:
                             break
+        if (not evac and not buried and minutes in (3, 5) and contacts == 0):
+            # T-0073: чистая вылазка 3/5 мин без прорывов — −2 RG
+            self.add_rage(-2)
         frag_base = kills * (12 + 3 * r)
         frag_scaled = self.scaled_xp(frag_base)
         if evac and not buried:

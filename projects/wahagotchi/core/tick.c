@@ -120,6 +120,9 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
     if (rank == WAH_RANK_DREADNOUGHT_LIB) {
         th_add /= 2;
     }
+    if (offline) {
+        th_add /= 2; /* T-0073: оффлайн TH +1/90 мин (+0.5/45) */
+    }
     if (th_add < 0) {
         th_add = 0;
     }
@@ -158,7 +161,7 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
             uint32_t floor_rage;
             total = (uint32_t)g->marine.rage * 100u + (uint32_t)g->marine.rageFrac +
                     (uint32_t)rg_add;
-            cap = offline ? 99u : 100u;
+            cap = offline ? 85u : 100u; /* T-0073: оффлайн-кап RG 85 */
             g->marine.rage = (uint8_t)(total / 100u);
             g->marine.rageFrac = (uint8_t)(total % 100u);
             if (g->marine.rage > cap) {
@@ -283,8 +286,8 @@ void wah_tick_advance_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline,
     if (was_dc && g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         dc_apply_time(g, dt, offline);
     }
-    if (offline && g->marine.rage > 99u && g->marine.rank != WAH_RANK_DEATH_COMPANY) {
-        g->marine.rage = 99u;
+    if (offline && g->marine.rage > 85u && g->marine.rank != WAH_RANK_DEATH_COMPANY) {
+        g->marine.rage = 85u;
         g->marine.rageFrac = 0u;
     }
     wah_marine_clamp(&g->marine, &g->progress);

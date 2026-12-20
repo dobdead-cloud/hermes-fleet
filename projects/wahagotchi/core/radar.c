@@ -187,7 +187,7 @@ static void radar_complete_normal(wah_game *g)
     g->marine.sortiesDone++;
 
     {
-        uint32_t chance_bp = (duration_min == 5u) ? 800u : 500u;
+        uint32_t chance_bp = (duration_min == 5u) ? 3500u : 500u; /* T-0073: 35% за 5-мин вылазку */
         if (wah_rng_bounded(&g->rng, 10000u) < chance_bp) {
             uint8_t weights[4] = {0u, 0u, 0u, 0u};
             uint8_t open = wah_progression_relic_tier_open_level(level);
@@ -234,6 +234,10 @@ static void radar_complete_normal(wah_game *g)
     }
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         wah_progression_dc_survived_sortie(g); /* T-0072: пережитая вылазка */
+    }
+    /* T-0073: чистая вылазка 3/5 мин без прорывов к центру укрепляет дух: −2 RG. */
+    if ((duration_min == 3u || duration_min == 5u) && missed == 0u) {
+        wah_curse_add_rage(g, -2);
     }
     wah_progression_achievements_sync(g);
 
@@ -618,7 +622,7 @@ static void kill_all_blips(wah_game *g)
             g->radar.xp_frag += v;
             g->radar.req_frag += 1u;
             g->marine.killsTotal++;
-            wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 30u)); /* +0.3 TH */
+            wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 10u)); /* +0.1 TH за фраг */
         }
     }
     wah_progression_achievements_sync(g);

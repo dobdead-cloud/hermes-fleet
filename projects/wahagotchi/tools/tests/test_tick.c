@@ -32,13 +32,13 @@ int main(void)
     CHECK(g.progress.timeScale == 60u);
     CHECK(g.marine.lastUpdateEpoch == 5000u);
 
-    /* Оффлайн-кап 72 ч: 96 тиков по 45 мин, RG не выше 99, TH 100 */
+    /* T-0073: оффлайн 72 ч — TH +0.5/45 мин (15→63), перелива нет, кап RG 85 */
     game_init(&g, 2u, 1000u);
     wah_tick_advance_ex(&g, 1000u + 3u * 86400u, 1u, &res);
     CHECK(res.ticks == 96u);
     CHECK(res.offline == 1u);
-    CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 18u); /* T-0071: оффлайн-перелив ×0.5 → 12×1.5 */
+    CHECK(g.marine.thirst == 63u);
+    CHECK(g.marine.rage == 0u);
     CHECK(g.marine.lastUpdateEpoch == 1000u + 3u * 86400u);
     CHECK(res.patrol_done == 0u && res.art_done == 0u);
 
@@ -123,7 +123,7 @@ int main(void)
     CHECK(g.report.ar_dmg >= 19u && g.report.ar_dmg <= 28u);
     CHECK(g.report.hp_dmg >= 1u && g.report.hp_dmg <= 5u);
     CHECK(g.marine.armor <= 40u);
-    CHECK(g.marine.thirst == 24u); /* 15 + 1 пассивный тик + 8 патруль */
+    CHECK(g.marine.thirst == 23u && g.marine.thirstFrac == 50u); /* T-0073: оффлайн-тик +0.5, патруль +8 */
     CHECK(g.marine.rage == 3u);
     CHECK(g.progress.requisitionPoints == g.report.req);
     CHECK(g.marine.lastUpdateEpoch == 3601u);

@@ -232,7 +232,7 @@ static void reward_kill(wah_game *g, uint8_t mode)
     g->radar.req_frag += 1u;
     g->marine.killsTotal++;
     if (mode == 0u) {
-        wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 30u)); /* +0.3 TH за фраг */
+        wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 10u)); /* T-0073: +0.1 TH за фраг */
     } else {
         /* парирование (+8 TH); обычный фраг даёт только +0.3 TH */
         if (!wah_relic_param_has(&g->progress, WCH_RP_PARRY_NO_THIRST)) {
