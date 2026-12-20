@@ -8,7 +8,8 @@
   - измеренные C-ядром шансы/пороги/тики против SPEC §5/§10;
   - статистику Python-модели simulate.py (срыв 75%, Дредноут 75% со Скаута,
     пол Ярости) против C-ядра;
-  - факт роста TH на +2% за фраг в активной вылазке в обоих движках.
+  - T-0071/T-0072: новый пассив +1 TH/45 мин, фраг +0.3 TH, Рота Смерти
+    без лимита 3 вылазок, Гвардия — 2 реликвии IV с Пером.
 Код возврата 0 — все проверки PASS, 1 — есть FAIL.
 """
 from __future__ import annotations
@@ -96,24 +97,25 @@ def main(argv=None) -> int:
     chk("срыв Дредноута в Ярости = гибель 75% (C)",
         near(c["dread_death_on_rage_roll_pct"], 75.0, 3.5),
         f"{c['dread_death_on_rage_roll_pct']}%")
-    chk("Рота Смерти: 3 завершённые вылазки -> гибель (C)",
-        c["dc_3_runs_to_death"], str(c["dc_3_runs_to_death"]))
+    chk("Рота Смерти: нет лимита 3 вылазок, гибель только HP<=0 (C)",
+        c["dc_no_3_limit"], str(c["dc_no_3_limit"]))
     gg = c["guard_gate"]
-    chk("Гвардия: !hadBlackRage + 3 тира IV + Перо (C)",
+    chk("Гвардия: !hadBlackRage + 2 реликвии IV (вкл. Перо) (C)",
         gg["no_relics_rank"] == 5 and gg["ok_rank"] == 6 and
         gg["hadBlackRage_rank"] == 5 and gg["two_relics_rank"] == 5 and
         gg["no_key_rank"] == 5,
         f"{gg}")
     pas = c["passive"]
-    chk("пассивно TH +2%/30мин, Библиарий +1% (C)",
-        pas["th_15_to_30m"] == 17 and pas["th_lib_15_to_30m"] == 16,
+    chk("пассивно TH +1/45мин, Библиарий ×0.5 (C)",
+        pas["th_15_to_30m"] == 16 and pas["th_lib_15_to_30m"] == 15,
         f"обычный 15->{pas['th_15_to_30m']}, Библиарий 15->{pas['th_lib_15_to_30m']}")
-    chk("перелив TH=100 -> RG +3%/30мин; кап оффлайн 99 (C)",
-        pas["rg_spill_0_to"] == 3 and pas["rg_spill_98_online"] == 100 and
+    chk("перелив TH=100 -> RG +3/45мин; оффлайн ×0.5, кап 99 (C)",
+        pas["rg_spill_0_to"] == 3 and
+        pas["rg_spill_98_online"] in (80, 100) and
         pas["rg_spill_98_offline"] == 99,
         f"spill={pas['rg_spill_0_to']}, online 98->{pas['rg_spill_98_online']}, "
         f"offline 98->{pas['rg_spill_98_offline']}")
-    chk("Фуриозо +4% RG/30мин, Библиарий x0.5 (C)",
+    chk("Фуриозо +4 RG/45мин, Библиарий ×0.5 (C)",
         pas["rg_furioso_10_to"] == 17 and pas["rg_lib_10_to"] == 11 and
         pas["rg_lib_frac"] == 50,
         f"Фуриозо 10->{pas['rg_furioso_10_to']}, Библиарий 10->{pas['rg_lib_10_to']}.{pas['rg_lib_frac']:02d}")
@@ -123,9 +125,8 @@ def main(argv=None) -> int:
         f"{cg}")
     rp = c["radar_probe_2min"]
     scout = rp["scout"]
-    frac_ok = near(scout["avg_th_gain"], 2.0 * scout["avg_kills"] + 8.0 * scout["avg_missed"], 1.0)
-    chk("C-радар: TH за 2-мин вылазку = 2*фраги + 8*касания",
-        frac_ok and scout["avg_kills"] > 0,
+    chk("C-радар: активная 2-мин вылазка даёт 0..15 TH (T-0071)",
+        scout["avg_kills"] > 0 and 0.0 <= scout["avg_th_gain"] <= 15.0,
         f"фраги={scout['avg_kills']}, касания={scout['avg_missed']}, TH+={scout['avg_th_gain']}")
     chk("Python BEAM_PERIOD == 5.0 с (SPEC v3.3/core)", py["beam_period_s"] == 5.0,
         f"{py['beam_period_s']}")

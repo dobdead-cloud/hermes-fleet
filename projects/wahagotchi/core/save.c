@@ -187,7 +187,10 @@ static void write_marine(wr_t *w, const wah_marine *m)
     w_u8(w, m->hadBlackRage);
     w_u32(w, m->killsTotal);
     w_u32(w, m->sortiesDone);
-    w_u8(w, m->deathCompanyRuns);
+    w_u16(w, m->dcDaysSurvived);
+    w_u16(w, m->dcSortiesSurvived);
+    w_u32(w, m->dcSeconds);
+    w_u8(w, m->dcXpRemainder);
     w_u32(w, m->lastUpdateEpoch);
     w_u32(w, m->actionEndEpoch);
     w_u8(w, m->activeActionType);
@@ -210,7 +213,10 @@ static void read_marine(rd_t *r, wah_marine *m)
     m->hadBlackRage = r_u8(r);
     m->killsTotal = r_u32(r);
     m->sortiesDone = r_u32(r);
-    m->deathCompanyRuns = r_u8(r);
+    m->dcDaysSurvived = r_u16(r);
+    m->dcSortiesSurvived = r_u16(r);
+    m->dcSeconds = r_u32(r);
+    m->dcXpRemainder = r_u8(r);
     m->lastUpdateEpoch = r_u32(r);
     m->actionEndEpoch = r_u32(r);
     m->activeActionType = r_u8(r);
@@ -433,6 +439,8 @@ static void write_memorial(wr_t *w, const wah_memorial_entry *m)
     w_u32(w, m->kills);
     w_u8(w, m->rank);
     w_u8(w, m->cause);
+    w_u16(w, m->dcDaysSurvived);
+    w_u16(w, m->dcSortiesSurvived);
 }
 
 static void read_memorial(rd_t *r, wah_memorial_entry *m)
@@ -442,6 +450,8 @@ static void read_memorial(rd_t *r, wah_memorial_entry *m)
     m->kills = r_u32(r);
     m->rank = r_u8(r);
     m->cause = r_u8(r);
+    m->dcDaysSurvived = r_u16(r);
+    m->dcSortiesSurvived = r_u16(r);
 }
 
 size_t save_serialize(const wah_game *g, uint8_t *buf, size_t cap)
@@ -462,6 +472,10 @@ size_t save_serialize(const wah_game *g, uint8_t *buf, size_t cap)
     w_u8(&w, g->newRecruit);
     w_u8(&w, g->pendingDeath);
     w_u8(&w, g->deathCause);
+    w_u8(&w, g->pendingBurial);
+    w_u8(&w, g->pendingDcScreen);
+    w_u8(&w, g->deathScreenRank);
+    w_u8(&w, g->deathScreenBand);
     w_u8(&w, g->selectedSector);
     w_u8(&w, g->selectedDurationIdx);
     w_u8(&w, g->listCursor);
@@ -566,6 +580,10 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
     tmp.newRecruit = r_u8(&r);
     tmp.pendingDeath = r_u8(&r);
     tmp.deathCause = r_u8(&r);
+    tmp.pendingBurial = r_u8(&r);
+    tmp.pendingDcScreen = r_u8(&r);
+    tmp.deathScreenRank = r_u8(&r);
+    tmp.deathScreenBand = r_u8(&r);
     tmp.selectedSector = r_u8(&r);
     tmp.selectedDurationIdx = r_u8(&r);
     tmp.listCursor = r_u8(&r);

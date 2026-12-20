@@ -104,7 +104,7 @@ int main(void)
         CHECK(g.radar.blips[0].active == 1u || g.radar.missed == 1u);
         CHECK(g.radar.missed == 1u);
         CHECK(g.marine.armor < armor_before);
-        CHECK(g.marine.thirst == (uint8_t)(th_before + 8u));
+        CHECK(g.marine.thirst == (uint8_t)(th_before + 5u)); /* T-0071: прорыв +5 TH */
         (void)g.radar.blips[0].active;
     }
 

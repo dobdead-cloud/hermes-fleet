@@ -21,6 +21,8 @@ typedef struct {
     uint32_t kills;
     uint8_t rank;
     uint8_t cause;
+    uint16_t dcDaysSurvived;    /* T-0072: дней в Роте Смерти до гибели */
+    uint16_t dcSortiesSurvived; /* T-0072: вылазок, пережитых в Роте Смерти */
 } wah_memorial_entry;
 
 typedef struct {
@@ -69,6 +71,10 @@ typedef struct wah_game {
     uint8_t newRecruit;
     uint8_t pendingDeath;
     uint8_t deathCause;
+    uint8_t pendingBurial;     /* T-0071: успешное погребение (экран до сводки) */
+    uint8_t pendingDcScreen;   /* T-0072: экран перехода в Роту Смерти */
+    uint8_t deathScreenRank;   /* T-0071: ранг на момент гибели для экрана/фразы */
+    uint8_t deathScreenBand;   /* T-0071: 0 ясный / 1 на грани / 2 чёрная ярость */
     uint8_t selectedSector;
     uint8_t selectedDurationIdx;
     uint8_t listCursor;

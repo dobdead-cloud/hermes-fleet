@@ -393,6 +393,10 @@ void wah_marine_clamp(wah_marine *m, const wah_progress *p)
     m->thirst = clamp_u8((int)m->thirst, 0, 100);
     floor_rage = wah_min_rage(m->level);
     m->rage = clamp_u8((int)m->rage, (int)floor_rage, 100);
+    if (m->rank == WAH_RANK_DEATH_COMPANY) {
+        m->rage = 100u;
+        m->rageFrac = 0u;
+    }
     m->thirstFrac = clamp_u8((int)m->thirstFrac, 0, 99);
     m->rageFrac = clamp_u8((int)m->rageFrac, 0, 99);
     if (m->activeActionType > WAH_ACTION_RESULT) {

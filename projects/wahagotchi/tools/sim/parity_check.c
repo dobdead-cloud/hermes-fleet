@@ -91,29 +91,30 @@ static double rate_dread_death_roll(void)
     return pct(died, N_DREAD);
 }
 
-static int check_dc_runs(void)
+static int check_dc_survival(void)
 {
     wah_game g;
+    int k;
 
     game_init(&g, 55u, 0u);
     g.marine.rage = 100u;
     wah_curse_enter_dc(&g);
-    if (g.marine.rank != WAH_RANK_DEATH_COMPANY || g.marine.deathCompanyRuns != 3u) {
+    if (g.marine.rank != WAH_RANK_DEATH_COMPANY) {
         return 0;
     }
-    if (wah_progression_dc_complete_run(&g) != 0 || g.marine.deathCompanyRuns != 2u) {
+    for (k = 0; k < 4; k++) {
+        wah_progression_dc_survived_sortie(&g);
+    }
+    if (g.marine.rank != WAH_RANK_DEATH_COMPANY ||
+        g.marine.dcSortiesSurvived != 4u || g.newRecruit != 0u) {
         return 0;
     }
-    if (wah_progression_dc_complete_run(&g) != 0 || g.marine.deathCompanyRuns != 1u) {
+    g.marine.hp = 0u;
+    if (wah_progression_handle_zero_hp(&g) != 2) {
         return 0;
     }
-    if (g.newRecruit != 0u) {
-        return 0;
-    }
-    if (wah_progression_dc_complete_run(&g) != 1) {
-        return 0;
-    }
-    return g.newRecruit == 1u && g.marine.rank == WAH_RANK_SCOUT && g.memorialCount == 1u;
+    return g.newRecruit == 1u && g.marine.rank == WAH_RANK_SCOUT &&
+           g.memorialCount == 1u && g.memorial[0].dcSortiesSurvived == 4u;
 }
 
 static int check_guard_gate(int had_black_rage, int n_tier4, int include_key)
@@ -292,7 +293,7 @@ int main(void)
     uint32_t storm8;
     uint32_t scout2;
     uint32_t scout8;
-    int ok_dc = check_dc_runs();
+    int ok_dc = check_dc_survival();
     int ok_nosave = check_no_second_save();
     int ok_sub50 = check_dread_subtype(50u, &sub_rank) && sub_rank == WAH_RANK_DREADNOUGHT_FURIOSO;
     int ok_sub49 = check_dread_subtype(49u, &sub_rank) && sub_rank == WAH_RANK_DREADNOUGHT_LIB;
@@ -306,7 +307,7 @@ int main(void)
     game_init(&g, 1u, 0u);
     g.marine.thirst = 15u;
     g.marine.rage = 0u;
-    wah_tick_advance_ex(&g, 1800u, 0u, NULL);
+    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
     th_after_30m = (int)g.marine.thirst;
 
     game_init(&g, 1u, 0u);
@@ -314,25 +315,25 @@ int main(void)
     g.marine.rage = 0u;
     g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
     g.marine.level = 1u;
-    wah_tick_advance_ex(&g, 1800u, 0u, NULL);
+    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
     th_after_30m_lib = (int)g.marine.thirst;
 
     game_init(&g, 1u, 0u);
     g.marine.thirst = 100u;
     g.marine.rage = 0u;
-    wah_tick_advance_ex(&g, 1800u, 0u, NULL);
+    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
     rg_spill = (int)g.marine.rage;
 
     game_init(&g, 1u, 0u);
     g.marine.thirst = 100u;
     g.marine.rage = 98u;
-    wah_tick_advance_ex(&g, 1800u, 0u, NULL);
+    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
     rg_online = (int)g.marine.rage;
 
     game_init(&g, 1u, 0u);
     g.marine.thirst = 100u;
     g.marine.rage = 98u;
-    wah_tick_advance_ex(&g, 1800u, 1u, NULL);
+    wah_tick_advance_ex(&g, 2700u, 1u, NULL);
     rg_offline = (int)g.marine.rage;
 
     game_init(&g, 1u, 0u);
@@ -340,7 +341,7 @@ int main(void)
     g.marine.rage = 10u;
     g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
     g.marine.level = 1u;
-    wah_tick_advance_ex(&g, 1800u, 0u, NULL);
+    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
     rg_furioso = (int)g.marine.rage;
 
     game_init(&g, 1u, 0u);
@@ -348,7 +349,7 @@ int main(void)
     g.marine.rage = 10u;
     g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
     g.marine.level = 1u;
-    wah_tick_advance_ex(&g, 1800u, 0u, NULL);
+    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
     rg_lib = (int)g.marine.rage;
     rg_lib_frac = (int)g.marine.rageFrac;
 
@@ -364,10 +365,10 @@ int main(void)
     scout8 = wah_combat_th_gain(&g, 8u);
 
     gate_none = check_guard_gate(0, 0, 0);
-    gate_ok = check_guard_gate(0, 3, 1);
-    gate_black = check_guard_gate(1, 3, 1);
-    gate_two = check_guard_gate(0, 1, 1);
-    gate_no_key = check_guard_gate(0, 3, 0);
+    gate_ok = check_guard_gate(0, 1, 1);   /* 2 рел. IV, одна — Перо */
+    gate_black = check_guard_gate(1, 1, 1);
+    gate_two = check_guard_gate(0, 0, 1);  /* только Перо — мало */
+    gate_no_key = check_guard_gate(0, 2, 0); /* 2 без Пера — мало */
 
     radar_probe(WAH_RANK_SCOUT, 1u, &p_scout);
     radar_probe(WAH_RANK_TERMINATOR, 15u, &p_term);
@@ -394,7 +395,7 @@ int main(void)
     printf("  \"dread_subtype_49_librarian\": %s,\n", ok_sub49 ? "true" : "false");
     printf("  \"dread_no_second_save\": %s,\n", ok_nosave ? "true" : "false");
     printf("  \"dread_death_on_rage_roll_pct\": %.2f,\n", rate_dread_death_roll());
-    printf("  \"dc_3_runs_to_death\": %s,\n", ok_dc ? "true" : "false");
+    printf("  \"dc_no_3_limit\": %s,\n", ok_dc ? "true" : "false");
     printf("  \"guard_gate\": {\"no_relics_rank\": %d, \"ok_rank\": %d, "
            "\"hadBlackRage_rank\": %d, \"two_relics_rank\": %d, \"no_key_rank\": %d},\n",
            gate_none, gate_ok, gate_black, gate_two, gate_no_key);

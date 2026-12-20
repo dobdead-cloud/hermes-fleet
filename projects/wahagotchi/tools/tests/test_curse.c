@@ -50,7 +50,9 @@ int main(void)
             CHECK(out == WAH_RAGE_FELL || out == WAH_RAGE_RESISTED);
             if (out == WAH_RAGE_FELL) {
                 CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
-                CHECK(g.marine.deathCompanyRuns == 3u);
+                CHECK(g.pendingDcScreen == 1u);
+                CHECK(g.marine.dcDaysSurvived == 0u && g.marine.dcSortiesSurvived == 0u);
+                CHECK(g.marine.rage == 100u);
                 fell++;
             } else {
                 CHECK(g.marine.rage == 80u);
@@ -110,19 +112,40 @@ int main(void)
     }
     CHECK(found_death == 1);
 
-    /* Рота Смерти: восстановление/лечение и ранг заблокированы */
+    /* T-0072: Рота Смерти — ремонт/Апотекарион доступны, Чаша/Молитва нет */
     game_init(&g, 55u, 0u);
     g.marine.rage = 100u;
     wah_curse_enter_dc(&g);
     CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
-    CHECK(g.marine.deathCompanyRuns == 3u);
+    CHECK(g.pendingDcScreen == 1u);
+    CHECK(g.marine.rage == 100u);
+    CHECK(g.marine.dcDaysSurvived == 0u && g.marine.dcSortiesSurvived == 0u);
+    CHECK(g.marine.dcSeconds == 0u);
     wah_curse_enter_dc(&g);
-    CHECK(g.marine.deathCompanyRuns == 3u);
+    CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+    CHECK(g.marine.dcSeconds == 0u);
+    wah_curse_add_rage(&g, -50);
+    CHECK(g.marine.rage == 100u);
     g.marine.level = 5u;
     g.marine.xp = 300u;
-    wah_progression_add_xp(&g, 5000u);
-    CHECK(g.marine.level == 5u);
-    CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+    g.marine.hp = 50u;
+    g.marine.armor = 0u;
+    g.progress.requisitionPoints = 100u;
+    CHECK(game_ritual_repair(&g) == 0);
+    CHECK(g.marine.armor > 0u);
+    CHECK(game_ritual_apothecary(&g) == 0);
+    CHECK(g.marine.hp > 50u);
+    CHECK(game_ritual_chalice(&g) == -1);
+    CHECK(game_ritual_art_start(&g, 0u) == -1);
+    {
+        uint32_t req_before = g.progress.requisitionPoints;
+        wah_progression_add_xp(&g, 5000u);
+        CHECK(g.marine.level == 5u);
+        CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+        CHECK(g.marine.xp == 300u);
+        CHECK(g.progress.requisitionPoints == req_before + 500u);
+        CHECK(g.marine.dcXpRemainder == 0u);
+    }
 
     return 0;
 }

@@ -148,17 +148,52 @@ static int iwrap(int v, int n)
     return v;
 }
 
+static void select_death_phrase(Emu *e, uint8_t band)
+{
+    int base;
+    int n;
+
+    if (band >= 2u) {
+        base = 14;
+        n = 6;
+    } else if (band == 1u) {
+        base = 7;
+        n = 7;
+    } else {
+        base = 0;
+        n = 7;
+    }
+    e->death_phrase_idx = base + (int)(e->death_phrase_seq[band] % (unsigned)n);
+    e->death_phrase_seq[band]++;
+}
+
 static void sync_after_core(Emu *e)
 {
     if (e == NULL) {
         return;
     }
-    if (e->g.pendingDeath) {
-        if (e->g.state != ST_DEATH && e->g.state != ST_MEMORIAL &&
-            e->g.state != ST_NEW_RECRUIT) {
-            fsm_set_state(&e->g, ST_DEATH);
+    if (e->g.pendingDcScreen) {
+        if (e->g.state != ST_DEATH_COMPANY && e->g.state != ST_DEATH &&
+            e->g.state != ST_BURIAL && e->g.state != ST_RESULT) {
+            if (e->g.state != ST_DEATH_COMPANY) {
+                e->dc_phrase_idx = (int)(e->dc_phrase_seq % 10u);
+                e->dc_phrase_seq++;
+                fsm_set_state(&e->g, ST_DEATH_COMPANY);
+            }
+            return;
         }
-        return;
+    }
+    if (e->g.pendingDeath || e->g.pendingBurial) {
+        if (e->g.state != ST_DEATH && e->g.state != ST_BURIAL &&
+            e->g.state != ST_RESULT && e->g.state != ST_MEMORIAL &&
+            e->g.state != ST_NEW_RECRUIT) {
+            select_death_phrase(e, e->g.deathScreenBand);
+            fsm_set_state(&e->g, ST_DEATH);
+            return;
+        }
+        if (e->g.state == ST_DEATH) {
+            return;
+        }
     }
     if (e->g.report.valid && e->g.marine.activeActionType == WAH_ACTION_RESULT) {
         if (e->g.state == ST_SORTIE || e->g.state == ST_PATROL_AWAY) {
@@ -171,7 +206,7 @@ static void sync_after_core(Emu *e)
         }
     }
     if (e->g.state == ST_SORTIE && e->g.radar.status != WAH_RADAR_ACTIVE &&
-        !e->g.report.valid && !e->g.pendingDeath) {
+        !e->g.report.valid && !e->g.pendingDeath && !e->g.pendingBurial) {
         fsm_to_main(&e->g);
     }
 }
@@ -504,8 +539,8 @@ static void ritual_quick_update(Emu *e)
 
 static int quick_ritual_precheck(Emu *e, int idx)
 {
-    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
-        return -1;
+    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && idx == 2) {
+        return -1; /* T-0072: Чаша запрещена; ремонт и Апотекарион доступны */
     }
     if (e->g.marine.activeActionType == WAH_ACTION_SORTIE ||
         e->g.marine.activeActionType == WAH_ACTION_PATROL ||
@@ -570,6 +605,9 @@ static int quick_ritual_precheck(Emu *e, int idx)
             amount = avail;
         }
         cost = amount * 2;
+        if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
+            cost = cost + cost / 2; /* T-0072: лечение в Роте +50% */
+        }
         if ((int)e->g.progress.requisitionPoints < cost) {
             return -2;
         }
@@ -865,10 +903,26 @@ static void handle_short_b(Emu *e)
         break;
     case ST_DEATH:
         fsm_death_ack(&e->g);
-        if (e->g.memorialCount > 0u) {
-            e->memorial_cursor = (int)e->g.memorialCount - 1;
-        } else {
-            e->memorial_cursor = 0;
+        if (e->g.state == ST_MEMORIAL) {
+            if (e->g.memorialCount > 0u) {
+                e->memorial_cursor = (int)e->g.memorialCount - 1;
+            } else {
+                e->memorial_cursor = 0;
+            }
+        }
+        e->dirty = 1;
+        break;
+    case ST_BURIAL:
+        fsm_burial_ack(&e->g);
+        if (e->g.state == ST_MAIN) {
+            e->page = 0;
+        }
+        e->dirty = 1;
+        break;
+    case ST_DEATH_COMPANY:
+        fsm_dc_screen_ack(&e->g);
+        if (e->g.state == ST_MAIN) {
+            e->page = 0;
         }
         e->dirty = 1;
         break;
@@ -1062,7 +1116,8 @@ void emu_update(Emu *e, double dt_ms)
     }
 
     if (e->g.state != ST_SLEEP && e->g.state != ST_DEATH &&
-        e->g.state != ST_MEMORIAL && e->g.state != ST_NEW_RECRUIT) {
+        e->g.state != ST_MEMORIAL && e->g.state != ST_NEW_RECRUIT &&
+        e->g.state != ST_DEATH_COMPANY && e->g.state != ST_BURIAL) {
         double ms = dt_ms * e->time_mult;
         e->epoch_acc_ms += ms;
         while (e->epoch_acc_ms >= 1000.0) {

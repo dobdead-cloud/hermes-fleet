@@ -118,7 +118,7 @@ int main(void)
     CHECK(wah_radar_press_b(&g) == 0);
     CHECK(g.radar.heat == 10u);
     CHECK(g.marine.rage == 3u);
-    CHECK(g.marine.thirst == 15u);
+    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 50u); /* T-0071: +0.5 TH за промах */
     for (i = 0; i < 9; i++) {
         (void)wah_radar_press_b(&g);
     }
@@ -167,7 +167,7 @@ int main(void)
     CHECK(g.radar.xp_frag == 12u);
     CHECK(g.radar.req_frag == 1u);
     CHECK(g.marine.killsTotal == 1u);
-    CHECK(g.marine.thirst == 17u);
+    CHECK(g.marine.thirst == 15u); /* T-0071: фраг TH не даёт */
     CHECK(wah_achievement_has(&g.progress, 0u)); /* Первая кровь */
 
     game_init(&g, 6u, 1000u);
@@ -234,15 +234,15 @@ int main(void)
     wah_combat_damage_apply(&g, 20u);
     CHECK(g.marine.hp == 80u);
 
-    /* Касание центра: урон AR, +8 TH +5 RG, ПРОПУЩЕНО */
+    /* Касание центра: урон AR, +5 TH +4 RG, ПРОПУЩЕНО */
     game_init(&g, 12u, 1000u);
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 2u, 30u, 0u);
     wah_combat_center_attack(&g, 0u);
     CHECK(g.marine.armor == 25u); /* 40 − 15 */
     CHECK(g.marine.hp == 100u);
-    CHECK(g.marine.thirst == 23u);
-    CHECK(g.marine.rage == 5u);
+    CHECK(g.marine.thirst == 20u);
+    CHECK(g.marine.rage == 4u);
     CHECK(g.radar.missed == 1u);
     CHECK(g.radar.blips[0].active == 0u);
 
@@ -283,7 +283,7 @@ int main(void)
     CHECK(g.radar.parry_active == 0u);
     CHECK(g.radar.blips[0].active == 0u);
     CHECK(g.marine.armor == 85u);
-    CHECK(g.marine.thirst == 25u); /* 15 + 8×1.2 (вверх) */
+    CHECK(g.marine.thirst == 21u); /* 15 + 5×1.2 (вверх) */
     CHECK(g.marine.rage == 10u);  /* пол Ярости на 6-м уровне = 10 */
     CHECK(g.radar.missed == 1u);
 
@@ -421,8 +421,8 @@ int main(void)
     CHECK(g.report.died == 0u);
     CHECK(g.report.kills == 1u);
     CHECK(g.report.xp == 72u);  /* 12 + 60 */
-    CHECK(g.report.req == 26u); /* 1 + 25 */
-    CHECK(g.progress.requisitionPoints == 26u);
+    CHECK(g.report.req == 52u); /* T-0071: (1 + 25) × 2 */
+    CHECK(g.progress.requisitionPoints == 52u);
     CHECK(g.marine.sortiesDone == 1u);
     CHECK(g.marine.xp == 72u);
     CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
@@ -487,8 +487,8 @@ int main(void)
     CHECK(g.marine.hp == 65u);
     CHECK(g.radar.blips[0].active == 1u);
     CHECK(g.radar.blips[0].ring == 0u);
-    CHECK(g.marine.thirst == 23u);
-    CHECK(g.marine.rage == 5u);
+    CHECK(g.marine.thirst == 20u);
+    CHECK(g.marine.rage == 4u);
 
     /* Патриарх появляется с отметки 04:30 5-минутной вылазки */
     game_init(&g, 29u, 1000u);
@@ -517,6 +517,21 @@ int main(void)
         CHECK(boss->max_hp == 100u);
         CHECK(boss->phase == 1u);
     }
+
+
+    /* T-0072: вампиризм Роты Смерти — успешное парирование +1 HP */
+    game_init(&g, 66u, 1000u);
+    g.marine.rank = WAH_RANK_DEATH_COMPANY;
+    g.marine.level = 6u;
+    g.marine.hp = 50u;
+    g.marine.armor = 100u;
+    g.marine.rage = 100u;
+    CHECK(start_radar(&g, 2u));
+    add_blip(&g, WAH_BLIP_SINGLE, 2u, 30u, 0u);
+    wah_combat_center_attack(&g, 0u);
+    CHECK(g.radar.parry_active == 1u);
+    CHECK(wah_radar_press_b(&g) == 3);
+    CHECK(g.marine.hp == 51u);
 
     return 0;
 }

@@ -17,6 +17,8 @@ typedef enum {
     ST_NEW_RECRUIT,
     ST_SLEEP,
     ST_PATROL_AWAY,
+    ST_DEATH_COMPANY,   /* T-0072: экран перехода в Роту Смерти */
+    ST_BURIAL,          /* T-0071: экран «Погребение в саркофаг» */
     ST_COUNT
 } wah_fsm_state;
 
@@ -47,6 +49,8 @@ int fsm_start_sortie(struct wah_game *g, uint8_t duration_min, uint32_t nowEpoch
 int fsm_start_patrol(struct wah_game *g, uint8_t hours, uint32_t nowEpoch);
 void fsm_result_ack(struct wah_game *g);
 void fsm_death_ack(struct wah_game *g);
+void fsm_burial_ack(struct wah_game *g);
+void fsm_dc_screen_ack(struct wah_game *g);
 void fsm_memorial_successor(struct wah_game *g);
 void fsm_new_recruit_ack(struct wah_game *g);
 void fsm_sync_priorities(struct wah_game *g);

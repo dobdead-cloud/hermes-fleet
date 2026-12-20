@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #ifndef WAH_SAVE_VERSION
-#define WAH_SAVE_VERSION 3u
+#define WAH_SAVE_VERSION 4u /* T-0072: DC-поля и экраны */
 #endif
 
 struct wah_game;

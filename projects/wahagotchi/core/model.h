@@ -17,7 +17,7 @@
 #define WAH_NAME_COUNT 24
 #define WAH_MEMORIAL_MAX 12
 #define WAH_CHRONICLE_MAX 24
-#define WAH_SAVE_VERSION 3u
+#define WAH_SAVE_VERSION 4u
 
 typedef enum {
     WAH_RANK_SCOUT = 0,
@@ -62,7 +62,10 @@ typedef struct {
     uint8_t hadBlackRage;      /* успешный бросок срыва (RG>=100) */
     uint32_t killsTotal;
     uint32_t sortiesDone;
-    uint8_t deathCompanyRuns;  /* 3 на старте Роты Смерти */
+    uint16_t dcDaysSurvived;   /* T-0072: полных суток, пережитых в Роте Смерти */
+    uint16_t dcSortiesSurvived;/* T-0072: вылазок, пережитых в Роте Смерти */
+    uint32_t dcSeconds;        /* T-0072: игровых секунд в Роте Смерти (выгорание) */
+    uint8_t dcXpRemainder;     /* T-0072: 0..9 XP на конвертацию 10 XP = 1 рекв. */
     uint32_t lastUpdateEpoch;
     uint32_t actionEndEpoch;
     uint8_t activeActionType;  /* 0/1/2/3/4 */

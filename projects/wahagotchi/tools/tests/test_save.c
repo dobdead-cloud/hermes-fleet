@@ -44,7 +44,10 @@ static void fill_game(wah_game *g)
     g->marine.hadBlackRage = 1u;
     g->marine.killsTotal = 45u;
     g->marine.sortiesDone = 7u;
-    g->marine.deathCompanyRuns = 0u;
+    g->marine.dcDaysSurvived = 2u;
+    g->marine.dcSortiesSurvived = 5u;
+    g->marine.dcSeconds = 190000u;
+    g->marine.dcXpRemainder = 7u;
     g->marine.lastUpdateEpoch = 2222u;
     g->marine.actionEndEpoch = 3333u;
     g->marine.activeActionType = WAH_ACTION_RESULT;
@@ -133,7 +136,7 @@ int main(void)
     CHECK(len > 12u);
     CHECK(len <= WAH_SAVE_BLOB_MAX);
     CHECK(buf[0] == 'W' && buf[1] == 'A' && buf[2] == 'H' && buf[3] == 'G');
-    CHECK(buf[4] == 3u);
+    CHECK(buf[4] == 4u);
     CHECK(buf[5] == 0u);
     {
         uint16_t plen = (uint16_t)((uint16_t)buf[6] | ((uint16_t)buf[7] << 8));
@@ -148,7 +151,7 @@ int main(void)
     game_init(&g2, 1u, 0u);
     CHECK(save_deserialize(&g2, buf, len) == 0);
     CHECK(g2.state == ST_TITLE);
-    CHECK(g2.progress.saveVersion == 3u);
+    CHECK(g2.progress.saveVersion == 4u);
     CHECK(g2.progress.timeScale == 60u);
     CHECK(g2.progress.requisitionPoints == 321u);
     CHECK(g2.progress.dailyQuestType == 5u);
@@ -253,7 +256,7 @@ int main(void)
     CHECK(g2.marine.thirst == 15u);
     CHECK(g2.marine.rage == 0u);
     CHECK(strncmp(g2.marine.name, "Брат ", 5) == 0);
-    CHECK(g2.progress.saveVersion == 3u);
+    CHECK(g2.progress.saveVersion == 4u);
     CHECK(g2.progress.timeScale == 1u);
     CHECK(g2.progress.requisitionPoints == 0u);
     CHECK(g2.progress.deadMarinesCount == 0u);

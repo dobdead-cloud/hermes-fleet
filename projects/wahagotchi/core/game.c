@@ -170,9 +170,8 @@ static int ritual_check(wah_game *g)
     if (g == NULL) {
         return -1;
     }
-    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
-        return -1;
-    }
+    /* T-0072: в Роте Смерти запрещены только Чаша и Молитва/Искусство;
+     * ремонт и Апотекарион остаются доступны. */
     if (g->marine.activeActionType == WAH_ACTION_SORTIE ||
         g->marine.activeActionType == WAH_ACTION_PATROL ||
         g->marine.activeActionType == WAH_ACTION_RITUAL_ART) {
@@ -263,6 +262,9 @@ int game_ritual_apothecary(wah_game *g)
         amount = avail;
     }
     cost = amount * 2;
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        cost = cost + cost / 2; /* T-0072: лечение берсерка +50% реквизиции */
+    }
     if ((int)g->progress.requisitionPoints < cost) {
         return -2;
     }
@@ -286,6 +288,9 @@ int game_ritual_chalice(wah_game *g)
     if (rc != 0) {
         return rc;
     }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return -1; /* T-0072: рассудок потерян — Красная чаша недоступна */
+    }
     if (g->progress.requisitionPoints < cost) {
         return -2;
     }
@@ -294,10 +299,10 @@ int game_ritual_chalice(wah_game *g)
     if (all_bonus < 0) {
         all_bonus = 0;
     }
-    drop = 20 * (100 + all_bonus) / 100;
+    drop = 45 * (100 + all_bonus) / 100; /* T-0071: −45 TH (× бонус Ритуала) */
     wah_curse_add_thirst(g, -drop);
     if (!wah_relic_param_has(&g->progress, WCH_RP_CHALICE_NO_RAGE)) {
-        wah_curse_add_rage(g, 5);
+        wah_curse_add_rage(g, 6); /* T-0071: +6 RG */
         (void)wah_curse_on_rage(g);
     }
     game_chronicle_add(g, WAH_CHRON_RITUAL, 3, (int16_t)drop);
@@ -314,6 +319,9 @@ int game_ritual_art_start(wah_game *g, uint32_t nowEpoch)
     rc = ritual_check(g);
     if (rc != 0) {
         return rc;
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return -1; /* T-0072: Молитва/Искусство недоступны в Роте Смерти */
     }
     ts = game_time_scale(g);
     base = wah_rng_range(&g->rng, 900u, 1800u);
@@ -349,8 +357,8 @@ void game_art_complete(wah_game *g)
     if (all_bonus < 0) {
         all_bonus = 0;
     }
-    th_drop = 15 * (100 + art_bonus + all_bonus) / 100;
-    rg_drop = 5 * (100 + art_bonus + all_bonus) / 100;
+    th_drop = 30 * (100 + art_bonus + all_bonus) / 100; /* T-0071: −30 TH */
+    rg_drop = 15 * (100 + art_bonus + all_bonus) / 100; /* T-0071: −15 RG */
     wah_curse_add_thirst(g, -th_drop);
     floor_rage = (int)wah_curse_floor_rage(g);
     new_rage = (int)g->marine.rage - rg_drop;

@@ -164,6 +164,29 @@ uint32_t wah_combat_th_gain(const wah_game *g, uint32_t base)
     return v;
 }
 
+/* T-0071: сотые доли TH для +0.5 TH за промах. */
+uint32_t wah_combat_th_gain_centi(const wah_game *g, uint32_t base_centi)
+{
+    uint32_t v = base_centi;
+    int post;
+
+    if (g == NULL) {
+        return base_centi;
+    }
+    if (base_rank(g) == WAH_RANK_STORMTROOPER) {
+        v = (v * 120u + 99u) / 100u;
+    }
+    post = wah_relic_param_sum(&g->progress, WCH_RP_POST_BATTLE_THIRST_PCT);
+    if (post != 0) {
+        int nv = ((int)v * (100 + post)) / 100;
+        if (nv < 0) {
+            nv = 0;
+        }
+        v = (uint32_t)nv;
+    }
+    return v;
+}
+
 void wah_combat_add_heat(wah_game *g, int delta)
 {
     int pct;
@@ -209,9 +232,9 @@ static void reward_kill(wah_game *g, uint8_t mode)
     g->radar.req_frag += 1u;
     g->marine.killsTotal++;
     if (mode == 0u) {
-        wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 2u));
+        wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 30u)); /* +0.3 TH за фраг */
     } else {
-        /* парирование */
+        /* парирование (+8 TH); обычный фраг даёт только +0.3 TH */
         if (!wah_relic_param_has(&g->progress, WCH_RP_PARRY_NO_THIRST)) {
             wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 8u));
         }
@@ -243,6 +266,21 @@ static int autokill_allowed(const wah_game *g, uint8_t kind)
     return 0;
 }
 
+/* T-0072: вампиризм Роты Смерти — +1 HP за крит/парирование, не выше 100. */
+static void dc_heal(wah_game *g, uint32_t hp)
+{
+    uint32_t v;
+
+    if (g == NULL || g->marine.rank != WAH_RANK_DEATH_COMPANY || hp == 0u) {
+        return;
+    }
+    v = (uint32_t)g->marine.hp + hp;
+    if (v > 100u) {
+        v = 100u;
+    }
+    g->marine.hp = (uint16_t)v;
+}
+
 static void add_center_rage(wah_game *g)
 {
     int pct;
@@ -253,7 +291,7 @@ static void add_center_rage(wah_game *g)
     if (pct < -90) {
         pct = -90;
     }
-    v = (5 * (100 + pct) + 50) / 100;
+    v = (4 * (100 + pct) + 50) / 100; /* T-0071: +4 RG за прорыв к центру */
     if (v < 0) {
         v = 0;
     }
@@ -342,8 +380,14 @@ static void boss_center_hit(wah_game *g, uint8_t idx)
     uint32_t pct = e->center_damage_pct;
     uint16_t old_armor = g->marine.armor;
     uint16_t old_hp = g->marine.hp;
-    uint32_t ar_loss = (uint32_t)maxar * pct / 100u;
-    uint32_t hp_loss = (uint32_t)maxhp * pct / 100u;
+    uint32_t ar_loss;
+    uint32_t hp_loss;
+
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        pct = (pct * 120u + 99u) / 100u; /* T-0072: прорыв босса +20% в Роте */
+    }
+    ar_loss = (uint32_t)maxar * pct / 100u;
+    hp_loss = (uint32_t)maxhp * pct / 100u;
 
     if (ar_loss >= (uint32_t)g->marine.armor) {
         g->marine.armor = 0u;
@@ -360,12 +404,14 @@ static void boss_center_hit(wah_game *g, uint8_t idx)
     g->radar.no_damage_ms = 0u;
     if (g->marine.hp == 0u) {
         int out = wah_progression_handle_zero_hp(g);
-        if (out == 2) {
-            wah_radar_finish(g, 0u, 1u);
+        if (out == 2 || g->radar.status != WAH_RADAR_ACTIVE) {
+            if (out == 2) {
+                wah_radar_finish(g, 0u, 1u);
+            }
             return;
         }
     }
-    wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 8u));
+    wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 5u));
     add_center_rage(g);
     if (g->newRecruit) {
         wah_radar_finish(g, 0u, 1u);
@@ -399,11 +445,17 @@ static void center_resolve(wah_game *g, uint8_t idx)
     }
     e = enemy_by_kind(b->kind);
     g->radar.missed++;
-    wah_combat_damage_apply(g, (uint32_t)e->center_damage_ar);
+    {
+        uint32_t cdmg = (uint32_t)e->center_damage_ar;
+        if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+            cdmg = (cdmg * 120u + 99u) / 100u; /* T-0072: прорыв к центру +20% в Роте */
+        }
+        wah_combat_damage_apply(g, cdmg);
+    }
     if (g->radar.status != WAH_RADAR_ACTIVE) {
         return;
     }
-    wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 8u));
+    wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 5u));
     add_center_rage(g);
     if (g->newRecruit) {
         wah_radar_finish(g, 0u, 1u);
@@ -484,6 +536,7 @@ int wah_combat_parry(wah_game *g)
     g->radar.kills++;
     g->radar.crit_streak = 0u;
     reward_kill(g, 1u);
+    dc_heal(g, 1u); /* T-0072: парирование лечит +1 HP */
     return 3;
 }
 
@@ -660,8 +713,9 @@ int wah_combat_press_b(wah_game *g)
     }
     idx = find_target(g, &crit);
     if (idx < 0) {
-        /* выстрел в пустоту: нагрев +10, RG +3 (штраф) */
+        /* выстрел в пустоту: нагрев +10, +0.5 TH, RG +3 (штраф) */
         wah_combat_add_heat(g, 10);
+        wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 50u));
         if (!wah_relic_param_has(&g->progress, WCH_RP_MISS_NO_RAGE)) {
             int pct = wah_relic_param_sum(&g->progress, WCH_RP_COMBAT_RAGE_GROWTH_PCT);
             int v;
@@ -704,6 +758,7 @@ int wah_combat_press_b(wah_game *g)
         kind = b->kind;
         crit_double = 0;
         if (crit) {
+            dc_heal(g, 1u); /* T-0072: идеальное попадание лечит +1 HP */
             crit_double = wah_relic_param_has(&g->progress, WCH_RP_EVERY_3RD_CRIT_DOUBLE) &&
                           ((r->crit_hits + 1u) % 3u == 0u);
             r->crit_hits++;

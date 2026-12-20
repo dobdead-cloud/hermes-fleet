@@ -66,7 +66,7 @@ int main(void)
 
     /* Прогресс по умолчанию */
     wah_progress_init(&p);
-    CHECK(p.saveVersion == 3u);
+    CHECK(p.saveVersion == 4u);
     CHECK(p.timeScale == 1u);
     CHECK(p.lastNameIndex == 0xFFu);
     CHECK(wah_relic_count(&p) == 0u);
@@ -96,7 +96,7 @@ int main(void)
     CHECK(m.armor == 40u);
     CHECK(m.thirst == 15u);
     CHECK(m.rage == 0u);
-    CHECK(m.deathCompanyRuns == 0u);
+    CHECK(m.dcDaysSurvived == 0u && m.dcSortiesSurvived == 0u);
     CHECK(m.activeActionType == WAH_ACTION_NONE);
     CHECK(m.hadBlackRage == 0u);
     CHECK(wah_max_hp(&p, &m) == 100u);

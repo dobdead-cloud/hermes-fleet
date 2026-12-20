@@ -37,6 +37,10 @@ const char *fsm_state_name(uint8_t st)
         return "SLEEP";
     case ST_PATROL_AWAY:
         return "PATROL_AWAY";
+    case ST_DEATH_COMPANY:
+        return "DEATH_COMPANY";
+    case ST_BURIAL:
+        return "BURIAL";
     default:
         return "?";
     }
@@ -192,12 +196,56 @@ void fsm_result_ack(wah_game *g)
     if (g->marine.activeActionType == WAH_ACTION_RESULT) {
         g->marine.activeActionType = WAH_ACTION_NONE;
     }
+    if (g->pendingDeath) {
+        /* T-0071: после сводки погибшего — Мемориал, затем новобранец. */
+        g->state = ST_MEMORIAL;
+        return;
+    }
     g->state = ST_MAIN;
 }
 
 void fsm_death_ack(wah_game *g)
 {
+    if (g == NULL) {
+        return;
+    }
+    if (g->pendingBurial) {
+        fsm_set_state(g, ST_BURIAL);
+        return;
+    }
+    if (g->report.valid) {
+        fsm_set_state(g, ST_RESULT); /* T-0071: сначала сводка, потом Мемориал */
+        return;
+    }
     fsm_set_state(g, ST_MEMORIAL);
+}
+
+void fsm_burial_ack(wah_game *g)
+{
+    if (g == NULL) {
+        return;
+    }
+    g->pendingBurial = 0u;
+    if (g->report.valid) {
+        fsm_set_state(g, ST_RESULT);
+    } else {
+        fsm_set_state(g, ST_MAIN);
+    }
+}
+
+void fsm_dc_screen_ack(wah_game *g)
+{
+    if (g == NULL) {
+        return;
+    }
+    g->pendingDcScreen = 0u;
+    if (g->report.valid) {
+        fsm_set_state(g, ST_RESULT);
+    } else if (g->radar.status == WAH_RADAR_ACTIVE) {
+        fsm_set_state(g, ST_SORTIE);
+    } else {
+        fsm_set_state(g, ST_MAIN);
+    }
 }
 
 void fsm_memorial_successor(wah_game *g)

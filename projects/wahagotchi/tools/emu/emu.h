@@ -167,6 +167,10 @@ typedef struct Emu {
     int brightness_idx;
     int sound_on;
     int memorial_cursor;
+    int death_phrase_idx;       /* T-0071: выбранная фраза экрана смерти */
+    unsigned death_phrase_seq[3];
+    int dc_phrase_idx;          /* T-0072: фраза экрана Роты Смерти */
+    unsigned dc_phrase_seq;
 
     double flash_until_ms;
     uint16_t flash_color;

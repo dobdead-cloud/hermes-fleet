@@ -181,7 +181,7 @@ static void radar_complete_normal(wah_game *g)
         bonus = (bonus * (100u + pct)) / 100u;
     }
     total_xp = r->xp_frag + bonus;
-    req = r->req_frag + 25u + 5u * (uint32_t)br;
+    req = (r->req_frag + 25u + 5u * (uint32_t)br) * 2u; /* T-0071: реквизиция за вылазку ×2 */
     wah_progression_add_xp(g, total_xp);
     g->progress.requisitionPoints += req;
     g->marine.sortiesDone++;
@@ -204,10 +204,25 @@ static void radar_complete_normal(wah_game *g)
                     weights[i] = share;
                 }
             }
+            if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+                /* T-0072: шанс III/IV тиров в вылазке +15% (вес ×1.15). */
+                weights[2] = (uint8_t)((weights[2] * 115u + 50u) / 100u);
+                weights[3] = (uint8_t)((weights[3] * 115u + 50u) / 100u);
+            }
             tier = wah_progression_roll_tier(g, weights);
             if (tier >= 1u) {
                 relic_idx = wah_progression_grant_relic_tier(g, tier);
             }
+        }
+    }
+    /* T-0071: победа над Патриархом — повышенный шанс «Пера из крыла Примарха». */
+    if (r->patriarch_killed &&
+        wah_progression_relic_tier_open_level(level) >= 4u &&
+        !wah_relic_has(&g->progress, WCH_RELIC_FEATHER_IDX) &&
+        wah_rng_bounded(&g->rng, 100u) < WAH_BOSS_FEATHER_CHANCE_PCT) {
+        wah_progression_add_relic(g, WCH_RELIC_FEATHER_IDX);
+        if (relic_idx < 0) {
+            relic_idx = (int)WCH_RELIC_FEATHER_IDX;
         }
     }
 
@@ -218,7 +233,7 @@ static void radar_complete_normal(wah_game *g)
         (void)wah_progression_unlock_trigger(g, WCH_ACH_RADAR_NO_DAMAGE_SEC);
     }
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
-        (void)wah_progression_dc_complete_run(g);
+        wah_progression_dc_survived_sortie(g); /* T-0072: пережитая вылазка */
     }
     wah_progression_achievements_sync(g);
 
@@ -238,6 +253,13 @@ static void radar_complete_normal(wah_game *g)
     g->marine.activeActionType = WAH_ACTION_RESULT;
     g->marine.actionParam = 0u;
     g->marine.actionEndEpoch = g->marine.lastUpdateEpoch;
+    {
+        int out = wah_curse_check_rage_online(g);
+        if (out == WAH_RAGE_DEATH) {
+            g->report.died = 1u;
+            g->marine.activeActionType = WAH_ACTION_NONE;
+        }
+    }
 }
 
 static void radar_complete_evac(wah_game *g)
@@ -253,7 +275,7 @@ static void radar_complete_evac(wah_game *g)
     r->status = WAH_RADAR_EVAC;
     wah_progression_add_xp(g, xp);
     wah_curse_add_rage(g, 15);
-    out = wah_curse_on_rage(g);
+    out = wah_curse_check_rage_online(g);
     g->report.valid = 1u;
     g->report.kind = WAH_REPORT_EVAC;
     g->report.sector = r->sector;
@@ -271,6 +293,9 @@ static void radar_complete_evac(wah_game *g)
         g->marine.activeActionType = WAH_ACTION_NONE;
     } else {
         g->marine.activeActionType = WAH_ACTION_RESULT;
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY && out != WAH_RAGE_DEATH) {
+        wah_progression_dc_survived_sortie(g); /* T-0072: эвакуация засчитана как пережитая */
     }
     g->marine.actionParam = 0u;
     g->marine.actionEndEpoch = g->marine.lastUpdateEpoch;
@@ -395,6 +420,12 @@ static void process_due(wah_game *g)
                 const wah_content_enemy *be = enemy_by_kind(b->kind);
                 uint32_t interval = blip_micro_interval_ms(r->beam_period_ms, b->kind);
 
+                if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+                    interval = (interval * 4u) / 5u; /* T-0072: блипы +25% скорости */
+                    if (interval < 1u) {
+                        interval = 1u;
+                    }
+                }
                 b->next_move_ms += interval;
                 if (b->next_move_ms <= r->elapsed_ms) {
                     b->next_move_ms = r->elapsed_ms + interval;
@@ -587,7 +618,7 @@ static void kill_all_blips(wah_game *g)
             g->radar.xp_frag += v;
             g->radar.req_frag += 1u;
             g->marine.killsTotal++;
-            wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 2u));
+            wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 30u)); /* +0.3 TH */
         }
     }
     wah_progression_achievements_sync(g);

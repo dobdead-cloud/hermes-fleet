@@ -23,6 +23,7 @@ uint32_t wah_combat_beam_period_ms(const struct wah_game *g);
 uint32_t wah_combat_fade_ms(const struct wah_game *g);
 uint32_t wah_combat_cooling_pct(const struct wah_game *g);
 uint32_t wah_combat_th_gain(const struct wah_game *g, uint32_t base);
+uint32_t wah_combat_th_gain_centi(const struct wah_game *g, uint32_t base_centi);
 void wah_combat_add_heat(struct wah_game *g, int delta);
 void wah_combat_damage_apply(struct wah_game *g, uint32_t dmg);
 void wah_combat_pass_event(struct wah_game *g, uint8_t idx);

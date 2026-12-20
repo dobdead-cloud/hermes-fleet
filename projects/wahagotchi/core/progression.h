@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#define WAH_BOSS_FEATHER_CHANCE_PCT 25u /* T-0071: шанс Пера за победу над Патриархом */
+
 #include "model.h"
 
 struct wah_game;
@@ -13,7 +15,7 @@ void wah_progression_update_rank(struct wah_game *g);
 void wah_progression_add_xp(struct wah_game *g, uint32_t xp);
 uint32_t wah_progression_award_xp(struct wah_game *g, uint32_t base);
 uint32_t wah_progression_xp_bonus_pct(const struct wah_game *g);
-int wah_progression_dc_complete_run(struct wah_game *g);
+void wah_progression_dc_survived_sortie(struct wah_game *g);
 int wah_progression_handle_zero_hp(struct wah_game *g);
 int wah_progression_try_dread(struct wah_game *g);
 void wah_progression_kill_marine(struct wah_game *g, uint8_t cause);

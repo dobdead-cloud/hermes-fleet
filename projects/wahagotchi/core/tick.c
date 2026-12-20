@@ -3,15 +3,93 @@
 #include <string.h>
 
 #include "content.h"
+#include "curse.h"
 #include "game.h"
 #include "patrol.h"
 #include "progression.h"
+#include "radar.h"
 
 uint32_t wah_tick_interval_sec(const wah_game *g)
 {
     uint32_t ts = (g != NULL) ? game_time_scale(g) : 1u;
 
     return WAH_PASSIVE_TICK_SEC / ts;
+}
+
+/* T-0072: выгорание тела в Роте Смерти — −3 HP каждые 2 ч (7200 игровых сек);
+ * оффлайн останавливается на HP=1. Счётчик суток — полные 24 ч в Роте. */
+static void dc_apply_time(wah_game *g, uint32_t real_dt, uint8_t offline)
+{
+    uint32_t ts;
+    uint32_t game_sec;
+    uint32_t old_s;
+    uint32_t new_s;
+    uint32_t old_days;
+    uint32_t new_days;
+    uint32_t old_b;
+    uint32_t new_b;
+    uint32_t burns;
+    uint32_t i;
+
+    if (g == NULL || g->marine.rank != WAH_RANK_DEATH_COMPANY || real_dt == 0u) {
+        return;
+    }
+    ts = game_time_scale(g);
+    if (ts < 1u) {
+        ts = 1u;
+    }
+    game_sec = real_dt * ts;
+    old_s = g->marine.dcSeconds;
+    if (old_s > 0xFFFFFFFFu - game_sec) {
+        new_s = 0xFFFFFFFFu;
+    } else {
+        new_s = old_s + game_sec;
+    }
+    g->marine.dcSeconds = new_s;
+    old_days = old_s / 86400u;
+    new_days = new_s / 86400u;
+    if (new_days > old_days) {
+        uint32_t add = new_days - old_days;
+        uint32_t cur = g->marine.dcDaysSurvived;
+        if (add > 0xFFFFu - cur) {
+            add = 0xFFFFu - cur;
+        }
+        g->marine.dcDaysSurvived = (uint16_t)(cur + add);
+    }
+    old_b = old_s / 7200u;
+    new_b = new_s / 7200u;
+    burns = (new_b > old_b) ? (new_b - old_b) : 0u;
+    if (burns > 64u) {
+        burns = 64u;
+    }
+    for (i = 0u; i < burns; i++) {
+        if (g->newRecruit) {
+            break;
+        }
+        if (offline) {
+            if (g->marine.hp <= 1u) {
+                break; /* оффлайн-выгорание останавливается на HP=1 */
+            }
+            if (g->marine.hp <= 4u) {
+                g->marine.hp = 1u;
+            } else {
+                g->marine.hp = (uint16_t)(g->marine.hp - 3u);
+            }
+        } else {
+            if (g->marine.hp <= 3u) {
+                g->marine.hp = 0u;
+            } else {
+                g->marine.hp = (uint16_t)(g->marine.hp - 3u);
+            }
+            if (g->marine.hp == 0u) {
+                int out = wah_progression_handle_zero_hp(g);
+                if (out == 2 && g->radar.status == WAH_RADAR_ACTIVE) {
+                    wah_radar_finish(g, 0u, 1u);
+                }
+                break;
+            }
+        }
+    }
 }
 
 void wah_tick_passive_one(wah_game *g, uint8_t offline)
@@ -38,7 +116,7 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
         pct_rg = -90;
     }
 
-    th_add = 200 * (100 + pct_th) / 100;
+    th_add = 100 * (100 + pct_th) / 100; /* T-0071: +1 TH / 45 мин */
     if (rank == WAH_RANK_DREADNOUGHT_LIB) {
         th_add /= 2;
     }
@@ -73,6 +151,9 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
         if (rank == WAH_RANK_DREADNOUGHT_LIB) {
             rg_add /= 2;
         }
+        if (offline) {
+            rg_add /= 2; /* T-0071: оффлайн-перелив TH->RG вдвое медленнее */
+        }
         if (rg_add > 0) {
             uint32_t floor_rage;
             total = (uint32_t)g->marine.rage * 100u + (uint32_t)g->marine.rageFrac +
@@ -90,6 +171,10 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
                 g->marine.rageFrac = 0u;
             }
         }
+    }
+    /* T-0071: онлайн-тик достиг RG=100 — проверка воли; оффлайн-кап 99. */
+    if (!offline && !g->newRecruit) {
+        (void)wah_curse_check_rage_online(g);
     }
 }
 
@@ -118,6 +203,9 @@ static void apply_ticks_range(wah_game *g, uint32_t t0, uint32_t t1, uint32_t in
         if (res != NULL) {
             res->ticks++;
         }
+        if (g->newRecruit) {
+            break;
+        }
     }
 }
 
@@ -131,6 +219,7 @@ void wah_tick_advance_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline,
     uint32_t interval;
     uint32_t action_end;
     uint8_t action;
+    uint8_t was_dc;
     int guard;
 
     if (res != NULL) {
@@ -141,6 +230,7 @@ void wah_tick_advance_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline,
         return;
     }
     start = g->marine.lastUpdateEpoch;
+    was_dc = (g->marine.rank == WAH_RANK_DEATH_COMPANY) ? 1u : 0u;
     if (nowEpoch <= start) {
         if (nowEpoch < start) {
             g->marine.lastUpdateEpoch = nowEpoch;
@@ -169,7 +259,7 @@ void wah_tick_advance_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline,
                     cursor = action_end;
                 }
                 if (action == WAH_ACTION_PATROL) {
-                    wah_patrol_complete(g);
+                    wah_patrol_complete_ex(g, offline);
                     if (res != NULL) {
                         res->patrol_done = 1u;
                         res->action_done = 1u;
@@ -190,7 +280,10 @@ void wah_tick_advance_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline,
     if (cursor < end) {
         apply_ticks_range(g, cursor, end, interval, offline, res);
     }
-    if (offline && g->marine.rage > 99u) {
+    if (was_dc && g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        dc_apply_time(g, dt, offline);
+    }
+    if (offline && g->marine.rage > 99u && g->marine.rank != WAH_RANK_DEATH_COMPANY) {
         g->marine.rage = 99u;
         g->marine.rageFrac = 0u;
     }

@@ -16,6 +16,7 @@
 #define WCH_PLACES_COUNT 6u
 #define WCH_ENEMIES_COUNT 5u
 #define WCH_RELICS_COUNT 40u
+#define WCH_RELIC_FEATHER_IDX 32u /* «Перо из крыла Примарха» */
 #define WCH_ACHIEVEMENTS_COUNT 12u
 #define WCH_DAY_ORDERS_COUNT 10u
 #define WCH_LINES_COUNT 334u

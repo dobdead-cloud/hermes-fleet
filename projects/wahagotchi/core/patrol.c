@@ -7,6 +7,11 @@
 #include "game.h"
 #include "progression.h"
 
+/* T-0071: базовая нагрузка автономного патруля (1/2/3 ч). */
+static const uint8_t PATROL_LOAD_TH[4] = { 0u, 8u, 15u, 22u };
+static const uint8_t PATROL_LOAD_RG[4] = { 0u, 3u, 6u, 10u };
+static const uint16_t PATROL_LOAD_AR[4] = { 0u, 12u, 22u, 35u };
+
 static uint32_t lerp_range_u(wah_rng *rng, uint32_t lo_pct, uint32_t hi_pct)
 {
     return wah_rng_range(rng, lo_pct, hi_pct);
@@ -44,7 +49,7 @@ int wah_patrol_start(wah_game *g, uint8_t hours, uint32_t nowEpoch)
     return 0;
 }
 
-void wah_patrol_complete(wah_game *g)
+void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
 {
     uint8_t r;
     uint8_t h;
@@ -62,6 +67,7 @@ void wah_patrol_complete(wah_game *g)
     int loot_bonus;
     int dead = 0;
     uint8_t rank_before;
+    uint8_t is_dc;
 
     if (g == NULL) {
         return;
@@ -76,6 +82,7 @@ void wah_patrol_complete(wah_game *g)
     r = wah_marine_base_rank(&g->marine);
     level = g->marine.level;
     rank_before = g->marine.rank;
+    is_dc = (rank_before == WAH_RANK_DEATH_COMPANY) ? 1u : 0u;
 
     /* Фраги: round(h × (1.5 + 0.4 × ранг) × U(0.8; 1.2)) */
     rngv = lerp_range_u(&g->rng, 80u, 120u);
@@ -85,6 +92,9 @@ void wah_patrol_complete(wah_game *g)
     ar_dmg = ((uint32_t)h * (1200u + 180u * (uint32_t)r) * rngv + 5000u) / 10000u;
     /* Урон HP: round(урон AR × 0.25) */
     hp_dmg = (ar_dmg * 25u + 50u) / 100u;
+    if (is_dc) {
+        ar_dmg = (ar_dmg * 130u + 50u) / 100u; /* T-0072: износ AR ×1.3 в Роте */
+    }
 
     /* XP: floor(фраги × (12 + 3 × ранг) × 0.5 + 20 × h) */
     base_xp = kills * (24u + 6u * (uint32_t)r) / 4u + 20u * (uint32_t)h;
@@ -128,6 +138,10 @@ void wah_patrol_complete(wah_game *g)
         }
     }
 
+    /* T-0071: базовая нагрузка патруля: TH/RG, затем износ AR. */
+    wah_curse_add_thirst(g, (int)PATROL_LOAD_TH[h]);
+    wah_curse_add_rage(g, (int)PATROL_LOAD_RG[h]);
+
     /* Урон AR/HP и смерть */
     {
         int armor_red = wah_relic_param_sum(&g->progress, WCH_RP_ARMOR_DAMAGE_TAKEN_PCT);
@@ -143,6 +157,19 @@ void wah_patrol_complete(wah_game *g)
         } else {
             g->marine.armor = (uint16_t)(g->marine.armor - (uint16_t)ar_eff);
         }
+        /* T-0071: фиксированный износ AR патрулём (сверх случайного урона). */
+        {
+            uint32_t load_ar = PATROL_LOAD_AR[h];
+            if (is_dc) {
+                load_ar = (load_ar * 130u + 50u) / 100u; /* T-0072: базовый износ ×1.3 */
+            }
+            if (load_ar >= (uint32_t)g->marine.armor) {
+                g->marine.armor = 0u;
+            } else {
+                g->marine.armor = (uint16_t)(g->marine.armor - (uint16_t)load_ar);
+            }
+            ar_dmg += load_ar;
+        }
         if (hp_dmg >= (uint32_t)g->marine.hp) {
             g->marine.hp = 0u;
         } else {
@@ -155,9 +182,29 @@ void wah_patrol_complete(wah_game *g)
             dead = 1;
         }
     }
+    /* T-0072: вампиризм патруля — каждые 10 фрагов +4 HP (не выше 100). */
+    if (is_dc && !dead && g->marine.hp > 0u) {
+        uint32_t heal = (kills / 10u) * 4u;
+        uint32_t nv = (uint32_t)g->marine.hp + heal;
+        if (nv > 100u) {
+            nv = 100u;
+        }
+        g->marine.hp = (uint16_t)nv;
+    }
     if (!dead && rank_before == WAH_RANK_DEATH_COMPANY &&
         g->marine.rank == WAH_RANK_DEATH_COMPANY) {
-        (void)wah_progression_dc_complete_run(g);
+        /* T-0072: в Роте Смерти нет лимита 3 выходов; считаем пережитые. */
+        wah_progression_dc_survived_sortie(g);
+    }
+    /* T-0071: завершение патруля — онлайн-событие для RG=100; оффлайн-кап 99. */
+    if (!offline) {
+        int out = wah_curse_check_rage_online(g);
+        if (out == WAH_RAGE_DEATH) {
+            dead = 1;
+        }
+    } else if (g->marine.rage > 99u) {
+        g->marine.rage = 99u;
+        g->marine.rageFrac = 0u;
     }
 
     g->report.valid = 1u;
@@ -177,4 +224,9 @@ void wah_patrol_complete(wah_game *g)
     g->marine.actionParam = 0u;
     g->marine.actionEndEpoch = g->marine.lastUpdateEpoch;
     wah_progression_achievements_sync(g);
+}
+
+void wah_patrol_complete(wah_game *g)
+{
+    wah_patrol_complete_ex(g, 0u);
 }

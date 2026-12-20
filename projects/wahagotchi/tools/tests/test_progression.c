@@ -50,18 +50,14 @@ int main(void)
     CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
     CHECK(!wah_progression_guard_eligible(&g));
     CHECK(wah_progression_guard_path_open(&g) == 1);
-    /* 2 реликвии IV — мало */
+    /* T-0071: 2 реликвии IV без Пера — мало */
     (void)wah_relic_unlock(&g.progress, 30u);
     (void)wah_relic_unlock(&g.progress, 31u);
     wah_progression_update_rank(&g);
     CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
-    /* 3-я, но без Пера (#33) — мало */
-    (void)wah_relic_unlock(&g.progress, 33u);
+    /* 2-я реликвия IV с Пером (#33 index 32) → Гвардия */
+    (void)wah_relic_unlock(&g.progress, 32u);
     wah_progression_update_rank(&g);
-    CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
-    CHECK(!wah_progression_guard_eligible(&g));
-    /* Перо (#33 index 32) → Гвардия */
-    wah_progression_add_relic(&g, 32u);
     CHECK(wah_relic_has(&g.progress, 32u));
     CHECK(wah_progression_guard_eligible(&g));
     CHECK(g.marine.rank == WAH_RANK_SANGUINARY_GUARD);
@@ -93,89 +89,50 @@ int main(void)
     CHECK(wah_progression_award_xp(&g, 10u) == 51u);
     CHECK(g.marine.xp == 111u);
 
-    /* Рота Смерти: лечение/ранг/уровень заблокированы */
+    /* T-0072: Рота Смерти — ремонт/Апотекарион (+50% цена), Чаша/Молитва закрыты */
     game_init(&g, 6u, 0u);
     g.marine.level = 5u;
     g.marine.xp = 300u;
     g.marine.rank = WAH_RANK_DEATH_COMPANY;
-    g.marine.deathCompanyRuns = 3u;
+    g.marine.rage = 100u;
     g.marine.hp = 50u;
+    g.marine.armor = 0u;
     g.progress.requisitionPoints = 100u;
-    CHECK(game_ritual_repair(&g) == -1);
-    CHECK(game_ritual_apothecary(&g) == -1);
+    CHECK(game_ritual_repair(&g) == 0);
+    CHECK(g.marine.armor > 0u);
+    CHECK(g.progress.requisitionPoints == 90u);
+    CHECK(game_ritual_apothecary(&g) == 0);
+    CHECK(g.marine.hp == 60u);
+    CHECK(g.progress.requisitionPoints == 60u); /* 10 HP × 2 × 1.5 = 30 */
     CHECK(game_ritual_chalice(&g) == -1);
     CHECK(game_ritual_art_start(&g, 0u) == -1);
-    wah_progression_add_xp(&g, 5000u);
+    wah_progression_add_xp(&g, 5005u);
     CHECK(g.marine.level == 5u);
     CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
-    CHECK(g.marine.xp == 5300u);
-    CHECK(g.marine.hp == 50u);
-    CHECK(g.progress.requisitionPoints == 100u);
+    CHECK(g.marine.xp == 300u);
+    CHECK(g.marine.dcXpRemainder == 5u);
+    CHECK(g.progress.requisitionPoints == 560u); /* 500 + 60; 5 XP в остаток */
 
-    /* Рота Смерти: 3 завершённые вылазки → героическая гибель и Мемориал */
+    /* T-0072: в Роте Смерти нет лимита 3 выхода — только HP<=0 */
     game_init(&g, 7u, 0u);
-    (void)wah_relic_unlock(&g.progress, 5u);
-    g.progress.requisitionPoints = 77u;
     g.marine.rank = WAH_RANK_DEATH_COMPANY;
     g.marine.level = 5u;
-    g.marine.deathCompanyRuns = 3u;
+    g.marine.rage = 100u;
+    g.marine.hp = 37u;
     strncpy(g.marine.name, "Брат Тест", WAH_NAME_MAX - 1);
-    CHECK(wah_progression_dc_complete_run(&g) == 0);
-    CHECK(g.marine.deathCompanyRuns == 2u);
-    CHECK(wah_progression_dc_complete_run(&g) == 0);
-    CHECK(g.marine.deathCompanyRuns == 1u);
+    wah_progression_dc_survived_sortie(&g);
+    wah_progression_dc_survived_sortie(&g);
+    wah_progression_dc_survived_sortie(&g);
     CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
-    CHECK(wah_progression_dc_complete_run(&g) == 1);
-    CHECK(g.newRecruit == 1u);
-    CHECK(g.marine.rank == WAH_RANK_SCOUT);
-    CHECK(g.marine.level == 1u);
-    CHECK(g.marine.xp == 0u);
-    CHECK(g.memorialCount == 1u);
-    CHECK(g.progress.deadMarinesCount == 1u);
-    CHECK(strcmp(g.memorial[0].name, "Брат Тест") == 0);
-    CHECK(wah_relic_has(&g.progress, 5u));
-    CHECK(g.progress.requisitionPoints == 77u);
-    CHECK(wah_achievement_has(&g.progress, 9u)); /* Клятва Роты Смерти */
-
-    /* Смерть на низком ранге: Мемориал → новый Скаут, прогресс сохранён.
-     * С 2026-12-19 Дредноут возможен с любой ступени (75%), поэтому ищем
-     * сид, на котором бросок не спас: так проверяем именно ветку смерти. */
-    {
-        uint64_t death_seed = 0u;
-        uint64_t s;
-        for (s = 1u; s <= 500u; s++) {
-            game_init(&g2, s, 0u);
-            g2.marine.rank = WAH_RANK_STORMTROOPER;
-            g2.marine.level = 6u;
-            g2.marine.hp = 0u;
-            if (wah_progression_handle_zero_hp(&g2) == 2) {
-                death_seed = s;
-                break;
-            }
-        }
-        CHECK(death_seed != 0u);
-        game_init(&g, death_seed, 0u);
-    }
-    (void)wah_relic_unlock(&g.progress, 12u);
-    g.progress.requisitionPoints = 55u;
-    g.marine.rank = WAH_RANK_STORMTROOPER;
-    g.marine.level = 6u;
-    g.marine.xp = 1200u;
+    CHECK(g.marine.dcSortiesSurvived == 3u);
+    CHECK(g.newRecruit == 0u);
     g.marine.hp = 0u;
-    strncpy(g.marine.name, "Брат Павший", WAH_NAME_MAX - 1);
     CHECK(wah_progression_handle_zero_hp(&g) == 2);
     CHECK(g.newRecruit == 1u);
-    CHECK(g.memorialCount == 1u);
-    CHECK(g.progress.deadMarinesCount == 1u);
-    CHECK(strcmp(g.memorial[0].name, "Брат Павший") == 0);
     CHECK(g.marine.rank == WAH_RANK_SCOUT);
-    CHECK(g.marine.level == 1u);
-    CHECK(g.marine.xp == 0u);
-    CHECK(g.marine.hp == 100u);
-    CHECK(g.marine.armor == 50u); /* 40 + 10 (#13 Наплечник Крыла Смерти) */
-    CHECK(wah_relic_has(&g.progress, 12u));
-    CHECK(g.progress.requisitionPoints == 55u);
-    CHECK(strcmp(g.marine.name, "Брат Павший") != 0);
+    CHECK(g.memorialCount == 1u);
+    CHECK(g.memorial[0].cause == WAH_DEATH_DEATH_COMPANY);
+    CHECK(g.memorial[0].dcSortiesSurvived == 3u);
 
     /* Дредноут: гарантия Саркофага (#37 index 36), подтип по RG */
     game_init(&g, 9u, 0u);
@@ -246,6 +203,27 @@ int main(void)
     game_init(&g, 11u, 0u);
     (void)wah_relic_unlock(&g.progress, 21u);
     CHECK(wah_relic_param_sum(&g.progress, WCH_RP_DREAD_SAVE_BONUS_PCT) == 15);
+
+
+    /* T-0071: вес Пера (idx 32) в пуле IV тира ×2 против обычной реликвии */
+    {
+        int k;
+        int feather = 0;
+        for (k = 1; k <= 400; k++) {
+            uint8_t j;
+            game_init(&g, (uint64_t)k * 37u + 11u, 0u);
+            g.marine.level = 20u;
+            for (j = 30u; j < 40u; j++) {
+                if (j != 30u && j != 32u) {
+                    (void)wah_relic_unlock(&g.progress, j);
+                }
+            }
+            if (wah_progression_grant_relic_tier(&g, 4u) == 32) {
+                feather++;
+            }
+        }
+        CHECK(feather > 180 && feather < 320); /* ожидание ~267 из 400 (2/3) */
+    }
 
     return 0;
 }

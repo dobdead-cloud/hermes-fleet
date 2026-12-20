@@ -1313,9 +1313,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "D: T-0066 — Красная чаша -> спрайт chalice (state 7)");
     t_shot(&t, "t0066_chalice_active");
     t_frames(&t, 100, 0);
-    t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.thirst == 40u &&
-                  e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 10u,
-            "D: Красная чаша TH-20, RG+5, 20 рекв.");
+    t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.thirst == 15u &&
+                  e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 11u,
+            "D: Красная чаша TH-45, RG+6, 20 рекв.");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
     emu_render(&e);
@@ -1441,7 +1441,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_shot(&t, "dreadnought");
     WAH_PRINTF("selftest: E levels/ranks/guard/dreadnought=ok\n");
 
-    /* ==== F. Срыв -> Рота Смерти -> 3 вылазки -> смерть -> Мемориал -> новый Скаут ==== */
+    /* ==== F. Срыв -> Рота Смерти (без 3 вылазок) -> смерть -> сводка -> Мемориал ==== */
     emu_init(&e, seed + 7u, NULL, 1);
     emu_finish_boot(&e);
     t_tap(&t, SDLK_SPACE);
@@ -1452,7 +1452,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         uint32_t dead_before = e.g.progress.deadMarinesCount;
         int result = WAH_RAGE_CALM;
         int guard = 0;
-        int run;
+        int k;
         snprintf(old_name, sizeof(old_name), "%s", e.g.marine.name);
         while (result != WAH_RAGE_FELL && guard++ < 100) {
             e.g.marine.rage = 100u;
@@ -1460,35 +1460,44 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, result == WAH_RAGE_FELL, "F: срыв при RG 100 -> Рота Смерти");
         t_check(&t, e.g.marine.rank == WAH_RANK_DEATH_COMPANY &&
-                      e.g.marine.deathCompanyRuns == 3u, "F: Рота Смерти, счётчик 3");
-        t_check(&t, game_ritual_repair(&e.g) == -1, "F: в Роте Смерти лечение заблокировано");
-        e.now_ms = 100.0;
-        e.page = EMU_PAGE_BRIDGE;
-        t_shot(&t, "death_company");
-        game_set_time_scale(&e.g, 60u, e.epoch);
-        for (run = 0; run < 3; run++) {
-            int fg = 0;
-            e.page = EMU_PAGE_SORTIE;
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.g.state == ST_LIST, "F: список Вылазки в Роте");
-            e.sortie_cursor = 0;
-            t_tap(&t, SDLK_SPACE);
-            t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
-            t_check(&t, e.g.state == ST_SORTIE, "F: вылазка Роты стартовала");
-            while (e.g.state == ST_SORTIE && fg++ < 300) {
-                t_frames(&t, 1, 0);
-            }
-            if (run < 2) {
-                t_check(&t, e.g.state == ST_RESULT, "F: вылазка Роты завершена (отчёт)");
-                t_check(&t, e.g.marine.rank == WAH_RANK_DEATH_COMPANY,
-                        "F: после вылазки всё ещё Рота Смерти");
-                t_check(&t, e.g.marine.deathCompanyRuns == (uint8_t)(2 - run),
-                        "F: счётчик вылазок Роты уменьшается");
-                t_tap(&t, SDLK_SPACE);
-                t_check(&t, e.g.state == ST_MAIN, "F: отчёт Роты закрыт");
-            }
+                      e.g.pendingDcScreen == 1u &&
+                      e.g.marine.dcSortiesSurvived == 0u,
+                "F: Рота Смерти, экран перехода, счётчики 0");
+        emu_update(&e, 16.0);
+        t_check(&t, e.g.state == ST_DEATH_COMPANY, "F: экран Роты Смерти показан");
+        t_shot(&t, "death_company_transition");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN && e.g.pendingDcScreen == 0u,
+                "F: экран Роты Смерти закрыт -> Мостик");
+        /* В Роте Смерти: ремонт и Апотекарион доступны, Чаша/Молитва запрещены */
+        e.g.marine.level = 5u;
+        e.g.marine.hp = 50u;
+        e.g.marine.armor = 0u;
+        e.g.marine.rage = 100u;
+        e.g.progress.requisitionPoints = 100u;
+        t_check(&t, game_ritual_repair(&e.g) == 0, "F: ремонт в Роте доступен");
+        t_check(&t, game_ritual_apothecary(&e.g) == 0, "F: Апотекарион в Роте доступен");
+        t_check(&t, game_ritual_chalice(&e.g) == -1, "F: Чаша в Роте запрещена");
+        t_check(&t, game_ritual_art_start(&e.g, e.epoch) == -1, "F: Молитва в Роте запрещена");
+        /* Нет лимита 3 вылазок: пережитые вылазки только считаются */
+        e.g.marine.hp = 100u;
+        for (k = 0; k < 4; k++) {
+            wah_progression_dc_survived_sortie(&e.g);
         }
-        t_check(&t, e.g.state == ST_DEATH, "F: 3-я вылазка -> ST_DEATH");
+        t_check(&t, e.g.marine.rank == WAH_RANK_DEATH_COMPANY &&
+                      e.g.marine.dcSortiesSurvived == 4u && e.g.pendingDeath == 0u,
+                "F: 4 вылазки в Роте — боец жив");
+        /* Теперь смерть только по HP<=0 во время вылазки (без спасения) */
+        e.g.marine.hp = 1u;
+        e.g.marine.rank = WAH_RANK_DEATH_COMPANY;
+        e.g.state = ST_SORTIE;
+        e.page = EMU_PAGE_SORTIE;
+        wah_radar_start(&e.g, 2u, e.epoch);
+        e.g.marine.activeActionType = WAH_ACTION_SORTIE;
+        wah_combat_damage_apply(&e.g, 100u);
+        wah_radar_finish(&e.g, 0u, 1u);
+        emu_update(&e, 16.0);
+        t_check(&t, e.g.state == ST_DEATH, "F: HP=0 в Роте -> ST_DEATH");
         t_check(&t, e.g.pendingDeath == 1u && e.g.deathCause == WAH_DEATH_DEATH_COMPANY,
                 "F: причина гибели — Рота Смерти");
         t_check(&t, e.g.memorialCount == (uint8_t)(mem_before + 1u),
@@ -1498,12 +1507,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         if (e.g.memorialCount > 0u) {
             const wah_memorial_entry *me = &e.g.memorial[e.g.memorialCount - 1u];
             t_check(&t, strcmp(me->name, old_name) == 0, "F: в Мемориале имя павшего");
+            t_check(&t, me->dcSortiesSurvived == 4u, "F: в Мемориале счётчик вылазок Роты");
         }
         t_check(&t, e.g.marine.rank == WAH_RANK_SCOUT && e.g.marine.level == 1u &&
                       e.g.marine.xp == 0u, "F: новый Скаут создан");
         t_shot(&t, "death");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.state == ST_MEMORIAL, "F: ST_DEATH -> ST_MEMORIAL");
+        t_check(&t, e.g.state == ST_RESULT, "F: ST_DEATH -> ST_RESULT (сводка)");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MEMORIAL, "F: сводка -> ST_MEMORIAL");
         t_shot(&t, "memorial");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.state == ST_NEW_RECRUIT, "F: Мемориал -> ST_NEW_RECRUIT");
@@ -1512,10 +1524,43 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_MAIN && e.g.newRecruit == 0u &&
                       e.g.pendingDeath == 0u, "F: новый Скаут -> ST_MAIN");
         t_shot(&t, "new_scout_main");
-        snprintf(buf, sizeof(buf), "F: old=%s new=%s", old_name, e.g.marine.name);
-        (void)buf;
     }
-    WAH_PRINTF("selftest: F death-company 3-runs -> death -> memorial -> scout=ok\n");
+    WAH_PRINTF("selftest: F death-company no-3-limit + screen + death->summary->memorial=ok\n");
+
+    /* ==== F2. Погребение: смерть → экран погребения → сводка → Мостик (не в бой) ==== */
+    emu_init(&e, seed + 17u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    (void)wah_relic_unlock(&e.g.progress, 36u); /* Саркофаг Фуриозо: 100% спасение */
+    e.g.marine.level = 4u;
+    e.g.marine.hp = 1u;
+    e.g.marine.rage = 60u;
+    e.g.state = ST_SORTIE;
+    e.page = EMU_PAGE_SORTIE;
+    wah_radar_start(&e.g, 2u, e.epoch);
+    e.g.marine.activeActionType = WAH_ACTION_SORTIE;
+    wah_combat_damage_apply(&e.g, 100u);
+    t_check(&t, e.g.pendingBurial == 1u &&
+                  e.g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO,
+            "F2: спасение в Дредноут Фуриозо");
+    t_check(&t, e.g.marine.hp == 100u && e.g.marine.armor == 100u &&
+                  e.g.marine.thirst == 0u && e.g.marine.rage >= 50u,
+            "F2: сброс шкал Дредноута");
+    t_check(&t, e.g.radar.status != WAH_RADAR_ACTIVE,
+            "F2: вылазка завершена при погребении");
+    emu_update(&e, 16.0);
+    t_check(&t, e.g.state == ST_DEATH, "F2: сначала экран смерти");
+    t_shot(&t, "burial_death");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_BURIAL, "F2: затем экран погребения");
+    t_shot(&t, "burial");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_RESULT, "F2: после погребения сводка");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN && e.g.pendingBurial == 0u &&
+                  e.g.pendingDeath == 0u && e.g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO,
+            "F2: итог — Мостик, Дредноут, в бой не вернулись");
+    WAH_PRINTF("selftest: F2 burial death->burial->summary->bridge=ok\n");
 
     /* ==== G. Парирование Штурмовика (окно 0.4 с, [B]) ==== */
     emu_init(&e, seed + 8u, NULL, 1);

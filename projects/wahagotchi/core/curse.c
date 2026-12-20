@@ -23,13 +23,28 @@ uint32_t wah_curse_floor_rage(const wah_game *g)
     return wah_min_rage(g->marine.level);
 }
 
-void wah_curse_add_thirst(wah_game *g, int delta)
+/* T-0071: дробный прирост Жажды (сотые доли TH): +0.5 TH за промах. */
+void wah_curse_add_thirst_centi(wah_game *g, int centi)
 {
+    int total;
+
     if (g == NULL) {
         return;
     }
-    g->marine.thirst = clamp_u8((int)g->marine.thirst + delta, 0, 100);
-    g->marine.thirstFrac = 0u;
+    total = (int)g->marine.thirst * 100 + (int)g->marine.thirstFrac + centi;
+    if (total < 0) {
+        total = 0;
+    }
+    if (total > 10000) {
+        total = 10000;
+    }
+    g->marine.thirst = (uint8_t)(total / 100);
+    g->marine.thirstFrac = (uint8_t)(total % 100);
+}
+
+void wah_curse_add_thirst(wah_game *g, int delta)
+{
+    wah_curse_add_thirst_centi(g, delta * 100);
 }
 
 void wah_curse_add_rage(wah_game *g, int delta)
@@ -38,6 +53,12 @@ void wah_curse_add_rage(wah_game *g, int delta)
     int v;
 
     if (g == NULL) {
+        return;
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        /* T-0072: в Роте Смерти шкала Ярости зафиксирована на 100%. */
+        g->marine.rage = 100u;
+        g->marine.rageFrac = 0u;
         return;
     }
     floor_rage = (int)wah_min_rage(g->marine.level);
@@ -55,9 +76,14 @@ void wah_curse_enter_dc(wah_game *g)
         return;
     }
     g->marine.rank = WAH_RANK_DEATH_COMPANY;
-    g->marine.deathCompanyRuns = 3u;
+    /* T-0072: без лимита 3 вылазки; счётчики пережитого и экран перехода. */
+    g->marine.dcDaysSurvived = 0u;
+    g->marine.dcSortiesSurvived = 0u;
+    g->marine.dcSeconds = 0u;
+    g->marine.dcXpRemainder = 0u;
     g->marine.rage = 100u;
     g->marine.rageFrac = 0u;
+    g->pendingDcScreen = 1u;
     game_chronicle_add(g, WAH_CHRON_DEATH_COMPANY, 0, 0);
 }
 
@@ -86,6 +112,8 @@ int wah_curse_roll(wah_game *g)
         /* Провал сопротивления: Рота Смерти; у Дредноута второго спасения нет. */
         if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
             g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+            g->deathScreenRank = g->marine.rank;
+            g->deathScreenBand = 2u;
             wah_progression_kill_marine(g, WAH_DEATH_BLACK_RAGE);
             return WAH_RAGE_DEATH;
         }
@@ -101,6 +129,20 @@ int wah_curse_roll(wah_game *g)
 int wah_curse_on_rage(wah_game *g)
 {
     if (g == NULL || g->marine.rage < 100u) {
+        return WAH_RAGE_CALM;
+    }
+    return wah_curse_roll(g);
+}
+
+/* T-0071: закрытие лазейки RG=100 без броска. Вызывается в онлайн-событиях
+ * (пассивный тик, завершение патруля, итоги активного боя). Рота Смерти уже
+ * сорвалась — её не перебрасываем; оффлайн-кап 99 обеспечивается вызывающим. */
+int wah_curse_check_rage_online(wah_game *g)
+{
+    if (g == NULL || g->marine.rage < 100u) {
+        return WAH_RAGE_CALM;
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         return WAH_RAGE_CALM;
     }
     return wah_curse_roll(g);

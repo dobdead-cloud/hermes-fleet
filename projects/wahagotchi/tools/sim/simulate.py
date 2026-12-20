@@ -4,7 +4,7 @@
 1000 жизней: боец (Скаут → 7 ступеней / 20 уровней) играет до гибели или
 горизонта --horizon-days (по умолчанию 30 игровых суток). Правила и числа
 зеркалят SPEC v3.2 §10 и ядро C99 (core/*.c): LEVEL_XP, 7 ступеней, условие
-Сангвинарной гвардии, пол Ярости, срыв 75% → Рота Смерти (3 вылазки),
+Сангвинарной гвардии, пол Ярости, срыв 75% → Рота Смерти (T-0072: без лимита 3 вылазок),
 Дредноут 75% с любой ступени, включая Скаута (+15% Череп, 100% Саркофаг; Фуриозо/Библиарий),
 Ритуал, радар (нагрев/охлаждение/крит/окно, Патриарх 04:30), патрули 1/2/3 ч,
 пассивный рост TH/RG, фраг в активной вылазке +2% TH.
@@ -39,7 +39,7 @@ CONTENT = HERE.parent / "content"
 LEVEL_XP = [0, 125, 250, 533, 817, 1100, 1600, 2100, 2600, 3333,
             4067, 4800, 5867, 6933, 8000, 9500, 11000, 12500, 15000, 17500]
 XP_CAP = 20000
-PASSIVE_TICK = 1800
+PASSIVE_TICK = 2700  # T-0071: 45 мин
 
 RANK_NAMES = ["Скаут", "Опустошитель", "Штурмовик", "Тактик", "Сержант",
               "Терминатор", "Сангвинарная гвардия", "Рота Смерти",
@@ -146,7 +146,11 @@ class Life:
         self.thirst_frac = 0
         self.rage_frac = 0
         self.had_black_rage = False
-        self.dc_runs = 0
+        self.dc_days_survived = 0
+        self.dc_sorties_survived = 0
+        self.dc_seconds = 0
+        self.dc_xp_remainder = 0
+        self.burial_events = 0
         self.time = 0
         self.kills = 0
         self.sorties = 0
@@ -221,7 +225,7 @@ class Life:
         if self.had_black_rage:
             return False
         tier4 = sum(1 for i in range(30, 40) if self.relics[i])
-        if tier4 < 3:
+        if tier4 < 2:  # T-0071: 2 реликвии IV тира, одна — Перо
             return False
         return self.param_has("guard_key")
 
@@ -237,6 +241,12 @@ class Life:
         return v
 
     def add_xp(self, xp: int) -> None:
+        if self.rank == 7:
+            # T-0072: уровни стоят, 10 XP = 1 реквизиция, остаток копится
+            pool = self.dc_xp_remainder + xp
+            self.req += pool // 10
+            self.dc_xp_remainder = pool % 10
+            return
         self.xp = min(XP_CAP, self.xp + xp)
         if self.rank >= 7:
             return
@@ -314,21 +324,36 @@ class Life:
             lo = (t - 1) * 10
             pool = [i for i in range(lo, lo + 10) if not self.relics[i]]
             if pool:
-                pick = self.rng.choice(pool)
+                if t == 4:
+                    # T-0071: вес «Пера из крыла Примарха» (idx 32) в IV тире ×2
+                    weights = [2 if i == 32 else 1 for i in pool]
+                    pick = self.rng.choices(pool, weights=weights, k=1)[0]
+                else:
+                    pick = self.rng.choice(pool)
                 self.unlock_relic(pick)
                 return pick
         return -1
 
     # --- шкалы ---------------------------------------------------------------
+    def add_thirst_centi(self, centi: int) -> None:
+        total = max(0, min(10000, self.thirst * 100 + self.thirst_frac + centi))
+        self.thirst = total // 100
+        self.thirst_frac = total % 100
+
     def add_thirst(self, delta: int) -> None:
-        self.thirst = max(0, min(100, self.thirst + delta))
+        self.add_thirst_centi(delta * 100)
 
     def add_rage(self, delta: int) -> None:
+        if self.rank == 7:
+            # T-0072: в Роте Смерти RG зафиксирована на 100
+            self.rage = 100
+            self.rage_frac = 0
+            return
         floor = self.min_rage()
         self.rage = max(floor, min(100, self.rage + delta))
 
-    def _th_gain(self, base: int) -> int:
-        v = base
+    def _th_gain_centi(self, base_centi: int) -> int:
+        v = base_centi
         if self.base_rank() == 2:
             v = (v * 120 + 99) // 100
         post = self.param_sum("post_battle_thirst_pct")
@@ -336,10 +361,13 @@ class Life:
             v = max(0, v * (100 + post) // 100)
         return v
 
+    def _th_gain(self, base: int) -> int:
+        return self._th_gain_centi(base * 100) // 100
+
     def passive_tick(self, offline: bool = False) -> None:
         pct_th = max(-90, self.param_sum("passive_thirst_pct"))
         pct_rg = max(-90, self.param_sum("passive_rage_pct"))
-        th_add = 200 * (100 + pct_th) // 100
+        th_add = 100 * (100 + pct_th) // 100  # T-0071: +1 TH / 45 мин
         if self.rank == 9:
             th_add //= 2
         th_add = max(0, th_add)
@@ -364,29 +392,66 @@ class Life:
             rg_add = rg_add * (100 + pct_rg) // 100
             if self.rank == 9:
                 rg_add //= 2
+            if offline:
+                rg_add //= 2  # T-0071: оффлайн-перелив TH->RG вдвое медленнее
             if rg_add > 0:
                 total = self.rage * 100 + self.rage_frac + rg_add
                 cap = 99 if offline else 100
                 self.rage = min(cap, total // 100)
                 self.rage_frac = total % 100 if self.rage < cap else 0
                 self.rage = max(self.rage, self.min_rage())
+        if self.rank == 7:
+            self.rage = 100
+            self.rage_frac = 0
+        elif not offline and self.rage >= 100 and not self.dead:
+            self.roll_rage()  # T-0071: онлайн-тик RG=100 → бросок
+
+    def _dc_apply_time(self, dt: int, offline: bool) -> None:
+        if self.rank != 7 or dt <= 0 or self.dead:
+            return
+        old_s = self.dc_seconds
+        new_s = old_s + dt
+        self.dc_seconds = new_s
+        days = new_s // 86400 - old_s // 86400
+        if days > 0:
+            self.dc_days_survived += days
+        burns = new_s // 7200 - old_s // 7200
+        for _ in range(min(64, burns)):
+            if offline:
+                if self.hp <= 1:
+                    break
+                self.hp = 1 if self.hp <= 4 else self.hp - 3
+            else:
+                self.hp = max(0, self.hp - 3)
+                if self.hp == 0:
+                    self.handle_zero_hp("death_company")
+                    break
 
     def advance_to(self, target: int, offline: bool = False) -> None:
         if target <= self.time:
             return
+        start = self.time
+        was_dc = (self.rank == 7)
         n = target // PASSIVE_TICK - self.time // PASSIVE_TICK
         if n > 100000:
             n = 100000
         for _ in range(n):
             self.passive_tick(offline=offline)
+            if self.dead:
+                break
         self.time = target
+        if was_dc and self.rank == 7 and not self.dead:
+            self._dc_apply_time(target - start, offline)
 
     # --- срыв / Рота Смерти / Дредноут --------------------------------------
     def enter_dc(self) -> None:
         if self.first_dc_time is None:
             self.first_dc_time = self.time
         self.rank = 7
-        self.dc_runs = 3
+        self.dc_days_survived = 0
+        self.dc_sorties_survived = 0
+        self.dc_seconds = 0
+        self.dc_xp_remainder = 0
         self.rage = 100
         self.rage_frac = 0
         self.became_dc = True
@@ -399,7 +464,7 @@ class Life:
         self.cause = cause
 
     def roll_rage(self) -> None:
-        if self.rage < 100:
+        if self.rank == 7 or self.rage < 100:
             return
         resist = self.param_sum("fall_resist_bonus_pct")
         chance = max(0, min(100, 75 - resist))
@@ -430,8 +495,13 @@ class Life:
         self.dread_sub = "furioso" if self.rank == 8 else "librarian"
         self.became_dread = True
         self.achievements.add("dread")
-        self.hp = self.max_hp()
-        self.armor = self.max_armor()
+        self.hp = 100
+        self.armor = 100
+        self.thirst = 0
+        self.thirst_frac = 0
+        self.rage = max(50, self.min_rage())
+        self.rage_frac = 0
+        self.burial_events += 1
         return True
 
     def handle_zero_hp(self, cause: str) -> bool:
@@ -448,13 +518,10 @@ class Life:
         self.die(cause)
         return True
 
-    def dc_run_complete(self) -> None:
-        if self.rank != 7:
-            return
-        self.dc_runs -= 1
-        if self.dc_runs <= 0:
+    def dc_survived_sortie(self) -> None:
+        if self.rank == 7:
+            self.dc_sorties_survived += 1
             self.achievements.add("dc_oath")
-            self.die("death_company")
 
     # --- урон по центру ------------------------------------------------------
     def apply_center_damage(self, dmg: int) -> None:
@@ -486,7 +553,7 @@ class Life:
     def center_rage(self) -> None:
         pct = self.param_sum("combat_rage_growth_pct") + self.param_sum("center_rage_growth_pct")
         pct = max(-90, pct)
-        v = (5 * (100 + pct) + 50) // 100
+        v = (4 * (100 + pct) + 50) // 100  # T-0071: +4 RG за прорыв
         self.add_rage(max(0, v))
 
     def miss_rage(self) -> None:
@@ -498,8 +565,7 @@ class Life:
 
     # --- Ритуал --------------------------------------------------------------
     def do_repair(self) -> bool:
-        if self.rank == 7:
-            return False
+        # T-0072: в Роте Смерти ремонт доступен
         maxar = self.max_armor()
         if self.armor >= maxar:
             return False
@@ -515,8 +581,7 @@ class Life:
         return True
 
     def do_apothecary(self) -> bool:
-        if self.rank == 7:
-            return False
+        # T-0072: в Роте Смерти лечение доступно, но +50% к цене
         maxhp = self.max_hp()
         if self.hp >= maxhp:
             return False
@@ -524,6 +589,8 @@ class Life:
         all_b = max(0, self.param_sum("ritual_all_bonus_pct"))
         amount = min(maxhp - self.hp, max(1, 10 * (100 + heal_b) * (100 + all_b) // 10000))
         cost = amount * 2
+        if self.rank == 7:
+            cost += cost // 2
         if self.req < cost:
             return False
         self.req -= cost
@@ -539,10 +606,10 @@ class Life:
         self.req_care += 20
         self.chalices += 1
         all_b = max(0, self.param_sum("ritual_all_bonus_pct"))
-        drop = 20 * (100 + all_b) // 100
+        drop = 45 * (100 + all_b) // 100  # T-0071
         self.add_thirst(-drop)
         if not self.param_has("chalice_no_rage"):
-            self.add_rage(5)
+            self.add_rage(6)  # T-0071
             self.roll_rage()
         return True
 
@@ -555,8 +622,8 @@ class Life:
         self.advance_to(self.time + dur)
         if self.dead:
             return False
-        th_drop = 15 * (100 + art_b + all_b) // 100
-        rg_drop = 5 * (100 + art_b + all_b) // 100
+        th_drop = 30 * (100 + art_b + all_b) // 100  # T-0071
+        rg_drop = 15 * (100 + art_b + all_b) // 100  # T-0071
         self.add_thirst(-th_drop)
         self.rage = max(self.min_rage(), self.rage - rg_drop)
         self.rage_frac = 0
@@ -593,10 +660,13 @@ class Life:
         self.advance_to(self.time + dur)
         if self.dead:
             return
+        was_dc = (self.rank == 7)
         r = self.base_rank()
         kills = int(round(hours * (1.5 + 0.4 * r) * self.rng.uniform(0.8, 1.2)))
         ar_dmg = int(round(hours * 12.0 * (1.0 + 0.15 * r) * self.rng.uniform(0.6, 1.3)))
-        hp_dmg = int(round(ar_dmg * 0.25))
+        hp_dmg = (ar_dmg * 25 + 50) // 100  # T-0071: как в C-ядре
+        if was_dc:
+            ar_dmg = (ar_dmg * 130 + 50) // 100  # T-0072: износ AR ×1.3
         base_xp = int(kills * (12 + 3 * r) * 0.5 + 20 * hours)
         self.award_xp(base_xp)
         req = kills + 10 * hours
@@ -606,17 +676,33 @@ class Life:
         if self.kills >= 1:
             self.achievements.add("first_blood")
         relic_idx = self.roll_relic_patrol(hours)
+        # T-0071: базовая нагрузка патруля (TH/RG/AR)
+        load_th = [0, 8, 15, 22][hours]
+        load_rg = [0, 3, 6, 10][hours]
+        load_ar = [0, 12, 22, 35][hours]
+        if was_dc:
+            load_ar = (load_ar * 130 + 50) // 100  # T-0072: износ ×1.3
+        self.add_thirst(load_th)
+        self.add_rage(load_rg)
         pct = max(-90, self.param_sum("armor_damage_taken_pct"))
         ar_eff = ar_dmg
         if pct < 0:
             ar_eff = max(1, ar_dmg * (100 + pct) // 100) if ar_dmg > 0 else 0
-        self.armor = max(0, self.armor - ar_eff)
+        self.armor = max(0, self.armor - ar_eff - load_ar)
         self.hp = max(0, self.hp - hp_dmg)
         if self.hp == 0:
             self.handle_zero_hp("patrol")
             return
-        if self.rank == 7:
-            self.dc_run_complete()
+        if was_dc and self.hp > 0:
+            # T-0072: каждые 10 фрагов в патруле +4 HP (не выше 100)
+            self.hp = min(100, self.hp + (kills // 10) * 4)
+            if self.rank == 7:
+                self.dc_survived_sortie()
+        # T-0071: онлайн-событие завершения патруля — бросок при RG=100
+        if self.rage >= 100 and not self.dead:
+            self.roll_rage()
+        if self.dead:
+            return
 
     def _sortie_relic(self, minutes: int) -> int:
         chance_bp = 800 if minutes == 5 else 500
@@ -628,6 +714,10 @@ class Life:
         else:
             share = 100 // open_t
             weights = [share if i < open_t else 0 for i in range(4)]
+        if self.rank == 7:
+            # T-0072: шанс III/IV тиров в вылазке +15% (вес ×1.15)
+            weights[2] = (weights[2] * 115 + 50) // 100
+            weights[3] = (weights[3] * 115 + 50) // 100
         tier = self.roll_tier(weights)
         if tier <= 0:
             return -1
@@ -635,11 +725,11 @@ class Life:
 
     def do_sortie(self, minutes: int) -> None:
         import math
-        scale = 60  # 1x
-        dur = minutes * 60 * 60 // scale
+        dur = minutes * 60
         self.advance_to(self.time + dur)
         if self.dead:
             return
+        was_dc = (self.rank == 7)
         r = self.base_rank()
         weapon = WEAPONS[r]
         spawn_count = max(1, int((dur - 1) // SPAWN_INTERVAL) + 1)
@@ -661,9 +751,22 @@ class Life:
         kills = max(0, min(kills, spawn_count, max_shots))
         missed = spawn_count - kills
         contacts = min(missed, int(missed * self.rng.uniform(0.35, 0.75)))
-        # фраг в активной вылазке: TH +2% за убийство (SPEC §10.3), как reward_kill в core
-        if kills > 0:
-            self.add_thirst(self._th_gain(2) * kills)
+        if was_dc:
+            contacts = min(missed, int(contacts * 1.25) + (1 if contacts > 0 else 0))
+        empty_misses = max(0, missed - contacts)
+        if empty_misses:
+            # T-0071: +0.5 TH за холостой выстрел в пустоту
+            self.add_thirst_centi(self._th_gain_centi(50) * empty_misses)
+        if kills:
+            # T-0071: +0.3 TH за фраг на радаре
+            self.add_thirst_centi(self._th_gain_centi(30) * kills)
+        if was_dc and kills > 0:
+            # T-0072: вампиризм — криты/парирования лечат (приближение симулятора)
+            p_crit = min(0.60, 0.18 + 0.15 * crit_factor)
+            crit_heal = int(round(kills * p_crit))
+            parry_heal = int(contacts * 0.20) if r == 2 else 0
+            self.hp = min(100, self.hp + crit_heal + parry_heal)
+        buried = False
         evac = False
         for _ in range(contacts):
             roll = self.rng.randrange(100)
@@ -675,12 +778,15 @@ class Life:
                 dmg = ENEMY_CENTER["jumper"]
             else:
                 dmg = ENEMY_CENTER["shooter"]
+            if was_dc:
+                dmg = (dmg * 120 + 99) // 100  # T-0072: прорыв к центру +20%
             self.apply_center_damage(dmg)
             if self.hp <= 0:
-                self.handle_zero_hp("sortie")
-                if self.dead:
+                if self.handle_zero_hp("sortie"):
                     return
-            self.add_thirst(self._th_gain(8))
+                buried = True
+                break
+            self.add_thirst(self._th_gain(5))  # T-0071: прорыв +5 TH
             self.center_rage()
             self.roll_rage()
             if self.dead:
@@ -688,34 +794,41 @@ class Life:
             if self.hp < self.max_hp() * self.evac_thr:
                 evac = True
                 break
-        if self.hp < self.max_hp() * self.evac_thr:
-            evac = True
-        if minutes == 5 and not evac:
-            p_boss = min(0.92, self.skill * 1.10)
-            if self.rng.random() < p_boss:
-                kills += 1
-                self.add_thirst(self._th_gain(2))
-                self.achievements.add("patriarch")
-            else:
-                pct = 35
-                hits = 1 if self.rng.random() < 0.55 else 2
-                for _ in range(hits):
-                    self.armor = max(0, self.armor - self.max_armor() * pct // 100)
-                    self.hp = max(0, self.hp - self.max_hp() * pct // 100)
-                    if self.hp <= 0:
-                        self.handle_zero_hp("sortie")
+        if not buried:
+            if self.hp < self.max_hp() * self.evac_thr:
+                evac = True
+            if minutes == 5 and not evac:
+                p_boss = min(0.92, self.skill * 1.10)
+                if self.rng.random() < p_boss:
+                    kills += 1
+                    self.add_thirst_centi(self._th_gain_centi(30))  # +0.3 TH за босса
+                    self.achievements.add("patriarch")
+                    # T-0071: победа над Патриархом — 25% шанс Пера (если тир IV открыт)
+                    if self.open_tiers() >= 4 and not self.relics[32] and self.rng.randrange(100) < 25:
+                        self.unlock_relic(32)
+                else:
+                    pct = 35
+                    if was_dc:
+                        pct = (pct * 120 + 99) // 100  # T-0072: удар босса +20%
+                    hits = 1 if self.rng.random() < 0.55 else 2
+                    for _ in range(hits):
+                        self.armor = max(0, self.armor - self.max_armor() * pct // 100)
+                        self.hp = max(0, self.hp - self.max_hp() * pct // 100)
+                        if self.hp <= 0:
+                            if self.handle_zero_hp("sortie"):
+                                return
+                            buried = True
+                            break
+                        self.add_thirst(self._th_gain(5))  # T-0071: удар босса = прорыв
+                        self.center_rage()
+                        self.roll_rage()
                         if self.dead:
                             return
-                    self.add_thirst(self._th_gain(8))
-                    self.center_rage()
-                    self.roll_rage()
-                    if self.dead:
-                        return
-                    if self.hp < self.max_hp() * 0.40:
-                        break
+                        if self.hp < self.max_hp() * 0.40:
+                            break
         frag_base = kills * (12 + 3 * r)
         frag_scaled = self.scaled_xp(frag_base)
-        if evac:
+        if evac and not buried:
             xp = frag_scaled * 30 // 100
             self.add_xp(xp)
             self.add_rage(15)
@@ -724,17 +837,19 @@ class Life:
             self.kills += kills
             if self.kills >= 1:
                 self.achievements.add("first_blood")
+            if self.rank == 7:
+                self.dc_survived_sortie()
             return
         bonus = self.scaled_xp(60 + 15 * r)
         self.add_xp(frag_scaled + bonus)
-        self.req += kills + 25 + 5 * r
+        self.req += (kills + 25 + 5 * r) * 2  # T-0071: реквизиция за вылазку ×2
         self.kills += kills
         self.sorties += 1
         if self.kills >= 1:
             self.achievements.add("first_blood")
         self._sortie_relic(minutes)
         if self.rank == 7:
-            self.dc_run_complete()
+            self.dc_survived_sortie()
 
     # --- политика бота -------------------------------------------------------
     def pick_patrol_hours(self) -> int:
@@ -746,7 +861,7 @@ class Life:
     def choose_activity(self) -> None:
         r = self.base_rank()
         if self.rank == 7:
-            # Рота Смерти: 3 завершённые вылазки; выбираем безопаснее
+            # Рота Смерти (T-0072): без лимита 3 вылазок; выбираем безопаснее
             if self.activities == "patrol":
                 self.do_patrol(1)
             elif self.activities in ("sortie", "scout"):
@@ -807,36 +922,26 @@ class Life:
                 offline_next += 7 * 86400
                 continue
             acted = False
-            if self.rank == 7:
-                if self.activities == "patrol":
-                    self.do_patrol(1)
-                elif self.activities in ("sortie", "scout"):
-                    self.do_sortie(2)
-                elif self.hp <= self.max_hp() * 0.60:
-                    self.do_patrol(1)
-                else:
-                    self.do_sortie(2)
-            else:
-                maxhp = self.max_hp()
-                maxar = self.max_armor()
-                if self.care:
-                    # лечение/ремонт при необходимости
-                    if self.hp < maxhp * self.heal_thr and self.req >= 2:
-                        if self.do_apothecary():
-                            acted = True
-                    if (not acted and self.hp >= maxhp * self.heal_thr * 0.85 and
-                            self.armor < maxar * 0.80 and self.req >= 1):
-                        if self.do_repair():
-                            acted = True
-                    if not acted:
-                        if self.rage >= 80 or (self.thirst >= 70 and self.rage >= 55):
-                            acted = self.do_art()
-                        elif self.thirst >= 65 and self.req >= 20 and self.rage < 55:
-                            acted = self.do_chalice()
-                        elif self.thirst >= 72 or self.rage >= 70:
-                            acted = self.do_art()
-                if not acted:
-                    self.choose_activity()
+            maxhp = self.max_hp()
+            maxar = self.max_armor()
+            if self.care:
+                # лечение/ремонт при необходимости (в Роте Смерти тоже доступны)
+                if self.hp < maxhp * self.heal_thr and self.req >= 2:
+                    if self.do_apothecary():
+                        acted = True
+                if (not acted and self.hp >= maxhp * self.heal_thr * 0.85 and
+                        self.armor < maxar * 0.80 and self.req >= 1):
+                    if self.do_repair():
+                        acted = True
+                if not acted and self.rank != 7:
+                    if self.rage >= 80 or (self.thirst >= 70 and self.rage >= 55):
+                        acted = self.do_art()
+                    elif self.thirst >= 65 and self.req >= 20 and self.rage < 55:
+                        acted = self.do_chalice()
+                    elif self.thirst >= 72 or self.rage >= 70:
+                        acted = self.do_art()
+            if not acted:
+                self.choose_activity()
             if self.dead or self.time >= horizon_sec:
                 break
             rest = self.rng.randrange(20 * 60, 70 * 60)
@@ -927,6 +1032,9 @@ def summarize(lives, horizon_days, seed, scenario="attentive"):
         "total_evacs": sum(l.evacs for l in lives),
         "total_arts": sum(l.arts for l in lives),
         "total_relics": sum(l.relics_gained for l in lives),
+        "burial_events": sum(l.burial_events for l in lives),
+        "mean_dc_days": _mean([l.dc_days_survived for l in lives]),
+        "mean_dc_sorties": _mean([l.dc_sorties_survived for l in lives]),
     }
 
 
@@ -951,6 +1059,8 @@ def print_report(s):
         "макс. достигнутый ранг: " + ", ".join(f"{k}={v}" for k, v in s["max_ranks"].items()),
         f"всего: вылазок {s['total_sorties']}, патрулей {s['total_patrols']}, эвакуаций {s['total_evacs']}, "
         f"молитв/искусства {s['total_arts']}, реликвий {s['total_relics']}",
+        f"погребений: {s.get('burial_events', 0)}; в Роте пережито дней (ср.): {s.get('mean_dc_days', 0):.2f}, "
+        f"выходов (ср.): {s.get('mean_dc_sorties', 0):.2f}",
     ]
     print("\n".join(lines))
 

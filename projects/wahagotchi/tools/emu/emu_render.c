@@ -1856,10 +1856,10 @@ static void render_ritual(Emu *e)
         { "БРОНЯ: +10 (ДО МАКС.)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ", "ЖАЖДА: БЕЗ ИЗМЕНЕНИЙ",
           "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 10 РЕКВ. (1/БРОНЯ)" },
         { "ЗДОР: +10 (ДО МАКС.)", "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ЖАЖДА: БЕЗ ИЗМЕНЕНИЙ",
-          "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 20 РЕКВ. (2/ЗДОР)" },
-        { "ЖАЖДА: -20", "ЯРОСТЬ: +5", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
+          "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 2/ЗДОР (РОТА: ×1.5)" },
+        { "ЖАЖДА: -45", "ЯРОСТЬ: +6 (ЧАША: 0)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
           "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 20 РЕКВ." },
-        { "ЖАЖДА: -15", "ЯРОСТЬ: -5 (НЕ НИЖЕ ПОЛА)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
+        { "ЖАЖДА: -30", "ЯРОСТЬ: -15 (НЕ НИЖЕ ПОЛА)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
           "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 15-30 МИН", "ЦЕНА: 0 РЕКВ." }
     };
     int act = emu_ritual_active_kind(e);
@@ -1902,7 +1902,7 @@ static void render_ritual(Emu *e)
             uint16_t col = (i < 4) ? EMU_COL_WHITE : EMU_COL_GOLD;
             fb_text(e, 22, 56 + i * 15, CARD_LINES[idx][i], col, 1);
         }
-        if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
+        if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && idx >= 2) {
             fb_text_center(e, 164, "ЗАПРЕЩЕНО В РОТЕ СМЕРТИ", EMU_COL_RED_BRIGHT, 1);
         } else if (e->g.marine.activeActionType == WAH_ACTION_SORTIE ||
                    e->g.marine.activeActionType == WAH_ACTION_PATROL) {
@@ -1919,8 +1919,10 @@ static void render_ritual(Emu *e)
     draw_fighter_anim(e, 72, 34, 1, 100, preview_kind);
     fb_rect(e, 16, 23, 208, 10, EMU_COL_DARK);
     fb_text_center(e, 24, NAMES[cursor], EMU_COL_GOLD_BRIGHT, 1);
-    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
+    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && preview_kind >= 3) {
         fb_text_center(e, 155, "РОТА СМЕРТИ: РИТУАЛ ЗАПРЕЩЕН", EMU_COL_RED_BRIGHT, 1);
+    } else if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && preview_kind == 2) {
+        fb_text_center(e, 155, "РОТА СМЕРТИ: АПОТЕКАРИОН +50%", EMU_COL_GOLD_BRIGHT, 1);
     } else if (locked) {
         char tbuf[32];
         format_remaining(tbuf, sizeof(tbuf), emu_ritual_remaining_ms(e));
@@ -1939,8 +1941,9 @@ static void render_ritual(Emu *e)
         int tx = (i % 2 == 0) ? 4 : 122;
         int ty = (i < 2) ? 162 : 181;
         int sel = (i == cursor);
-        int disabled = (locked && i != act - 1);
-        uint16_t frame = sel ? EMU_COL_GOLD_BRIGHT
+        int dc_banned = (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && i >= 2);
+        int disabled = (locked && i != act - 1) || dc_banned;
+        uint16_t frame = sel && !dc_banned ? EMU_COL_GOLD_BRIGHT
                              : (disabled ? color_shade(EMU_COL_FG, 25) : EMU_COL_FG_DIM);
         uint16_t col = disabled ? color_shade(EMU_COL_STEEL, 40)
                                 : (sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG);
@@ -2046,13 +2049,13 @@ static void render_dossier(Emu *e)
             int ok = wah_progression_guard_eligible(&e->g);
             int open = wah_progression_guard_path_open(&e->g);
             put_line(e, &y, "САНГВ. ГВАРДИЯ: БЕЗ СРЫВА,", EMU_COL_GOLD);
-            put_line(e, &y, "3 РЕЛИКВИИ IV + ПЕРО ПРИМАРХА", EMU_COL_GOLD);
+            put_line(e, &y, "2 РЕЛИКВИИ IV + ПЕРО ПРИМАРХА", EMU_COL_GOLD);
             if (ok) {
                 put_line(e, &y, "УСЛОВИЯ ВЫПОЛНЕНЫ", EMU_COL_FG);
             } else if (!open) {
                 put_line(e, &y, "ПУТЬ ЗАКРЫТ (БЫЛ СРЫВ)", EMU_COL_RED_BRIGHT);
             } else {
-                snprintf(buf, sizeof(buf), "НЕ ВЫПОЛНЕНО: ТИР IV %u/3",
+                snprintf(buf, sizeof(buf), "НЕ ВЫПОЛНЕНО: ТИР IV %u/2",
                          (unsigned)wah_relic_count_tier(&e->g.progress, 4u));
                 put_line(e, &y, buf, EMU_COL_GOLD_BRIGHT);
             }
@@ -2787,28 +2790,141 @@ static void render_result(Emu *e)
 
 /* ==== Гибель, мемориал, новичок, патруль ==== */
 
+static const char *const DEATH_PHRASES[20] = {
+    "Ты пал с ясной головой. Это — лучший конец.",
+    "Ты не дрогнул. Не дрогнет и память о тебе.",
+    "Кровь пролита. Долг исполнен.",
+    "Ты смотрел смерти в лицо и не отвёл взгляда.",
+    "Брат, твой путь окончен. Но рота не забудет.",
+    "Ты умер, как жил: в строю.",
+    "Тело пало. Имя осталось в летописи.",
+    "Ярость вела тебя. Ты шёл до конца.",
+    "Ты слышал шёпот крови — и не отступил.",
+    "Ты держал зверя на цепи до последнего вздоха.",
+    "Красный туман сомкнулся. Но ты успел ударить.",
+    "Твоя кровь кипела. Теперь она остынет.",
+    "Ты был на грани. Грань забрала тебя.",
+    "Ещё немного — и ты бы сорвался. Теперь не важно.",
+    "Чёрная ярость добрала своё.",
+    "Ты ушёл в красной пелене — и не вернулся.",
+    "Рота Смерти проводила тебя в последний выход.",
+    "Ты не слышал приказов. Ты слышал только кровь.",
+    "Ярость стала твоим последним командиром.",
+    "Ты пал, не отступив. Ярость не знает слова «назад»."
+};
+
+static const char *const DC_PHRASES[10] = {
+    "Предел ярости превышен. Ты принят в Роту Смерти.",
+    "Ты перешёл черту. Теперь ты — Рота Смерти.",
+    "Красная пелена не отступит. Служи в Роте Смерти.",
+    "Рота Смерти не прощает слабости. Но ты ещё держишься.",
+    "Ты больше не принадлежишь себе. Ты принадлежишь Ярости.",
+    "Сангвиний не уберёг тебя. Теперь ты — его гнев.",
+    "Ты не умер. Ты стал оружием без права на отступление.",
+    "Приговор вынесен: Рота Смерти. Но смерть ещё не забрала тебя.",
+    "Твоя кровь говорит громче разума. Рота Смерти слушает.",
+    "Лимит перейдён. Обратной дороги нет."
+};
+
 static void render_death(Emu *e)
 {
     char buf[120];
+    char lines[3][EMU_TEXT_MAX];
+    int n = 0;
+    int i;
     uint8_t cause = e->g.deathCause;
-    const wah_memorial_entry *me = NULL;
+    uint8_t shown_rank = e->g.deathScreenRank;
+    const char *shown_name = e->g.marine.name;
+    const char *phrase;
+    int idx;
 
     draw_bg(e, WAH_V3_GEN_BG_MEMORIAL);
     fb_frame(e, 6, 6, 228, 228, EMU_COL_RED);
-    draw_v3_scaled(e, &wah_v3_icons[IC_SKULL], 104, 16, 2, 100);
-    fb_text_center(e, 56, "ГИБЕЛЬ", EMU_COL_RED_BRIGHT, 2);
-    fb_text_center(e, 80, death_cause_text(cause), EMU_COL_GOLD_BRIGHT, 1);
-    if (e->g.memorialCount > 0u) {
-        me = &e->g.memorial[e->g.memorialCount - 1u];
-        fb_text_center(e, 100, me->name, EMU_COL_WHITE, 2);
-        snprintf(buf, sizeof(buf), "%s   ФРАГОВ: %u", wah_rank_name(me->rank),
-                 (unsigned)me->kills);
-        fb_text_center(e, 120, buf, EMU_COL_GOLD, 1);
+    draw_v3_scaled(e, &wah_v3_icons[IC_SKULL], 104, 12, 2, 100);
+    fb_text_center(e, 50, "ГИБЕЛЬ", EMU_COL_RED_BRIGHT, 2);
+    if (cause == WAH_DEATH_NONE) {
+        fb_text_center(e, 72, "ТЯЖЁЛОЕ РАНЕНИЕ", EMU_COL_GOLD_BRIGHT, 1);
+    } else {
+        fb_text_center(e, 72, death_cause_text(cause), EMU_COL_GOLD_BRIGHT, 1);
     }
-    fb_text_center(e, 144, "ПАМЯТЬ О НЁМ ЖИВА В ХРОНИКЕ", EMU_COL_STEEL, 1);
+    if (e->g.memorialCount > 0u && e->g.pendingDeath) {
+        const wah_memorial_entry *me = &e->g.memorial[e->g.memorialCount - 1u];
+        shown_rank = me->rank;
+        shown_name = me->name;
+    }
+    if (shown_name == NULL || shown_name[0] == '\0') {
+        shown_name = "БРАТ БЕЗЫМЯННЫЙ";
+    }
+    fb_text_center(e, 88, shown_name, EMU_COL_WHITE, 2);
+    snprintf(buf, sizeof(buf), "%s", wah_rank_name(shown_rank));
+    fb_text_center(e, 106, buf, EMU_COL_GOLD, 1);
+    idx = e->death_phrase_idx;
+    if (idx < 0 || idx >= 20) {
+        idx = 0;
+    }
+    phrase = DEATH_PHRASES[idx];
+    emu_wrap_text(phrase, 32, lines, 3, &n);
+    for (i = 0; i < n && i < 3; i++) {
+        fb_text_center(e, 128 + i * 11, lines[i], EMU_COL_WHITE, 1);
+    }
+    fb_text_center(e, 188, "ПАМЯТЬ О НЁМ ЖИВА В ХРОНИКЕ", EMU_COL_STEEL, 1);
     {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
-        fb_text_center(e, 214, "[B] К МЕМОРИАЛУ",
+        fb_text_center(e, 214, "[B] ДАЛЬШЕ",
+                       phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
+    }
+}
+
+/* T-0071: экран погребения в саркофаг. */
+static void render_burial(Emu *e)
+{
+    char buf[96];
+    const wah_marine *m = &e->g.marine;
+
+    draw_bg(e, WAH_V3_GEN_BG_APOTHECARY);
+    fb_frame(e, 6, 6, 228, 228, EMU_COL_GOLD);
+    fb_text_center(e, 18, "ПОГРЕБЕНИЕ", EMU_COL_GOLD_BRIGHT, 2);
+    fb_text_center(e, 34, "В САРКОФАГ", EMU_COL_RED_BRIGHT, 1);
+    draw_fighter_sprite(e, 84, 42, 1, 100);
+    snprintf(buf, sizeof(buf), "%s", wah_rank_name(m->rank));
+    fb_text_center(e, 160, buf, EMU_COL_GOLD_BRIGHT, 1);
+    snprintf(buf, sizeof(buf), "HP %u  AR %u  TH %u  RG %u",
+             (unsigned)m->hp, (unsigned)m->armor, (unsigned)m->thirst,
+             (unsigned)m->rage);
+    fb_text_center(e, 174, buf, EMU_COL_WHITE, 1);
+    fb_text_center(e, 188, "ПЛОТЬ МЕРТВА. МАШИННЫЙ ДУХ ПРОБУЖДЁН.", EMU_COL_STEEL, 1);
+    {
+        int phase = ((int)(e->now_ms / 500.0)) & 1;
+        fb_text_center(e, 214, "[B] К СВОДКЕ",
+                       phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
+    }
+}
+
+/* T-0072: экран перехода в Роту Смерти. */
+static void render_death_company(Emu *e)
+{
+    char lines[4][EMU_TEXT_MAX];
+    int n = 0;
+    int i;
+    int idx = e->dc_phrase_idx;
+
+    if (idx < 0 || idx >= 10) {
+        idx = 0;
+    }
+    draw_bg(e, WAH_V3_GEN_BG_CHAPEL);
+    fb_frame(e, 6, 6, 228, 228, EMU_COL_RED);
+    draw_v3_scaled(e, &wah_v3_icons[IC_SKULL], 104, 12, 2, 100);
+    fb_text_center(e, 50, "РОТА СМЕРТИ", EMU_COL_RED_BRIGHT, 2);
+    fb_text_center(e, 74, "ПРЕДЕЛ ЯРОСТИ ПРЕВЫШЕН", EMU_COL_GOLD_BRIGHT, 1);
+    emu_wrap_text(DC_PHRASES[idx], 32, lines, 4, &n);
+    for (i = 0; i < n && i < 4; i++) {
+        fb_text_center(e, 104 + i * 12, lines[i], EMU_COL_WHITE, 1);
+    }
+    fb_text_center(e, 176, "ТЫ ПРИНЯТ В РОТУ СМЕРТИ", EMU_COL_RED_BRIGHT, 1);
+    fb_text_center(e, 190, "СЛУЖИ, ПОКА ЖИВ", EMU_COL_STEEL, 1);
+    {
+        int phase = ((int)(e->now_ms / 500.0)) & 1;
+        fb_text_center(e, 214, "[B] ПОНЯТНО",
                        phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
     }
 }
@@ -2817,7 +2933,7 @@ static void render_memorial(Emu *e)
 {
     int count = (int)e->g.memorialCount;
     int cursor = e->memorial_cursor;
-    int visible = 7;
+    int visible = 6;
     int start;
     int i;
     char buf[64];
@@ -2847,15 +2963,20 @@ static void render_memorial(Emu *e)
         }
         for (i = start; i < count && i < start + visible; i++) {
             const wah_memorial_entry *me = &e->g.memorial[i];
-            int y = 36 + (i - start) * 24;
+            int y = 36 + (i - start) * 26;
             int sel = (i == cursor);
-            fb_rect(e, 4, y, 232, 21, sel ? EMU_COL_PANEL : EMU_COL_DARK);
-            fb_frame(e, 4, y, 232, 21, sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM);
-            fb_text(e, 8, y + 3, me->name, EMU_COL_WHITE, 1);
-            fb_text_right(e, 232, y + 3, wah_rank_name(me->rank), EMU_COL_GOLD, 1);
+            fb_rect(e, 4, y, 232, 25, sel ? EMU_COL_PANEL : EMU_COL_DARK);
+            fb_frame(e, 4, y, 232, 25, sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM);
+            fb_text(e, 8, y + 2, me->name, EMU_COL_WHITE, 1);
+            fb_text_right(e, 232, y + 2, wah_rank_name(me->rank), EMU_COL_GOLD, 1);
             snprintf(buf, sizeof(buf), "ФРАГИ: %u  ПРИЧИНА: %s", (unsigned)me->kills,
                      death_cause_text(me->cause));
-            fb_text(e, 8, y + 12, buf, EMU_COL_STEEL, 1);
+            fb_text(e, 8, y + 10, buf, EMU_COL_STEEL, 1);
+            if (me->dcDaysSurvived > 0u || me->dcSortiesSurvived > 0u) {
+                snprintf(buf, sizeof(buf), "РОТА СМЕРТИ: %u ДН / %u ВЫЛ.",
+                         (unsigned)me->dcDaysSurvived, (unsigned)me->dcSortiesSurvived);
+                fb_text(e, 8, y + 17, buf, EMU_COL_RED_BRIGHT, 1);
+            }
         }
     }
     {
@@ -3207,6 +3328,12 @@ void emu_render(Emu *e)
         break;
     case ST_DEATH:
         render_death(e);
+        break;
+    case ST_BURIAL:
+        render_burial(e);
+        break;
+    case ST_DEATH_COMPANY:
+        render_death_company(e);
         break;
     case ST_MEMORIAL:
         render_memorial(e);

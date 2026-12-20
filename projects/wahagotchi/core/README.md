@@ -7,15 +7,15 @@
 ## Модули
 
 - `model.c/h` — `wah_marine` (name[32], rank, level 1..20, xp, hp/armor, thirst/rage,
-  hadBlackRage, killsTotal, sortiesDone, deathCompanyRuns, lastUpdateEpoch,
-  actionEndEpoch, activeActionType 0..4), `wah_progress` (saveVersion=3,
+  hadBlackRage, killsTotal, sortiesDone, dcDaysSurvived, dcSortiesSurvived, dcSeconds, dcXpRemainder, lastUpdateEpoch,
+  actionEndEpoch, activeActionType 0..4), `wah_progress` (saveVersion=4,
   lastNameIndex, timeScale 1/60, relicsUnlocked[5], achievementsUnlocked 12 бит,
   requisitionPoints, dailyQuest*, deadMarinesCount), `LEVEL_XP[20]`, 7 ступеней
   + Рота Смерти/Дредноут (8/9), 24 имени «Брат …» без повтора подряд, 40 реликвий
   (битовые поля + сумма параметров из `content.h`), максимумы HP/AR с реликвиями.
 - `progression.c/h` — уровень по XP, матрица рангов, условие Сангвинарной гвардии
-  (`!hadBlackRage`, ≥3 реликвии IV тира, «Перо из крыла Примарха»), XP ×5 при 60x
-  и бонусы реликвий, Рота Смерти (3 вылазки → героическая гибель), Дредноут
+  (`!hadBlackRage`, ≥2 реликвии IV тира, «Перо из крыла Примарха»), XP ×5 при 60x
+  и бонусы реликвий, Рота Смерти (T-0072: без лимита 3 вылазок, выгорание −3 HP/2 ч, лечение/ремонт доступны), Дредноут
   (15% + Череп +15% / Саркофаг 100%; Фуриозо при RG≥50, иначе Библиарий; второго
   спасения нет), Мемориал → новый Скаут с сохранением Реликвария/реквизиции/
   достижений, выдача реликвий по тирам, синхронизация 12 достижений.

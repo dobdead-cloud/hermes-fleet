@@ -37,7 +37,8 @@ int wah_progression_guard_eligible(const wah_game *g)
     if (g->marine.hadBlackRage) {
         return 0;
     }
-    if (wah_relic_count_tier(&g->progress, 4u) < 3u) {
+    /* T-0071: достаточно 2 реликвий IV тира, одна из них — «Перо» (guard key). */
+    if (wah_relic_count_tier(&g->progress, 4u) < 2u) {
         return 0;
     }
     if (!wah_relic_param_has(&g->progress, WCH_RP_GUARD_KEY)) {
@@ -85,7 +86,16 @@ void wah_progression_update_rank(wah_game *g)
 
 void wah_progression_add_xp(wah_game *g, uint32_t xp)
 {
+    uint32_t pool;
+
     if (g == NULL) {
+        return;
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        /* T-0072: в Роте Смерти уровни стоят; 10 XP = 1 реквизиция, остаток копится. */
+        pool = (uint32_t)g->marine.dcXpRemainder + xp;
+        g->progress.requisitionPoints += pool / 10u;
+        g->marine.dcXpRemainder = (uint8_t)(pool % 10u);
         return;
     }
     g->marine.xp += xp;
@@ -149,12 +159,20 @@ int wah_progression_try_dread(wah_game *g)
     }
     subtype = (m->rage >= 50u) ? WAH_RANK_DREADNOUGHT_FURIOSO : WAH_RANK_DREADNOUGHT_LIB;
     m->rank = subtype;
-    m->deathCompanyRuns = 0u;
-    m->hp = wah_max_hp(&g->progress, m);
-    m->armor = wah_max_armor(&g->progress, m);
+    /* T-0071: погребение в саркофаг — HP 100, AR 100, TH 0, RG = max(50, minRage). */
+    m->hp = 100u;
+    m->armor = 100u;
+    m->thirst = 0u;
+    m->thirstFrac = 0u;
+    {
+        uint32_t mr = wah_min_rage(m->level);
+        m->rage = (uint8_t)((mr > 50u) ? mr : 50u);
+        m->rageFrac = 0u;
+    }
     game_chronicle_add(g, WAH_CHRON_DREAD, (int16_t)subtype, (int16_t)m->rage);
     (void)wah_progression_unlock_trigger(g, WCH_ACH_DREADNOUGHT);
     wah_progression_achievements_sync(g);
+    g->pendingBurial = 1u; /* T-0071: экран погребения до сводки */
     return 1;
 }
 
@@ -188,6 +206,8 @@ void wah_progression_kill_marine(wah_game *g, uint8_t cause)
         e->kills = g->marine.killsTotal;
         e->rank = g->marine.rank;
         e->cause = cause;
+        e->dcDaysSurvived = g->marine.dcDaysSurvived;
+        e->dcSortiesSurvived = g->marine.dcSortiesSurvived;
         g->memorialCount++;
     }
     g->progress.deadMarinesCount++;
@@ -202,11 +222,15 @@ void wah_progression_kill_marine(wah_game *g, uint8_t cause)
 int wah_progression_handle_zero_hp(wah_game *g)
 {
     uint8_t rank;
+    uint8_t band;
 
     if (g == NULL || g->marine.hp > 0u) {
         return 0;
     }
     rank = g->marine.rank;
+    band = (g->marine.rage >= 100u) ? 2u : (g->marine.rage >= 50u) ? 1u : 0u;
+    g->deathScreenRank = rank;
+    g->deathScreenBand = band;
     if (rank == WAH_RANK_DEATH_COMPANY) {
         wah_progression_kill_marine(g, WAH_DEATH_DEATH_COMPANY);
         return 2;
@@ -216,28 +240,31 @@ int wah_progression_handle_zero_hp(wah_game *g)
         return 2;
     }
     /* Дредноут доступен с любой ступени, включая Скаута (владелец 2026-12-19):
-     * базовый шанс спасения 75% (+15% Череп Литониуса, 100% Саркофаг Фуриозо). */
+     * базовый шанс спасения 75% (+15% Череп Литониуса, 100% Саркофаг Фуриозо).
+     * T-0071: при успехе вылазка сразу завершается (сводка -> Мостик), в бой не возвращаем. */
     if (wah_progression_try_dread(g)) {
+        if (g->radar.status == WAH_RADAR_ACTIVE) {
+            wah_radar_finish(g, 0u, 0u);
+        }
         return 1;
     }
-    wah_progression_kill_marine(g, WAH_DEATH_SORTIE);
+    if (g->marine.activeActionType == WAH_ACTION_PATROL) {
+        wah_progression_kill_marine(g, WAH_DEATH_PATROL);
+    } else {
+        wah_progression_kill_marine(g, WAH_DEATH_SORTIE);
+    }
     return 2;
 }
 
-int wah_progression_dc_complete_run(wah_game *g)
+void wah_progression_dc_survived_sortie(wah_game *g)
 {
     if (g == NULL || g->marine.rank != WAH_RANK_DEATH_COMPANY) {
-        return 0;
+        return;
     }
-    if (g->marine.deathCompanyRuns > 0u) {
-        g->marine.deathCompanyRuns--;
+    if (g->marine.dcSortiesSurvived < 65535u) {
+        g->marine.dcSortiesSurvived++;
     }
-    if (g->marine.deathCompanyRuns == 0u) {
-        (void)wah_progression_unlock_trigger(g, WCH_ACH_DEATH_COMPANY_RUNS);
-        wah_progression_kill_marine(g, WAH_DEATH_DEATH_COMPANY);
-        return 1;
-    }
-    return 0;
+    (void)wah_progression_unlock_trigger(g, WCH_ACH_DEATH_COMPANY_RUNS);
 }
 
 static uint8_t tier_open_count(uint8_t level)
@@ -319,7 +346,8 @@ int wah_progression_grant_relic_tier(wah_game *g, uint8_t tier)
         count = 0u;
         for (i = lo; i < hi; i++) {
             if (!wah_relic_has(&g->progress, i)) {
-                count++;
+                uint8_t w = (try_tier == 4u && i == (uint8_t)WCH_RELIC_FEATHER_IDX) ? 2u : 1u;
+                count = (uint8_t)(count + w); /* вес пула (T-0071: Перо ×2) */
             }
         }
         if (count == 0u) {
@@ -327,14 +355,16 @@ int wah_progression_grant_relic_tier(wah_game *g, uint8_t tier)
         }
         pick = (uint8_t)wah_rng_bounded(&g->rng, count);
         for (i = lo; i < hi; i++) {
+            uint8_t w;
             if (wah_relic_has(&g->progress, i)) {
                 continue;
             }
-            if (pick == 0u) {
+            w = (try_tier == 4u && i == (uint8_t)WCH_RELIC_FEATHER_IDX) ? 2u : 1u;
+            if (pick < w) {
                 wah_progression_add_relic(g, i);
                 return (int)i;
             }
-            pick--;
+            pick = (uint8_t)(pick - w);
         }
     }
     return -1;

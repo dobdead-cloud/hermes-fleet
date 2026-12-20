@@ -14,9 +14,11 @@ enum {
 
 uint32_t wah_curse_floor_rage(const struct wah_game *g);
 void wah_curse_add_thirst(struct wah_game *g, int delta);
+void wah_curse_add_thirst_centi(struct wah_game *g, int centi);
 void wah_curse_add_rage(struct wah_game *g, int delta);
 int wah_curse_roll(struct wah_game *g);
 int wah_curse_on_rage(struct wah_game *g);
+int wah_curse_check_rage_online(struct wah_game *g);
 void wah_curse_enter_dc(struct wah_game *g);
 
 #endif /* WAH_CURSE_H */
