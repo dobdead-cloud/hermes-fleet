@@ -101,12 +101,16 @@ static void splash_finish(Emu *e)
 {
     int rc;
     int is_patrol;
+    int lvl0;
+    int rk0;
 
     if (e == NULL || !e->splash_active || e->splash_done) {
         return;
     }
     e->splash_done = 1;
     is_patrol = e->splash_is_patrol;
+    lvl0 = (int)e->g.marine.level;
+    rk0 = (int)e->g.marine.rank;
     if (is_patrol) {
         rc = fsm_start_patrol(&e->g, (uint8_t)e->splash_val, e->epoch);
     } else {
@@ -115,6 +119,9 @@ static void splash_finish(Emu *e)
     if (rc == 0) {
         e->splash_start_count++;
         e->dirty = 1;
+        e->mission_tracked = 1; /* T-0079b: снимок до вылазки — для «УРОВЕНЬ +1» */
+        e->mission_level0 = lvl0;
+        e->mission_rank0 = rk0;
         if (!is_patrol) {
             e->page = EMU_PAGE_SORTIE;
         }
@@ -793,6 +800,14 @@ static void handle_short_b(Emu *e)
         splash_finish(e);
         return;
     }
+    if (e->rankup_active) {
+        /* T-0079b: [B] на окне «НОВЫЙ РАНГ» — ПРИНЯТЬ СЛУЖБУ, закрыть сводку. */
+        e->rankup_active = 0;
+        e->mission_tracked = 0;
+        fsm_result_ack(&e->g);
+        e->dirty = 1;
+        return;
+    }
     switch (e->g.state) {
     case ST_BOOT:
         break;
@@ -966,6 +981,18 @@ static void handle_short_b(Emu *e)
         break;
     }
     case ST_RESULT:
+        if (e->mission_tracked && e->g.report.valid &&
+            e->g.marine.rank != (uint8_t)e->mission_rank0 &&
+            e->g.marine.rank <= WAH_RANK_SANGUINARY_GUARD &&
+            e->g.marine.level > (uint8_t)e->mission_level0) {
+            /* T-0079b: переход на следующий ранг — окно «НОВЫЙ РАНГ» поверх сводки. */
+            e->rankup_active = 1;
+            e->rankup_rank = (int)e->g.marine.rank;
+            e->rankup_phrase = (int)wah_rng_bounded(&e->g.rng, 2u);
+            e->dirty = 1;
+            break;
+        }
+        e->mission_tracked = 0;
         fsm_result_ack(&e->g);
         e->dirty = 1;
         break;
@@ -1026,6 +1053,9 @@ static void handle_long_b(Emu *e)
     if (e->splash_active) {
         return; /* T-0058: долгое [B] на заставке ничего не делает */
     }
+    if (e->rankup_active) {
+        return; /* T-0079b: долгое [B] на окне «НОВЫЙ РАНГ» ничего не делает */
+    }
     switch (e->g.state) {
     case ST_MAIN:
         if (e->page == EMU_PAGE_BRIDGE) {
@@ -1052,6 +1082,7 @@ static void handle_long_b(Emu *e)
         e->dirty = 1;
         break;
     case ST_RESULT:
+        e->mission_tracked = 0;
         fsm_result_ack(&e->g);
         e->dirty = 1;
         break;

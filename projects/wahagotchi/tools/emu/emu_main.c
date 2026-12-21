@@ -604,6 +604,9 @@ static void save_and_reload_check(TestCtx *t, const char *save_path)
     }
     t_check(t, e.g.state == ST_RESULT, "save/load: вылазка завершена");
     t_tap(&tt, SDLK_SPACE);
+    if (e.rankup_active) {
+        t_tap(&tt, SDLK_SPACE); /* T-0079b: окно «НОВЫЙ РАНГ» -> ПРИНЯТЬ СЛУЖБУ */
+    }
     t_check(t, e.g.state == ST_MAIN, "save/load: итоги закрыты");
     (void)emu_save(&e);
     t_check(t, e.had_save != 0, "save/load: сейв записан");
@@ -944,6 +947,44 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
     WAH_PRINTF("selftest: A pages=7 title=ok timescale=ok reset=ok shots=%d\n", t.shot_no);
 
+    /* ==== R. T-0079b: «УРОВЕНЬ +1» в сводке и окно «НОВЫЙ РАНГ» ==== */
+    emu_init(&e, seed + 31u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN, "R: MAIN для окна ранга");
+    e.g.state = ST_RESULT;
+    e.g.report.valid = 1u;
+    e.g.report.kind = WAH_REPORT_SORTIE;
+    e.g.report.xp = 120u;
+    e.g.report.kills = 4u;
+    e.g.marine.level = 2u;
+    e.g.marine.rank = WAH_RANK_SCOUT;
+    e.mission_tracked = 1;
+    e.mission_level0 = 2;
+    e.mission_rank0 = WAH_RANK_SCOUT;
+    e.rankup_active = 0;
+    emu_render(&e);
+    /* результат вылазки: уровень 2 -> 3, Скаут -> Опустошитель */
+    e.g.marine.level = 3u;
+    e.g.marine.rank = WAH_RANK_DEVASTATOR;
+    emu_render(&e);
+    t_shot(&t, "result_levelup");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.rankup_active == 1 && e.rankup_rank == (int)WAH_RANK_DEVASTATOR,
+            "R: [B] в сводке при смене ранга -> окно «НОВЫЙ РАНГ»");
+    t_check(&t, e.rankup_phrase == 0 || e.rankup_phrase == 1,
+            "R: выбрана одна из двух фраз (0/1)");
+    t_check(&t, e.g.state == ST_RESULT, "R: сводка не закрыта, пока окно ранга открыто");
+    emu_render(&e);
+    t_shot(&t, "rankup_new");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.rankup_active == 1 && e.g.state == ST_RESULT,
+            "R: долгое [B] на окне ранга не закрывает его");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, !e.rankup_active && e.g.state == ST_MAIN,
+            "R: [B] ПРИНЯТЬ СЛУЖБУ -> Мостик");
+    WAH_PRINTF("selftest: R rankup window + level line=ok\n");
+
     /* ==== B. Активная вылазка: крит, попадание, промах, клин, прочистка, эвакуация, итоги ==== */
     emu_init(&e, seed + 1u, NULL, 1);
     emu_finish_boot(&e);
@@ -1123,6 +1164,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "B: XP и реквизиция начислены");
         t_shot(&t, "result_sortie");
         t_tap(&t, SDLK_SPACE);
+        if (e.rankup_active) {
+            t_tap(&t, SDLK_SPACE); /* T-0079b: окно «НОВЫЙ РАНГ» -> ПРИНЯТЬ СЛУЖБУ */
+        }
         t_check(&t, e.g.state == ST_MAIN, "B: итоги -> ST_MAIN");
     }
     WAH_PRINTF("selftest: B radar crit/miss/jam/clear/evac/sortie=ok\n");

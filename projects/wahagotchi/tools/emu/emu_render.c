@@ -2753,6 +2753,58 @@ static void render_radar(Emu *e)
 
 /* ==== Итоги ==== */
 
+/* T-0079b: финальные фразы «НОВОГО РАНГА» — по две на ранг/ветку (показывается
+ * одна, выбор RNG). Индекс = WAH_RANK_*. */
+static const char *const RANKUP_PHRASES[10][2] = {
+    { "Плоть неофита слаба, но геносемя Сангвиния уже поёт в венах.",
+      "Первый шаг во тьму Скитальца. Держи болтер ровно, брат." },
+    { "Тяжёлый доспех принят. Твоя ярость обрела калибр.",
+      "Теперь ты сам становишься стеной огня для роты." },
+    { "Прыжковый ранец взревел. Смерть сходит с небес на алых крыльях.",
+      "В ближнем бою Жажда шепчет громче — не дай ей взять верх." },
+    { "Холодный разум и горячая кровь. Ты — основа боевого братства.",
+      "Сотни ксеносов пали, но тени на ауспексе не кончаются." },
+    { "Опыт выкован в крови. Теперь за твоей спиной стоят братья.",
+      "Твоё слово режет тьму вернее любого цепного меча." },
+    { "Священный доспех Тактического Дредноута запечатан. Ты — живой таран Первой роты.",
+      "Глубины «Греха Проклятия» содрогаются под твоей поступью." },
+    { "Золотой доспех и Перо Примарха. Ты обуздал Проклятие и стал живым воплощением Ангела.",
+      "Чистый свет Ваала озаряет тьму. Смерть больше не властна над твоей душой." },
+    { "Чёрный доспех окрашен алым крестом. Ты видишь лишь Гора — и жаждешь его смерти.",
+      "Разум сгорел в Чёрной Ярости. Осталась только последняя битва за Сангвиния." },
+    { "Плоть разрушена, но ярость не угасла. Саркофаг Фуриозо принял твоё сердце.",
+      "Даже в железной гробнице ты продолжаешь рвать врагов Примарха." },
+    { "Разум остался чист на пороге смерти. Теперь твоя воля и сталь саркофага едины.",
+      "Из адамантиевой оболочки ты обрушиваешь на ксеносов психический гнев Ваала." }
+};
+
+static void render_rankup(Emu *e)
+{
+    int r = e->rankup_rank;
+    const char *ph;
+    char lines[6][EMU_TEXT_MAX];
+    int nl = 0;
+    int i;
+    int phase = ((int)(e->now_ms / 500.0)) & 1;
+
+    if (r < 0 || r >= 10) {
+        r = 0;
+    }
+    ph = RANKUP_PHRASES[r][(e->rankup_phrase & 1)];
+    fb_clear(e, EMU_COL_BG);
+    fb_frame(e, 4, 4, 232, 232, EMU_COL_GOLD);
+    fb_frame(e, 8, 8, 224, 224, EMU_COL_FG_DIM);
+    fb_text_center(e, 22, "НОВЫЙ РАНГ", EMU_COL_GOLD_BRIGHT, 2);
+    fb_rect(e, 30, 46, 180, 1, EMU_COL_FG_DIM);
+    fb_text_center(e, 58, wah_rank_name((uint8_t)r), EMU_COL_WHITE, 2);
+    emu_wrap_text(ph, 18, lines, 6, &nl);
+    for (i = 0; i < nl; i++) {
+        fb_text_center(e, 94 + i * 17, lines[i], EMU_COL_GOLD_BRIGHT, 2);
+    }
+    fb_text_center(e, 209, "[B] ПРИНЯТЬ СЛУЖБУ",
+                   phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
+}
+
 static void render_result(Emu *e)
 {
     const wah_report *rep = &e->g.report;
@@ -2816,6 +2868,13 @@ static void render_result(Emu *e)
         fb_text_center(e, 194, "30% XP, БЕЗ РЕКВИЗИЦИИ, +15% RG", EMU_COL_STEEL, 1);
     } else if (is_patrol) {
         fb_text_center(e, 194, "ВОЗВРАЩЕНИЕ ИЗ ПАТРУЛЯ", EMU_COL_STEEL, 1);
+    }
+    if (e->mission_tracked && e->g.marine.level > (uint8_t)e->mission_level0) {
+        /* T-0079b: строка повышения уровня — даже если ранг не сменился. */
+        snprintf(buf, sizeof(buf), "УРОВЕНЬ +%u: %u -> %u",
+                 (unsigned)(e->g.marine.level - (uint8_t)e->mission_level0),
+                 (unsigned)e->mission_level0, (unsigned)e->g.marine.level);
+        fb_text_center(e, 203, buf, EMU_COL_GOLD_BRIGHT, 1);
     }
     {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
@@ -3293,6 +3352,12 @@ void emu_render(Emu *e)
     if (e->splash_active) {
         /* T-0058: заставка «ВЫСАДКА» — отдельный слой поверх 2/7, до старта миссии. */
         render_splash(e);
+        apply_brightness(e);
+        return;
+    }
+    if (e->rankup_active) {
+        /* T-0079b: окно «НОВЫЙ РАНГ» поверх сводки. */
+        render_rankup(e);
         apply_brightness(e);
         return;
     }

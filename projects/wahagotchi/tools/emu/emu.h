@@ -188,6 +188,14 @@ typedef struct Emu {
     double splash_start_ms;   /* e->now_ms старта; реальные мс, не timeScale */
     unsigned splash_start_count; /* сколько раз реально вызван fsm_start_* */
 
+    /* T-0079b: снимок уровня/ранга на старте миссии и окно «НОВЫЙ РАНГ». */
+    int mission_tracked;
+    int mission_level0;
+    int mission_rank0;
+    int rankup_active;
+    int rankup_rank;
+    int rankup_phrase;
+
     int btn_down[EMU_BTN_COUNT];
     double btn_down_ms[EMU_BTN_COUNT];
     double btn_next_repeat_ms[EMU_BTN_COUNT];
