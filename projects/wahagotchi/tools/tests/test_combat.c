@@ -389,9 +389,42 @@ int main(void)
     CHECK(g.report.req == 0u);
     CHECK(g.progress.requisitionPoints == 0u);
     CHECK(g.marine.xp == 3u);
-    CHECK(g.marine.rage == 15u);
+    CHECK(g.marine.rage == 6u); /* T-0075: эвакуация +6 RG */
     CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
     wah_radar_press_c_hold_end(&g);
+
+    /* T-0075: чистая вылазка без прорывов: 2 мин −3 RG, 3 мин −6, 5 мин −10 */
+    {
+        game_init(&g, 24u, 1000u);
+        no_spawns(&g);
+        g.marine.rage = 10u;
+        CHECK(start_radar(&g, 2u));
+        wah_radar_advance(&g, 2u * 60000u);
+        CHECK(g.radar.status == WAH_RADAR_DONE);
+        CHECK(g.marine.rage == 7u);
+    }
+    {
+        game_init(&g, 25u, 1000u);
+        no_spawns(&g);
+        g.marine.rank = WAH_RANK_TACTICAL;
+        g.marine.level = 9u;
+        g.marine.rage = 20u;
+        CHECK(start_radar(&g, 3u));
+        wah_radar_advance(&g, 3u * 60000u);
+        CHECK(g.radar.status == WAH_RADAR_DONE);
+        CHECK(g.marine.rage == 14u);
+    }
+    {
+        game_init(&g, 26u, 1000u);
+        no_spawns(&g);
+        g.marine.rank = WAH_RANK_TERMINATOR;
+        g.marine.level = 15u;
+        g.marine.rage = 30u;
+        CHECK(start_radar(&g, 5u));
+        wah_radar_advance(&g, 5u * 60000u);
+        CHECK(g.radar.status == WAH_RADAR_DONE);
+        CHECK(g.marine.rage == 20u);
+    }
 
     /* Короткое удержание [C] — не эвакуация */
     game_init(&g, 23u, 1000u);
@@ -531,7 +564,7 @@ int main(void)
     wah_combat_center_attack(&g, 0u);
     CHECK(g.radar.parry_active == 1u);
     CHECK(wah_radar_press_b(&g) == 3);
-    CHECK(g.marine.hp == 51u);
+    CHECK(g.marine.hp == 52u); /* T-0075: парирование Роты +2 HP */
 
     return 0;
 }

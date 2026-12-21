@@ -235,9 +235,20 @@ static void radar_complete_normal(wah_game *g)
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         wah_progression_dc_survived_sortie(g); /* T-0072: пережитая вылазка */
     }
-    /* T-0073: чистая вылазка 3/5 мин без прорывов к центру укрепляет дух: −2 RG. */
-    if ((duration_min == 3u || duration_min == 5u) && missed == 0u) {
-        wah_curse_add_rage(g, -2);
+    /* T-0075: чистая вылазка без прорывов к центру: 2 мин −3 RG, 3 мин −6, 5 мин −10.
+     * При погребении в Дредноута вылазка прервана — бонус не начисляется. */
+    if (missed == 0u && g->pendingBurial == 0u) {
+        int clean_delta = 0;
+        if (duration_min == 2u) {
+            clean_delta = -3;
+        } else if (duration_min == 3u) {
+            clean_delta = -6;
+        } else if (duration_min == 5u) {
+            clean_delta = -10;
+        }
+        if (clean_delta != 0) {
+            wah_curse_add_rage(g, clean_delta);
+        }
     }
     wah_progression_achievements_sync(g);
 
@@ -278,8 +289,13 @@ static void radar_complete_evac(wah_game *g)
 
     r->status = WAH_RADAR_EVAC;
     wah_progression_add_xp(g, xp);
-    wah_curse_add_rage(g, 15);
-    out = wah_curse_check_rage_online(g);
+    /* T-0075: эвакуация +6 RG; сама эвакуация не бросает срыв (RG зажимается 99). */
+    wah_curse_add_rage(g, 6);
+    if (g->marine.rank != WAH_RANK_DEATH_COMPANY && g->marine.rage >= 100u) {
+        g->marine.rage = 99u;
+        g->marine.rageFrac = 0u;
+    }
+    out = WAH_RAGE_CALM;
     g->report.valid = 1u;
     g->report.kind = WAH_REPORT_EVAC;
     g->report.sector = r->sector;

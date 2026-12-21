@@ -147,5 +147,14 @@ int main(void)
         CHECK(g.marine.dcXpRemainder == 0u);
     }
 
+    /* T-0075: в Роте Смерти повторные проверки Ярости не бросают срыв и не меняют RG */
+    game_init(&g, 77u, 0u);
+    g.marine.rage = 100u;
+    wah_curse_enter_dc(&g);
+    CHECK(wah_curse_on_rage(&g) == WAH_RAGE_CALM);
+    CHECK(wah_curse_roll(&g) == WAH_RAGE_CALM);
+    CHECK(g.marine.rage == 100u);
+    CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+
     return 0;
 }

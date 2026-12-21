@@ -106,13 +106,13 @@ def main(argv=None) -> int:
         gg["no_key_rank"] == 5,
         f"{gg}")
     pas = c["passive"]
-    chk("пассивно TH +1/45мин, Библиарий ×0.5 (C)",
+    chk("пассивно TH +1/60мин, Библиарий ×0.5 (C)",
         pas["th_15_to_30m"] == 16 and pas["th_lib_15_to_30m"] == 15,
         f"обычный 15->{pas['th_15_to_30m']}, Библиарий 15->{pas['th_lib_15_to_30m']}")
-    chk("перелив TH=100 -> RG +3/45мин; оффлайн ×0.5, кап 85 (C)",
+    chk("перелив TH=100 -> RG +3/60мин; оффлайн ×0.5, кап 75 (C)",
         pas["rg_spill_0_to"] == 3 and
         pas["rg_spill_98_online"] in (80, 100) and
-        pas["rg_spill_98_offline"] == 85,
+        pas["rg_spill_98_offline"] == 75,
         f"spill={pas['rg_spill_0_to']}, online 98->{pas['rg_spill_98_online']}, "
         f"offline 98->{pas['rg_spill_98_offline']}")
     chk("Фуриозо +4 RG/45мин, Библиарий ×0.5 (C)",

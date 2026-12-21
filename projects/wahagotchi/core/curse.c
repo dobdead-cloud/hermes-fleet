@@ -93,8 +93,8 @@ int wah_curse_roll(wah_game *g)
     int resist;
     uint32_t roll;
 
-    if (g == NULL) {
-        return WAH_RAGE_CALM;
+    if (g == NULL || g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return WAH_RAGE_CALM; /* T-0075: Рота Смерти не перебрасывает Ярость */
     }
     if (g->marine.rage < 100u) {
         return WAH_RAGE_CALM;
@@ -128,7 +128,8 @@ int wah_curse_roll(wah_game *g)
 
 int wah_curse_on_rage(wah_game *g)
 {
-    if (g == NULL || g->marine.rage < 100u) {
+    if (g == NULL || g->marine.rank == WAH_RANK_DEATH_COMPANY ||
+        g->marine.rage < 100u) {
         return WAH_RAGE_CALM;
     }
     return wah_curse_roll(g);

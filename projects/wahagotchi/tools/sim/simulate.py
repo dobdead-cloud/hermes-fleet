@@ -20,6 +20,8 @@
   scout_careful Скаут-новичок под опекой (контрольный сценарий)
   heal_only     Контроль политики: лечение/ремонт без Чаши/Молитвы/Искусства
   active_only_mid/vet  «Только актив» со старта 9 / 15 ур. (проверка 3/5 мин)
+  optimal       Эталонный планировщик: лечение HP<80%, ремонт AR<60%,
+                Молитва/Чаша до RG>=80, вылазки 3/5 мин только при AR>=75 и RG<=50
 
 Запуск:
   python3 tools/sim/simulate.py
@@ -43,7 +45,7 @@ POLICY_VERSION = "t73.1-2026-12-20"  # фиксируем политику бо�
 LEVEL_XP = [0, 125, 250, 533, 817, 1100, 1600, 2100, 2600, 3333,
             4067, 4800, 5867, 6933, 8000, 9500, 11000, 12500, 15000, 17500]
 XP_CAP = 20000
-PASSIVE_TICK = 2700  # T-0071: 45 мин
+PASSIVE_TICK = 3600  # T-0075: 60 мин
 
 RANK_NAMES = ["Скаут", "Опустошитель", "Штурмовик", "Тактик", "Сержант",
               "Терминатор", "Сангвинарная гвардия", "Рота Смерти",
@@ -85,6 +87,9 @@ SCENARIOS = {
                         "scout_only": False, "start_level": 9},
     "active_only_vet": {"care": True, "activities": "sortie", "offline72": False,
                         "scout_only": False, "start_level": 15},
+    # T-0075: эталонное прохождение (планировщик без пороговых ошибок бота)
+    "optimal": {"care": True, "activities": "normal", "offline72": False,
+                "scout_only": False, "optimal": True},
 }
 
 
@@ -142,6 +147,7 @@ class Life:
         self.offline72 = bool(cfg["offline72"])
         self.scout_only = bool(cfg["scout_only"])
         self.ritual_care = bool(cfg.get("ritual_care", True))
+        self.optimal = bool(cfg.get("optimal", False))
         self.start_level = int(cfg.get("start_level", 1))
         self.rng = random.Random((seed * 1000003 + idx * 7919 + 17) & 0xFFFFFFFF)
         self.relics = [False] * 40
@@ -436,7 +442,7 @@ class Life:
                 rg_add //= 2  # T-0071: оффлайн-перелив TH->RG вдвое медленнее
             if rg_add > 0:
                 total = self.rage * 100 + self.rage_frac + rg_add
-                cap = 85 if offline else 100  # T-0073: оффлайн-кап RG 85
+                cap = 75 if offline else 100  # T-0075: оффлайн-кап RG 75
                 self.rage = min(cap, total // 100)
                 self.rage_frac = total % 100 if self.rage < cap else 0
                 self.rage = max(self.rage, self.min_rage())
@@ -827,8 +833,8 @@ class Life:
         if was_dc and kills > 0:
             # T-0072: вампиризм — криты/парирования лечат (приближение симулятора)
             p_crit = min(0.60, 0.18 + 0.15 * crit_factor)
-            crit_heal = int(round(kills * p_crit))
-            parry_heal = int(contacts * 0.20) if r == 2 else 0
+            crit_heal = 2 * int(round(kills * p_crit))  # T-0075: +2 HP за крит
+            parry_heal = 2 * int(contacts * 0.20) if r == 2 else 0  # +2 HP за парирование
             self.hp = min(100, self.hp + crit_heal + parry_heal)
         buried = False
         evac = False
@@ -891,16 +897,21 @@ class Life:
                             return
                         if self.hp < self.max_hp() * 0.40:
                             break
-        if (not evac and not buried and minutes in (3, 5) and contacts == 0):
-            # T-0073: чистая вылазка 3/5 мин без прорывов — −2 RG
-            self.add_rage(-2)
+        if (not evac and not buried and contacts == 0):
+            # T-0075: чистая вылазка 2/3/5 мин без прорывов: −3/−6/−10 RG
+            clean_delta = {2: -3, 3: -6, 5: -10}.get(minutes, 0)
+            if clean_delta:
+                self.add_rage(clean_delta)
         frag_base = kills * (12 + 3 * r)
         frag_scaled = self.scaled_xp(frag_base)
         if evac and not buried:
             xp = frag_scaled * 30 // 100
             self.add_xp(xp)
-            self.add_rage(15)
-            self.roll_rage("evac")
+            # T-0075: эвакуация +6 RG, без броска срыва; RG зажимается 99
+            self.add_rage(6)
+            if self.rank != 7 and self.rage >= 100:
+                self.rage = 99
+                self.rage_frac = 0
             self.evacs += 1
             self.kills += kills
             if self.kills >= 1:
@@ -928,6 +939,27 @@ class Life:
 
     def choose_activity(self) -> None:
         r = self.base_rank()
+        if self.optimal:
+            # T-0075: 3/5-мин вылазки только при AR>=75% и RG<=50; иначе 2-мин/патруль
+            if self.rank == 7:
+                self.do_patrol(1)
+                return
+            if self.activities == "patrol":
+                self.do_patrol(self.pick_patrol_hours())
+                return
+            choices = ACTIVE_MIN[min(r, 6)]
+            safe_active = (self.armor * 100 >= int(self.max_armor()) * 75 and
+                           self.rage <= 50)
+            if not safe_active:
+                choices = [d for d in choices if d <= 2] or choices[:1]
+            if self.hp < self.max_hp() * 0.70:
+                self.do_patrol(1)
+                return
+            if self.rng.random() < 0.62:
+                self.do_sortie(self.rng.choice(choices))
+            else:
+                self.do_patrol(self.pick_patrol_hours())
+            return
         if self.rank == 7:
             # Рота Смерти (T-0072): без лимита 3 вылазок; выбираем безопаснее
             if self.activities == "patrol":
@@ -992,7 +1024,22 @@ class Life:
             acted = False
             maxhp = self.max_hp()
             maxar = self.max_armor()
-            if self.care:
+            if self.optimal:
+                # T-0075: эталонный планировщик — лечиться заранее, молиться до RG=80
+                if self.hp < maxhp * 0.80 and self.req >= 2:
+                    if self.do_apothecary():
+                        acted = True
+                if self.armor < maxar * 0.60 and self.req >= 1:
+                    if self.do_repair():
+                        acted = True
+                if not acted and self.rank != 7:
+                    if self.rage >= 70:
+                        acted = self.do_art()
+                    elif self.thirst >= 65 and self.req >= 20:
+                        acted = self.do_chalice()
+                    elif self.rage >= 55 and self.thirst >= 50:
+                        acted = self.do_art()
+            elif self.care:
                 # лечение/ремонт при необходимости (в Роте Смерти тоже доступны)
                 if self.hp < maxhp * self.heal_thr and self.req >= 2:
                     if self.do_apothecary():
@@ -1091,7 +1138,7 @@ def summarize(lives, horizon_days, seed, scenario="attentive"):
         "seed": seed,
         "lives": n,
         "horizon_days": horizon_days,
-        "policy_version": POLICY_VERSION,
+        "policy_version": ("optimal-1" if scenario == "optimal" else POLICY_VERSION),
         "died": len(died),
         "survived": len(survived),
         "death_rate": round(death_rate, 4),
@@ -1178,6 +1225,8 @@ def main(argv=None) -> int:
     ap.add_argument("--horizon-days", type=int, default=30)
     ap.add_argument("--scenario", type=str, default="attentive", choices=list(SCENARIOS))
     ap.add_argument("--all-scenarios", action="store_true")
+    ap.add_argument("--optimal", action="store_true",
+                    help="T-0075: эталонный планировщик (сценарий optimal)")
     ap.add_argument("--json", type=str, default="")
     ap.add_argument("--trace-deaths", type=int, default=0,
                     help="напечатать последние события для первых N погибших (один сценарий)")
@@ -1185,6 +1234,8 @@ def main(argv=None) -> int:
     if args.lives <= 0:
         print("lives должно быть > 0", file=sys.stderr)
         return 2
+    if args.optimal and not args.all_scenarios:
+        args.scenario = "optimal"
     horizon = args.horizon_days * 86400
     if args.all_scenarios:
         result = {

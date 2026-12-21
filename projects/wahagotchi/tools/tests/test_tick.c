@@ -21,51 +21,51 @@ int main(void)
     wah_game g;
     wah_tick_result res;
 
-    /* Интервал пассивного тика: 45 мин / 45 с при 60x (T-0071) */
+    /* Интервал пассивного тика: 60 мин / 60 с при 60x (T-0075) */
     game_init(&g, 1u, 1000u);
-    CHECK(wah_tick_interval_sec(&g) == 2700u);
+    CHECK(wah_tick_interval_sec(&g) == 3600u);
     game_set_time_scale(&g, 60u, 5000u);
     CHECK(g.progress.timeScale == 60u);
     CHECK(g.marine.lastUpdateEpoch == 5000u);
-    CHECK(wah_tick_interval_sec(&g) == 45u);
+    CHECK(wah_tick_interval_sec(&g) == 60u);
     game_set_time_scale(&g, 30u, 6000u); /* недопустимое значение игнорируется */
     CHECK(g.progress.timeScale == 60u);
     CHECK(g.marine.lastUpdateEpoch == 5000u);
 
-    /* T-0073: оффлайн 72 ч — TH +0.5/45 мин (15→63), перелива нет, кап RG 85 */
+    /* T-0075: оффлайн 72 ч — TH +0.5/60 мин (15→51), перелива нет, кап RG 75 */
     game_init(&g, 2u, 1000u);
     wah_tick_advance_ex(&g, 1000u + 3u * 86400u, 1u, &res);
-    CHECK(res.ticks == 96u);
+    CHECK(res.ticks == 72u);
     CHECK(res.offline == 1u);
-    CHECK(g.marine.thirst == 63u);
+    CHECK(g.marine.thirst == 51u);
     CHECK(g.marine.rage == 0u);
     CHECK(g.marine.lastUpdateEpoch == 1000u + 3u * 86400u);
     CHECK(res.patrol_done == 0u && res.art_done == 0u);
 
-    /* T-0071: пассивный рост TH +1 / 45 мин (онлайн) */
+    /* T-0075: пассивный рост TH +1 / 60 мин (онлайн) */
     game_init(&g, 3u, 0u);
     g.marine.thirst = 15u;
     g.marine.lastUpdateEpoch = 0u;
-    wah_tick_advance_ex(&g, 2700u, 0u, &res);
+    wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(res.ticks == 1u);
     CHECK(g.marine.thirst == 16u);
     CHECK(g.marine.rage == 0u);
 
-    /* 60x: пассивный тик каждые 45 с (300 с = 6 тиков = +6 TH) */
+    /* 60x: пассивный тик каждые 60 с (300 с = 5 тиков = +5 TH) */
     game_init(&g, 4u, 0u);
     game_set_time_scale(&g, 60u, 0u);
     g.marine.thirst = 15u;
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 300u, 0u, &res);
-    CHECK(res.ticks == 6u);
-    CHECK(g.marine.thirst == 21u);
+    CHECK(res.ticks == 5u);
+    CHECK(g.marine.thirst == 20u);
 
-    /* Перелив TH==100 → RG +3% / 45 мин */
+    /* Перелив TH==100 → RG +3% / 60 мин */
     game_init(&g, 5u, 0u);
     g.marine.thirst = 99u;
     g.marine.rage = 0u;
     g.marine.lastUpdateEpoch = 0u;
-    wah_tick_advance_ex(&g, 2700u, 0u, &res);
+    wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
     CHECK(g.marine.rage == 3u);
 
@@ -76,7 +76,7 @@ int main(void)
     g.marine.thirstFrac = 50u; /* +0.75 TH → перелив */
     g.marine.rage = 0u;
     g.marine.lastUpdateEpoch = 0u;
-    wah_tick_advance_ex(&g, 2700u, 0u, &res);
+    wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
     CHECK(g.marine.rage == 2u);
 
@@ -123,7 +123,7 @@ int main(void)
     CHECK(g.report.ar_dmg >= 19u && g.report.ar_dmg <= 28u);
     CHECK(g.report.hp_dmg >= 1u && g.report.hp_dmg <= 5u);
     CHECK(g.marine.armor <= 40u);
-    CHECK(g.marine.thirst == 23u && g.marine.thirstFrac == 50u); /* T-0073: оффлайн-тик +0.5, патруль +8 */
+    CHECK(g.marine.thirst == 23u && g.marine.thirstFrac == 50u); /* T-0075: оффлайн-тик +0.5, патруль +8 */
     CHECK(g.marine.rage == 3u);
     CHECK(g.progress.requisitionPoints == g.report.req);
     CHECK(g.marine.lastUpdateEpoch == 3601u);
@@ -173,7 +173,7 @@ int main(void)
         CHECK(g.progress.ritualArtCount == 1u);
     }
 
-    /* Патруль 1 ч + оффлайн 2 ч: 2 пассивных тика по 45 мин */
+    /* Патруль 1 ч + оффлайн 2 ч: 2 пассивных тика по 60 мин */
     game_init(&g, 12u, 0u);
     g.marine.lastUpdateEpoch = 0u;
     CHECK(wah_patrol_start(&g, 1u, 0u) == 0);

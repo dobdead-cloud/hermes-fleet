@@ -307,7 +307,7 @@ int main(void)
     game_init(&g, 1u, 0u);
     g.marine.thirst = 15u;
     g.marine.rage = 0u;
-    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
+    wah_tick_advance_ex(&g, 3600u, 0u, NULL);
     th_after_30m = (int)g.marine.thirst;
 
     game_init(&g, 1u, 0u);
@@ -315,25 +315,25 @@ int main(void)
     g.marine.rage = 0u;
     g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
     g.marine.level = 1u;
-    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
+    wah_tick_advance_ex(&g, 3600u, 0u, NULL);
     th_after_30m_lib = (int)g.marine.thirst;
 
     game_init(&g, 1u, 0u);
     g.marine.thirst = 100u;
     g.marine.rage = 0u;
-    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
+    wah_tick_advance_ex(&g, 3600u, 0u, NULL);
     rg_spill = (int)g.marine.rage;
 
     game_init(&g, 1u, 0u);
     g.marine.thirst = 100u;
     g.marine.rage = 98u;
-    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
+    wah_tick_advance_ex(&g, 3600u, 0u, NULL);
     rg_online = (int)g.marine.rage;
 
     game_init(&g, 1u, 0u);
     g.marine.thirst = 100u;
     g.marine.rage = 98u;
-    wah_tick_advance_ex(&g, 2700u, 1u, NULL);
+    wah_tick_advance_ex(&g, 3600u, 1u, NULL);
     rg_offline = (int)g.marine.rage;
 
     game_init(&g, 1u, 0u);
@@ -341,7 +341,7 @@ int main(void)
     g.marine.rage = 10u;
     g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
     g.marine.level = 1u;
-    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
+    wah_tick_advance_ex(&g, 3600u, 0u, NULL);
     rg_furioso = (int)g.marine.rage;
 
     game_init(&g, 1u, 0u);
@@ -349,7 +349,7 @@ int main(void)
     g.marine.rage = 10u;
     g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
     g.marine.level = 1u;
-    wah_tick_advance_ex(&g, 2700u, 0u, NULL);
+    wah_tick_advance_ex(&g, 3600u, 0u, NULL);
     rg_lib = (int)g.marine.rage;
     rg_lib_frac = (int)g.marine.rageFrac;
 

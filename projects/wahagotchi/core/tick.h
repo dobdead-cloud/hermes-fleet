@@ -6,7 +6,7 @@
 struct wah_game;
 
 #define WAH_OFFLINE_CAP_SEC 259200u
-#define WAH_PASSIVE_TICK_SEC 2700u /* T-0071: 45 мин */
+#define WAH_PASSIVE_TICK_SEC 3600u /* T-0075: 60 мин */
 
 typedef struct {
     uint32_t ticks;

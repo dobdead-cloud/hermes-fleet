@@ -536,7 +536,7 @@ int wah_combat_parry(wah_game *g)
     g->radar.kills++;
     g->radar.crit_streak = 0u;
     reward_kill(g, 1u);
-    dc_heal(g, 1u); /* T-0072: парирование лечит +1 HP */
+    dc_heal(g, 2u); /* T-0075: парирование лечит +2 HP */
     return 3;
 }
 
@@ -758,7 +758,7 @@ int wah_combat_press_b(wah_game *g)
         kind = b->kind;
         crit_double = 0;
         if (crit) {
-            dc_heal(g, 1u); /* T-0072: идеальное попадание лечит +1 HP */
+            dc_heal(g, 2u); /* T-0075: идеальное попадание лечит +2 HP */
             crit_double = wah_relic_param_has(&g->progress, WCH_RP_EVERY_3RD_CRIT_DOUBLE) &&
                           ((r->crit_hits + 1u) % 3u == 0u);
             r->crit_hits++;
