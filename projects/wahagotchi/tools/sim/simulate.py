@@ -40,7 +40,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONTENT = HERE.parent / "content"
-POLICY_VERSION = "t73.1-2026-12-20"  # фиксируем политику бота для сравнений
+POLICY_VERSION = "t76.1-2026-12-21"  # фиксируем политику бота для сравнений
 
 LEVEL_XP = [0, 125, 250, 533, 817, 1100, 1600, 2100, 2600, 3333,
             4067, 4800, 5867, 6933, 8000, 9500, 11000, 12500, 15000, 17500]
@@ -77,19 +77,20 @@ SCENARIOS = {
     "offline72": {"care": True, "activities": "normal", "offline72": True, "scout_only": False},
     "patrols_only": {"care": True, "activities": "patrol", "offline72": False, "scout_only": False},
     "patrols_careless": {"care": False, "activities": "patrol", "offline72": False, "scout_only": False},
-    "active_only": {"care": True, "activities": "sortie", "offline72": False, "scout_only": False},
+    "active_only": {"care": True, "activities": "sortie", "offline72": False, "scout_only": False,
+                    "emergency_evac": True},
     "scout_novice": {"care": False, "activities": "scout", "offline72": False, "scout_only": True},
     "scout_careful": {"care": True, "activities": "scout", "offline72": False, "scout_only": True},
     # T-0073 стенд: контроль политики и честный актив со среднего/ветеранского ранга
     "heal_only": {"care": True, "activities": "normal", "offline72": False,
                   "scout_only": False, "ritual_care": False},
     "active_only_mid": {"care": True, "activities": "sortie", "offline72": False,
-                        "scout_only": False, "start_level": 9},
+                        "scout_only": False, "start_level": 9, "emergency_evac": True},
     "active_only_vet": {"care": True, "activities": "sortie", "offline72": False,
-                        "scout_only": False, "start_level": 15},
+                        "scout_only": False, "start_level": 15, "emergency_evac": True},
     # T-0075: эталонное прохождение (планировщик без пороговых ошибок бота)
     "optimal": {"care": True, "activities": "normal", "offline72": False,
-                "scout_only": False, "optimal": True},
+                "scout_only": False, "optimal": True, "emergency_evac": True},
 }
 
 
@@ -148,6 +149,7 @@ class Life:
         self.scout_only = bool(cfg["scout_only"])
         self.ritual_care = bool(cfg.get("ritual_care", True))
         self.optimal = bool(cfg.get("optimal", False))
+        self.emergency_evac = bool(cfg.get("emergency_evac", False))
         self.start_level = int(cfg.get("start_level", 1))
         self.rng = random.Random((seed * 1000003 + idx * 7919 + 17) & 0xFFFFFFFF)
         self.relics = [False] * 40
@@ -211,6 +213,7 @@ class Life:
         self.death_context = None
         self.death_rank = None
         self.death_level = None
+        self.psy_shocks = 0
         self.events = deque(maxlen=80)
         if self.start_level > 1:
             sl = min(20, self.start_level)
@@ -438,8 +441,7 @@ class Life:
             rg_add = rg_add * (100 + pct_rg) // 100
             if self.rank == 9:
                 rg_add //= 2
-            if offline:
-                rg_add //= 2  # T-0071: оффлайн-перелив TH->RG вдвое медленнее
+            rg_add //= 2  # T-0076: онлайн-перелив = оффлайн-скорости (×0.5)
             if rg_add > 0:
                 total = self.rage * 100 + self.rage_frac + rg_add
                 cap = 75 if offline else 100  # T-0075: оффлайн-кап RG 75
@@ -535,9 +537,17 @@ class Life:
         self.rage_roll_sources[source] = self.rage_roll_sources.get(source, 0) + 1
         if self.rng.randrange(100) < chance:
             if self.rank in (8, 9):
-                self.die("black_rage", "black_rage/" + source)
-            else:
-                self.enter_dc(source)
+                # T-0076: пси-шок саркофага — −25 HP и сброс RG; смерть только при HP<=0
+                self.hp = max(0, self.hp - 25)
+                if self.hp <= 0:
+                    self.die("black_rage", "black_rage/" + source)
+                    return
+                self.psy_shocks += 1
+                self.rage = max(50, self.min_rage())
+                self.rage_frac = 0
+                self.log_event("psy_shock", hp=self.hp, rage=self.rage, source=source)
+                return
+            self.enter_dc(source)
         else:
             self.rage = 80
             self.rage_frac = 0
@@ -674,11 +684,9 @@ class Life:
         self.chalices += 1
         self.log_event("chalice", thirst_before=self.thirst, rage_before=self.rage)
         all_b = max(0, self.param_sum("ritual_all_bonus_pct"))
-        drop = 45 * (100 + all_b) // 100  # T-0071
+        drop = 60 * (100 + all_b) // 100  # T-0076: −60 TH
         self.add_thirst(-drop)
-        if not self.param_has("chalice_no_rage"):
-            self.add_rage(6)  # T-0071
-            self.roll_rage("chalice")
+        self.add_rage(-10)  # T-0076: −10 RG (а не +6)
         return True
 
     def do_art(self) -> bool:
@@ -691,7 +699,7 @@ class Life:
         if self.dead:
             return False
         th_drop = 30 * (100 + art_b + all_b) // 100  # T-0071
-        rg_drop = 15 * (100 + art_b + all_b) // 100  # T-0071
+        rg_drop = 35 * (100 + art_b + all_b) // 100  # T-0076: −35 RG
         self.add_thirst(-th_drop)
         self.rage = max(self.min_rage(), self.rage - rg_drop)
         self.rage_frac = 0
@@ -791,6 +799,12 @@ class Life:
             return -1
         return self.grant_relic_tier(tier)
 
+    def evac_limit(self) -> float:
+        # T-0076: active_only*/optimal гарантированно эвакуируются при HP<=25%
+        if self.emergency_evac:
+            return max(self.evac_thr, 0.25)
+        return self.evac_thr
+
     def do_sortie(self, minutes: int) -> None:
         import math
         self.log_event("sortie_start", minutes=minutes, hp=self.hp, armor=self.armor,
@@ -862,11 +876,11 @@ class Life:
             self.roll_rage("contact")
             if self.dead:
                 return
-            if self.hp < self.max_hp() * self.evac_thr:
+            if self.hp <= self.max_hp() * self.evac_limit():
                 evac = True
                 break
         if not buried:
-            if self.hp < self.max_hp() * self.evac_thr:
+            if self.hp <= self.max_hp() * self.evac_limit():
                 evac = True
             if minutes == 5 and not evac:
                 p_boss = min(0.92, self.skill * 1.10)
@@ -897,11 +911,14 @@ class Life:
                             return
                         if self.hp < self.max_hp() * 0.40:
                             break
-        if (not evac and not buried and contacts == 0):
-            # T-0075: чистая вылазка 2/3/5 мин без прорывов: −3/−6/−10 RG
-            clean_delta = {2: -3, 3: -6, 5: -10}.get(minutes, 0)
-            if clean_delta:
-                self.add_rage(clean_delta)
+        if not evac and not buried and contacts <= 2:
+            # T-0076: 0 прорывов −4/−8/−12; 1–2 — −2/−4/−6; ≥3 — 0
+            if contacts == 0:
+                victory_delta = {2: -4, 3: -8, 5: -12}.get(minutes, 0)
+            else:
+                victory_delta = {2: -2, 3: -4, 5: -6}.get(minutes, 0)
+            if victory_delta:
+                self.add_rage(victory_delta)
         frag_base = kills * (12 + 3 * r)
         frag_scaled = self.scaled_xp(frag_base)
         if evac and not buried:
@@ -1033,12 +1050,12 @@ class Life:
                     if self.do_repair():
                         acted = True
                 if not acted and self.rank != 7:
-                    if self.rage >= 70:
-                        acted = self.do_art()
-                    elif self.thirst >= 65 and self.req >= 20:
-                        acted = self.do_chalice()
-                    elif self.rage >= 55 and self.thirst >= 50:
-                        acted = self.do_art()
+                    # T-0076: упреждающая Молитва/Чаша при RG>=65 или TH>=85
+                    if self.rage >= 65 or self.thirst >= 85:
+                        if self.thirst >= 85 and self.req >= 20:
+                            acted = self.do_chalice()
+                        else:
+                            acted = self.do_art()
             elif self.care:
                 # лечение/ремонт при необходимости (в Роте Смерти тоже доступны)
                 if self.hp < maxhp * self.heal_thr and self.req >= 2:
@@ -1108,6 +1125,7 @@ def summarize(lives, horizon_days, seed, scenario="attentive"):
     sub_l = sum(1 for l in lives if l.dread_sub == "librarian")
     total_rolls = sum(l.rage_rolls for l in lives)
     total_resists = sum(l.rage_resists for l in lives)
+    total_psy_shocks = sum(l.psy_shocks for l in lives)
     entry_sources = {}
     entry_ranks = {}
     death_contexts = {}
@@ -1138,7 +1156,7 @@ def summarize(lives, horizon_days, seed, scenario="attentive"):
         "seed": seed,
         "lives": n,
         "horizon_days": horizon_days,
-        "policy_version": ("optimal-1" if scenario == "optimal" else POLICY_VERSION),
+        "policy_version": (POLICY_VERSION + "+optimal" if scenario == "optimal" else POLICY_VERSION),
         "died": len(died),
         "survived": len(survived),
         "death_rate": round(death_rate, 4),
@@ -1184,6 +1202,7 @@ def summarize(lives, horizon_days, seed, scenario="attentive"):
         "death_by_rank": dict(sorted(death_ranks.items())),
         "death_level_buckets": dict(sorted(death_level_buckets.items())),
         "rage_roll_sources": dict(sorted(roll_sources.items())),
+        "psy_shocks": total_psy_shocks,
     }
 
 

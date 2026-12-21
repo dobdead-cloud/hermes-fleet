@@ -1313,9 +1313,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "D: T-0066 — Красная чаша -> спрайт chalice (state 7)");
     t_shot(&t, "t0066_chalice_active");
     t_frames(&t, 100, 0);
-    t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.thirst == 15u &&
-                  e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 11u,
-            "D: Красная чаша TH-45, RG+6, 20 рекв.");
+    t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.thirst == 0u &&
+                  e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 0u,
+            "D: Красная чаша TH-60, RG-10, 20 рекв. (T-0076)");
+    e.g.marine.thirst = 60u; e.g.marine.rage = 50u;
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
     emu_render(&e);

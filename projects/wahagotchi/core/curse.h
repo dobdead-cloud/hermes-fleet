@@ -9,7 +9,8 @@ enum {
     WAH_RAGE_CALM = 0,
     WAH_RAGE_RESISTED = 1,
     WAH_RAGE_FELL = 2,
-    WAH_RAGE_DEATH = 3
+    WAH_RAGE_DEATH = 3,
+    WAH_RAGE_SHOCK = 4 /* T-0076: пси-шок саркофага Дредноута */
 };
 
 uint32_t wah_curse_floor_rage(const struct wah_game *g);

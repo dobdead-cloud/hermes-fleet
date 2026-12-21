@@ -67,7 +67,7 @@ int main(void)
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 3u);
+    CHECK(g.marine.rage == 1u && g.marine.rageFrac == 50u); /* T-0076: перелив ×0.5 */
 
     /* Слеза Сангвиния (#31 index 30): −25% к пассивному TH и RG */
     game_init(&g, 6u, 0u);
@@ -78,7 +78,7 @@ int main(void)
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 2u);
+    CHECK(g.marine.rage == 1u && g.marine.rageFrac == 12u); /* T-0076: 225×0.5=112 */
 
     /* Матрица длительностей по рангу */
     game_init(&g, 7u, 0u);
@@ -154,9 +154,9 @@ int main(void)
         CHECK(res.art_done == 1u);
         CHECK(g.marine.activeActionType == WAH_ACTION_NONE);
         CHECK(g.progress.ritualArtCount == 1u);
-        /* T-0071: Искусство −30 TH, −15 RG; пассивных тиков до 1800 с нет */
+        /* T-0076: Искусство −30 TH, −35 RG; пассивных тиков до 1800 с нет */
         CHECK(g.marine.thirst == 30u);
-        CHECK(g.marine.rage == 5u);
+        CHECK(g.marine.rage == 0u);
     }
 
     /* Искусство 60x: 15–30 с */

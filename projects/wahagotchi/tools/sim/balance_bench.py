@@ -23,7 +23,7 @@ import simulate  # noqa: E402
 METRICS = [
     "death_rate", "death_company_rate", "dreadnought_rate", "guard_rate",
     "mean_days_death", "mean_req_care", "mean_art_min", "mean_relics",
-    "mean_level", "burial_events", "mean_dc_days", "mean_dc_sorties",
+    "mean_level", "burial_events", "mean_dc_days", "mean_dc_sorties", "psy_shocks",
 ]
 COUNT_DIAGS = [
     "dc_entry_sources", "dc_entry_ranks", "death_contexts", "dc_death_contexts",

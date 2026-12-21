@@ -235,19 +235,22 @@ static void radar_complete_normal(wah_game *g)
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         wah_progression_dc_survived_sortie(g); /* T-0072: пережитая вылазка */
     }
-    /* T-0075: чистая вылазка без прорывов к центру: 2 мин −3 RG, 3 мин −6, 5 мин −10.
+    /* T-0076: ступенчатый сброс RG за победу на радаре:
+     * 0 прорывов — −4/−8/−12; 1–2 — −2/−4/−6; ≥3 — 0 (2/3/5 мин).
      * При погребении в Дредноута вылазка прервана — бонус не начисляется. */
-    if (missed == 0u && g->pendingBurial == 0u) {
-        int clean_delta = 0;
-        if (duration_min == 2u) {
-            clean_delta = -3;
-        } else if (duration_min == 3u) {
-            clean_delta = -6;
-        } else if (duration_min == 5u) {
-            clean_delta = -10;
+    if (g->pendingBurial == 0u && missed <= 2u) {
+        int victory_delta = 0;
+        if (missed == 0u) {
+            if (duration_min == 2u) victory_delta = -4;
+            else if (duration_min == 3u) victory_delta = -8;
+            else if (duration_min == 5u) victory_delta = -12;
+        } else {
+            if (duration_min == 2u) victory_delta = -2;
+            else if (duration_min == 3u) victory_delta = -4;
+            else if (duration_min == 5u) victory_delta = -6;
         }
-        if (clean_delta != 0) {
-            wah_curse_add_rage(g, clean_delta);
+        if (victory_delta != 0) {
+            wah_curse_add_rage(g, victory_delta);
         }
     }
     wah_progression_achievements_sync(g);

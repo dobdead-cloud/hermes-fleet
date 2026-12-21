@@ -68,47 +68,38 @@ int main(void)
     CHECK(g.marine.hp == 51u); /* 11 HP */
     CHECK(g.progress.requisitionPoints == 78u); /* 2 × 11 */
 
-    /* Красная чаша: 20 рекв., TH −45, RG +6 (не ниже пола) */
+    /* Красная чаша: 20 рекв., TH −60, RG −10 (не ниже пола) */
     game_init(&g, 5u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 50u;
     g.marine.rage = 10u;
     CHECK(game_ritual_chalice(&g) == 0);
     CHECK(g.progress.requisitionPoints == 80u);
-    CHECK(g.marine.thirst == 5u);
-    CHECK(g.marine.rage == 16u);
+    CHECK(g.marine.thirst == 0u);
+    CHECK(g.marine.rage == 0u);
     game_init(&g, 6u, 1000u);
     g.progress.requisitionPoints = 19u;
     CHECK(game_ritual_chalice(&g) == -2);
     CHECK(g.marine.thirst == 15u);
 
-    /* Чаша Сангвинарного жреца (#24 index 23): RG не растёт */
+    /* Чаша Сангвинарного жреца (#24 index 23): T-0076 — чаша всё равно снижает RG */
     game_init(&g, 7u, 1000u);
     (void)wah_relic_unlock(&g.progress, 23u);
     g.progress.requisitionPoints = 50u;
     g.marine.thirst = 50u;
-    g.marine.rage = 10u;
+    g.marine.rage = 30u;
     CHECK(game_ritual_chalice(&g) == 0);
-    CHECK(g.marine.thirst == 5u);
-    CHECK(g.marine.rage == 10u);
+    CHECK(g.marine.thirst == 0u);
+    CHECK(g.marine.rage == 20u);
 
-    /* Красная чаша с RG 99 — активный бросок срыва (75% Рота Смерти) */
-    for (i = 1; i <= 200; i++) {
-        game_init(&g, (uint64_t)i * 65537u + 5u, 1000u);
-        g.progress.requisitionPoints = 100u;
-        g.marine.thirst = 50u;
-        g.marine.rage = 99u;
-        CHECK(game_ritual_chalice(&g) == 0);
-        if (g.marine.rank == WAH_RANK_DEATH_COMPANY) {
-            fell++;
-        } else {
-            CHECK(g.marine.hadBlackRage == 1u);
-            CHECK(g.marine.rage == 80u);
-            resisted++;
-        }
-    }
-    CHECK(fell > 100);
-    CHECK(resisted > 20);
+    /* Красная чаша с RG 99 — снижает RG до 89, броска срыва нет (T-0076) */
+    game_init(&g, 5u, 1000u);
+    g.progress.requisitionPoints = 100u;
+    g.marine.thirst = 50u;
+    g.marine.rage = 99u;
+    CHECK(game_ritual_chalice(&g) == 0);
+    CHECK(g.marine.rage == 89u);
+    CHECK(g.marine.rank == WAH_RANK_SCOUT);
 
     /* Искусство/Молитва: 0 рекв., таймер 15–30 мин */
     game_init(&g, 8u, 1000u);
@@ -129,7 +120,7 @@ int main(void)
     game_art_complete(&g);
     /* T-0071: 30 × 1.25 = 37 (floor), 15 × 1.25 = 18 */
     CHECK(g.marine.thirst == 43u);
-    CHECK(g.marine.rage == 12u);
+    CHECK(g.marine.rage == 0u); /* T-0076: 35×1.25=43, пол 0 */
 
     /* Приказ дня: награда +40 XP и +15 рекв., «Зуб генокрада» +5% */
     game_init(&g, 10u, 0u);

@@ -97,16 +97,37 @@ int main(void)
         g.marine.rage = 100u;
         {
             int out = wah_curse_roll(&g);
+            if (out == WAH_RAGE_RESISTED) {
+                CHECK(g.marine.rage == 80u);
+                CHECK(g.marine.hadBlackRage == 1u);
+            } else {
+                CHECK(out == WAH_RAGE_SHOCK);
+                CHECK(g.marine.hp == 75u);
+                CHECK(g.marine.rage == 50u);
+                CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO);
+            }
+        }
+    }
+    CHECK(found_death == 0);
+    /* T-0076: пси-шок — смерть только когда HP доходит до 0 */
+    for (i = 1; i <= 200 && !found_death; i++) {
+        game_init(&g, (uint64_t)i * 99991u + 3u, 0u);
+        g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        g.marine.level = 18u;
+        g.marine.hp = 25u;
+        g.marine.rage = 100u;
+        {
+            int out = wah_curse_roll(&g);
             if (out == WAH_RAGE_DEATH) {
                 found_death = 1;
                 CHECK(g.newRecruit == 1u);
                 CHECK(g.marine.rank == WAH_RANK_SCOUT);
                 CHECK(g.progress.deadMarinesCount == 1u);
                 CHECK(g.memorialCount == 1u);
+            } else if (out == WAH_RAGE_SHOCK) {
+                CHECK(g.marine.hp == 0u);
             } else {
                 CHECK(out == WAH_RAGE_RESISTED);
-                CHECK(g.marine.rage == 80u);
-                CHECK(g.marine.hadBlackRage == 1u);
             }
         }
     }

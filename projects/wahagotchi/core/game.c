@@ -299,12 +299,10 @@ int game_ritual_chalice(wah_game *g)
     if (all_bonus < 0) {
         all_bonus = 0;
     }
-    drop = 45 * (100 + all_bonus) / 100; /* T-0071: −45 TH (× бонус Ритуала) */
+    drop = 60 * (100 + all_bonus) / 100; /* T-0076: −60 TH (× бонус Ритуала) */
     wah_curse_add_thirst(g, -drop);
-    if (!wah_relic_param_has(&g->progress, WCH_RP_CHALICE_NO_RAGE)) {
-        wah_curse_add_rage(g, 6); /* T-0071: +6 RG */
-        (void)wah_curse_on_rage(g);
-    }
+    /* T-0076: Красная чаша теперь снижает RG на −10 (а не повышает). */
+    wah_curse_add_rage(g, -10);
     game_chronicle_add(g, WAH_CHRON_RITUAL, 3, (int16_t)drop);
     return 0;
 }
@@ -358,7 +356,7 @@ void game_art_complete(wah_game *g)
         all_bonus = 0;
     }
     th_drop = 30 * (100 + art_bonus + all_bonus) / 100; /* T-0071: −30 TH */
-    rg_drop = 15 * (100 + art_bonus + all_bonus) / 100; /* T-0071: −15 RG */
+    rg_drop = 35 * (100 + art_bonus + all_bonus) / 100; /* T-0076: −35 RG */
     wah_curse_add_thirst(g, -th_drop);
     floor_rage = (int)wah_curse_floor_rage(g);
     new_rage = (int)g->marine.rage - rg_drop;

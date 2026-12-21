@@ -73,22 +73,22 @@ static double rate_dread(uint8_t rank, uint8_t relic_a, uint8_t relic_b)
     return pct(saved, N_DREAD);
 }
 
-static double rate_dread_death_roll(void)
+static double rate_dread_shock_roll(void)
 {
     wah_game g;
     int i;
-    int died = 0;
+    int shocked = 0;
 
     for (i = 1; i <= N_DREAD; i++) {
         game_init(&g, (uint64_t)i * 99991u + 3u, 0u);
         g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
         g.marine.level = 18u;
         g.marine.rage = 100u;
-        if (wah_curse_roll(&g) == WAH_RAGE_DEATH) {
-            died++;
+        if (wah_curse_roll(&g) == WAH_RAGE_SHOCK) {
+            shocked++;
         }
     }
-    return pct(died, N_DREAD);
+    return pct(shocked, N_DREAD);
 }
 
 static int check_dc_survival(void)
@@ -394,7 +394,7 @@ int main(void)
     printf("  \"dread_subtype_50_furioso\": %s,\n", ok_sub50 ? "true" : "false");
     printf("  \"dread_subtype_49_librarian\": %s,\n", ok_sub49 ? "true" : "false");
     printf("  \"dread_no_second_save\": %s,\n", ok_nosave ? "true" : "false");
-    printf("  \"dread_death_on_rage_roll_pct\": %.2f,\n", rate_dread_death_roll());
+    printf("  \"dread_psy_shock_pct\": %.2f,\n", rate_dread_shock_roll());
     printf("  \"dc_no_3_limit\": %s,\n", ok_dc ? "true" : "false");
     printf("  \"guard_gate\": {\"no_relics_rank\": %d, \"ok_rank\": %d, "
            "\"hadBlackRage_rank\": %d, \"two_relics_rank\": %d, \"no_key_rank\": %d},\n",

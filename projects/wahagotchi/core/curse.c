@@ -112,10 +112,25 @@ int wah_curse_roll(wah_game *g)
         /* Провал сопротивления: Рота Смерти; у Дредноута второго спасения нет. */
         if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
             g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
-            g->deathScreenRank = g->marine.rank;
-            g->deathScreenBand = 2u;
-            wah_progression_kill_marine(g, WAH_DEATH_BLACK_RAGE);
-            return WAH_RAGE_DEATH;
+            /* T-0076: пси-шок саркофага: −25 HP и сброс RG; смерть только при HP<=0 */
+            if (g->marine.hp <= 25u) {
+                g->marine.hp = 0u;
+                g->deathScreenRank = g->marine.rank;
+                g->deathScreenBand = 2u;
+                wah_progression_kill_marine(g, WAH_DEATH_BLACK_RAGE);
+                return WAH_RAGE_DEATH;
+            }
+            g->marine.hp = (uint16_t)(g->marine.hp - 25u);
+            {
+                uint32_t floor = wah_curse_floor_rage(g);
+                uint32_t new_rage = (floor > 50u) ? floor : 50u;
+                if (new_rage > 100u) {
+                    new_rage = 100u;
+                }
+                g->marine.rage = (uint8_t)new_rage;
+                g->marine.rageFrac = 0u;
+            }
+            return WAH_RAGE_SHOCK;
         }
         wah_curse_enter_dc(g);
         return WAH_RAGE_FELL;

@@ -154,9 +154,7 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
         if (rank == WAH_RANK_DREADNOUGHT_LIB) {
             rg_add /= 2;
         }
-        if (offline) {
-            rg_add /= 2; /* T-0071: оффлайн-перелив TH->RG вдвое медленнее */
-        }
+        rg_add /= 2; /* T-0076: онлайн-перелив = оффлайн-скорости (×0.5) */
         if (rg_add > 0) {
             uint32_t floor_rage;
             total = (uint32_t)g->marine.rage * 100u + (uint32_t)g->marine.rageFrac +

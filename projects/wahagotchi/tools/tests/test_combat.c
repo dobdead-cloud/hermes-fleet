@@ -401,7 +401,7 @@ int main(void)
         CHECK(start_radar(&g, 2u));
         wah_radar_advance(&g, 2u * 60000u);
         CHECK(g.radar.status == WAH_RADAR_DONE);
-        CHECK(g.marine.rage == 7u);
+        CHECK(g.marine.rage == 6u);
     }
     {
         game_init(&g, 25u, 1000u);
@@ -412,7 +412,7 @@ int main(void)
         CHECK(start_radar(&g, 3u));
         wah_radar_advance(&g, 3u * 60000u);
         CHECK(g.radar.status == WAH_RADAR_DONE);
-        CHECK(g.marine.rage == 14u);
+        CHECK(g.marine.rage == 12u);
     }
     {
         game_init(&g, 26u, 1000u);
@@ -423,7 +423,7 @@ int main(void)
         CHECK(start_radar(&g, 5u));
         wah_radar_advance(&g, 5u * 60000u);
         CHECK(g.radar.status == WAH_RADAR_DONE);
-        CHECK(g.marine.rage == 20u);
+        CHECK(g.marine.rage == 18u);
     }
 
     /* Короткое удержание [C] — не эвакуация */
