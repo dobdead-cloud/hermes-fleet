@@ -80,10 +80,14 @@ int main(void)
         CHECK(g.radar.blips[0].lit == 1u);
         CHECK(g.radar.blips[0].lit_age_ms < 200u);
         CHECK(wah_radar_visible_count(&g) == 1u);
-        /* Через 1.8 с блип полностью гаснет, но остаётся жив и движется */
+        /* T-0079c: блип горит, пока идёт к внутреннему кольцу (~5 с), не 1.8 с */
         wah_radar_advance(&g, 2000u);
         CHECK(g.radar.blips[0].active == 1u);
-        CHECK(g.radar.blips[0].lit_age_ms >= g.radar.fade_ms);
+        CHECK(g.radar.blips[0].lit_age_ms > g.radar.fade_ms);
+        CHECK(wah_radar_visible_count(&g) == 1u);
+        wah_radar_advance(&g, 6000u);
+        CHECK(g.radar.blips[0].lit_age_ms >
+              wah_radar_blip_lit_ms(&g.radar, &g.radar.blips[0]));
         CHECK(wah_radar_visible_count(&g) == 0u);
     }
 

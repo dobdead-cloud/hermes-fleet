@@ -615,7 +615,7 @@ static int blip_visible(const wah_game *g, const wah_blip *b)
     if (!b->active || b->venting) {
         return 0;
     }
-    if (b->lit && b->lit_age_ms < r->fade_ms) {
+    if (b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(r, b)) {
         return 1;
     }
     if (r->auspex_ms > 0u) {

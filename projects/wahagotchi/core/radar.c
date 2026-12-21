@@ -107,6 +107,7 @@ void wah_radar_start(wah_game *g, uint8_t duration_min, uint32_t nowEpoch)
     }
     r = &g->radar;
     wah_radar_reset_state(r);
+    r->breath_done = 1u; /* T-0079c: первый спавн без выдоха */
     r->status = WAH_RADAR_ACTIVE;
     r->duration_min = duration_min;
     r->rings = (duration_min == 5u) ? 4u : 3u;
@@ -405,12 +406,19 @@ static void process_due(wah_game *g)
             return;
         }
         if (r->elapsed_ms >= r->next_spawn_ms) {
-            if (r->blip_count < (uint8_t)(WAH_MAX_BLIPS - 2)) {
-                spawn_random(g);
-            }
-            r->next_spawn_ms += WAH_SPAWN_INTERVAL_MS;
-            if (r->next_spawn_ms <= r->elapsed_ms) {
-                r->next_spawn_ms = r->elapsed_ms + WAH_SPAWN_INTERVAL_MS;
+            if (r->blip_count == 0u && !r->breath_done) {
+                /* T-0079c: «выдох» 2.5 с после зачистки перед следующей волной */
+                r->breath_done = 1u;
+                r->next_spawn_ms = r->elapsed_ms + WAH_RADAR_BREATH_MS;
+            } else {
+                if (r->blip_count < (uint8_t)(WAH_MAX_BLIPS - 2)) {
+                    spawn_random(g);
+                    r->breath_done = 0u;
+                }
+                r->next_spawn_ms += WAH_SPAWN_INTERVAL_MS;
+                if (r->next_spawn_ms <= r->elapsed_ms) {
+                    r->next_spawn_ms = r->elapsed_ms + WAH_SPAWN_INTERVAL_MS;
+                }
             }
             did = 1;
         }
@@ -722,6 +730,38 @@ void wah_radar_press_c_hold_end(wah_game *g)
     g->radar.c_hold_ms = 0u;
 }
 
+/* T-0079c: цель горит, пока не дойдёт до внутреннего кольца (не фикс. 1.8 с). */
+uint32_t wah_radar_blip_lit_ms(const wah_radar *r, const wah_blip *b)
+{
+    const wah_content_enemy *e;
+    uint32_t rpt;
+    double pos, last, remain;
+    uint32_t ms;
+
+    if (r == NULL || b == NULL) {
+        return WAH_RADAR_FADE_MS;
+    }
+    e = enemy_by_kind(b->kind);
+    rpt = (uint32_t)e->rings_per_turn;
+    if (rpt == 0u || r->rings < 2u) {
+        return r->fade_ms ? r->fade_ms : 1u;
+    }
+    pos = (double)b->ring + (double)b->micro / (double)WAH_RADAR_MICRO_STEPS;
+    last = (double)(r->rings - 1u);
+    remain = last - pos;
+    if (remain < 0.0) {
+        remain = 0.0;
+    }
+    ms = (uint32_t)(remain * (double)r->beam_period_ms / (double)rpt);
+    if (r->fade_ms > 0u && r->fade_ms != WAH_RADAR_FADE_MS) {
+        ms = ms * r->fade_ms / WAH_RADAR_FADE_MS;
+    }
+    if (ms < 1200u) {
+        ms = 1200u;
+    }
+    return ms;
+}
+
 uint8_t wah_radar_visible_count(const wah_game *g)
 {
     uint8_t n = 0u;
@@ -735,7 +775,8 @@ uint8_t wah_radar_visible_count(const wah_game *g)
         if (!b->active || b->venting) {
             continue;
         }
-        if ((b->lit && b->lit_age_ms < g->radar.fade_ms) || g->radar.auspex_ms > 0u) {
+        if ((b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(&g->radar, b)) ||
+            g->radar.auspex_ms > 0u) {
             n++;
         }
     }
@@ -754,7 +795,8 @@ const wah_blip *wah_radar_first_visible(const wah_game *g)
         if (!b->active || b->venting) {
             continue;
         }
-        if ((b->lit && b->lit_age_ms < g->radar.fade_ms) || g->radar.auspex_ms > 0u) {
+        if ((b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(&g->radar, b)) ||
+            g->radar.auspex_ms > 0u) {
             return b;
         }
     }

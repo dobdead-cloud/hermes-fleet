@@ -2504,6 +2504,43 @@ static int blip_radius(const wah_radar *r, uint8_t ring)
 }
 
 /* v3.3: дробная позиция ring + micro/4 (микро-шаг 1/4 кольца к центру). */
+
+/* T-0079c: плавная позиция блипа — интерполяция между микро-шагами (1/4 кольца). */
+static double blip_smooth_pos(const wah_radar *r, const wah_blip *b)
+{
+    const wah_content_enemy *be = NULL;
+    uint32_t rpt;
+    uint32_t interval;
+    double frac = 0.0;
+    int i;
+
+    for (i = 0; i < (int)WCH_ENEMIES_COUNT; i++) {
+        if (wch_enemies[i].kind == b->kind) {
+            be = &wch_enemies[i];
+            break;
+        }
+    }
+    if (be == NULL || be->rings_per_turn == 0u) {
+        return (double)b->ring + (double)b->micro / (double)WAH_RADAR_MICRO_STEPS;
+    }
+    rpt = (uint32_t)be->rings_per_turn;
+    interval = r->beam_period_ms / (WAH_RADAR_MICRO_STEPS * rpt);
+    if (interval < 1u) {
+        interval = 1u;
+    }
+    if (b->next_move_ms > r->elapsed_ms) {
+        frac = 1.0 - (double)(b->next_move_ms - r->elapsed_ms) / (double)interval;
+        if (frac < 0.0) {
+            frac = 0.0;
+        }
+        if (frac > 1.0) {
+            frac = 1.0;
+        }
+    }
+    return (double)b->ring +
+           ((double)b->micro + frac) / (double)WAH_RADAR_MICRO_STEPS;
+}
+
 static double blip_radius_pos(const wah_radar *r, double pos)
 {
     int rings = (int)r->rings;
@@ -2607,7 +2644,7 @@ static void render_radar(Emu *e)
         if (b->kind == WAH_BLIP_PATRIARCH) {
             boss_idx = i;
         }
-        is_lit = (b->lit && b->lit_age_ms < r->fade_ms) ? 1 : 0;
+        is_lit = (b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(r, b)) ? 1 : 0;
         is_auspex = (r->auspex_ms > 0u) ? 1 : 0;
         if (!is_lit && !is_auspex) {
             continue; /* полностью погас, но жив и продолжает движение */
@@ -2617,11 +2654,11 @@ static void render_radar(Emu *e)
             crit_ready = 1;
         }
         if (is_lit) {
-            col = purple_fade_color(b->lit_age_ms, r->fade_ms);
+            col = purple_fade_color(b->lit_age_ms, wah_radar_blip_lit_ms(r, b));
         } else {
             col = color_shade(EMU_COL_PURPLE, 75);
         }
-        pos = (double)b->ring + (double)b->micro / 4.0;
+        pos = blip_smooth_pos(r, b);
         radius = blip_radius_pos(r, pos);
         if (radius < 0.0) {
             radius = 0.0;

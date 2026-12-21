@@ -8,6 +8,7 @@
 #define WAH_RADAR_BEAM_MS 5000u
 /* v3.3: базовое затухание блипа 1.8 с (градиент #9B30FF -> #1A052E -> #000000). */
 #define WAH_RADAR_FADE_MS 1800u
+#define WAH_RADAR_BREATH_MS 2500u /* T-0079c: выдох после зачистки 2.5 с */
 #define WAH_RADAR_MICRO_STEPS 4u
 #define WAH_CRIT_BASE_MS 300u
 #define WAH_PARRY_WINDOW_MS 400u
@@ -66,6 +67,7 @@ typedef struct {
     uint8_t jammed;
     uint8_t jam_clicks;
     uint8_t jammed_any;
+    uint8_t breath_done;
     uint8_t parry_active;
     int8_t parry_target;
     uint8_t c_down;
@@ -107,6 +109,7 @@ void wah_radar_press_c_hold_begin(struct wah_game *g);
 void wah_radar_press_c_hold_end(struct wah_game *g);
 void wah_radar_evacuate(struct wah_game *g);
 void wah_radar_finish(struct wah_game *g, uint8_t evac, uint8_t died);
+uint32_t wah_radar_blip_lit_ms(const wah_radar *r, const wah_blip *b);
 uint8_t wah_radar_visible_count(const struct wah_game *g);
 const wah_blip *wah_radar_first_visible(const struct wah_game *g);
 

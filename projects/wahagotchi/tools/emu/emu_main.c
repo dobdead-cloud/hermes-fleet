@@ -1032,9 +1032,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 0u &&
                   e.g.radar.blips[0].micro == 2u,
             "B: микро-шаг 1/4 кольца (2)");
-    t_check(&t, e.g.radar.blips[0].lit_age_ms >= e.g.radar.fade_ms &&
-                  wah_radar_visible_count(&e.g) == 0u,
-            "B: блип невидим после 1.8 с, но жив и движется");
+    t_check(&t, e.g.radar.blips[0].lit_age_ms > e.g.radar.fade_ms &&
+                  e.g.radar.blips[0].lit_age_ms <
+                      wah_radar_blip_lit_ms(&e.g.radar, &e.g.radar.blips[0]) &&
+                  wah_radar_visible_count(&e.g) == 1u,
+            "B: T-0079c — блип горит дольше 1.8 с, пока идёт к внутреннему кольцу");
     t_frames(&t, 76, 0);
     t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 1u &&
                   e.g.radar.blips[0].micro == 0u,
@@ -1079,6 +1081,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.radar.kills == (uint16_t)(kills_before + 1u), "B: крит убил одиночку");
         t_check(&t, e.mark_next > 0 && e.mark_until_ms[(e.mark_next - 1) & 7] != 0u,
                 "A: T-0079a — крестик убитой цели поставлен (2.5 с)");
+        /* T-0079c: «выдох» после зачистки — волна не спавнится сразу */
+        e.g.radar.breath_done = 0u;
+        e.g.radar.next_spawn_ms = e.g.radar.elapsed_ms;
+        t_frames(&t, 1, 0);
+        t_check(&t, e.g.radar.blip_count == 0u && e.g.radar.breath_done == 1u,
+                "B: T-0079c — выдох после зачистки (спавн отложен 2.5 с)");
         t_check(&t, strstr(e.flash_text, "КРИТ") != NULL, "B: вспышка КРИТ");
     }
     t_shot(&t, "radar_crit");

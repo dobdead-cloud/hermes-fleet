@@ -181,10 +181,10 @@ int main(void)
     CHECK(g.radar.kills == 1u);
     CHECK(g.radar.heat == 16u);
 
-    /* Затухание ~1.8 с (v3.3): после 1800 мс блип гаснет — выстрел в пустоту */
+    /* T-0079c: блип горит, пока идёт к внутреннему кольцу; сгорел — выстрел в пустоту */
     game_init(&g, 7u, 1000u);
     CHECK(start_radar(&g, 2u));
-    add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 1800u);
+    add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 20000u);
     CHECK(wah_radar_press_b(&g) == 0);
     CHECK(g.radar.heat == 10u);
 
