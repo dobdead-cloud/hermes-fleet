@@ -12,6 +12,7 @@
 #include "assets_v3_extra_data.h"
 #include "combat.h"
 #include "content.h"
+#include "events.h"
 #include "font6x8.h"
 
 #define PI_D 3.14159265358979323846
@@ -2833,6 +2834,50 @@ static const char *const RANKUP_PHRASES[10][2] = {
       "Из адамантиевой оболочки ты обрушиваешь на ксеносов психический гнев Ваала." }
 };
 
+
+/* T-0079d: карточка дозор-события (перед итогами поисковой миссии). */
+static void render_event_card(Emu *e)
+{
+    const wah_card_event *ev = wah_card_event_get((uint8_t)e->card_event);
+    char lines[4][EMU_TEXT_MAX];
+    int nl = 0;
+    int i;
+    int phase = ((int)(e->now_ms / 500.0)) & 1;
+
+    fb_clear(e, EMU_COL_BG);
+    fb_frame(e, 4, 4, 232, 232, EMU_COL_GOLD);
+    fb_frame(e, 8, 8, 224, 224, EMU_COL_FG_DIM);
+    fb_text_center(e, 14, "СОБЫТИЕ ДОЗОРА", EMU_COL_FG, 1);
+    if (ev == NULL) {
+        return;
+    }
+    fb_text_center(e, 28, ev->title, EMU_COL_GOLD_BRIGHT, 2);
+    fb_rect(e, 30, 48, 180, 1, EMU_COL_FG_DIM);
+    emu_wrap_text(ev->text, 36, lines, 4, &nl);
+    for (i = 0; i < nl; i++) {
+        fb_text_center(e, 56 + i * 10, lines[i], EMU_COL_WHITE, 1);
+    }
+    if (e->card_done) {
+        emu_wrap_text(e->card_res, 36, lines, 3, &nl);
+        for (i = 0; i < nl; i++) {
+            fb_text_center(e, 112 + i * 10, lines[i], EMU_COL_FG, 1);
+        }
+        fb_text_center(e, 214, "[B] ДАЛЕЕ",
+                       phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
+    } else {
+        for (i = 0; i < (int)ev->nchoices; i++) {
+            int y = 108 + i * 24;
+            int sel = (i == e->card_choice);
+            fb_rect(e, 20, y, 200, 20, sel ? EMU_COL_PANEL : EMU_COL_DARK);
+            fb_frame(e, 20, y, 200, 20, sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM);
+            fb_text_center_x(e, 120, y + 7, ev->ch[i].label,
+                             sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG);
+        }
+        fb_text_center(e, 214, "[A/C] ВЫБОР  [B] ПОДТВЕРДИТЬ",
+                       phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
+    }
+}
+
 static void render_rankup(Emu *e)
 {
     int r = e->rankup_rank;
@@ -3429,6 +3474,11 @@ void emu_render(Emu *e)
     if (e->rankup_active) {
         /* T-0079b: окно «НОВЫЙ РАНГ» поверх сводки. */
         render_rankup(e);
+        apply_brightness(e);
+        return;
+    }
+    if (e->card_active) {
+        render_event_card(e);
         apply_brightness(e);
         return;
     }

@@ -992,6 +992,25 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, !e.rankup_active && e.g.state == ST_MAIN,
             "R: [B] ПРИНЯТЬ СЛУЖБУ -> Мостик");
+    /* T-0079d: карточка дозор-события — выбор A/C, подтверждение B, ДАЛЕЕ */
+    e.card_active = 1;
+    e.card_event = 0;
+    e.card_choice = 0;
+    e.card_done = 0;
+    e.card_res[0] = '\0';
+    emu_render(&e);
+    t_shot(&t, "event_card");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.card_choice == 1, "D: [C] на карточке события -> выбор 2");
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.card_choice == 0, "D: [A] на карточке события -> выбор 1");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.card_done == 1 && e.card_res[0] != '\0',
+            "D: [B] подтвердил выбор — строка итога есть");
+    emu_render(&e);
+    t_shot(&t, "event_result");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.card_active == 0, "D: [B] ДАЛЕЕ закрыл карточку события");
     WAH_PRINTF("selftest: R rankup window + level line=ok\n");
 
     /* ==== B. Активная вылазка: крит, попадание, промах, клин, прочистка, эвакуация, итоги ==== */

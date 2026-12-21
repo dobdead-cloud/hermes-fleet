@@ -198,6 +198,14 @@ typedef struct Emu {
     int rankup_rank;
     int rankup_phrase;
 
+    /* T-0079d: карточка дозор-события перед итогами поисковой миссии. */
+    int card_active;
+    int card_event;
+    int card_choice;
+    int card_done;
+    char card_res[64];
+    int last_state;
+
     /* T-0079a: крестики убитых на радаре (2.5 с, не больше 8). */
     uint32_t mark_until_ms[8];
     int mark_x[8];

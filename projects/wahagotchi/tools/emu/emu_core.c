@@ -7,6 +7,7 @@
 
 #include "combat.h"
 #include "content.h"
+#include "events.h"
 #include "core.h"
 #include "curse.h"
 #include "patrol.h"
@@ -347,6 +348,7 @@ void emu_finish_boot(Emu *e)
     }
     fsm_boot(&e->g, e->had_save);
     e->boot_ms = 0.0;
+    e->last_state = e->g.state;
 }
 
 int emu_sortie_choice_count(void)
@@ -720,6 +722,14 @@ static void handle_short_ac(Emu *e, int button)
     if (e->splash_active) {
         return; /* T-0058: [A]/[C] на заставке «ВЫСАДКА» игнорируются */
     }
+    if (e->card_active) {
+        const wah_card_event *ev = wah_card_event_get((uint8_t)e->card_event);
+        if (ev != NULL && !e->card_done && ev->nchoices > 0u) {
+            e->card_choice = iwrap(e->card_choice + delta, (int)ev->nchoices);
+            e->dirty = 1;
+        }
+        return;
+    }
     switch (e->g.state) {
     case ST_MAIN:
         e->page = iwrap(e->page + delta, EMU_PAGE_COUNT);
@@ -805,6 +815,29 @@ static void handle_short_b(Emu *e)
     if (e->splash_active) {
         /* T-0058: [B] в любой момент — пропустить заставку и сразу стартовать миссию. */
         splash_finish(e);
+        return;
+    }
+    if (e->card_active) {
+        /* T-0079d: [B] на карточке события — подтвердить выбор / [B] ДАЛЕЕ. */
+        const wah_card_event *ev = wah_card_event_get((uint8_t)e->card_event);
+        if (e->card_done) {
+            e->card_active = 0;
+            e->card_done = 0;
+        } else if (ev != NULL) {
+            int ch = e->card_choice;
+            if (ch < 0) {
+                ch = 0;
+            }
+            if (ch >= (int)ev->nchoices) {
+                ch = (int)ev->nchoices - 1;
+            }
+            (void)wah_card_apply(&e->g, (uint8_t)e->card_event, (uint8_t)ch,
+                                 e->card_res, sizeof(e->card_res));
+            e->card_done = 1;
+        } else {
+            e->card_active = 0;
+        }
+        e->dirty = 1;
         return;
     }
     if (e->rankup_active) {
@@ -1220,6 +1253,25 @@ static void radar_marks_update(Emu *e)
     }
 }
 
+/* T-0079d: карточка дозор-события перед итогами поисковой миссии (патруля). */
+static void event_card_update(Emu *e)
+{
+    if (e->card_active) {
+        e->last_state = e->g.state;
+        return;
+    }
+    if (e->last_state != ST_RESULT && e->g.state == ST_RESULT &&
+        e->g.report.kind == WAH_REPORT_PATROL) {
+        e->card_active = 1;
+        e->card_event = wah_card_event_pick(&e->g);
+        e->card_choice = 0;
+        e->card_done = 0;
+        e->card_res[0] = '\0';
+        e->dirty = 1;
+    }
+    e->last_state = e->g.state;
+}
+
 void emu_update(Emu *e, double dt_ms)
 {
     int i;
@@ -1300,6 +1352,7 @@ void emu_update(Emu *e, double dt_ms)
             }
         }
         sync_after_core(e);
+        event_card_update(e);
         radar_marks_update(e);
         if (e->dirty && !e->no_save && e->now_ms - e->last_save_ms >= 1000.0) {
             (void)emu_save(e);
