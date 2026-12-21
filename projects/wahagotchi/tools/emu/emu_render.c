@@ -3084,16 +3084,25 @@ static void render_memorial(Emu *e)
 static void render_new_recruit(Emu *e)
 {
     char buf[80];
+    char lines[3][EMU_TEXT_MAX];
+    int nl = 0;
+    int i;
+    int heir = (e->g.progress.deadMarinesCount > 0u) ? 1 : 0;
 
     fb_clear(e, EMU_COL_BG);
-    fb_text_center(e, 8, "НОВЫЙ РЕКРУТ", EMU_COL_GOLD_BRIGHT, 2);
+    /* T-0079b: после гибели предшественника — окно «НАСЛЕДНИК», иначе «НОВЫЙ РЕКРУТ». */
+    fb_text_center(e, 8, heir ? "НАСЛЕДНИК" : "НОВЫЙ РЕКРУТ", EMU_COL_GOLD_BRIGHT, 2);
     fb_rect(e, 30, 26, 180, 1, EMU_COL_FG_DIM);
     draw_fighter_sprite(e, 72, 32, 1, 100);
     fb_text_center(e, 150, e->g.marine.name[0] ? e->g.marine.name : "БРАТ НОВИЧОК",
                    EMU_COL_WHITE, 2);
     snprintf(buf, sizeof(buf), "СКАУТ  LV %u", (unsigned)e->g.marine.level);
     fb_text_center(e, 168, buf, EMU_COL_GOLD, 1);
-    fb_text_center(e, 184, "ПРИНЯТЬ ПРИСЯГУ И ВСТАТЬ В СТРОЙ", EMU_COL_STEEL, 1);
+    emu_wrap_text(RANKUP_PHRASES[0][(int)(e->g.progress.deadMarinesCount & 1u)], 32,
+                  lines, 2, &nl);
+    for (i = 0; i < nl; i++) {
+        fb_text_center(e, 181 + i * 9, lines[i], EMU_COL_GOLD_BRIGHT, 1);
+    }
     {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
         fb_text_center(e, 214, "[B] ПРИНЯТЬ",
