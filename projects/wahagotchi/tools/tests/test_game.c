@@ -17,9 +17,6 @@
 int main(void)
 {
     wah_game g;
-    int i;
-    int fell = 0;
-    int resisted = 0;
 
     /* Ремонт: AR +1 за 1 рекв., шаг 10 AR, до макс. AR */
     game_init(&g, 1u, 1000u);

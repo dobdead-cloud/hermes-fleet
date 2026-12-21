@@ -117,8 +117,8 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
     }
 
     th_add = 100 * (100 + pct_th) / 100; /* T-0071: +1 TH / 45 мин */
-    if (rank == WAH_RANK_DREADNOUGHT_LIB) {
-        th_add /= 2;
+    if (rank == WAH_RANK_DREADNOUGHT_FURIOSO || rank == WAH_RANK_DREADNOUGHT_LIB) {
+        th_add /= 2; /* T-0079a: Дредноут (оба подтипа) копит TH ×0.5 */
     }
     if (offline) {
         th_add /= 2; /* T-0073: оффлайн TH +1/90 мин (+0.5/45) */
@@ -151,8 +151,8 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
     }
     if (rg_add > 0) {
         rg_add = rg_add * (100 + pct_rg) / 100;
-        if (rank == WAH_RANK_DREADNOUGHT_LIB) {
-            rg_add /= 2;
+        if (rank == WAH_RANK_DREADNOUGHT_FURIOSO || rank == WAH_RANK_DREADNOUGHT_LIB) {
+            rg_add /= 2; /* T-0079a: Дредноут (оба подтипа) копит RG ×0.5 */
         }
         rg_add /= 2; /* T-0076: онлайн-перелив = оффлайн-скорости (×0.5) */
         if (rg_add > 0) {

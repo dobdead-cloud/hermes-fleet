@@ -89,10 +89,29 @@ int main(void)
     }
     CHECK(found_resist == 1);
 
-    /* Дредноут при срыве: второго спасения нет — гибель */
-    for (i = 1; i <= 200 && !found_death; i++) {
+    /* T-0079a: Фуриозо при срыве RG100 -> Рота Смерти (не пси-шок), HP не теряет */
+    for (i = 1; i <= 200; i++) {
         game_init(&g, (uint64_t)i * 99991u + 3u, 0u);
         g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        g.marine.level = 18u;
+        g.marine.rage = 100u;
+        {
+            int out = wah_curse_roll(&g);
+            if (out == WAH_RAGE_RESISTED) {
+                CHECK(g.marine.rage == 80u);
+                CHECK(g.marine.hadBlackRage == 1u);
+            } else {
+                CHECK(out == WAH_RAGE_FELL);
+                CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
+                CHECK(g.marine.hp == 100u);
+            }
+        }
+    }
+    CHECK(found_death == 0);
+    /* T-0076: пси-шок Библиария — смерть только когда HP доходит до 0 */
+    for (i = 1; i <= 200 && !found_death; i++) {
+        game_init(&g, (uint64_t)i * 99991u + 3u, 0u);
+        g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
         g.marine.level = 18u;
         g.marine.rage = 100u;
         {
@@ -104,15 +123,14 @@ int main(void)
                 CHECK(out == WAH_RAGE_SHOCK);
                 CHECK(g.marine.hp == 75u);
                 CHECK(g.marine.rage == 50u);
-                CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO);
+                CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_LIB);
             }
         }
     }
     CHECK(found_death == 0);
-    /* T-0076: пси-шок — смерть только когда HP доходит до 0 */
     for (i = 1; i <= 200 && !found_death; i++) {
         game_init(&g, (uint64_t)i * 99991u + 3u, 0u);
-        g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
         g.marine.level = 18u;
         g.marine.hp = 25u;
         g.marine.rage = 100u;

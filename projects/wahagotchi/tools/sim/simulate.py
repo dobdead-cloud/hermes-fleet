@@ -419,8 +419,8 @@ class Life:
         pct_th = max(-90, self.param_sum("passive_thirst_pct"))
         pct_rg = max(-90, self.param_sum("passive_rage_pct"))
         th_add = 100 * (100 + pct_th) // 100  # T-0071: +1 TH / 45 мин
-        if self.rank == 9:
-            th_add //= 2
+        if self.rank in (8, 9):
+            th_add //= 2  # T-0079a: Дредноут (оба подтипа) ×0.5
         if offline:
             th_add //= 2  # T-0073: оффлайн TH +1/90 мин
         th_add = max(0, th_add)
@@ -443,8 +443,8 @@ class Life:
             rg_add += 400
         if rg_add > 0:
             rg_add = rg_add * (100 + pct_rg) // 100
-            if self.rank == 9:
-                rg_add //= 2
+            if self.rank in (8, 9):
+                rg_add //= 2  # T-0079a: Дредноут (оба подтипа) ×0.5
             rg_add //= 2  # T-0076: онлайн-перелив = оффлайн-скорости (×0.5)
             if rg_add > 0:
                 total = self.rage * 100 + self.rage_frac + rg_add
@@ -540,7 +540,7 @@ class Life:
         self.rage_rolls += 1
         self.rage_roll_sources[source] = self.rage_roll_sources.get(source, 0) + 1
         if self.rng.randrange(100) < chance:
-            if self.rank in (8, 9):
+            if self.rank == 9:
                 # T-0076: пси-шок саркофага — −25 HP и сброс RG; смерть только при HP<=0
                 self.hp = max(0, self.hp - 25)
                 if self.hp <= 0:
@@ -551,7 +551,7 @@ class Life:
                 self.rage_frac = 0
                 self.log_event("psy_shock", hp=self.hp, rage=self.rage, source=source)
                 return
-            self.enter_dc(source)
+            self.enter_dc(source)  # T-0079a: Фуриозо — Рота Смерти, не пси-шок
         else:
             self.rage = 80
             self.rage_frac = 0

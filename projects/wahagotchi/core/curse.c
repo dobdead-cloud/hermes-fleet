@@ -117,9 +117,9 @@ int wah_curse_roll(wah_game *g)
     }
     roll = (chance >= 100) ? 0u : wah_rng_bounded(&g->rng, 100u);
     if ((int)roll < chance) {
-        /* Провал сопротивления: Рота Смерти; у Дредноута второго спасения нет. */
-        if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
-            g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+        /* Провал сопротивления: Рота Смерти; у Библиария — пси-шок саркофага,
+         * у Фуриозо (T-0079a) — сразу Рота Смерти, без пси-шока. */
+        if (g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
             /* T-0076: пси-шок саркофага: −25 HP и сброс RG; смерть только при HP<=0 */
             if (g->marine.hp <= 25u) {
                 g->marine.hp = 0u;
