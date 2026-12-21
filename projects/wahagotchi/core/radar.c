@@ -78,24 +78,28 @@ static int spawn_blip(wah_game *g, uint8_t kind, uint8_t ring)
 
 static void spawn_random(wah_game *g)
 {
+    wah_radar *r = &g->radar;
+    uint32_t wave;
     uint8_t roll;
-    uint8_t kind;
-    uint8_t ring = 0u;
 
+    wave = r->elapsed_ms / WAH_SPAWN_INTERVAL_MS;
     roll = (uint8_t)wah_rng_bounded(&g->rng, 100u);
-    if (roll < 45u) {
-        kind = WAH_BLIP_SINGLE;
-    } else if (roll < 65u) {
-        kind = WAH_BLIP_SWARM;
-    } else if (roll < 80u) {
-        kind = WAH_BLIP_JUMPER;
+    /* T-0079c: сценарии волн — «одиночка» / «рой» (2-3 медленные) / «смешанный». */
+    if ((wave % 3u) == 0u) {
+        (void)spawn_blip(g, WAH_BLIP_SINGLE, 0u);
+    } else if ((wave % 3u) == 1u) {
+        int n = 2 + (int)(roll % 2u);
+        int k;
+        for (k = 0; k < n && k < 3; k++) {
+            (void)spawn_blip(g, WAH_BLIP_SWARM, (uint8_t)(k & 1u));
+        }
+    } else if (roll < 50u) {
+        (void)spawn_blip(g, WAH_BLIP_SINGLE, 0u);
+        (void)spawn_blip(g, WAH_BLIP_JUMPER, 1u);
     } else {
-        kind = WAH_BLIP_SHOOTER;
+        (void)spawn_blip(g, WAH_BLIP_SHOOTER, 1u);
+        (void)spawn_blip(g, WAH_BLIP_SINGLE, 0u);
     }
-    if (kind == WAH_BLIP_JUMPER || kind == WAH_BLIP_SHOOTER) {
-        ring = 1u;
-    }
-    (void)spawn_blip(g, kind, ring);
 }
 
 void wah_radar_start(wah_game *g, uint8_t duration_min, uint32_t nowEpoch)
