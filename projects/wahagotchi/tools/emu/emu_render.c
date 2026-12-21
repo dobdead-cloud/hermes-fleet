@@ -2668,57 +2668,19 @@ static void render_radar(Emu *e)
     fb_rect(e, 0, 0, EMU_W, EMU_RADAR_TOP_H, EMU_COL_BG);
     fb_rect(e, 0, EMU_RADAR_TOP_H - 1, EMU_W, 1, EMU_COL_FG_DIM);
 
-    /* Строка 1: ЗДОР / таймер / БРОНЯ */
+    /* T-0079a: HUD по углам вокруг радара — ЗДОР слева, БРОНЯ справа, бары 96px. */
     draw_icon(e, IC_HEART, 1, 1, 100);
     snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_HP, (unsigned)m->hp);
     fb_text(e, 11, 2, buf, EMU_COL_FG, 1);
-    bar(e, 62, 3, 34, 5, (int)m->hp, (int)maxhp, EMU_COL_FG);
+    bar(e, 1, 12, 96, 6, (int)m->hp, (int)maxhp, EMU_COL_FG);
     remain = (r->duration_ms > r->elapsed_ms) ? (r->duration_ms - r->elapsed_ms) : 0u;
     snprintf(buf, sizeof(buf), "%u:%02u", (unsigned)(remain / 60000u),
              (unsigned)((remain / 1000u) % 60u));
     fb_text_center(e, 2, buf, EMU_COL_WHITE, 1);
-    bar(e, 144, 3, 34, 5, (int)m->armor, (int)maxar, EMU_COL_BLUE);
+    bar(e, 143, 12, 96, 6, (int)m->armor, (int)maxar, EMU_COL_BLUE);
+    draw_icon(e, IC_SHIELD, 223, 1, 100);
     snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_AR, (unsigned)m->armor);
-    fb_text_right(e, 236, 2, buf, EMU_COL_BLUE, 1);
-
-    {
-        uint16_t hc = (r->heat >= 85u) ? EMU_COL_RED_BRIGHT
-                      : (r->heat >= 60u) ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
-        if (r->jammed) {
-            int phase = ((int)(e->now_ms / 250.0)) & 1;
-            snprintf(buf, sizeof(buf), "JAM!%u", (unsigned)r->heat);
-            fb_text(e, 64, 12, buf, phase ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
-        } else {
-            snprintf(buf, sizeof(buf), "ЖАР %u", (unsigned)r->heat);
-            fb_text(e, 64, 12, buf, hc, 1);
-        }
-        bar(e, 164, 13, 28, 5, (int)r->heat, 100, hc);
-    }
-    {
-        const char *ab = "НЕТ [C]";
-        uint16_t acol = color_shade(EMU_COL_STEEL, 70);
-        if (m->rank == WAH_RANK_DREADNOUGHT_LIB) {
-            if (r->elapsed_ms >= r->auspex_ready_ms) {
-                ab = "КОПЬЁ";
-                acol = EMU_COL_BLUE;
-            } else {
-                snprintf(buf, sizeof(buf), "CD %u",
-                         (unsigned)((r->auspex_ready_ms - r->elapsed_ms + 999u) / 1000u));
-                ab = buf;
-            }
-        } else if (wah_marine_base_rank(m) >= WAH_RANK_SERGEANT) {
-            if (r->elapsed_ms >= r->auspex_ready_ms) {
-                ab = "АУСПЕКС";
-                acol = EMU_COL_FG;
-            } else {
-                snprintf(buf, sizeof(buf), "CD %u",
-                         (unsigned)((r->auspex_ready_ms - r->elapsed_ms + 999u) / 1000u));
-                ab = buf;
-                acol = EMU_COL_FG_DIM;
-            }
-        }
-        fb_text_right(e, 236, 12, ab, acol, 1);
-    }
+    fb_text_right(e, 221, 2, buf, EMU_COL_BLUE, 1);
 
     /* Строка 3: статус выстрела/окна — вне круга, не перекрывает верхний сектор */
     {
@@ -2766,6 +2728,44 @@ static void render_radar(Emu *e)
                        color_shade(EMU_COL_FG, 75), 1);
         fb_text_center(e, 228, "УДЕРЖАНИЕ C 3С - ЭВАКУАЦИЯ",
                        color_shade(EMU_COL_STEEL, 75), 1);
+    }
+
+    /* T-0079a: нижние углы вокруг радара — ЖАР слева, умение справа. */
+    {
+        uint16_t hc = (r->heat >= 85u) ? EMU_COL_RED_BRIGHT
+                      : (r->heat >= 60u) ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
+        if (r->jammed) {
+            int phase = ((int)(e->now_ms / 250.0)) & 1;
+            fb_text(e, 1, 212, "JAM", phase ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
+        } else {
+            fb_text(e, 1, 212, "ЖАР", hc, 1);
+        }
+        bar(e, 1, 222, 28, 6, (int)(r->heat > 100u ? 100u : r->heat), 100, hc);
+    }
+    {
+        const char *ab = "НЕТ";
+        uint16_t acol = color_shade(EMU_COL_STEEL, 70);
+        if (m->rank == WAH_RANK_DREADNOUGHT_LIB) {
+            if (r->elapsed_ms >= r->auspex_ready_ms) {
+                ab = "КОПЬЁ";
+                acol = EMU_COL_BLUE;
+            } else {
+                snprintf(buf, sizeof(buf), "CD%u",
+                         (unsigned)((r->auspex_ready_ms - r->elapsed_ms + 999u) / 1000u));
+                ab = buf;
+            }
+        } else if (wah_marine_base_rank(m) >= WAH_RANK_SERGEANT) {
+            if (r->elapsed_ms >= r->auspex_ready_ms) {
+                ab = "АУСП";
+                acol = EMU_COL_FG;
+            } else {
+                snprintf(buf, sizeof(buf), "CD%u",
+                         (unsigned)((r->auspex_ready_ms - r->elapsed_ms + 999u) / 1000u));
+                ab = buf;
+                acol = EMU_COL_FG_DIM;
+            }
+        }
+        fb_text_right(e, 239, 212, ab, acol, 1);
     }
 }
 
@@ -2886,6 +2886,15 @@ static void render_result(Emu *e)
         fb_text_center(e, 194, "30% XP, БЕЗ РЕКВИЗИЦИИ, +15% RG", EMU_COL_STEEL, 1);
     } else if (is_patrol) {
         fb_text_center(e, 194, "ВОЗВРАЩЕНИЕ ИЗ ПАТРУЛЯ", EMU_COL_STEEL, 1);
+    }
+    if (e->mission_tracked &&
+        ((int)e->g.marine.thirst != e->mission_th0 || (int)e->g.marine.rage != e->mission_rg0)) {
+        /* T-0079a: прирост TH/RG за бой с причиной (промaxи → Жажда). */
+        int dth = (int)e->g.marine.thirst - e->mission_th0;
+        int drg = (int)e->g.marine.rage - e->mission_rg0;
+        snprintf(buf, sizeof(buf), "ЖАЖДА %+d (ПРОМАХИ %u)  ЯРОСТЬ %+d (БОЙ)",
+                 dth, (unsigned)rep->missed, drg);
+        fb_text_center(e, 186, buf, EMU_COL_STEEL, 1);
     }
     if (e->mission_tracked && e->g.marine.level > (uint8_t)e->mission_level0) {
         /* T-0079b: строка повышения уровня — даже если ранг не сменился. */

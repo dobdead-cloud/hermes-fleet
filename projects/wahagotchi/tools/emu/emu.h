@@ -192,6 +192,8 @@ typedef struct Emu {
     int mission_tracked;
     int mission_level0;
     int mission_rank0;
+    int mission_th0;
+    int mission_rg0;
     int rankup_active;
     int rankup_rank;
     int rankup_phrase;

@@ -104,6 +104,8 @@ static void splash_finish(Emu *e)
     int is_patrol;
     int lvl0;
     int rk0;
+    int th0;
+    int rg0;
 
     if (e == NULL || !e->splash_active || e->splash_done) {
         return;
@@ -112,6 +114,8 @@ static void splash_finish(Emu *e)
     is_patrol = e->splash_is_patrol;
     lvl0 = (int)e->g.marine.level;
     rk0 = (int)e->g.marine.rank;
+    th0 = (int)e->g.marine.thirst;
+    rg0 = (int)e->g.marine.rage;
     if (is_patrol) {
         rc = fsm_start_patrol(&e->g, (uint8_t)e->splash_val, e->epoch);
     } else {
@@ -123,6 +127,8 @@ static void splash_finish(Emu *e)
         e->mission_tracked = 1; /* T-0079b: снимок до вылазки — для «УРОВЕНЬ +1» */
         e->mission_level0 = lvl0;
         e->mission_rank0 = rk0;
+        e->mission_th0 = th0; /* T-0079a: прирост TH/RG в сводке */
+        e->mission_rg0 = rg0;
         if (!is_patrol) {
             e->page = EMU_PAGE_SORTIE;
         }
