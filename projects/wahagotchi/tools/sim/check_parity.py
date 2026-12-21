@@ -184,8 +184,8 @@ def main(argv=None) -> int:
             f"C={crow['avg_missed']} Python={pyrow['avg_contacts']}")
         cdmg = crow["avg_ar_dmg"] + crow["avg_hp_dmg"]
         pdmg = pyrow["avg_ar_dmg"] + pyrow["avg_hp_dmg"]
-        chk(f"боевая модель {label}: урон Python не выше C+60",
-            pdmg <= cdmg + 60.0,
+        chk(f"боевая модель {label}: урон Python не выше C+10",
+            pdmg <= cdmg + 10.0,
             f"C={cdmg:.1f} Python={pdmg:.1f}")
     ok = sum(1 for x in checks if x["ok"])
     fail = len(checks) - ok

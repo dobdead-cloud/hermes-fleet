@@ -40,7 +40,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONTENT = HERE.parent / "content"
-POLICY_VERSION = "t76.1-2026-12-21"  # фиксируем политику бота для сравнений
+POLICY_VERSION = "t77.1-2026-12-21"  # фиксируем политику бота для сравнений
 
 LEVEL_XP = [0, 125, 250, 533, 817, 1100, 1600, 2100, 2600, 3333,
             4067, 4800, 5867, 6933, 8000, 9500, 11000, 12500, 15000, 17500]
@@ -863,7 +863,25 @@ class Life:
         # прожатием [A] (jam clear), поэтому одна цель имеет несколько окон
         # на выстрел, а не один бросок skill*crit.
         p_shot = max(0.05, min(0.98, self.skill * crit_factor))
-        p_kill = max(0.05, min(0.97, 1.0 - (1.0 - p_shot) ** 3))
+        # T-0077b: шесть окон выстрела на спавн; цели разные по HP и оружию
+        # (45% single 30 HP, 20% swarm 50 HP, 15% jumper 25 HP, 20% shooter 25 HP).
+        def hit_at_least(need: int, p: float, n: int = 6) -> float:
+            if need <= 0:
+                return 1.0
+            if need > n:
+                return 0.0
+            # P(Bin(n,p) >= need)
+            prob = 0.0
+            for k in range(need, n + 1):
+                prob += math.comb(n, k) * (p ** k) * ((1.0 - p) ** (n - k))
+            return prob
+        dmg = max(1, int(weapon["damage"]))
+        enemy_mix = ((30, 0.45), (50, 0.20), (25, 0.15), (25, 0.20))
+        p_kill = 0.0
+        for ehp, weight in enemy_mix:
+            need = (ehp + dmg - 1) // dmg
+            p_kill += weight * hit_at_least(need, p_shot, 6)
+        p_kill = max(0.05, min(0.99, p_kill))
         exp_kills = spawn_count * p_kill
         sd = math.sqrt(max(0.01, exp_kills * (1.0 - p_kill)))
         kills = int(round(exp_kills + self.rng.gauss(0.0, sd)))
@@ -920,7 +938,9 @@ class Life:
             if self.hp <= self.max_hp() * self.evac_limit():
                 evac = True
             if minutes == 5 and not evac:
-                p_boss = min(0.92, self.skill * 1.10)
+                # T-0077b: в C-ядре 5-мин босс добивается за 30 с нормальным
+                # темпом; Python не должен считать его провал частым.
+                p_boss = min(0.98, 1.0 - (1.0 - p_shot) ** 6)
                 if self.rng.random() < p_boss:
                     kills += 1
                     self.add_thirst_centi(self._th_gain_centi(10))  # T-0073: +0.1 TH за босса
@@ -1014,6 +1034,10 @@ class Life:
             if self.activities == "patrol":
                 self.do_patrol(self.pick_patrol_hours())
                 return
+            # T-0077b: после достижения Гвардии — только безопасные патрули 1 ч.
+            if self.rank >= 6 or self.guard_eligible():
+                self.do_patrol(1)
+                return
             full = (self.hp >= self.max_hp() and self.armor >= self.max_armor())
             safe2 = (self.hp * 100 >= self.max_hp() * 85 and
                      self.armor * 100 >= self.max_armor() * 80 and
@@ -1028,7 +1052,10 @@ class Life:
                 else:
                     self.do_sortie(2)
             else:
-                self.do_patrol(1)
+                if self.level < 9:
+                    self.do_patrol(1)
+                else:
+                    self.do_patrol(1)
             return
         if self.rank == 7:
             # Рота Смерти (T-0072): без лимита 3 вылазок; выбираем безопаснее
@@ -1097,14 +1124,18 @@ class Life:
             if self.optimal:
                 # T-0077: обязательный порог HP<85%/AR<80%; до полных HP/AR
                 # добираемся только перед 3/5-мин фарм-вылазкой.
-                if self.hp < maxhp * 0.85 and self.req >= 2:
-                    if self.do_apothecary():
+                heal_cut = 0.85
+                repair_cut = 0.80
+                # T-0077b: при низком HP не тратить последние рекв. на броню —
+                # копить на Апотекарион (иначе смерть в патруле без лечения).
+                if self.hp < maxhp * heal_cut:
+                    if self.req >= 20 and self.do_apothecary():
                         acted = True
-                if self.armor < maxar * 0.80 and self.req >= 1:
+                elif self.armor < maxar * repair_cut and self.req >= 1:
                     if self.do_repair():
                         acted = True
-                if (not acted and self.optimal and self.level >= 9 and
-                        self.rank < 6 and not self.guard_eligible() and self.req >= 30):
+                if (not acted and self.optimal and self.level >= 15 and
+                        self.rank < 6 and not self.guard_eligible() and self.req >= 60):
                     if self.hp < maxhp:
                         if self.do_apothecary():
                             acted = True
@@ -1113,7 +1144,8 @@ class Life:
                             acted = True
                 if not acted and self.rank != 7:
                     if self.rage >= 60 or self.thirst >= 80:
-                        if self.thirst >= 80 and self.req >= 20:
+                        # T-0077b: чашу — только при запасе реквизиции под лечение
+                        if self.thirst >= 80 and self.req >= 40:
                             acted = self.do_chalice()
                         else:
                             acted = self.do_art()

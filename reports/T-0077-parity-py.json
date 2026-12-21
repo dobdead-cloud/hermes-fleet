@@ -155,27 +155,27 @@
     "sortie_probe": {
       "2min": {
         "trials": 50,
-        "avg_kills": 28.3,
-        "avg_contacts": 0.48,
-        "avg_ar_dmg": 7.04,
+        "avg_kills": 28.22,
+        "avg_contacts": 0.52,
+        "avg_ar_dmg": 7.64,
         "avg_hp_dmg": 0.0,
-        "avg_th_gain": 5.84
+        "avg_th_gain": 6.05
       },
       "3min": {
         "trials": 50,
-        "avg_kills": 43.44,
-        "avg_contacts": 0.44,
-        "avg_ar_dmg": 6.54,
+        "avg_kills": 43.56,
+        "avg_contacts": 0.36,
+        "avg_ar_dmg": 5.28,
         "avg_hp_dmg": 0.0,
-        "avg_th_gain": 7.1
+        "avg_th_gain": 6.7
       },
       "5min": {
         "trials": 50,
-        "avg_kills": 71.12,
-        "avg_contacts": 1.64,
-        "avg_ar_dmg": 37.32,
-        "avg_hp_dmg": 15.5,
-        "avg_th_gain": 18.7
+        "avg_kills": 74.18,
+        "avg_contacts": 0.12,
+        "avg_ar_dmg": 3.32,
+        "avg_hp_dmg": 1.4,
+        "avg_th_gain": 8.67
       }
     }
   },
@@ -283,47 +283,47 @@
     {
       "name": "боевая модель 2min: убийства C/Python",
       "ok": true,
-      "detail": "C=28.56 Python=28.3"
+      "detail": "C=28.56 Python=28.22"
     },
     {
       "name": "боевая модель 2min: прорывы C/Python",
       "ok": true,
-      "detail": "C=0.96 Python=0.48"
+      "detail": "C=0.96 Python=0.52"
     },
     {
-      "name": "боевая модель 2min: урон Python не выше C+60",
+      "name": "боевая модель 2min: урон Python не выше C+10",
       "ok": true,
-      "detail": "C=17.3 Python=7.0"
+      "detail": "C=17.3 Python=7.6"
     },
     {
       "name": "боевая модель 3min: убийства C/Python",
       "ok": true,
-      "detail": "C=42.82 Python=43.44"
+      "detail": "C=42.82 Python=43.56"
     },
     {
       "name": "боевая модель 3min: прорывы C/Python",
       "ok": true,
-      "detail": "C=1.52 Python=0.44"
+      "detail": "C=1.52 Python=0.36"
     },
     {
-      "name": "боевая модель 3min: урон Python не выше C+60",
+      "name": "боевая модель 3min: урон Python не выше C+10",
       "ok": true,
-      "detail": "C=27.4 Python=6.5"
+      "detail": "C=27.4 Python=5.3"
     },
     {
       "name": "боевая модель 5min: убийства C/Python",
       "ok": true,
-      "detail": "C=76.0 Python=71.12"
+      "detail": "C=76.0 Python=74.18"
     },
     {
       "name": "боевая модель 5min: прорывы C/Python",
       "ok": true,
-      "detail": "C=0.0 Python=1.64"
+      "detail": "C=0.0 Python=0.12"
     },
     {
-      "name": "боевая модель 5min: урон Python не выше C+60",
+      "name": "боевая модель 5min: урон Python не выше C+10",
       "ok": true,
-      "detail": "C=0.0 Python=52.8"
+      "detail": "C=0.0 Python=4.7"
     }
   ],
   "pass": 29,
