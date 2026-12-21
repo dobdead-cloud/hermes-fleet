@@ -3114,11 +3114,9 @@ static void render_new_recruit(Emu *e)
     char lines[3][EMU_TEXT_MAX];
     int nl = 0;
     int i;
-    int heir = (e->g.progress.deadMarinesCount > 0u) ? 1 : 0;
-
     fb_clear(e, EMU_COL_BG);
-    /* T-0079b: после гибели предшественника — окно «НАСЛЕДНИК», иначе «НОВЫЙ РЕКРУТ». */
-    fb_text_center(e, 8, heir ? "НАСЛЕДНИК" : "НОВЫЙ РЕКРУТ", EMU_COL_GOLD_BRIGHT, 2);
+    /* T-0079b: окно «НАСЛЕДНИК» для Скаута и при старте игры, и при гибели предшественника. */
+    fb_text_center(e, 8, "НАСЛЕДНИК", EMU_COL_GOLD_BRIGHT, 2);
     fb_rect(e, 30, 26, 180, 1, EMU_COL_FG_DIM);
     draw_fighter_sprite(e, 72, 32, 1, 100);
     fb_text_center(e, 150, e->g.marine.name[0] ? e->g.marine.name : "БРАТ НОВИЧОК",

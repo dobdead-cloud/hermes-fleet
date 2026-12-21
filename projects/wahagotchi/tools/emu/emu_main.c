@@ -952,6 +952,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     emu_finish_boot(&e);
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_MAIN, "R: MAIN для окна ранга");
+    {
+        /* T-0079b (ревью): на старте игры экран Скаута — «НАСЛЕДНИК», а не «НОВЫЙ РЕКРУТ». */
+        int keep_state = e.g.state;
+        e.g.state = ST_NEW_RECRUIT;
+        e.g.progress.deadMarinesCount = 0u;
+        emu_render(&e);
+        t_shot(&t, "heir_start");
+        e.g.state = keep_state;
+    }
     e.g.state = ST_RESULT;
     e.g.report.valid = 1u;
     e.g.report.kind = WAH_REPORT_SORTIE;
