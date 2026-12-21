@@ -131,7 +131,7 @@ typedef struct {
     int is_patrol; /* 0 — активная вылазка (val=мин), 1 — патруль (val=ч) */
     int val;
     int available;
-    char label[40];
+    char label[48];
 } EmuSortieOpt;
 
 typedef struct Emu {
@@ -154,6 +154,8 @@ typedef struct Emu {
 
     int page; /* текущая страница карусели 0..6 */
     int sortie_cursor;
+    int sortie_screen;      /* T-0079b: 0 — выбор режима (ЗАЧИСТКА/ПОИСК), 1 — миссии режима */
+    int sortie_mode;        /* T-0079b: 0 — ЗАЧИСТКА СКИТАЛЬЦА, 1 — ПОИСКОВАЯ МИССИЯ */
     int ritual_cursor;
     int ritual_card;        /* 1 — открыта карточка-подменю ритуала в ST_LIST */
     int ritual_quick_kind;  /* 0 нет; 1 ремонт, 2 апотекарион, 3 чаша (таймер 3 с) */
@@ -211,6 +213,8 @@ int emu_sortie_option_get(const Emu *e, int idx, EmuSortieOpt *out);
 int emu_sortie_choice_count(void);
 int emu_sortie_choice_get(const Emu *e, int idx, EmuSortieOpt *out);
 int emu_sortie_next_available(const Emu *e, int cur, int delta);
+int emu_sortie_mode_available(const Emu *e, int mode);
+int emu_sortie_next_in_mode(const Emu *e, int mode, int cur, int delta);
 int emu_ritual_active_kind(const Emu *e);
 double emu_ritual_remaining_ms(const Emu *e);
 /* v3.3: спрайт T-0053 для анимаций (rank * 6 + state; состояния calm/repair/pray/thirst/rage/wounded). */

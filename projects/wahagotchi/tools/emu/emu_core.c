@@ -394,6 +394,51 @@ int emu_sortie_next_available(const Emu *e, int cur, int delta)
     return (cur >= 0 && cur < n) ? cur : 0;
 }
 
+/* T-0079b: два экрана ВЫСАДКИ — режим (3 миссии зачистки / 3 поисковые) и миссии. */
+int emu_sortie_mode_available(const Emu *e, int mode)
+{
+    int i;
+    EmuSortieOpt opt;
+
+    if (e == NULL || mode < 0 || mode > 1) {
+        return 0;
+    }
+    for (i = 0; i < 3; i++) {
+        if (emu_sortie_choice_get(e, mode * 3 + i, &opt) && opt.available) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int emu_sortie_next_in_mode(const Emu *e, int mode, int cur, int delta)
+{
+    int base;
+    int k;
+    int idx;
+    EmuSortieOpt opt;
+
+    if (e == NULL || mode < 0 || mode > 1) {
+        return cur;
+    }
+    base = mode * 3;
+    if (delta == 0) {
+        delta = 1;
+    }
+    if (cur < base || cur >= base + 3) {
+        idx = (delta >= 0) ? (base - 1) : (base + 3);
+    } else {
+        idx = cur;
+    }
+    for (k = 0; k < 3; k++) {
+        idx = base + iwrap(idx - base + delta, 3);
+        if (emu_sortie_choice_get(e, idx, &opt) && opt.available) {
+            return idx;
+        }
+    }
+    return (cur >= base && cur < base + 3) ? cur : base;
+}
+
 int emu_sortie_option_count(const Emu *e)
 {
     int n = 0;
@@ -668,7 +713,16 @@ static void handle_short_ac(Emu *e, int button)
     case ST_LIST:
         switch (e->page) {
         case EMU_PAGE_SORTIE:
-            e->sortie_cursor = emu_sortie_next_available(e, e->sortie_cursor, delta);
+            if (e->sortie_screen == 0) {
+                /* T-0079b: экран 1 — переключение режима ЗАЧИСТКА/ПОИСК */
+                int m = (e->sortie_mode + 1) % 2;
+                if (emu_sortie_mode_available(e, m)) {
+                    e->sortie_mode = m;
+                }
+            } else {
+                e->sortie_cursor = emu_sortie_next_in_mode(e, e->sortie_mode,
+                                                           e->sortie_cursor, delta);
+            }
             break;
         case EMU_PAGE_RITUAL: {
             int act = emu_ritual_active_kind(e);
@@ -762,6 +816,8 @@ static void handle_short_b(Emu *e)
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
             fsm_open_list(&e->g);
+            e->sortie_screen = 0; /* T-0079b: сначала выбор режима */
+            e->sortie_mode = 0;
             if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt) || !opt.available) {
                 e->sortie_cursor = emu_sortie_next_available(e, -1, 1);
             }
@@ -796,6 +852,18 @@ static void handle_short_b(Emu *e)
         switch (e->page) {
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
+            if (e->sortie_screen == 0) {
+                /* T-0079b: экран 1 — [B] проваливается в экран 2 (миссии режима) */
+                if (!emu_sortie_mode_available(e, e->sortie_mode)) {
+                    emu_toast(e, "НЕДОСТУПНО");
+                    break;
+                }
+                e->sortie_screen = 1;
+                e->sortie_cursor = emu_sortie_next_in_mode(e, e->sortie_mode,
+                                                           e->sortie_mode * 3 - 1, 1);
+                e->dirty = 1;
+                break;
+            }
             if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt) || !opt.available) {
                 e->sortie_cursor = emu_sortie_next_available(e, e->sortie_cursor, 1);
                 if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt)) {
@@ -968,10 +1036,13 @@ static void handle_long_b(Emu *e)
         }
         break;
     case ST_LIST:
-        if (e->page == EMU_PAGE_RITUAL && e->ritual_card) {
+        if (e->page == EMU_PAGE_SORTIE && e->sortie_screen == 1) {
+            e->sortie_screen = 0; /* T-0079b: долгое [B] со второго экрана — назад к режимам */
+        } else if (e->page == EMU_PAGE_RITUAL && e->ritual_card) {
             e->ritual_card = 0; /* из карточки — назад к селектору */
         } else {
             e->ritual_card = 0;
+            e->sortie_screen = 0;
             fsm_to_main(&e->g);
         }
         e->dirty = 1;

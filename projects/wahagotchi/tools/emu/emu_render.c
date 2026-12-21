@@ -372,49 +372,8 @@ static void draw_icon(Emu *e, int icon, int x, int y, int bright)
     draw_v3(e, &wah_v3_icons[icon], x, y, bright);
 }
 
-/* ==== T-0057: атмосферный декор (visual/extra_assets) ==== */
-
-static void draw_extra(Emu *e, int idx, int x, int y, int bright)
-{
-    (void)e; (void)idx; (void)x; (void)y; (void)bright;
-    return; /* T-0066: старые спрайты-помощники убраны — их заменяют обои */
-    if (idx < 0 || idx >= WAH_V3_EXTRA_COUNT) {
-        return;
-    }
-    draw_v3(e, &wah_v3_extra[idx], x, y, bright);
-}
-
-static void draw_servitor_human(Emu *e, int x, int y, int bright)
-{
-    int blink = (int)fmod(e->now_ms, 2500.0);
-    draw_extra(e, WAH_V3_EXTRA_SERVITOR_HUMAN, x, y, bright);
-    if (blink < 160) {
-        /* красный сенсор-глаз на устройстве слева от фигуры (x=8..10, y=15..17) */
-        fb_rect(e, x + 8, y + 15, 3, 3, EMU_COL_RED_BRIGHT);
-        fb_px(e, x + 9, y + 16, EMU_COL_WHITE);
-    }
-}
-
-static void draw_air_flyers(Emu *e, int bright)
-{
-    double t = e->now_ms / 1000.0;
-    int x;
-    int y;
-    const double tau = 2.0 * PI_D;
-
-    /* a (22x53): кабельный, левый фланг у фигуры */
-    x = 58 + (int)floor(5.0 * sin(tau * t / 11.0 + 0.3) + 0.5);
-    y = 70 + (int)floor(22.0 * sin(tau * t / 9.5 + 1.0) + 0.5);
-    draw_extra(e, WAH_V3_EXTRA_SERVITOR_FLY_A, x, y, bright);
-    /* b (34x28): платформа, широкий дрейф над головой, 13 с */
-    x = 110 + (int)floor(48.0 * sin(tau * t / 13.0 + 0.4) + 0.5);
-    y = 34 + (int)floor(2.0 * sin(tau * t / 7.0) + 0.5);
-    draw_extra(e, WAH_V3_EXTRA_SERVITOR_FLY_B, x, y, bright);
-    /* c (30x33): клешня, правый фланг, встречный дрейф 8.8 с */
-    x = 166 + (int)floor(16.0 * sin(tau * t / 8.8 + 4.2) + 0.5);
-    y = 70 + (int)floor(24.0 * sin(tau * t / 10.5 + 2.0) + 0.5);
-    draw_extra(e, WAH_V3_EXTRA_SERVITOR_FLY_C, x, y, bright);
-}
+/* T-0066/T-0079b: старые спрайты-помощники (draw_extra, сервиторы, летуны)
+ * убраны — их заменяют обои; общий список ВЫСАДКИ разобран на два экрана. */
 
 static int asset_rank_index(const wah_game *g)
 {
@@ -1728,67 +1687,108 @@ static void render_sortie_base(Emu *e)
     render_footer(e, NULL);
 }
 
-static void render_sortie_modal(Emu *e)
+/* T-0079b: два экрана ВЫСАДКИ. Экран 1 — выбор режима (ЗАЧИСТКА СКИТАЛЬЦА /
+ * ПОИСКОВАЯ МИССИЯ), экран 2 — три миссии выбранного режима. Персонаж слева,
+ * как на Мостике; фон — зал высадки. */
+
+static void panel_text_center(Emu *e, int x0, int w, int y, const char *s,
+                              uint16_t color, int scale)
 {
-    static const char *const SECTIONS[2] = { "ЗАЧИСТКА СКИТАЛЬЦА", "ПОИСКОВАЯ МИССИЯ" };
-    static const int SECTION_Y[2] = { 38, 106 };
+    int tw = emu_utf8_chars(s) * 6 * scale;
+    fb_text(e, x0 + (w - tw) / 2, y, s, color, scale);
+}
+
+static void render_sortie_modes(Emu *e)
+{
+    static const char *const MODES[2] = { "ЗАЧИСТКА СКИТАЛЬЦА", "ПОИСКОВАЯ МИССИЯ" };
+    static const char *const MDESC[2] = {
+        "2-5 МИН: РАДАР, ФРАГИ, XP",
+        "1-3 Ч: ФРАГИ, XP, РЕЛИКВИИ"
+    };
+    const int px = 102;
+    const int pw = 136;
     int i;
     int phase = ((int)(e->now_ms / 450.0)) & 1;
-    EmuSortieOpt opt;
 
-    fb_clear(e, EMU_COL_BG);
+    draw_bg(e, WAH_V3_GEN_BG_DROP_BAY);
     render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
-    /* T-0057: фон под модальным окном, сильно приглушён */
-    draw_air_flyers(e, 34);
-    draw_servitor_human(e, 4, 185, 42);
-    fb_frame(e, 36, 34, 168, 160, EMU_COL_GOLD);
-    fb_frame(e, 39, 37, 162, 154, EMU_COL_FG_DIM);
+    draw_fighter_anim(e, 4, 53, 1, 100, 0);
 
-    for (i = 0; i < 6; i++) {
-        int sec = (i < 3) ? 0 : 1;
-        int row = (i < 3) ? i : (i - 3);
-        int y = (sec == 0) ? (50 + row * 17) : (118 + row * 17);
-        int selected = (i == e->sortie_cursor);
-        uint16_t bg = selected ? EMU_COL_PANEL : EMU_COL_DARK;
-        uint16_t fg;
-        if (!emu_sortie_choice_get(e, i, &opt)) {
-            continue;
-        }
-        if (row == 0) {
-            fb_text_center(e, SECTION_Y[sec], SECTIONS[sec],
-                           (sec == 0) ? EMU_COL_FG : EMU_COL_GOLD_BRIGHT, 1);
-        }
-        fg = opt.available ? (selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG)
-                           : color_shade(EMU_COL_STEEL, 35);
-        fb_rect(e, 44, y, 152, 15, bg);
-        fb_frame(e, 44, y, 152, 15,
-                 selected ? EMU_COL_GOLD_BRIGHT : (opt.available ? EMU_COL_FG_DIM
-                                                                 : color_shade(EMU_COL_FG, 25)));
-        fb_text_center(e, y + 4, opt.label, fg, 1);
-        if (!opt.available) {
-            fb_text_right(e, 190, y + 4, "X", color_shade(EMU_COL_RED, 60), 1);
-        } else if (selected) {
-            draw_tri(e, 198, y + 4, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
+    for (i = 0; i < 2; i++) {
+        int y = 62 + i * 46;
+        int selected = (i == e->sortie_mode);
+        uint16_t fg = selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
+        fb_rect(e, px, y, pw, 28, selected ? EMU_COL_PANEL : EMU_COL_DARK);
+        fb_frame(e, px, y, pw, 28,
+                 selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM);
+        panel_text_center(e, px, pw, y + 10, MODES[i], fg, 1);
+        if (selected) {
+            draw_tri(e, px + 4, y + 10, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
         }
     }
     if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
-        fb_text_center(e, 176, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
-    } else if (emu_sortie_choice_get(e, e->sortie_cursor, &opt) && opt.available) {
-        if (opt.is_patrol) {
-            static const char *const PD[3] = {
-                "1 Ч: СИГНАЛ SOS, ПОИСК БРАТА",
-                "2 Ч: РАЗВЕДКА, СЛЕДЫ КСЕНО",
-                "3 Ч: РЕЛИКВИИ, ГЛАВНЫЙ ГРИНД"
-            };
-            fb_text_center(e, 176, PD[opt.val - 1], EMU_COL_GOLD_BRIGHT, 1);
-        } else if (opt.val == 5) {
-            fb_text_center(e, 176, "5 МИН: 4 КОЛЬЦА, ПАТРИАРХ 04:30", EMU_COL_RED_BRIGHT, 1);
-        } else if (opt.val == 2) {
-            fb_text_center(e, 176, "2 МИН: 3 КОЛЬЦА, НИЖНИЕ ПАЛУБЫ", EMU_COL_STEEL, 1);
-        } else {
-            fb_text_center(e, 176, "3 МИН: 3 КОЛЬЦА, ПЛОТНЫЙ КОНТАКТ", EMU_COL_STEEL, 1);
+        fb_text_center(e, 182, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
+    } else {
+        fb_text_center(e, 182, MDESC[e->sortie_mode], EMU_COL_FG, 1);
+    }
+    render_footer(e, "[A/C] ВЫБОР [B] ДАЛЕЕ ДОЛГО [B] НАЗАД");
+}
+
+static void render_sortie_missions(Emu *e)
+{
+    static const char *const MTITLE[2] = { "ЗАЧИСТКА СКИТАЛЬЦА", "ПОИСКОВАЯ МИССИЯ" };
+    static const char *const MDESC[6] = {
+        "2 МИН: 3 КОЛЬЦА, НИЖНИЕ ПАЛУБЫ",
+        "3 МИН: 3 КОЛЬЦА, ПЛОТНЫЙ КОНТАКТ",
+        "5 МИН: 4 КОЛЬЦА, ПАТРИАРХ 04:30",
+        "1 Ч: СИГНАЛ SOS, ПОИСК БРАТА",
+        "2 Ч: РАЗВЕДКА, СЛЕДЫ КСЕНО",
+        "3 Ч: РЕЛИКВИИ, ГЛАВНЫЙ ГРИНД"
+    };
+    const int px = 102;
+    const int pw = 136;
+    int i;
+    int base = e->sortie_mode * 3;
+    int cur = e->sortie_cursor;
+    EmuSortieOpt opt;
+
+    if (cur < 0 || cur >= 6) {
+        cur = base;
+    }
+    draw_bg(e, WAH_V3_GEN_BG_DROP_BAY);
+    render_page_header(e, EMU_PAGE_SORTIE);
+    fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
+    draw_fighter_anim(e, 4, 53, 1, 100, 0);
+    panel_text_center(e, px, pw, 46, MTITLE[e->sortie_mode], EMU_COL_GOLD_BRIGHT, 1);
+
+    for (i = 0; i < 3; i++) {
+        int idx = base + i;
+        int y = 60 + i * 26;
+        int selected = (idx == e->sortie_cursor);
+        uint16_t fg;
+        if (!emu_sortie_choice_get(e, idx, &opt)) {
+            continue;
         }
+        fg = opt.available ? (selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG)
+                           : color_shade(EMU_COL_STEEL, 35);
+        fb_rect(e, px, y, pw, 22, selected ? EMU_COL_PANEL : EMU_COL_DARK);
+        fb_frame(e, px, y, pw, 22,
+                 selected ? EMU_COL_GOLD_BRIGHT
+                          : (opt.available ? EMU_COL_FG_DIM
+                                           : color_shade(EMU_COL_FG, 25)));
+        panel_text_center(e, px, pw, y + 8, opt.label, fg, 1);
+    }
+    if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
+        fb_text_center(e, 182, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
+    } else if (emu_sortie_choice_get(e, cur, &opt) && opt.available) {
+        uint16_t dc = EMU_COL_STEEL;
+        if (opt.is_patrol) {
+            dc = EMU_COL_GOLD_BRIGHT;
+        } else if (opt.val == 5) {
+            dc = EMU_COL_RED_BRIGHT;
+        }
+        fb_text_center(e, 182, MDESC[cur], dc, 1);
     }
     render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");
 }
@@ -1796,7 +1796,11 @@ static void render_sortie_modal(Emu *e)
 static void render_sortie(Emu *e)
 {
     if (e->g.state == ST_LIST) {
-        render_sortie_modal(e);
+        if (e->sortie_screen == 0) {
+            render_sortie_modes(e);
+        } else {
+            render_sortie_missions(e);
+        }
     } else {
         render_sortie_base(e);
     }

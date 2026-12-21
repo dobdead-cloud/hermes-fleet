@@ -592,6 +592,7 @@ static void save_and_reload_check(TestCtx *t, const char *save_path)
     e.page = EMU_PAGE_SORTIE;
     game_set_time_scale(&e.g, 60u, e.epoch);
     t_tap(&tt, SDLK_SPACE);
+    t_tap(&tt, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
     t_tap(&tt, SDLK_SPACE);
     t_tap(&tt, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(t, e.g.state == ST_SORTIE, "save/load: вылазка запущена");
@@ -809,13 +810,25 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = keep_page;
     }
 
-    /* Подэкраны: Вылазка, Ритуал, Реликварий, Хроника, сброс */
+    /* Подэкраны: Вылазка, Ритуал, Реликвиарий, Хроника, сброс */
     t_tap(&t, SDLK_LEFT); /* на 1/7 через 7/7? page=6 -> left = 5? проверим ниже */
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE,
-            "A: ВЫСАДКА -> модальное окно РАДАР/ПАТРУЛЬ");
-    t_check(&t, emu_sortie_choice_count() == 6, "A: в модалисте 6 пунктов (3+3)");
+            "A: ВЫСАДКА -> экран 1 (выбор режима)");
+    t_check(&t, e.sortie_screen == 0 && e.sortie_mode == 0,
+            "A: экран 1 старт — ЗАЧИСТКА СКИТАЛЬЦА");
+    t_check(&t, emu_sortie_choice_count() == 6, "A: в режимах 6 миссий (3+3)");
+    t_check(&t, emu_sortie_mode_available(&e, 0) && emu_sortie_mode_available(&e, 1),
+            "A: Скауту доступны оба режима");
+    t_shot(&t, "sortie_modes");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.sortie_mode == 1, "A: [C] на экране 1 — ПОИСКОВАЯ МИССИЯ");
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.sortie_mode == 0, "A: [A] на экране 1 — назад к ЗАЧИСТКЕ");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 1 && e.sortie_cursor == 0,
+            "A: [B] с экрана 1 -> экран 2 (миссии ЗАЧИСТКИ)");
     {
         EmuSortieOpt o0;
         EmuSortieOpt o2;
@@ -823,25 +836,37 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                       !o0.is_patrol, "A: Скауту доступно 2 МИН");
         t_check(&t, emu_sortie_choice_get(&e, 2, &o2) && !o2.available && o2.val == 5,
                 "A: 5 МИН серое/недоступно Скауту");
+        t_check(&t, strcmp(o2.label, "МОСТИК МЁРТВ. КАПИТАНА") == 0 &&
+                      emu_utf8_chars(o2.label) * 6 <= 132,
+                "A: длинное имя 5-МИН миссии влезает в плашку целиком");
     }
-    t_check(&t, e.sortie_cursor == 0, "A: курсор модалиста на 2 МИН");
-    /* T-0058: в модалке 2/7 без подтверждения [B] заставка «ВЫСАДКА» не стартует */
+    t_check(&t, e.sortie_cursor == 0, "A: курсор экрана 2 на 2 МИН");
+    /* T-0058: на экране 2 без подтверждения [B] заставка «ВЫСАДКА» не стартует */
     t_check(&t, emu_splash_phase(&e) == 0 && !emu_splash_active(&e),
-            "S: в модалке 2/7 без подтверждения заставки нет");
-    t_frames(&t, 45, 0); /* 1.5 с в модалке */
+            "S: на экране 2 без подтверждения заставки нет");
+    t_frames(&t, 45, 0); /* 1.5 с в меню миссий */
     t_check(&t, e.g.state == ST_LIST && emu_splash_phase(&e) == 0 &&
                   e.g.marine.activeActionType == WAH_ACTION_NONE,
-            "S: 1.5 с в модалке без [B] — ни заставки, ни миссии");
+            "S: 1.5 с на экране 2 без [B] — ни заставки, ни миссии");
     t_shot(&t, "sortie_modal");
     t_tap(&t, SDLK_RIGHT);
-    t_check(&t, e.sortie_cursor == 3, "A: [C] перескочил серые 3/5 МИН на ПАТРУЛЬ 1 Ч");
-    t_tap(&t, SDLK_LEFT);
-    t_check(&t, e.sortie_cursor == 0, "A: [A] вернул курсор на 2 МИН");
+    t_check(&t, e.sortie_cursor == 0, "A: [C] — серые 3/5 МИН пропущены, курсор на 2 МИН");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0,
+            "A: долгое [B] с экрана 2 -> назад на экран 1");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.sortie_mode == 1, "A: экран 1 — выбран ПОИСК");
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.sortie_screen == 1 && e.sortie_cursor == 3,
+            "A: экран 2 ПОИСКА — ЭВАКУАЦИЯ (1 Ч)");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.sortie_cursor == 3, "A: серые 2/3 Ч поиска пропущены");
+    t_hold(&t, SDLK_SPACE, 1100.0);
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] назад из ВЫСАДКИ");
     t_check(&t, emu_splash_phase(&e) == 0 && !emu_splash_active(&e) &&
                   e.g.marine.activeActionType == WAH_ACTION_NONE,
-            "S: отмена в модалке — заставки нет");
+            "S: отмена в меню — заставки нет");
 
     e.page = EMU_PAGE_RITUAL;
     t_tap(&t, SDLK_SPACE);
@@ -929,6 +954,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST, "B: список Вылазки");
     t_check(&t, emu_sortie_option_count(&e) == 2, "B: Скауту доступны актив 2 мин и патруль 1 ч");
+    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 (миссии) */
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
@@ -1080,6 +1106,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     game_set_time_scale(&e.g, 60u, e.epoch);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "B: вторая вылазка (60x)");
@@ -1106,8 +1133,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_MAIN, "C: MAIN");
     e.page = EMU_PAGE_SORTIE;
-    t_tap(&t, SDLK_SPACE);
-    t_tap(&t, SDLK_RIGHT);
+    t_tap(&t, SDLK_SPACE); /* экран 1 */
+    t_tap(&t, SDLK_RIGHT); /* T-0079b: режим -> ПОИСК */
+    t_check(&t, e.sortie_mode == 1, "C: экран 1 — ПОИСКОВАЯ МИССИЯ");
+    t_tap(&t, SDLK_SPACE); /* экран 2 */
     t_check(&t, e.sortie_cursor == 3, "C: выбор патруля 1 ч (через серые радар-пункты)");
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
@@ -1413,6 +1442,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST, "E: список Вылазки (Терминатор)");
+    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "E: вылазка Терминатора стартовала");
@@ -1573,6 +1603,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "G: вылазка Штурмовика");
@@ -1620,10 +1651,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "S: на Мостике заставки нет");
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_LIST, "S: модалка 2/7 ВЫСАДКА НА СКИТАЛЬЦА");
+    t_check(&t, e.g.state == ST_LIST, "S: экран 1 ВЫСАДКИ — выбор режима");
+    t_check(&t, e.sortie_screen == 0, "S: экран 1 — режимы (ЗАЧИСТКА/ПОИСК)");
+    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_check(&t, e.sortie_screen == 1 && e.sortie_cursor == 0,
+            "S: экран 2 — ЗАТОПЛЕННЫЕ ТРЮМЫ (2 МИН)");
     t_frames(&t, 10, 0);
     t_check(&t, emu_splash_phase(&e) == 0 && e.g.state == ST_LIST,
-            "S: в модалке без [B] заставка не стартует");
+            "S: на экране 2 без [B] заставка не стартует");
     {
         uint32_t ep0 = e.epoch;
         uint8_t th0 = e.g.marine.thirst;
@@ -1705,7 +1740,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_LIST, "S: модалка перед [B]-скипом");
+    t_check(&t, e.g.state == ST_LIST, "S: экран 1 перед [B]-скипом");
+    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
     t_tap(&t, SDLK_SPACE);
     t_frames(&t, 4, 0);
     t_check(&t, emu_splash_active(&e) && emu_splash_phase(&e) == 1,
@@ -1732,6 +1768,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
     t_tap(&t, SDLK_SPACE);
     t_check(&t, emu_splash_active(&e), "S: заставка для долгого [B]");
     {
@@ -1768,6 +1805,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     game_set_time_scale(&e.g, 60u, e.epoch);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
+    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
     t_tap(&t, SDLK_SPACE);
     t_check(&t, emu_splash_active(&e) && emu_splash_phase(&e) == 1,
             "S: 60x — заставка стартовала");
@@ -1796,7 +1834,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_tap(&t, SDLK_RIGHT);
+    t_tap(&t, SDLK_RIGHT); /* T-0079b: режим -> ПОИСК */
+    t_check(&t, e.sortie_mode == 1, "S: экран 1 — ПОИСК");
+    t_tap(&t, SDLK_SPACE); /* экран 2 */
     t_check(&t, e.sortie_cursor == 3, "S: выбран ПАТРУЛЬ 1 Ч");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, emu_splash_active(&e) && e.splash_is_patrol == 1 && e.splash_val == 1,
