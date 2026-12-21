@@ -633,7 +633,6 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     TestCtx t;
     Emu e;
     char save_path[700];
-    char buf[256];
 
     memset(&t, 0, sizeof(t));
     t.e = &e;
