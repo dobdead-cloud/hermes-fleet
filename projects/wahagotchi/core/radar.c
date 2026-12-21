@@ -471,11 +471,26 @@ static void process_due(wah_game *g)
                     wah_combat_pass_event(g, (uint8_t)i);
                 } else {
                     uint8_t steps_per_ring = (uint8_t)(WAH_RADAR_MICRO_STEPS * be->rings_per_turn);
-                    b->micro++;
-                    if (b->micro >= steps_per_ring) {
-                        b->micro = 0u;
-                        /* граница кольца: combat сдвигает ring на rings_per_turn */
-                        wah_combat_pass_event(g, (uint8_t)i);
+                    int pause = 0;
+                    int hide = 0;
+                    if (b->turns >= 1u && b->kind != WAH_BLIP_PATRIARCH) {
+                        uint32_t rr = wah_rng_bounded(&g->rng, 100u);
+                        if (rr < 18u) {
+                            pause = 1; /* T-0079c: цель встала на шаг */
+                        } else if (rr < 28u) {
+                            hide = 1;  /* T-0079c: мигнула и ушла с луча */
+                        }
+                    }
+                    if (hide) {
+                        b->lit = 0u;
+                        b->lit_age_ms = 10000000u;
+                    } else if (!pause) {
+                        b->micro++;
+                        if (b->micro >= steps_per_ring) {
+                            b->micro = 0u;
+                            /* граница кольца: combat сдвигает ring на rings_per_turn */
+                            wah_combat_pass_event(g, (uint8_t)i);
+                        }
                     }
                 }
                 if (r->status != WAH_RADAR_ACTIVE) {
