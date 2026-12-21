@@ -2648,6 +2648,16 @@ static void render_radar(Emu *e)
         }
     }
 
+    /* T-0079a: крестики убитых — 2.5 с на месте цели, до 8 штук. */
+    for (i = 0; i < 8; i++) {
+        if (e->mark_until_ms[i] != 0u && (uint32_t)e->now_ms < e->mark_until_ms[i]) {
+            int mx = e->mark_x[i];
+            int my = e->mark_y[i];
+            fb_line(e, mx - 3, my - 3, mx + 3, my + 3, EMU_COL_RED_BRIGHT);
+            fb_line(e, mx - 3, my + 3, mx + 3, my - 3, EMU_COL_RED_BRIGHT);
+        }
+    }
+
     /* центральный маркер */
     fb_circle(e, cx, cy, 5, EMU_COL_FG_DIM);
     fb_line(e, cx - 7, cy, cx + 7, cy, EMU_COL_FG);

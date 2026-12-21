@@ -1066,6 +1066,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         uint16_t kills_before = e.g.radar.kills;
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.kills == (uint16_t)(kills_before + 1u), "B: крит убил одиночку");
+        t_check(&t, e.mark_next > 0 && e.mark_until_ms[(e.mark_next - 1) & 7] != 0u,
+                "A: T-0079a — крестик убитой цели поставлен (2.5 с)");
         t_check(&t, strstr(e.flash_text, "КРИТ") != NULL, "B: вспышка КРИТ");
     }
     t_shot(&t, "radar_crit");

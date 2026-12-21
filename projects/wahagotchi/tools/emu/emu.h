@@ -196,6 +196,17 @@ typedef struct Emu {
     int rankup_rank;
     int rankup_phrase;
 
+    /* T-0079a: крестики убитых на радаре (2.5 с, не больше 8). */
+    uint32_t mark_until_ms[8];
+    int mark_x[8];
+    int mark_y[8];
+    int mark_next;
+    uint16_t mark_prev_kills;
+    uint8_t mark_prev_active[WAH_MAX_BLIPS];
+    uint8_t mark_prev_ring[WAH_MAX_BLIPS];
+    uint8_t mark_prev_micro[WAH_MAX_BLIPS];
+    uint16_t mark_prev_angle[WAH_MAX_BLIPS];
+
     int btn_down[EMU_BTN_COUNT];
     double btn_down_ms[EMU_BTN_COUNT];
     double btn_next_repeat_ms[EMU_BTN_COUNT];

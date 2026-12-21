@@ -1,3 +1,4 @@
+#include <math.h>
 #include "emu.h"
 
 #include <stdio.h>
@@ -1157,6 +1158,62 @@ void emu_button_up(Emu *e, int button)
     sync_after_core(e);
 }
 
+/* T-0079a: крестики убитых — место цели на радаре (x,y) и время до 2.5 с. */
+static void radar_marks_add(Emu *e, int x, int y)
+{
+    int i = e->mark_next & 7;
+    e->mark_x[i] = x;
+    e->mark_y[i] = y;
+    e->mark_until_ms[i] = (uint32_t)e->now_ms + 2500u;
+    e->mark_next++;
+}
+
+static void radar_marks_update(Emu *e)
+{
+    const wah_radar *r = &e->g.radar;
+    int i;
+    int rings = (int)r->rings;
+    double last, outer = 78.0, inner = 14.0;
+
+    if (r->status != WAH_RADAR_ACTIVE) {
+        e->mark_prev_kills = r->kills;
+        for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+            e->mark_prev_active[i] = r->blips[i].active;
+        }
+        return;
+    }
+    if (r->kills == (uint16_t)(e->mark_prev_kills + 1u)) {
+        for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+            if (e->mark_prev_active[i] && !r->blips[i].active) {
+                double pos = (double)e->mark_prev_ring[i] +
+                             (double)e->mark_prev_micro[i] / 4.0;
+                double rad;
+                double ang = (double)(e->mark_prev_angle[i] % 360u) * 3.14159265358979323846 / 180.0;
+                if (rings < 2) {
+                    rad = 24.0 - pos * 8.0;
+                } else {
+                    last = (double)(rings - 1);
+                    rad = (pos <= last) ? outer + (inner - outer) * (pos / last)
+                                        : inner * (1.0 - (pos - last));
+                }
+                if (rad < 0.0) {
+                    rad = 0.0;
+                }
+                radar_marks_add(e, EMU_RADAR_CX + (int)(sin(ang) * rad + 0.5),
+                                EMU_RADAR_CY - (int)(cos(ang) * rad + 0.5));
+                break;
+            }
+        }
+    }
+    e->mark_prev_kills = r->kills;
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        e->mark_prev_active[i] = r->blips[i].active;
+        e->mark_prev_ring[i] = r->blips[i].ring;
+        e->mark_prev_micro[i] = r->blips[i].micro;
+        e->mark_prev_angle[i] = r->blips[i].angle;
+    }
+}
+
 void emu_update(Emu *e, double dt_ms)
 {
     int i;
@@ -1237,6 +1294,7 @@ void emu_update(Emu *e, double dt_ms)
             }
         }
         sync_after_core(e);
+        radar_marks_update(e);
         if (e->dirty && !e->no_save && e->now_ms - e->last_save_ms >= 1000.0) {
             (void)emu_save(e);
         }
