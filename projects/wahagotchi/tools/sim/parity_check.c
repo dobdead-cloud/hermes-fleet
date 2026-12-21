@@ -150,7 +150,7 @@ static int check_dread_subtype(uint8_t rage, uint8_t *out_rank)
         return 0;
     }
     *out_rank = g.marine.rank;
-    return (int)g.marine.hp == 100 && (int)g.marine.armor == 100;
+    return (int)g.marine.hp == 220 && (int)g.marine.armor == 140;
 }
 
 static int check_no_second_save(void)

@@ -1857,9 +1857,9 @@ static void render_ritual(Emu *e)
           "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 10 РЕКВ. (1/БРОНЯ)" },
         { "ЗДОР: +10 (ДО МАКС.)", "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ЖАЖДА: БЕЗ ИЗМЕНЕНИЙ",
           "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 2/ЗДОР (РОТА: ×1.5)" },
-        { "ЖАЖДА: -60", "ЯРОСТЬ: -10", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
+        { "ЖАЖДА: -40", "ЯРОСТЬ: -2", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
           "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 20 РЕКВ." },
-        { "ЖАЖДА: -30", "ЯРОСТЬ: -35 (НЕ НИЖЕ ПОЛА)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
+        { "ЖАЖДА: -15", "ЯРОСТЬ: -15 (НЕ НИЖЕ ПОЛА)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
           "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 15-30 МИН", "ЦЕНА: 0 РЕКВ." }
     };
     int act = emu_ritual_active_kind(e);
@@ -1994,6 +1994,38 @@ static void render_dossier(Emu *e)
     w = wah_combat_weapon(br);
     draw_bg(e, WAH_V3_GEN_BG_COGITATOR);
     render_page_header(e, EMU_PAGE_DOSSIER);
+    if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+        m->rank == WAH_RANK_DREADNOUGHT_LIB) {
+        uint16_t mxhp = wah_max_hp(&e->g.progress, m);
+        uint16_t mxar = wah_max_armor(&e->g.progress, m);
+        snprintf(buf, sizeof(buf), "РАНГ: %s", wah_rank_name(m->rank));
+        put_line(e, &y, buf, EMU_COL_GOLD_BRIGHT);
+        snprintf(buf, sizeof(buf), "САРКОФАГ: HP %u / %u  AR %u / %u",
+                 (unsigned)m->hp, (unsigned)mxhp,
+                 (unsigned)m->armor, (unsigned)mxar);
+        put_line(e, &y, buf, EMU_COL_WHITE);
+        put_line(e, &y, "HP НЕ ЛЕЧИТСЯ; БРОНЯ ЧИНИТСЯ", EMU_COL_GOLD);
+        put_line(e, &y, "ЭКИПИРОВКА:", EMU_COL_STEEL);
+        put_line(e, &y, (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO)
+                            ? "САРКОФАГ ФУРИОЗО" : "САРКОФАГ БИБЛИАРИЯ", EMU_COL_WHITE);
+        put_line(e, &y, "СПОСОБНОСТЬ:", EMU_COL_STEEL);
+        if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO) {
+            snprintf(buf, sizeof(buf), "ЭВОЛЮЦИЯ: XP %u / %u",
+                     (unsigned)m->xp, (unsigned)WAH_DREAD_LIB_XP);
+            put_line(e, &y, buf, EMU_COL_GOLD_BRIGHT);
+            if (y <= 204) {
+                int pct = (int)(m->xp * 100u / WAH_DREAD_LIB_XP);
+                if (pct > 100) pct = 100;
+                bar(e, 4, y, 232, 5, pct, 100, EMU_COL_FG);
+                y += 9;
+            }
+            put_line(e, &y, "ПРИ XP 1500 — БИБЛИАРИЙ, ПОЛНЫЕ БАРЫ", EMU_COL_FG);
+        } else {
+            put_line(e, &y, "ВТОРОЙ ШАНС: ПОЛНЫЕ БАРЫ", EMU_COL_FG);
+        }
+        render_footer(e, e->g.state == ST_LIST ? "ДОЛГО [B] НАЗАД" : "[A/C] СТРАНИЦА [B] ВЫБОР");
+        return;
+    }
 
     snprintf(buf, sizeof(buf), "РАНГ: %s   УР. %u/20", wah_rank_name(m->rank),
              (unsigned)m->level);
@@ -2622,21 +2654,16 @@ static void render_radar(Emu *e)
     snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_AR, (unsigned)m->armor);
     fb_text_right(e, 236, 2, buf, EMU_COL_BLUE, 1);
 
-    /* Строка 2: ЖАЖДА / ЯРОСТЬ / ЖАР / способность */
-    snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_TH, (unsigned)m->thirst);
-    fb_text(e, 2, 12, buf, EMU_COL_GOLD, 1);
-    snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_RG, (unsigned)m->rage);
-    fb_text(e, 58, 12, buf, EMU_COL_RED_BRIGHT, 1);
     {
         uint16_t hc = (r->heat >= 85u) ? EMU_COL_RED_BRIGHT
                       : (r->heat >= 60u) ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
         if (r->jammed) {
             int phase = ((int)(e->now_ms / 250.0)) & 1;
             snprintf(buf, sizeof(buf), "JAM!%u", (unsigned)r->heat);
-            fb_text(e, 120, 12, buf, phase ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
+            fb_text(e, 64, 12, buf, phase ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
         } else {
             snprintf(buf, sizeof(buf), "ЖАР %u", (unsigned)r->heat);
-            fb_text(e, 120, 12, buf, hc, 1);
+            fb_text(e, 64, 12, buf, hc, 1);
         }
         bar(e, 164, 13, 28, 5, (int)r->heat, 100, hc);
     }

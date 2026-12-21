@@ -151,8 +151,13 @@ uint16_t wah_max_hp(const wah_progress *p, const wah_marine *m)
     int pct;
     int v;
 
-    if (m != NULL && m->rank >= WAH_RANK_DREADNOUGHT_FURIOSO) {
-        return 100u;
+    if (m != NULL) {
+        if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO) {
+            return WAH_DREAD_FUR_HP;
+        }
+        if (m->rank == WAH_RANK_DREADNOUGHT_LIB) {
+            return WAH_DREAD_LIB_HP;
+        }
     }
     if (p == NULL) {
         return (uint16_t)base;
@@ -181,8 +186,13 @@ uint16_t wah_max_armor(const wah_progress *p, const wah_marine *m)
     int pct = 0;
     int v;
 
-    if (m != NULL && m->rank >= WAH_RANK_DREADNOUGHT_FURIOSO) {
-        return 100u;
+    if (m != NULL) {
+        if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO) {
+            return WAH_DREAD_FUR_AR;
+        }
+        if (m->rank == WAH_RANK_DREADNOUGHT_LIB) {
+            return WAH_DREAD_LIB_AR;
+        }
     }
     base = 100;
     if (m != NULL && m->rank == WAH_RANK_SCOUT) {

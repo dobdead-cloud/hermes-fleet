@@ -91,6 +91,22 @@ void wah_progression_add_xp(wah_game *g, uint32_t xp)
     if (g == NULL) {
         return;
     }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO) {
+        g->marine.xp += xp;
+        if (g->marine.xp >= WAH_DREAD_LIB_XP) {
+            g->marine.rank = WAH_RANK_DREADNOUGHT_LIB;
+            g->marine.xp = 0u;
+            g->marine.hp = WAH_DREAD_LIB_HP;
+            g->marine.armor = WAH_DREAD_LIB_AR;
+            g->marine.rage = 50u;
+            g->marine.rageFrac = 0u;
+            game_chronicle_add(g, WAH_CHRON_PROMOTION, (int16_t)WAH_RANK_DREADNOUGHT_LIB, 0);
+        }
+        return;
+    }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+        return;
+    }
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         /* T-0072: в Роте Смерти уровни стоят; 10 XP = 1 реквизиция, остаток копится. */
         pool = (uint32_t)g->marine.dcXpRemainder + xp;
@@ -157,13 +173,14 @@ int wah_progression_try_dread(wah_game *g)
     if (roll >= chance) {
         return 0;
     }
-    subtype = (m->rage >= 50u) ? WAH_RANK_DREADNOUGHT_FURIOSO : WAH_RANK_DREADNOUGHT_LIB;
+    subtype = WAH_RANK_DREADNOUGHT_FURIOSO; /* T-0079: только Фуриозо; Библиарий — через XP */
     m->rank = subtype;
-    /* T-0071: погребение в саркофаг — HP 100, AR 100, TH 0, RG = max(50, minRage). */
-    m->hp = 100u;
-    m->armor = 100u;
+    /* T-0079: саркофаг задаёт свои бары, а не наследует смертные. */
+    m->hp = WAH_DREAD_FUR_HP;
+    m->armor = WAH_DREAD_FUR_AR;
     m->thirst = 0u;
     m->thirstFrac = 0u;
+    m->xp = 0u; /* T-0079: XP Фуриозо копит заново до 1500 */
     {
         uint32_t mr = wah_min_rage(m->level);
         m->rage = (uint8_t)((mr > 50u) ? mr : 50u);

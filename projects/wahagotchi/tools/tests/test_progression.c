@@ -143,8 +143,8 @@ int main(void)
     g.marine.rage = 60u;
     CHECK(wah_progression_handle_zero_hp(&g) == 1);
     CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO);
-    CHECK(g.marine.hp == 100u);
-    CHECK(g.marine.armor == 100u);
+    CHECK(g.marine.hp == 220u);
+    CHECK(g.marine.armor == 140u);
     CHECK(g.newRecruit == 0u);
     CHECK(wah_achievement_has(&g.progress, 8u)); /* Даже после смерти… */
     /* Второго спасения нет */
@@ -160,7 +160,7 @@ int main(void)
     g.marine.hp = 0u;
     g.marine.rage = 10u;
     CHECK(wah_progression_handle_zero_hp(&g) == 1);
-    CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_LIB);
+    CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO); /* T-0079: первый саркофаг всегда Фуриозо */
 
     /* Дредноут со Скаута: даже на 1-й ступени бросок HP=0 идёт в спасение */
     game_init(&g, 12u, 0u);
@@ -171,7 +171,7 @@ int main(void)
     g.marine.rage = 60u;
     CHECK(wah_progression_handle_zero_hp(&g) == 1);
     CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO);
-    CHECK(g.marine.hp == 100u && g.marine.armor == 100u);
+    CHECK(g.marine.hp == 220u && g.marine.armor == 140u);
 
     game_init(&g, 13u, 0u);
     (void)wah_relic_unlock(&g.progress, 36u);
@@ -180,7 +180,7 @@ int main(void)
     g.marine.hp = 0u;
     g.marine.rage = 10u;
     CHECK(wah_progression_handle_zero_hp(&g) == 1);
-    CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_LIB);
+    CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO); /* T-0079: первый саркофаг всегда Фуриозо */
 
     /* Базовый шанс спасения 75%: без реликвий в 400 бросках большинство спасается */
     for (i = 1; i <= 400; i++) {

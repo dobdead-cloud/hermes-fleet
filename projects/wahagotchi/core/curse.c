@@ -31,6 +31,10 @@ void wah_curse_add_thirst_centi(wah_game *g, int centi)
     if (g == NULL) {
         return;
     }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+        g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+        centi /= 2; /* T-0079: Дредноут копит TH медленнее */
+    }
     total = (int)g->marine.thirst * 100 + (int)g->marine.thirstFrac + centi;
     if (total < 0) {
         total = 0;
@@ -60,6 +64,10 @@ void wah_curse_add_rage(wah_game *g, int delta)
         g->marine.rage = 100u;
         g->marine.rageFrac = 0u;
         return;
+    }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+        g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+        delta /= 2; /* T-0079: Дредноут копит RG медленнее */
     }
     floor_rage = (int)wah_min_rage(g->marine.level);
     v = (int)g->marine.rage + delta;

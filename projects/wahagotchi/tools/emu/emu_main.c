@@ -1429,9 +1429,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_frames(&t, 1, 0);
         }
         t_check(&t, e.g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO,
-                "E: HP 0 на Терминаторе -> Дредноут Фуриозо (RG>=50)");
-        t_check(&t, e.g.marine.hp == 100u && e.g.marine.armor == 100u,
-                "E: Дредноут восстановил HP/AR до 100%");
+                "E: HP 0 на Терминаторе -> Дредноут Фуриозо");
+        t_check(&t, e.g.marine.hp == 220u && e.g.marine.armor == 140u,
+                "E: Дредноут получил HP 220 / AR 140");
         t_check(&t, e.g.pendingDeath == 0u, "E: спасение в Дредноута — не смерть");
     }
     e.g.state = ST_MAIN;
@@ -1543,7 +1543,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.pendingBurial == 1u &&
                   e.g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO,
             "F2: спасение в Дредноут Фуриозо");
-    t_check(&t, e.g.marine.hp == 100u && e.g.marine.armor == 100u &&
+    t_check(&t, e.g.marine.hp == 220u && e.g.marine.armor == 140u &&
                   e.g.marine.thirst == 0u && e.g.marine.rage >= 50u,
             "F2: сброс шкал Дредноута");
     t_check(&t, e.g.radar.status != WAH_RADAR_ACTIVE,

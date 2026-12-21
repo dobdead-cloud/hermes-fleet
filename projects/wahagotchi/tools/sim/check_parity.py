@@ -123,8 +123,8 @@ def main(argv=None) -> int:
         near(c["dread_skull_pct"], 90.0, 3.5), f"{c['dread_skull_pct']}%")
     chk("Дредноут Саркофаг Фуриозо = 100% (C)",
         c["dread_sarcophagus_pct"] == 100.0, f"{c['dread_sarcophagus_pct']}%")
-    chk("подтип: RG>=50 Фуриозо / RG<50 Библиарий (C)",
-        c["dread_subtype_50_furioso"] and c["dread_subtype_49_librarian"],
+    chk("T-0079: первый саркофаг всегда Фуриозо (C)",
+        c["dread_subtype_50_furioso"] and not c["dread_subtype_49_librarian"],
         f"50->furioso={c['dread_subtype_50_furioso']}, 49->librarian={c['dread_subtype_49_librarian']}")
     chk("второго спасения нет (C)", c["dread_no_second_save"],
         str(c["dread_no_second_save"]))

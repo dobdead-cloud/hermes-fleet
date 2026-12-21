@@ -194,6 +194,10 @@ int game_ritual_repair(wah_game *g)
     if (rc != 0) {
         return rc;
     }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+        g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+        return -5; /* T-0079: плоть Дредноута не лечится */
+    }
     maxar = wah_max_armor(&g->progress, &g->marine);
     if (g->marine.armor >= maxar) {
         return -3;
