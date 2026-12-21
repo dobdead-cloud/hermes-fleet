@@ -1871,6 +1871,12 @@ static void render_ritual(Emu *e)
         { "ЖАЖДА: -15", "ЯРОСТЬ: -15 (НЕ НИЖЕ ПОЛА)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
           "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 15-30 МИН", "ЦЕНА: 0 РЕКВ." }
     };
+    static const char *const SHORT_LINES[4] = {
+        "РЕМОНТ: БРОНЯ +10, 10 РЕКВ, 3 С",
+        "АПОТЕКАРИОН: ЗДОР +10 ЗА 2 РЕКВ/1",
+        "ЧАША: ЖАЖДА -40, ЯРОСТЬ -2, 20 РЕКВ.",
+        "МОЛИТВА: -15 ЖАЖДА/-15 ЯРОСТЬ, 15-30 М"
+    };
     int act = emu_ritual_active_kind(e);
     int locked = (act != 0) ? 1 : 0;
     int cursor = e->ritual_cursor;
@@ -1961,6 +1967,8 @@ static void render_ritual(Emu *e)
         fb_text_center_x(e, tx + 57, ty + 4, TABS[i], col);
     }
     if (in_list) {
+        /* T-0079a: краткое описание выбранного ритуала внизу списка. */
+        fb_text_center(e, 200, SHORT_LINES[cursor], EMU_COL_STEEL, 1);
         if (locked) {
             render_footer(e, "РИТУАЛ ИДЁТ  ДОЛГО [B] НАЗАД");
         } else {
