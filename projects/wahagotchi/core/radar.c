@@ -66,6 +66,7 @@ static int spawn_blip(wah_game *g, uint8_t kind, uint8_t ring)
             b->micro = 0u;
             b->angle = (uint16_t)(((r->elapsed_ms % r->beam_period_ms) * 360u) /
                                   r->beam_period_ms);
+            b->speed_pct = 100u;
             b->next_move_ms = r->elapsed_ms + blip_micro_interval_ms(r->beam_period_ms, kind);
             b->lit = 1u;
             b->lit_age_ms = 0u;
@@ -76,6 +77,17 @@ static int spawn_blip(wah_game *g, uint8_t kind, uint8_t ring)
     return -1;
 }
 
+static void spawn_blip_speed(wah_game *g, uint8_t kind, uint8_t ring, uint8_t pct)
+{
+    int idx = spawn_blip(g, kind, ring);
+    if (idx >= 0) {
+        wah_blip *b = &g->radar.blips[idx];
+        b->speed_pct = pct;
+        b->next_move_ms = g->radar.elapsed_ms +
+            (blip_micro_interval_ms(g->radar.beam_period_ms, kind) * (uint32_t)pct) / 100u;
+    }
+}
+
 static void spawn_random(wah_game *g)
 {
     wah_radar *r = &g->radar;
@@ -84,21 +96,23 @@ static void spawn_random(wah_game *g)
 
     wave = r->elapsed_ms / WAH_SPAWN_INTERVAL_MS;
     roll = (uint8_t)wah_rng_bounded(&g->rng, 100u);
-    /* T-0079c: сценарии волн — «одиночка» / «рой» (2-3 медленные) / «смешанный». */
-    if ((wave % 3u) == 0u) {
-        (void)spawn_blip(g, WAH_BLIP_SINGLE, 0u);
-    } else if ((wave % 3u) == 1u) {
+    r->scenario = (uint8_t)(wave % 3u);
+    /* T-0079c: сценарии волн — «одиночка» (1 быстрая, ×1.0) / «рой» (2-3
+     * медленные, ×1.5) / «смешанный» (×1.0). */
+    if (r->scenario == 0u) {
+        (void)spawn_blip_speed(g, WAH_BLIP_SINGLE, 0u, 100u);
+    } else if (r->scenario == 1u) {
         int n = 2 + (int)(roll % 2u);
         int k;
         for (k = 0; k < n && k < 3; k++) {
-            (void)spawn_blip(g, WAH_BLIP_SWARM, (uint8_t)(k & 1u));
+            (void)spawn_blip_speed(g, WAH_BLIP_SWARM, (uint8_t)(k & 1u), 150u);
         }
     } else if (roll < 50u) {
-        (void)spawn_blip(g, WAH_BLIP_SINGLE, 0u);
-        (void)spawn_blip(g, WAH_BLIP_JUMPER, 1u);
+        (void)spawn_blip_speed(g, WAH_BLIP_SINGLE, 0u, 100u);
+        (void)spawn_blip_speed(g, WAH_BLIP_JUMPER, 1u, 100u);
     } else {
-        (void)spawn_blip(g, WAH_BLIP_SHOOTER, 1u);
-        (void)spawn_blip(g, WAH_BLIP_SINGLE, 0u);
+        (void)spawn_blip_speed(g, WAH_BLIP_SHOOTER, 1u, 100u);
+        (void)spawn_blip_speed(g, WAH_BLIP_SINGLE, 0u, 100u);
     }
 }
 
@@ -454,6 +468,11 @@ static void process_due(wah_game *g)
             if (r->elapsed_ms >= b->next_move_ms) {
                 const wah_content_enemy *be = enemy_by_kind(b->kind);
                 uint32_t interval = blip_micro_interval_ms(r->beam_period_ms, b->kind);
+                uint8_t spct = b->speed_pct ? b->speed_pct : 100u;
+                interval = (interval * (uint32_t)spct) / 100u;
+                if (interval < 1u) {
+                    interval = 1u;
+                }
 
                 if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
                     interval = (interval * 4u) / 5u; /* T-0072: блипы +25% скорости */

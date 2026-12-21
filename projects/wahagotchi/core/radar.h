@@ -53,6 +53,7 @@ typedef struct {
     uint32_t next_move_ms;
     uint32_t lit_age_ms;
     uint8_t lit;
+    uint8_t speed_pct; /* T-0079c: темп блипа по сценарию волны, % (0 -> 100) */
 } wah_blip;
 
 typedef struct {
@@ -68,6 +69,7 @@ typedef struct {
     uint8_t jam_clicks;
     uint8_t jammed_any;
     uint8_t breath_done;
+    uint8_t scenario; /* T-0079c: 0 одиночка, 1 рой, 2 смешанный */
     uint8_t parry_active;
     int8_t parry_target;
     uint8_t c_down;
