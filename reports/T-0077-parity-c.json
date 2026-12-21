@@ -1,0 +1,30 @@
+{
+  "rage_floor": {"1": 0, "5": 8, "10": 18, "20": 38},
+  "fall_base_pct": 74.90,
+  "fall_foliant_pct": 63.38,
+  "dread_base_pct": {"scout": 76.30, "devastator": 76.30, "stormtrooper": 76.30, "tactical": 76.30, "sergeant": 76.30, "terminator": 76.30, "guard": 76.30},
+  "dread_skull_pct": 90.35,
+  "dread_sarcophagus_pct": 100.00,
+  "dread_subtype_50_furioso": true,
+  "dread_subtype_49_librarian": true,
+  "dread_no_second_save": true,
+  "dread_psy_shock_pct": 75.10,
+  "dc_no_3_limit": true,
+  "guard_gate": {"no_relics_rank": 5, "ok_rank": 6, "hadBlackRage_rank": 5, "two_relics_rank": 5, "no_key_rank": 5},
+  "passive": {"th_15_to_30m": 16, "th_lib_15_to_30m": 15, "rg_spill_0_to": 1, "rg_spill_98_online": 99, "rg_spill_98_offline": 75, "rg_furioso_10_to": 13, "rg_lib_10_to": 10, "rg_lib_frac": 75},
+  "combat_th_gain": {"storm_2": 3, "storm_8": 10, "scout_2": 2, "scout_8": 8},
+  "radar_probe_2min": {
+    "scout": {"trials": 300, "avg_kills": 30.00, "avg_missed": 0.00, "avg_th_gain": 3.00, "avg_rg_gain": 4.00, "avg_ar_dmg": 0.00, "avg_hp_dmg": 0.00, "deaths": 0, "dread_saves": 0, "fell_dc": 0},
+    "terminator": {"trials": 300, "avg_kills": 30.00, "avg_missed": 0.00, "avg_th_gain": 3.00, "avg_rg_gain": 28.00, "avg_ar_dmg": 0.00, "avg_hp_dmg": 0.00, "deaths": 0, "dread_saves": 0, "fell_dc": 0},
+    "guard": {"trials": 300, "avg_kills": 30.00, "avg_missed": 0.00, "avg_th_gain": 3.00, "avg_rg_gain": 34.00, "avg_ar_dmg": 0.00, "avg_hp_dmg": 0.00, "deaths": 0, "dread_saves": 0, "fell_dc": 0}
+  },
+  "radar_probe_human_2min": {
+    "scout_L1_normal_800ms": {"trials": 50, "avg_kills": 28.56, "avg_missed": 0.96, "avg_th_gain": 6.92, "avg_rg_gain": 4.64, "avg_ar_dmg": 17.00, "avg_hp_dmg": 0.28, "deaths": 0, "dread_saves": 0, "fell_dc": 0}
+  },
+  "radar_probe_3min": {
+    "tactical_L9_normal_800ms": {"trials": 50, "avg_kills": 42.82, "avg_missed": 1.52, "avg_th_gain": 11.60, "avg_rg_gain": 18.84, "avg_ar_dmg": 27.36, "avg_hp_dmg": 0.00, "deaths": 0, "dread_saves": 0, "fell_dc": 0}
+  },
+  "radar_probe_5min": {
+    "terminator_L15_normal_800ms": {"trials": 50, "avg_kills": 76.00, "avg_missed": 0.00, "avg_th_gain": 7.00, "avg_rg_gain": 30.00, "avg_ar_dmg": 0.00, "avg_hp_dmg": 0.00, "deaths": 0, "dread_saves": 0, "fell_dc": 0}
+  }
+}

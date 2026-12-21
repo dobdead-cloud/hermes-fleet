@@ -23,6 +23,39 @@ sys.path.insert(0, str(HERE))
 import simulate  # noqa: E402
 
 
+def sortie_probe():
+    """T-0077: 50 полных вылазок Python при skill=0.65 (средний игрок)."""
+    out = {}
+    configs = [("2min", 2, 0, 1), ("3min", 3, 3, 9), ("5min", 5, 5, 15)]
+    for label, minutes, rank, level in configs:
+        vals = []
+        for i in range(50):
+            life = simulate.Life(20261217, i, "attentive")
+            life.rank = rank
+            life.level = level
+            life.xp = simulate.LEVEL_XP[level - 1] if level > 1 else 0
+            life.skill = 0.65
+            life.hp = life.max_hp()
+            life.armor = life.max_armor()
+            life.thirst = 15
+            life.rage = 0
+            life.time = 0
+            life.lastUpdate = 0
+            life.do_sortie(minutes)
+            vals.append(life.last_sortie)
+        def avg(k):
+            return round(sum(v[k] for v in vals) / len(vals), 2)
+        out[label] = {
+            "trials": len(vals),
+            "avg_kills": avg("kills"),
+            "avg_contacts": avg("contacts"),
+            "avg_ar_dmg": avg("ar_dmg"),
+            "avg_hp_dmg": avg("hp_dmg"),
+            "avg_th_gain": avg("th_gain"),
+        }
+    return out
+
+
 def python_stats():
     n = 4000
     fell = 0
@@ -50,6 +83,7 @@ def python_stats():
         "rage_floor": floors,
         "scenarios": sorted(simulate.SCENARIOS.keys()),
         "beam_period_s": simulate.BEAM_PERIOD,
+        "sortie_probe": sortie_probe(),
     }
 
 
@@ -130,6 +164,29 @@ def main(argv=None) -> int:
         f"фраги={scout['avg_kills']}, касания={scout['avg_missed']}, TH+={scout['avg_th_gain']}")
     chk("Python BEAM_PERIOD == 5.0 с (SPEC v3.3/core)", py["beam_period_s"] == 5.0,
         f"{py['beam_period_s']}")
+    # T-0077: боевая модель Python против C-ядра (нормальный темп 800 мс, 50 прогонов)
+    sp = py["sortie_probe"]
+    combat_map = [
+        ("2min", "radar_probe_human_2min"),
+        ("3min", "radar_probe_3min"),
+        ("5min", "radar_probe_5min"),
+    ]
+    for label, ckey in combat_map:
+        if ckey not in c:
+            continue
+        crow = list(c[ckey].values())[0]
+        pyrow = sp[label]
+        chk(f"боевая модель {label}: убийства C/Python",
+            abs(crow["avg_kills"] - pyrow["avg_kills"]) <= max(2.0, 0.10 * crow["avg_kills"]),
+            f"C={crow['avg_kills']} Python={pyrow['avg_kills']}")
+        chk(f"боевая модель {label}: прорывы C/Python",
+            abs(crow["avg_missed"] - pyrow["avg_contacts"]) <= 2.0,
+            f"C={crow['avg_missed']} Python={pyrow['avg_contacts']}")
+        cdmg = crow["avg_ar_dmg"] + crow["avg_hp_dmg"]
+        pdmg = pyrow["avg_ar_dmg"] + pyrow["avg_hp_dmg"]
+        chk(f"боевая модель {label}: урон Python не выше C+60",
+            pdmg <= cdmg + 60.0,
+            f"C={cdmg:.1f} Python={pdmg:.1f}")
     ok = sum(1 for x in checks if x["ok"])
     fail = len(checks) - ok
     for x in checks:

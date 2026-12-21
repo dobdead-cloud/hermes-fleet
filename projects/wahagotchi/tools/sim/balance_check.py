@@ -46,6 +46,23 @@ def main(argv=None) -> int:
           f"seeds={data.get('seeds', data.get('seed'))} lives={data.get('lives')}")
     fails = 0
     checked = 0
+    # T-0077: инвариант валидности эталонной политики.
+    att_d = get_metric(data, "attentive", "death_rate")
+    att_g = get_metric(data, "attentive", "guard_rate")
+    opt_d = get_metric(data, "optimal", "death_rate")
+    opt_g = get_metric(data, "optimal", "guard_rate")
+    if att_d and att_g and opt_d and opt_g:
+        ok = opt_d[0] <= att_d[0] and opt_g[0] >= att_g[0]
+        checked += 1
+        fails += 0 if ok else 1
+        if not ok:
+            print(f"FAIL INVALID_BENCH_POLICY: optimal должен доминировать attentive "
+                  f"(death {opt_d[0]:.3f} <= {att_d[0]:.3f}, guard {opt_g[0]:.3f} >= {att_g[0]:.3f})")
+        else:
+            print(f"PASS optimal доминирует attentive: death {opt_d[0]:.3f} <= {att_d[0]:.3f}, "
+                  f"guard {opt_g[0]:.3f} >= {att_g[0]:.3f}")
+    else:
+        print("SKIP invariant optimal: нет сценариев attentive/optimal в JSON")
     for scenario, metric, lo, hi in TARGETS:
         val = get_metric(data, scenario, metric)
         if val is None:

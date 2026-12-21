@@ -150,6 +150,7 @@ class Life:
         self.ritual_care = bool(cfg.get("ritual_care", True))
         self.optimal = bool(cfg.get("optimal", False))
         self.emergency_evac = bool(cfg.get("emergency_evac", False))
+        self.optimal_patrol_turn = False
         self.start_level = int(cfg.get("start_level", 1))
         self.rng = random.Random((seed * 1000003 + idx * 7919 + 17) & 0xFFFFFFFF)
         self.relics = [False] * 40
@@ -214,6 +215,9 @@ class Life:
         self.death_rank = None
         self.death_level = None
         self.psy_shocks = 0
+        self.last_sortie = {}
+        self._sortie_kills = 0
+        self._sortie_contacts = 0
         self.events = deque(maxlen=80)
         if self.start_level > 1:
             sl = min(20, self.start_level)
@@ -799,6 +803,12 @@ class Life:
             return -1
         return self.grant_relic_tier(tier)
 
+    def optimal_farm_eligible(self) -> bool:
+        # T-0077: перед активной вылазкой добираем HP/AR до полных (кроме Роты/Дредноута)
+        return (self.optimal and self.activities != "patrol" and
+                self.rank not in (7, 8, 9) and self.rank < 6 and
+                self.open_tiers() >= 4 and not self.guard_eligible())
+
     def evac_limit(self) -> float:
         # T-0076: active_only*/optimal гарантированно эвакуируются при HP<=25%
         if self.emergency_evac:
@@ -806,6 +816,33 @@ class Life:
         return self.evac_thr
 
     def do_sortie(self, minutes: int) -> None:
+        hp0 = self.hp
+        ar0 = self.armor
+        th0 = self.thirst * 100 + self.thirst_frac
+        rg0 = self.rage * 100 + self.rage_frac
+        evac0 = self.evacs
+        burial0 = self.burial_events
+        self._sortie_kills = 0
+        self._sortie_contacts = 0
+        self._sortie_ar_prexp = ar0
+        self._sortie_hp_prexp = hp0
+        self._do_sortie_impl(minutes)
+        ar_end = self._sortie_ar_prexp
+        hp_end = self._sortie_hp_prexp
+        self.last_sortie = {
+            "minutes": minutes,
+            "kills": self._sortie_kills,
+            "contacts": self._sortie_contacts,
+            "ar_dmg": max(0, ar0 - ar_end),
+            "hp_dmg": max(0, hp0 - hp_end),
+            "th_gain": round((self.thirst * 100 + self.thirst_frac - th0) / 100.0, 2),
+            "rg_gain": round((self.rage * 100 + self.rage_frac - rg0) / 100.0, 2),
+            "evac": self.evacs > evac0,
+            "buried": self.burial_events > burial0,
+            "dead": self.dead,
+        }
+
+    def _do_sortie_impl(self, minutes: int) -> None:
         import math
         self.log_event("sortie_start", minutes=minutes, hp=self.hp, armor=self.armor,
                        thirst=self.thirst, rage=self.rage, req=self.req)
@@ -821,20 +858,20 @@ class Life:
         crit_factor = 0.80 + 0.20 * min(1.5, weapon["crit_ms"] / 300.0)
         if crit_bonus:
             crit_factor += 0.0004 * crit_bonus
-        p_kill = max(0.05, min(0.97, self.skill * crit_factor))
-        # предел выстрелов по нагреву/охлаждению
-        cool_eff = weapon["cooling"] * (100 + self.param_sum("cooling_bonus_pct")) / 100.0
-        heat_eff = weapon["heat"] * (1.0 + self.param_sum("heat_gain_pct") / 100.0)
-        heat_eff = max(1.0, heat_eff)
-        revs = dur / BEAM_PERIOD
-        max_shots = int(revs * (cool_eff / heat_eff) + 100.0 / heat_eff)
-        max_shots = max(1, max_shots)
+        # T-0077: калибровка боевой модели по C-ядру.
+        # В C-радаре блип виден несколько тиков, а перегрев сбрасывается
+        # прожатием [A] (jam clear), поэтому одна цель имеет несколько окон
+        # на выстрел, а не один бросок skill*crit.
+        p_shot = max(0.05, min(0.98, self.skill * crit_factor))
+        p_kill = max(0.05, min(0.97, 1.0 - (1.0 - p_shot) ** 3))
         exp_kills = spawn_count * p_kill
         sd = math.sqrt(max(0.01, exp_kills * (1.0 - p_kill)))
         kills = int(round(exp_kills + self.rng.gauss(0.0, sd)))
-        kills = max(0, min(kills, spawn_count, max_shots))
+        kills = max(0, min(kills, spawn_count))
         missed = spawn_count - kills
         contacts = min(missed, int(missed * self.rng.uniform(0.35, 0.75)))
+        self._sortie_kills = kills
+        self._sortie_contacts = contacts
         if was_dc:
             contacts = min(missed, int(contacts * 1.25) + (1 if contacts > 0 else 0))
         empty_misses = max(0, missed - contacts)
@@ -919,6 +956,8 @@ class Life:
                 victory_delta = {2: -2, 3: -4, 5: -6}.get(minutes, 0)
             if victory_delta:
                 self.add_rage(victory_delta)
+        self._sortie_ar_prexp = self.armor
+        self._sortie_hp_prexp = self.hp
         frag_base = kills * (12 + 3 * r)
         frag_scaled = self.scaled_xp(frag_base)
         if evac and not buried:
@@ -957,25 +996,39 @@ class Life:
     def choose_activity(self) -> None:
         r = self.base_rank()
         if self.optimal:
-            # T-0075: 3/5-мин вылазки только при AR>=75% и RG<=50; иначе 2-мин/патруль
+            # T-0077: эталонный игрок — та же экономика, что у attentive,
+            # но с обязательной опекой, упреждающими ритуалами, полным
+            # HP/AR перед 3/5-мин вылазкой и экстренной эвакуацией HP<=25%.
             if self.rank == 7:
-                self.do_patrol(1)
+                if self.hp > self.max_hp() * 0.60:
+                    self.do_sortie(2)
+                else:
+                    self.do_patrol(1)
+                return
+            if self.rank in (8, 9):
+                if self.hp > self.max_hp() * 0.60 and self.armor > self.max_armor() * 0.50:
+                    self.do_sortie(2)
+                else:
+                    self.do_patrol(1)
                 return
             if self.activities == "patrol":
                 self.do_patrol(self.pick_patrol_hours())
                 return
+            full = (self.hp >= self.max_hp() and self.armor >= self.max_armor())
+            safe2 = (self.hp * 100 >= self.max_hp() * 85 and
+                     self.armor * 100 >= self.max_armor() * 80 and
+                     self.rage <= 60)
             choices = ACTIVE_MIN[min(r, 6)]
-            safe_active = (self.armor * 100 >= int(self.max_armor()) * 75 and
-                           self.rage <= 50)
-            if not safe_active:
-                choices = [d for d in choices if d <= 2] or choices[:1]
-            if self.hp < self.max_hp() * 0.70:
-                self.do_patrol(1)
-                return
-            if self.rng.random() < 0.62:
-                self.do_sortie(self.rng.choice(choices))
+            if safe2:
+                if (self.open_tiers() >= 4 and full and self.rage <= 50 and
+                        5 in choices):
+                    self.do_sortie(5)
+                elif (full and self.rage <= 50 and 3 in choices):
+                    self.do_sortie(3)
+                else:
+                    self.do_sortie(2)
             else:
-                self.do_patrol(self.pick_patrol_hours())
+                self.do_patrol(1)
             return
         if self.rank == 7:
             # Рота Смерти (T-0072): без лимита 3 вылазок; выбираем безопаснее
@@ -1042,17 +1095,25 @@ class Life:
             maxhp = self.max_hp()
             maxar = self.max_armor()
             if self.optimal:
-                # T-0075: эталонный планировщик — лечиться заранее, молиться до RG=80
-                if self.hp < maxhp * 0.80 and self.req >= 2:
+                # T-0077: обязательный порог HP<85%/AR<80%; до полных HP/AR
+                # добираемся только перед 3/5-мин фарм-вылазкой.
+                if self.hp < maxhp * 0.85 and self.req >= 2:
                     if self.do_apothecary():
                         acted = True
-                if self.armor < maxar * 0.60 and self.req >= 1:
+                if self.armor < maxar * 0.80 and self.req >= 1:
                     if self.do_repair():
                         acted = True
+                if (not acted and self.optimal and self.level >= 9 and
+                        self.rank < 6 and not self.guard_eligible() and self.req >= 30):
+                    if self.hp < maxhp:
+                        if self.do_apothecary():
+                            acted = True
+                    if self.armor < maxar:
+                        if self.do_repair():
+                            acted = True
                 if not acted and self.rank != 7:
-                    # T-0076: упреждающая Молитва/Чаша при RG>=65 или TH>=85
-                    if self.rage >= 65 or self.thirst >= 85:
-                        if self.thirst >= 85 and self.req >= 20:
+                    if self.rage >= 60 or self.thirst >= 80:
+                        if self.thirst >= 80 and self.req >= 20:
                             acted = self.do_chalice()
                         else:
                             acted = self.do_art()

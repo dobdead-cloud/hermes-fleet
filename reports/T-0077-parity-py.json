@@ -1,0 +1,331 @@
+{
+  "c": {
+    "rage_floor": {
+      "1": 0,
+      "5": 8,
+      "10": 18,
+      "20": 38
+    },
+    "fall_base_pct": 74.9,
+    "fall_foliant_pct": 63.38,
+    "dread_base_pct": {
+      "scout": 76.3,
+      "devastator": 76.3,
+      "stormtrooper": 76.3,
+      "tactical": 76.3,
+      "sergeant": 76.3,
+      "terminator": 76.3,
+      "guard": 76.3
+    },
+    "dread_skull_pct": 90.35,
+    "dread_sarcophagus_pct": 100.0,
+    "dread_subtype_50_furioso": true,
+    "dread_subtype_49_librarian": true,
+    "dread_no_second_save": true,
+    "dread_psy_shock_pct": 75.1,
+    "dc_no_3_limit": true,
+    "guard_gate": {
+      "no_relics_rank": 5,
+      "ok_rank": 6,
+      "hadBlackRage_rank": 5,
+      "two_relics_rank": 5,
+      "no_key_rank": 5
+    },
+    "passive": {
+      "th_15_to_30m": 16,
+      "th_lib_15_to_30m": 15,
+      "rg_spill_0_to": 1,
+      "rg_spill_98_online": 99,
+      "rg_spill_98_offline": 75,
+      "rg_furioso_10_to": 13,
+      "rg_lib_10_to": 10,
+      "rg_lib_frac": 75
+    },
+    "combat_th_gain": {
+      "storm_2": 3,
+      "storm_8": 10,
+      "scout_2": 2,
+      "scout_8": 8
+    },
+    "radar_probe_2min": {
+      "scout": {
+        "trials": 300,
+        "avg_kills": 30.0,
+        "avg_missed": 0.0,
+        "avg_th_gain": 3.0,
+        "avg_rg_gain": 4.0,
+        "avg_ar_dmg": 0.0,
+        "avg_hp_dmg": 0.0,
+        "deaths": 0,
+        "dread_saves": 0,
+        "fell_dc": 0
+      },
+      "terminator": {
+        "trials": 300,
+        "avg_kills": 30.0,
+        "avg_missed": 0.0,
+        "avg_th_gain": 3.0,
+        "avg_rg_gain": 28.0,
+        "avg_ar_dmg": 0.0,
+        "avg_hp_dmg": 0.0,
+        "deaths": 0,
+        "dread_saves": 0,
+        "fell_dc": 0
+      },
+      "guard": {
+        "trials": 300,
+        "avg_kills": 30.0,
+        "avg_missed": 0.0,
+        "avg_th_gain": 3.0,
+        "avg_rg_gain": 34.0,
+        "avg_ar_dmg": 0.0,
+        "avg_hp_dmg": 0.0,
+        "deaths": 0,
+        "dread_saves": 0,
+        "fell_dc": 0
+      }
+    },
+    "radar_probe_human_2min": {
+      "scout_L1_normal_800ms": {
+        "trials": 50,
+        "avg_kills": 28.56,
+        "avg_missed": 0.96,
+        "avg_th_gain": 6.92,
+        "avg_rg_gain": 4.64,
+        "avg_ar_dmg": 17.0,
+        "avg_hp_dmg": 0.28,
+        "deaths": 0,
+        "dread_saves": 0,
+        "fell_dc": 0
+      }
+    },
+    "radar_probe_3min": {
+      "tactical_L9_normal_800ms": {
+        "trials": 50,
+        "avg_kills": 42.82,
+        "avg_missed": 1.52,
+        "avg_th_gain": 11.6,
+        "avg_rg_gain": 18.84,
+        "avg_ar_dmg": 27.36,
+        "avg_hp_dmg": 0.0,
+        "deaths": 0,
+        "dread_saves": 0,
+        "fell_dc": 0
+      }
+    },
+    "radar_probe_5min": {
+      "terminator_L15_normal_800ms": {
+        "trials": 50,
+        "avg_kills": 76.0,
+        "avg_missed": 0.0,
+        "avg_th_gain": 7.0,
+        "avg_rg_gain": 30.0,
+        "avg_ar_dmg": 0.0,
+        "avg_hp_dmg": 0.0,
+        "deaths": 0,
+        "dread_saves": 0,
+        "fell_dc": 0
+      }
+    }
+  },
+  "python": {
+    "fall_base_pct": 75.05,
+    "dread_scout_base_pct": 75.05,
+    "rage_floor": {
+      "1": 0,
+      "5": 8,
+      "10": 18,
+      "20": 38
+    },
+    "scenarios": [
+      "active_only",
+      "active_only_mid",
+      "active_only_vet",
+      "attentive",
+      "careless",
+      "heal_only",
+      "offline72",
+      "optimal",
+      "patrols_careless",
+      "patrols_only",
+      "scout_careful",
+      "scout_novice"
+    ],
+    "beam_period_s": 5.0,
+    "sortie_probe": {
+      "2min": {
+        "trials": 50,
+        "avg_kills": 28.3,
+        "avg_contacts": 0.48,
+        "avg_ar_dmg": 7.04,
+        "avg_hp_dmg": 0.0,
+        "avg_th_gain": 5.84
+      },
+      "3min": {
+        "trials": 50,
+        "avg_kills": 43.44,
+        "avg_contacts": 0.44,
+        "avg_ar_dmg": 6.54,
+        "avg_hp_dmg": 0.0,
+        "avg_th_gain": 7.1
+      },
+      "5min": {
+        "trials": 50,
+        "avg_kills": 71.12,
+        "avg_contacts": 1.64,
+        "avg_ar_dmg": 37.32,
+        "avg_hp_dmg": 15.5,
+        "avg_th_gain": 18.7
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "пол Ярости (C) == (level-1)*2, кап 38",
+      "ok": true,
+      "detail": "C={'1': 0, '5': 8, '10': 18, '20': 38}"
+    },
+    {
+      "name": "пол Ярости (Python) == C",
+      "ok": true,
+      "detail": "Python={'1': 0, '5': 8, '10': 18, '20': 38}"
+    },
+    {
+      "name": "срыв база 75% (C)",
+      "ok": true,
+      "detail": "74.9%"
+    },
+    {
+      "name": "срыв база 75% (Python)",
+      "ok": true,
+      "detail": "75.05%"
+    },
+    {
+      "name": "срыв с Фолиантом 63% (C)",
+      "ok": true,
+      "detail": "63.38%"
+    },
+    {
+      "name": "Дредноут 75% с любой ступени, вкл. Скаута (C)",
+      "ok": true,
+      "detail": "scout=76.3%, devastator=76.3%, stormtrooper=76.3%, tactical=76.3%, sergeant=76.3%, terminator=76.3%, guard=76.3%"
+    },
+    {
+      "name": "Дредноут 75% со Скаута (Python)",
+      "ok": true,
+      "detail": "75.05%"
+    },
+    {
+      "name": "Дредноут +Череп Литониуса = 90% (C)",
+      "ok": true,
+      "detail": "90.35%"
+    },
+    {
+      "name": "Дредноут Саркофаг Фуриозо = 100% (C)",
+      "ok": true,
+      "detail": "100.0%"
+    },
+    {
+      "name": "подтип: RG>=50 Фуриозо / RG<50 Библиарий (C)",
+      "ok": true,
+      "detail": "50->furioso=True, 49->librarian=True"
+    },
+    {
+      "name": "второго спасения нет (C)",
+      "ok": true,
+      "detail": "True"
+    },
+    {
+      "name": "пси-шок Дредноута при RG=100 = 75% (C)",
+      "ok": true,
+      "detail": "75.1%"
+    },
+    {
+      "name": "Рота Смерти: нет лимита 3 вылазок, гибель только HP<=0 (C)",
+      "ok": true,
+      "detail": "True"
+    },
+    {
+      "name": "Гвардия: !hadBlackRage + 2 реликвии IV (вкл. Перо) (C)",
+      "ok": true,
+      "detail": "{'no_relics_rank': 5, 'ok_rank': 6, 'hadBlackRage_rank': 5, 'two_relics_rank': 5, 'no_key_rank': 5}"
+    },
+    {
+      "name": "пассивно TH +1/60мин, Библиарий ×0.5 (C)",
+      "ok": true,
+      "detail": "обычный 15->16, Библиарий 15->15"
+    },
+    {
+      "name": "перелив TH=100 -> RG +1.5/60мин; оффлайн тот же, кап 75 (C)",
+      "ok": true,
+      "detail": "spill=1, online 98->99, offline 98->75"
+    },
+    {
+      "name": "Фуриозо +4/60мин, Библиарий ×0.5, перелив ×0.5 (C)",
+      "ok": true,
+      "detail": "Фуриозо 10->13, Библиарий 10->10.75"
+    },
+    {
+      "name": "TH за фраг/удар в бою, Штурмовик x1.2 вверх (C)",
+      "ok": true,
+      "detail": "{'storm_2': 3, 'storm_8': 10, 'scout_2': 2, 'scout_8': 8}"
+    },
+    {
+      "name": "C-радар: активная 2-мин вылазка даёт 0..15 TH (T-0071)",
+      "ok": true,
+      "detail": "фраги=30.0, касания=0.0, TH+=3.0"
+    },
+    {
+      "name": "Python BEAM_PERIOD == 5.0 с (SPEC v3.3/core)",
+      "ok": true,
+      "detail": "5.0"
+    },
+    {
+      "name": "боевая модель 2min: убийства C/Python",
+      "ok": true,
+      "detail": "C=28.56 Python=28.3"
+    },
+    {
+      "name": "боевая модель 2min: прорывы C/Python",
+      "ok": true,
+      "detail": "C=0.96 Python=0.48"
+    },
+    {
+      "name": "боевая модель 2min: урон Python не выше C+60",
+      "ok": true,
+      "detail": "C=17.3 Python=7.0"
+    },
+    {
+      "name": "боевая модель 3min: убийства C/Python",
+      "ok": true,
+      "detail": "C=42.82 Python=43.44"
+    },
+    {
+      "name": "боевая модель 3min: прорывы C/Python",
+      "ok": true,
+      "detail": "C=1.52 Python=0.44"
+    },
+    {
+      "name": "боевая модель 3min: урон Python не выше C+60",
+      "ok": true,
+      "detail": "C=27.4 Python=6.5"
+    },
+    {
+      "name": "боевая модель 5min: убийства C/Python",
+      "ok": true,
+      "detail": "C=76.0 Python=71.12"
+    },
+    {
+      "name": "боевая модель 5min: прорывы C/Python",
+      "ok": true,
+      "detail": "C=0.0 Python=1.64"
+    },
+    {
+      "name": "боевая модель 5min: урон Python не выше C+60",
+      "ok": true,
+      "detail": "C=0.0 Python=52.8"
+    }
+  ],
+  "pass": 29,
+  "fail": 0
+}

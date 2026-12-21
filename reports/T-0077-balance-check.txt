@@ -1,0 +1,8 @@
+policy=t76.1-2026-12-21 seeds=[20261217, 20261218, 20261219, 20261220, 20261221] lives=300
+PASS optimal доминирует attentive: death 0.009 <= 0.019, guard 0.865 >= 0.772
+FAIL attentive.death_rate: 0.019±0.005 (цель 0.120..0.150)
+PASS attentive.guard_rate: 0.772±0.024 (цель 0.200..1.000)
+PASS offline72.death_rate: 0.016±0.011 (цель 0.000..0.350)
+PASS active_only.death_rate: 0.014±0.007 (цель 0.000..0.450)
+PASS patrols_only.death_rate: 0.000±0.000 (цель 0.000..0.010)
+ИТОГО: PASS 5, FAIL 1

@@ -185,7 +185,7 @@ typedef struct {
     int fell_dc;
 } probe_stat;
 
-static void radar_probe(uint8_t rank, uint8_t level, probe_stat *out)
+static void radar_probe(uint8_t rank, uint8_t level, uint8_t minutes, int trials, int fire_every, probe_stat *out)
 {
     wah_game g;
     int i;
@@ -200,7 +200,7 @@ static void radar_probe(uint8_t rank, uint8_t level, probe_stat *out)
     int fell = 0;
 
     memset(out, 0, sizeof(*out));
-    for (i = 1; i <= N_PROBE; i++) {
+    for (i = 1; i <= trials; i++) {
         uint32_t t0;
         uint8_t th0;
         uint8_t rg0;
@@ -215,8 +215,9 @@ static void radar_probe(uint8_t rank, uint8_t level, probe_stat *out)
         t0 = g.marine.lastUpdateEpoch;
         th0 = g.marine.thirst;
         rg0 = g.marine.rage;
-        wah_radar_start(&g, 2u, t0);
-        while (g.radar.status == WAH_RADAR_ACTIVE && guard++ < 5000) {
+        wah_radar_start(&g, minutes, t0);
+        while (g.radar.status == WAH_RADAR_ACTIVE && guard++ < 20000) {
+            const wah_blip *vis;
             wah_radar_advance(&g, 100u);
             if (g.radar.status != WAH_RADAR_ACTIVE) {
                 break;
@@ -228,8 +229,11 @@ static void radar_probe(uint8_t rank, uint8_t level, probe_stat *out)
                         break;
                     }
                 }
-            } else if (wah_radar_first_visible(&g) != NULL) {
-                (void)wah_radar_press_b(&g);
+            } else if ((vis = wah_radar_first_visible(&g)) != NULL) {
+                /* fire_every=1 — идеальный бот; 8 — «нормальный» темп 800 мс */
+                if (fire_every <= 1 || (guard % fire_every) == 0) {
+                    (void)wah_radar_press_b(&g);
+                }
             }
         }
         sum_kills += g.radar.kills;
@@ -252,13 +256,13 @@ static void radar_probe(uint8_t rank, uint8_t level, probe_stat *out)
             sum_rg += (long)g.marine.rage - (long)rg0;
         }
     }
-    out->trials = N_PROBE;
-    out->avg_kills = (double)sum_kills / (double)N_PROBE;
-    out->avg_missed = (double)sum_missed / (double)N_PROBE;
-    out->avg_th_gain = (double)sum_th / (double)N_PROBE;
-    out->avg_rg_gain = (double)sum_rg / (double)N_PROBE;
-    out->avg_hp_dmg = (double)sum_hp / (double)N_PROBE;
-    out->avg_ar_dmg = (double)sum_ar / (double)N_PROBE;
+    out->trials = trials;
+    out->avg_kills = (double)sum_kills / (double)trials;
+    out->avg_missed = (double)sum_missed / (double)trials;
+    out->avg_th_gain = (double)sum_th / (double)trials;
+    out->avg_rg_gain = (double)sum_rg / (double)trials;
+    out->avg_hp_dmg = (double)sum_hp / (double)trials;
+    out->avg_ar_dmg = (double)sum_ar / (double)trials;
     out->deaths = deaths;
     out->dread_saves = saves;
     out->fell_dc = fell;
@@ -280,6 +284,9 @@ int main(void)
     probe_stat p_scout;
     probe_stat p_term;
     probe_stat p_guard;
+    probe_stat p_mid3;
+    probe_stat p_vet5;
+    probe_stat p_scout_h;
     uint8_t sub_rank;
     int th_after_30m;
     int th_after_30m_lib;
@@ -370,9 +377,12 @@ int main(void)
     gate_two = check_guard_gate(0, 0, 1);  /* только Перо — мало */
     gate_no_key = check_guard_gate(0, 2, 0); /* 2 без Пера — мало */
 
-    radar_probe(WAH_RANK_SCOUT, 1u, &p_scout);
-    radar_probe(WAH_RANK_TERMINATOR, 15u, &p_term);
-    radar_probe(WAH_RANK_SANGUINARY_GUARD, 18u, &p_guard);
+    radar_probe(WAH_RANK_SCOUT, 1u, 2u, N_PROBE, 1, &p_scout);
+    radar_probe(WAH_RANK_TERMINATOR, 15u, 2u, N_PROBE, 1, &p_term);
+    radar_probe(WAH_RANK_SANGUINARY_GUARD, 18u, 2u, N_PROBE, 1, &p_guard);
+    radar_probe(WAH_RANK_SCOUT, 1u, 2u, 50, 8, &p_scout_h);
+    radar_probe(WAH_RANK_TACTICAL, 9u, 3u, 50, 8, &p_mid3);
+    radar_probe(WAH_RANK_TERMINATOR, 15u, 5u, 50, 8, &p_vet5);
 
     printf("{\n");
     printf("  \"rage_floor\": {\"1\": %u, \"5\": %u, \"10\": %u, \"20\": %u},\n",
@@ -410,6 +420,15 @@ int main(void)
     print_probe("scout", &p_scout, 0);
     print_probe("terminator", &p_term, 0);
     print_probe("guard", &p_guard, 1);
+    printf("  },\n");
+    printf("  \"radar_probe_human_2min\": {\n");
+    print_probe("scout_L1_normal_800ms", &p_scout_h, 1);
+    printf("  },\n");
+    printf("  \"radar_probe_3min\": {\n");
+    print_probe("tactical_L9_normal_800ms", &p_mid3, 1);
+    printf("  },\n");
+    printf("  \"radar_probe_5min\": {\n");
+    print_probe("terminator_L15_normal_800ms", &p_vet5, 1);
     printf("  }\n");
     printf("}\n");
     return 0;
