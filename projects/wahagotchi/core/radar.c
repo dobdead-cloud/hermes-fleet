@@ -187,7 +187,7 @@ static void radar_complete_normal(wah_game *g)
     g->marine.sortiesDone++;
 
     {
-        uint32_t chance_bp = (duration_min == 5u) ? 3500u : 500u; /* T-0073: 35% за 5-мин вылазку */
+        uint32_t chance_bp = (duration_min == 5u) ? 300u : 150u; /* T-0078: 3%/1.5% за вылазку */
         if (wah_rng_bounded(&g->rng, 10000u) < chance_bp) {
             uint8_t weights[4] = {0u, 0u, 0u, 0u};
             uint8_t open = wah_progression_relic_tier_open_level(level);

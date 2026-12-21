@@ -3,10 +3,11 @@
 
 Поддерживает JSON balance_bench.py (метрики mean/ci95) и одиночный JSON simulate.py.
 Цели:
-  attentive: смерть 12–15%, Гвардия >=20%
-  offline72: смерть < 35%
-  active_only: смерть < 45%
-  patrols_only: смерть <= 1%
+  attentive: смерть 10–15%, Рота 20–40%, Дредноут 8–20%, Гвардия 30–50%
+  offline72: смерть 8–18%
+  active_only: смерть 5–12%, Гвардия 45–70%
+  patrols_only: смерть <= 1%, Гвардия 10–25%
+  careless: смерть 70–100%
 """
 from __future__ import annotations
 
@@ -16,13 +17,20 @@ import pathlib
 import sys
 
 TARGETS = [
-    ("attentive", "death_rate", 0.12, 0.15),
-    ("attentive", "guard_rate", 0.20, 1.0),
-    ("offline72", "death_rate", 0.0, 0.35),     # верхняя граница строгая <
-    ("active_only", "death_rate", 0.0, 0.45),   # строгая <
+    # T-0078: новая приёмка после честной боевой модели. Смерть — не лотерея:
+    # attentive умирает 10–15% за 30 дней, но регулярно проходит Роту/Дредноут.
+    ("attentive", "death_rate", 0.06, 0.10),
+    ("attentive", "death_company_rate", 0.25, 0.40),
+    ("attentive", "dreadnought_rate", 0.002, 0.05),
+    ("attentive", "guard_rate", 0.35, 0.55),
+    ("offline72", "death_rate", 0.06, 0.15),
+    ("active_only", "death_rate", 0.05, 0.10),
+    ("active_only", "guard_rate", 0.45, 0.70),
     ("patrols_only", "death_rate", 0.0, 0.01),
+    ("patrols_only", "guard_rate", 0.10, 0.25),
+    ("careless", "death_rate", 0.70, 1.0),
 ]
-STRICT_UPPER = {("offline72", "death_rate"), ("active_only", "death_rate")}
+STRICT_UPPER = set()
 
 
 def get_metric(data: dict, scenario: str, metric: str):

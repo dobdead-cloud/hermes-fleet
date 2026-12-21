@@ -144,7 +144,7 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
 
     rg_add = 0;
     if (spill) {
-        rg_add += 300;
+        rg_add += 2200; /* T-0078: перелив TH→RG ×6, care debt */
     }
     if (rank == WAH_RANK_DREADNOUGHT_FURIOSO) {
         rg_add += 400;

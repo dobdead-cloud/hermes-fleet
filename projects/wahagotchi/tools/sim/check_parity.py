@@ -143,15 +143,15 @@ def main(argv=None) -> int:
     chk("пассивно TH +1/60мин, Библиарий ×0.5 (C)",
         pas["th_15_to_30m"] == 16 and pas["th_lib_15_to_30m"] == 15,
         f"обычный 15->{pas['th_15_to_30m']}, Библиарий 15->{pas['th_lib_15_to_30m']}")
-    chk("перелив TH=100 -> RG +1.5/60мин; оффлайн тот же, кап 75 (C)",
-        pas["rg_spill_0_to"] == 1 and
-        pas["rg_spill_98_online"] == 99 and
+    chk("T-0078: перелив TH=100 -> RG +11/60мин; оффлайн тот же, кап 75 (C)",
+        pas["rg_spill_0_to"] == 11 and
+        pas["rg_spill_98_online"] == 100 and
         pas["rg_spill_98_offline"] == 75,
         f"spill={pas['rg_spill_0_to']}, online 98->{pas['rg_spill_98_online']}, "
         f"offline 98->{pas['rg_spill_98_offline']}")
-    chk("Фуриозо +4/60мин, Библиарий ×0.5, перелив ×0.5 (C)",
-        pas["rg_furioso_10_to"] == 13 and pas["rg_lib_10_to"] == 10 and
-        pas["rg_lib_frac"] == 75,
+    chk("T-0078: Фуриозо +4/60мин, Библиарий ×0.5, перелив ×0.5 (C)",
+        pas["rg_furioso_10_to"] == 23 and pas["rg_lib_10_to"] == 15 and
+        pas["rg_lib_frac"] == 50,
         f"Фуриозо 10->{pas['rg_furioso_10_to']}, Библиарий 10->{pas['rg_lib_10_to']}.{pas['rg_lib_frac']:02d}")
     cg = c["combat_th_gain"]
     chk("TH за фраг/удар в бою, Штурмовик x1.2 вверх (C)",

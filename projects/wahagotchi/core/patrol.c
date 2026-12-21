@@ -91,7 +91,7 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
     rngv = lerp_range_u(&g->rng, 60u, 130u);
     ar_dmg = ((uint32_t)h * (1200u + 180u * (uint32_t)r) * rngv + 5000u) / 10000u;
     /* Урон HP: round(урон AR × 0.25) */
-    hp_dmg = (ar_dmg * 25u + 50u) / 100u;
+    hp_dmg = (ar_dmg * 30u + 50u) / 100u; /* T-0078: патруль бьёт по HP сильнее */
     if (is_dc) {
         ar_dmg = (ar_dmg * 130u + 50u) / 100u; /* T-0072: износ AR ×1.3 в Роте */
     }

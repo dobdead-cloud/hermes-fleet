@@ -40,7 +40,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONTENT = HERE.parent / "content"
-POLICY_VERSION = "t77.1-2026-12-21"  # фиксируем политику бота для сравнений
+POLICY_VERSION = "t78.1-2026-12-21"  # фиксируем политику бота для сравнений
 
 LEVEL_XP = [0, 125, 250, 533, 817, 1100, 1600, 2100, 2600, 3333,
             4067, 4800, 5867, 6933, 8000, 9500, 11000, 12500, 15000, 17500]
@@ -438,7 +438,7 @@ class Life:
                 self.thirst_frac = total % 100
         rg_add = 0
         if spill:
-            rg_add += 300
+            rg_add += 2200
         if self.rank == 8:
             rg_add += 400
         if rg_add > 0:
@@ -688,9 +688,9 @@ class Life:
         self.chalices += 1
         self.log_event("chalice", thirst_before=self.thirst, rage_before=self.rage)
         all_b = max(0, self.param_sum("ritual_all_bonus_pct"))
-        drop = 60 * (100 + all_b) // 100  # T-0076: −60 TH
+        drop = 40 * (100 + all_b) // 100  # T-0078: −50 TH
         self.add_thirst(-drop)
-        self.add_rage(-10)  # T-0076: −10 RG (а не +6)
+        self.add_rage(-2)  # T-0078: −2 RG
         return True
 
     def do_art(self) -> bool:
@@ -702,8 +702,8 @@ class Life:
         self.advance_to(self.time + dur)
         if self.dead:
             return False
-        th_drop = 30 * (100 + art_b + all_b) // 100  # T-0071
-        rg_drop = 35 * (100 + art_b + all_b) // 100  # T-0076: −35 RG
+        th_drop = 15 * (100 + art_b + all_b) // 100  # T-0078
+        rg_drop = 15 * (100 + art_b + all_b) // 100  # T-0078
         self.add_thirst(-th_drop)
         self.rage = max(self.min_rage(), self.rage - rg_drop)
         self.rage_frac = 0
@@ -744,7 +744,7 @@ class Life:
         r = self.base_rank()
         kills = int(round(hours * (1.5 + 0.4 * r) * self.rng.uniform(0.8, 1.2)))
         ar_dmg = int(round(hours * 12.0 * (1.0 + 0.15 * r) * self.rng.uniform(0.6, 1.3)))
-        hp_dmg = (ar_dmg * 25 + 50) // 100  # T-0071: как в C-ядре
+        hp_dmg = (ar_dmg * 30 + 50) // 100  # T-0078: патруль бьёт по HP сильнее
         if was_dc:
             ar_dmg = (ar_dmg * 130 + 50) // 100  # T-0072: износ AR ×1.3
         base_xp = int(kills * (12 + 3 * r) * 0.5 + 20 * hours)
@@ -785,7 +785,7 @@ class Life:
             return
 
     def _sortie_relic(self, minutes: int) -> int:
-        chance_bp = 3500 if minutes == 5 else 500  # T-0073: 35% за 5-мин вылазку
+        chance_bp = 300 if minutes == 5 else 150  # T-0073: 35% за 5-мин вылазку
         if self.rng.randrange(10000) >= chance_bp:
             return -1
         open_t = self.open_tiers()
@@ -1011,6 +1011,8 @@ class Life:
         r = self.base_rank()
         if self.scout_only:
             return 1
+        if self.activities == "patrol":
+            return 1  # T-0078: безопасный контрольный дозор — только 1 ч
         return self.rng.choice(PATROL_H[min(r, 6)])
 
     def choose_activity(self) -> None:
