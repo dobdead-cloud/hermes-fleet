@@ -684,7 +684,7 @@ Issue: #40 (T-0079b)
 Критерий: коммит + selftest PASS; отчёт T-0079b.
 Итог: экраны 1-2 (`4565f48`), сводка «УРОВЕНЬ +N» и окно «НОВЫЙ РАНГ» (`9805ade`), «НАСЛЕДНИК» на экране нового Скаута; selftest PASS 327; отчёт T-0079b. Принято.
 
-### T-0079c | agent: vm | status: todo
+### T-0079c | agent: vm | status: doing
 
 Issue: #41 (T-0079c)
 Спека: `projects/wahagotchi/TZ_V4.md` §T-0079c.
