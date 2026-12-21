@@ -1730,11 +1730,10 @@ static void render_sortie_base(Emu *e)
 
 static void render_sortie_modal(Emu *e)
 {
-    static const char *const SECTIONS[2] = { "РАДАР", "ПАТРУЛЬ" };
+    static const char *const SECTIONS[2] = { "ЗАЧИСТКА СКИТАЛЬЦА", "ПОИСКОВАЯ МИССИЯ" };
     static const int SECTION_Y[2] = { 38, 106 };
     int i;
     int phase = ((int)(e->now_ms / 450.0)) & 1;
-    char buf[80];
     EmuSortieOpt opt;
 
     fb_clear(e, EMU_COL_BG);
@@ -1777,12 +1776,18 @@ static void render_sortie_modal(Emu *e)
         fb_text_center(e, 176, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
     } else if (emu_sortie_choice_get(e, e->sortie_cursor, &opt) && opt.available) {
         if (opt.is_patrol) {
-            snprintf(buf, sizeof(buf), "ПАТРУЛЬ %d Ч: ФРАГИ, XP, РЕЛИКВИИ", opt.val);
-            fb_text_center(e, 176, buf, EMU_COL_STEEL, 1);
+            static const char *const PD[3] = {
+                "1 Ч: СИГНАЛ SOS, ПОИСК БРАТА",
+                "2 Ч: РАЗВЕДКА, СЛЕДЫ КСЕНО",
+                "3 Ч: РЕЛИКВИИ, ГЛАВНЫЙ ГРИНД"
+            };
+            fb_text_center(e, 176, PD[opt.val - 1], EMU_COL_GOLD_BRIGHT, 1);
         } else if (opt.val == 5) {
-            fb_text_center(e, 176, "4 КОЛЬЦА, ПАТРИАРХ С 04:30", EMU_COL_RED_BRIGHT, 1);
+            fb_text_center(e, 176, "5 МИН: 4 КОЛЬЦА, ПАТРИАРХ 04:30", EMU_COL_RED_BRIGHT, 1);
+        } else if (opt.val == 2) {
+            fb_text_center(e, 176, "2 МИН: 3 КОЛЬЦА, НИЖНИЕ ПАЛУБЫ", EMU_COL_STEEL, 1);
         } else {
-            fb_text_center(e, 176, "3 КОЛЬЦА, ЛУЧ 5.0 С", EMU_COL_STEEL, 1);
+            fb_text_center(e, 176, "3 МИН: 3 КОЛЬЦА, ПЛОТНЫЙ КОНТАКТ", EMU_COL_STEEL, 1);
         }
     }
     render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");

@@ -352,17 +352,17 @@ int emu_sortie_choice_get(const Emu *e, int idx, EmuSortieOpt *out)
         out->is_patrol = 0;
         out->val = mins[idx];
         out->available = ((game_active_mask(&e->g) & (uint8_t)(1u << idx)) != 0u) ? 1 : 0;
-        if (mins[idx] == 5) {
-            copy_str(out->label, sizeof(out->label), "5 МИН");
-        } else {
-            snprintf(out->label, sizeof(out->label), "%d МИН", mins[idx]);
-        }
+        if (mins[idx] == 2) copy_str(out->label, sizeof(out->label), "ЗАТОПЛЕННЫЕ ТРЮМЫ");
+        else if (mins[idx] == 3) copy_str(out->label, sizeof(out->label), "КСЕНО-УЛЕЙ");
+        else copy_str(out->label, sizeof(out->label), "МОСТИК МЁРТВ. КАПИТАНА");
     } else {
         i = idx - 3;
         out->is_patrol = 1;
         out->val = i + 1;
         out->available = ((game_patrol_mask(&e->g) & (uint8_t)(1u << i)) != 0u) ? 1 : 0;
-        snprintf(out->label, sizeof(out->label), "%d Ч", i + 1);
+        if (i == 0) copy_str(out->label, sizeof(out->label), "ЭВАКУАЦИЯ");
+        else if (i == 1) copy_str(out->label, sizeof(out->label), "ШЁПОТ УЛЬЯ");
+        else copy_str(out->label, sizeof(out->label), "РЕЛИКВАРИЙ");
     }
     return 1;
 }
