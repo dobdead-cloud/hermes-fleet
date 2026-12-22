@@ -701,9 +701,10 @@ Issue: #42 (T-0079d)
 Критерий: коммит + selftest PASS; отчёт T-0079d.
 Итог: дозор-события — 4 архетипа и `wah_card_apply` (`core/events.*`), привязка по часам поиска (`pick_for`: 1 ч Засада/Брат, 2 ч Сигнал, 3 ч Реликварий), карточка перед сводкой патруля; ритуал-испытание 3×800 мс (зона RNG 0.15–0.85, маркер, `[B]` в зону; 3/3 — значения T-0078, промахи ослабляют сброс и дают Ярость), `render_ritual_trial()` поверх сцены чаши/свечей (`4127aab`, `6de58d1`, `78b4459`); selftest PASS 341, юнит-тесты PASS; ревью: принято.
 
-### T-0079e | agent: vm | status: doing
+### T-0079e | agent: vm | status: review
 
 Issue: #43 (T-0079e)
 Спека: `projects/wahagotchi/TZ_V4.md` §T-0079e.
 Финал T-0079: отчёт, SPEC/README, Windows-билд, selftest, parity, push.
 Критерий: коммит + отчёт T-0079e.
+Итог: parity PASS 30/0 (T-0079a Фуриозо/Библиарий, T-0079c волны радара в Python), balance PASS 11/0, selftest PASS 341, Windows-сборка LLVM-MinGW 23.1.8 (`build/wahagotchi_emu.exe`), SPEC/README v4, отчёт T-0079e; коммит `84f9bfd`.
