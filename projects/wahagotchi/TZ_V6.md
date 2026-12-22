@@ -28,7 +28,12 @@ T-0081–T-0086. Переписка — не источник.
   `^` опасность;
 - `doors[]` — `x, y, facing` (N/E/S/W);
 - `spawns[]` — точки выхода генокрадов, `x, y, facing`;
-- `zones[]` — комнаты/выход/правила (`kind: room|waypoint|exit|rule`);
+- `zones[]` — комнаты/выход/правила (`kind: room|waypoint|exit|rule`) + поля разбора
+  из T-0081: `type`/`type_id` (тип цели исходной игры = `flags & 0x0F`: 1 reach,
+  2 deliver, 3 cleanse, 4 seal, 5 eliminate, 6 timer, 7 toggle, 8 defend,
+  9 retrieve), `param1/2`, `spatial` (есть геометрия), `campaign` (`true` —
+  пространственная reach/cleanse, пригодная нашему сюжету; T-0082/83 берут
+  только `campaign: true`), `flags`, `attrs`;
 - `marines[]` — стартовые морпехи (`x, y, facing, weapon`);
 - `objects[]` — объекты/артефакты (`x, y, subtype`);
 - `aliens[]` — стартовые генокрады (`x, y, facing`);
