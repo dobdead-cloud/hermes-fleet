@@ -709,7 +709,7 @@ Issue: #43 (T-0079e)
 Критерий: коммит + отчёт T-0079e.
 Итог: parity PASS 30/0 (T-0079a Фуриозо/Библиарий, T-0079c волны радара в Python), balance PASS 11/0, selftest PASS 341, Windows-сборка LLVM-MinGW 23.1.8 (`build/wahagotchi_emu.exe`), SPEC/README v4, отчёт T-0079e; коммит `84f9bfd`. Принято (parity 30/0 воспроизведён на VM, `c1af2c7`).
 
-### T-0080 | agent: vm | status: todo
+### T-0080 | agent: vm | status: doing
 
 Issue: #44 (T-0080)
 Спека: `projects/wahagotchi/TZ_V5.md` §T-0080.
