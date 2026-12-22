@@ -3624,6 +3624,141 @@ static void apply_brightness(Emu *e)
     }
 }
 
+/* ==== T-0082: ходьба по карте (TZ_V6 §T-0082) ==== */
+
+/* Нос-стрелка бойца: вершина в направлении взгляда. */
+static void map_draw_nose(Emu *e, int fx, int fy, int dir, uint16_t col)
+{
+    int i;
+
+    for (i = 0; i < 6; i++) {
+        int w = 5 - i;
+        if (w < 1) {
+            w = 1;
+        }
+        if (dir == WAH_MAP_DIR_E) {
+            fb_rect(e, fx + 4 + i, fy - w / 2, 1, w, col);
+        } else if (dir == WAH_MAP_DIR_W) {
+            fb_rect(e, fx - 4 - i, fy - w / 2, 1, w, col);
+        } else if (dir == WAH_MAP_DIR_S) {
+            fb_rect(e, fx - w / 2, fy + 4 + i, w, 1, col);
+        } else {
+            fb_rect(e, fx - w / 2, fy - 4 - i, w, 1, col);
+        }
+    }
+}
+
+/* Маркер-ромб 5x5 (объекты/цели). */
+static void map_draw_diamond(Emu *e, int cx, int cy, uint16_t col)
+{
+    static const int W[5] = { 1, 3, 5, 3, 1 };
+    int i;
+
+    for (i = 0; i < 5; i++) {
+        fb_rect(e, cx - W[i] / 2, cy - 2 + i, W[i], 1, col);
+    }
+}
+
+/* Уголки рамки зоны (только campaign: true). */
+static void map_draw_zone(Emu *e, const wah_map_zone *z, int cam_x, int cam_y, uint16_t col)
+{
+    int x0 = (int)z->x * WAH_MAP_TILE - cam_x;
+    int y0 = (int)z->y * WAH_MAP_TILE - cam_y;
+    int x1 = x0 + (int)z->w * WAH_MAP_TILE - 1;
+    int y1 = y0 + (int)z->h * WAH_MAP_TILE - 1;
+    const int L = 5;
+
+    if (z->w == 0u || z->h == 0u) {
+        return;
+    }
+    fb_rect(e, x0, y0, L, 1, col);
+    fb_rect(e, x0, y0, 1, L, col);
+    fb_rect(e, x1 - L + 1, y0, L, 1, col);
+    fb_rect(e, x1, y0, 1, L, col);
+    fb_rect(e, x0, y1, L, 1, col);
+    fb_rect(e, x0, y1 - L + 1, 1, L, col);
+    fb_rect(e, x1 - L + 1, y1, L, 1, col);
+    fb_rect(e, x1, y1 - L + 1, 1, L, col);
+}
+
+static void render_map(Emu *e)
+{
+    const wah_map_def *def = e->walk.def;
+    const int T = WAH_MAP_TILE;
+    const uint16_t col_wall = EMU_COL_FG;
+    const uint16_t col_door = EMU_COL_GOLD_BRIGHT;
+    int tx0;
+    int ty0;
+    int x;
+    int y;
+    int i;
+    int fx;
+    int fy;
+
+    fb_clear(e, EMU_COL_BG);
+    if (def == NULL) {
+        return;
+    }
+    tx0 = e->walk.cam_x / T;
+    ty0 = e->walk.cam_y / T;
+    for (y = 0; y < WAH_MAP_VIEW; y++) {
+        for (x = 0; x < WAH_MAP_VIEW; x++) {
+            int mx = tx0 + x;
+            int my = ty0 + y;
+            int sx = x * T;
+            int sy = y * T;
+            char t;
+
+            if (mx < 0 || my < 0 || mx >= (int)def->width || my >= (int)def->height) {
+                continue;
+            }
+            t = wah_walk_tile(&e->walk, mx, my);
+            if (t == '#') {
+                /* стена — линия (контур тайла, внутри пусто) */
+                fb_frame(e, sx + 1, sy + 1, T - 2, T - 2, col_wall);
+                continue;
+            }
+            fb_rect(e, sx, sy, T, T, EMU_COL_DARK);
+            fb_frame(e, sx, sy, T, T, EMU_COL_PANEL);
+            if (t == '+') {
+                if (wah_walk_door_closed(&e->walk, mx, my)) {
+                    fb_rect(e, sx + 3, sy + 3, 10, 10, col_door); /* закрытая — квадрат */
+                } else {
+                    fb_frame(e, sx + 3, sy + 3, 10, 10, color_shade(col_door, 70));
+                }
+            } else if (t == '!') {
+                fb_rect(e, sx + 7, sy + 2, 2, 12, EMU_COL_GOLD_BRIGHT);
+                fb_rect(e, sx + 2, sy + 7, 12, 2, EMU_COL_GOLD_BRIGHT);
+            } else if (t == '^') {
+                fb_rect(e, sx + 6, sy + 6, 4, 4, EMU_COL_RED);
+            }
+        }
+    }
+    /* Зоны кампании (только campaign: true — TZ_V6 §T-0081). */
+    for (i = 0; i < (int)def->zone_count; i++) {
+        uint16_t zc = (def->zones[i].kind == WAH_MAP_ZONE_EXIT) ? EMU_COL_GOLD_BRIGHT
+                                                                : color_shade(EMU_COL_GOLD, 55);
+        map_draw_zone(e, &def->zones[i], e->walk.cam_x, e->walk.cam_y, zc);
+    }
+    /* Объекты/цели — маркеры-ромбы. */
+    for (i = 0; i < (int)def->object_count; i++) {
+        int ox = (int)def->objects[i].x * T + T / 2 - e->walk.cam_x;
+        int oy = (int)def->objects[i].y * T + T / 2 - e->walk.cam_y;
+        map_draw_diamond(e, ox, oy, EMU_COL_GOLD_BRIGHT);
+    }
+    /* Генокрады — точки. */
+    for (i = 0; i < (int)def->alien_count; i++) {
+        int ax = (int)def->aliens[i].x * T + T / 2 - e->walk.cam_x;
+        int ay = (int)def->aliens[i].y * T + T / 2 - e->walk.cam_y;
+        fb_rect(e, ax - 2, ay - 2, 4, 4, EMU_COL_PURPLE);
+    }
+    /* Боец — квадрат с направлением. */
+    fx = wah_walk_px_x(&e->walk) - e->walk.cam_x;
+    fy = wah_walk_px_y(&e->walk) - e->walk.cam_y;
+    fb_rect(e, fx - 4, fy - 4, 8, 8, EMU_COL_WHITE);
+    map_draw_nose(e, fx, fy, (int)e->walk.dir, EMU_COL_WHITE);
+}
+
 void emu_render(Emu *e)
 {
     if (e == NULL) {
@@ -3631,6 +3766,12 @@ void emu_render(Emu *e)
     }
     if (e->g.state == ST_SLEEP) {
         fb_clear(e, EMU_RGB565(0, 0, 0));
+        return;
+    }
+    if (e->map_active) {
+        /* T-0082: слой ходьбы по карте поверх fsm. */
+        render_map(e);
+        apply_brightness(e);
         return;
     }
     if (e->g.state == ST_BOOT) {

@@ -5,6 +5,7 @@
 
 #include "fsm.h"
 #include "game.h"
+#include "mapwalk.h"
 #include "model.h"
 #include "progression.h"
 #include "radar.h"
@@ -146,6 +147,12 @@ typedef struct {
 typedef struct Emu {
     uint16_t fb[EMU_W * EMU_H];
     wah_game g;
+
+    /* T-0082: ходьба по карте кампании (TZ_V6 §T-0082) — слой поверх fsm. */
+    int map_active;
+    int map_idx;       /* индекс карты в emu_map_get() */
+    wah_walk walk;
+
     char save_path[512];
     int no_save;
     int had_save;
@@ -252,6 +259,9 @@ void emu_render(Emu *e);
 void emu_toast(Emu *e, const char *msg);
 void emu_flash(Emu *e, const char *text, uint16_t color, double ms);
 void emu_advance_offline(Emu *e, uint32_t secs);
+/* T-0082: войти в режим ходьбы по карте / выйти; 1 — вошли. */
+int emu_map_start(Emu *e, const wah_map_def *def);
+void emu_map_stop(Emu *e);
 
 int emu_sortie_option_count(const Emu *e);
 /* T-0080: строка сводки TH/RG с честной атрибуцией (для selftest). */

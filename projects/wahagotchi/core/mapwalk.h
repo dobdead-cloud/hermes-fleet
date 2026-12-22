@@ -72,6 +72,13 @@ typedef struct {
     wah_map_zone zones[WAH_MAP_MAX_ZONES]; /* только campaign: true (TZ_V6 §T-0081) */
 } wah_map_def;
 
+typedef enum {
+    WAH_WALK_B_BLOCKED = 0,    /* проход закрыт/стена — шаг не начат */
+    WAH_WALK_B_STEP = 1,       /* шаг вперёд начат */
+    WAH_WALK_B_DOOR_OPENED = 2, /* дверь открыта (впереди была закрытая, либо за собой) */
+    WAH_WALK_B_DOOR_CLOSED = 3  /* дверь под ногами закрыта */
+} wah_walk_b_result;
+
 typedef struct {
     const wah_map_def *def;
     uint8_t x; /* тайл бойца (при шаге — цель шага) */
@@ -101,7 +108,9 @@ int wah_walk_door_closed(const wah_walk *w, int x, int y);
 int wah_walk_turn(wah_walk *w, int delta);   /* +1 вправо, -1 влево; 1 — повернулся */
 int wah_walk_step(wah_walk *w, int back);    /* 1 — шаг начат */
 int wah_walk_blocked(const wah_walk *w);     /* шаг вперёд невозможен */
-int wah_walk_door_toggle(wah_walk *w);       /* дверь в тайле впереди; 1 — переключил */
+/* [B]: дверь впереди закрыта -> открыть; открыта -> шаг в неё; стоим на двери ->
+ * закрыть/открыть за собой; иначе шаг вперёд. Возвращает wah_walk_b_result. */
+int wah_walk_press_b(wah_walk *w);
 void wah_walk_update(wah_walk *w, double dt_ms);
 void wah_walk_camera(wah_walk *w);
 int wah_walk_px_x(const wah_walk *w); /* пиксель центра бойца (с интерполяцией шага) */

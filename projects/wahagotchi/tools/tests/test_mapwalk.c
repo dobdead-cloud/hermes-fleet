@@ -83,7 +83,7 @@ int main(void)
     w.to_y = 1u;
     w.dir = WAH_MAP_DIR_N;
     CHECK(wah_walk_blocked(&w) == 1); /* (4,0) — стена */
-    CHECK(wah_walk_step(&w, 0) == 0);
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_BLOCKED);
     CHECK(w.stepping == 0u);
 
     /* Шаг вперёд: 0.35 с, во время шага ввод блокирован. */
@@ -95,7 +95,7 @@ int main(void)
     CHECK(wah_walk_turn(&w, -1) == 0);
     CHECK(wah_walk_step(&w, 0) == 0);
     CHECK(wah_walk_step(&w, 1) == 0);
-    CHECK(wah_walk_door_toggle(&w) == 0);
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_BLOCKED);
     CHECK(w.x == 4u && w.y == 1u); /* позиция сменится по завершении */
     wah_walk_update(&w, 175.0);    /* половина шага */
     CHECK(w.stepping == 1u);
@@ -115,27 +115,40 @@ int main(void)
     CHECK(w.x == 4u && w.y == 1u);
     CHECK(w.dir == WAH_MAP_DIR_E); /* направление при шаге назад не меняется */
 
-    /* Дверь: у двери [B] открыть/закрыть; закрытая блокирует путь. */
+    /* Дверь: открытая — проходима; закрытая блокирует; [B] у двери — открыть/закрыть. */
     w.x = 4u;
     w.y = 3u;
     w.from_x = 4u;
     w.from_y = 3u;
     w.to_x = 4u;
     w.to_y = 3u;
+    w.stepping = 0u;
     w.dir = WAH_MAP_DIR_E; /* впереди (5,3) — дверь */
     CHECK(wah_walk_passable(&w, 5, 3) == 1);
-    CHECK(wah_walk_door_toggle(&w) == 1);
-    CHECK(wah_walk_door_closed(&w, 5, 3) == 1);
-    CHECK(wah_walk_passable(&w, 5, 3) == 0);
-    CHECK(wah_walk_blocked(&w) == 1);
-    CHECK(wah_walk_step(&w, 0) == 0); /* закрытая дверь не пропускает */
-    CHECK(wah_walk_door_toggle(&w) == 1);
-    CHECK(wah_walk_door_closed(&w, 5, 3) == 0);
-    CHECK(wah_walk_step(&w, 0) == 1); /* открытая — проходима */
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_STEP); /* открытая дверь — шаг в неё */
     wah_walk_update(&w, 350.0);
     CHECK(w.x == 5u && w.y == 3u);
-    /* Дверь не впереди — переключать нечего. */
-    CHECK(wah_walk_door_toggle(&w) == 0);
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_DOOR_CLOSED); /* стоим на двери: закрыть за собой */
+    CHECK(wah_walk_door_closed(&w, 5, 3) == 1);
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_DOOR_OPENED);
+    CHECK(wah_walk_door_closed(&w, 5, 3) == 0);
+    /* Закрытая дверь впереди: не пропускает, [B] сначала открывает. */
+    w.x = 4u;
+    w.y = 3u;
+    w.from_x = 4u;
+    w.from_y = 3u;
+    w.to_x = 4u;
+    w.to_y = 3u;
+    w.stepping = 0u;
+    w.dir = WAH_MAP_DIR_E;
+    w.door_closed[0] = 1u;
+    CHECK(wah_walk_passable(&w, 5, 3) == 0);
+    CHECK(wah_walk_blocked(&w) == 1);
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_DOOR_OPENED);
+    CHECK(wah_walk_door_closed(&w, 5, 3) == 0);
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_STEP);
+    wah_walk_update(&w, 350.0);
+    CHECK(w.x == 5u && w.y == 3u);
 
     /* Камера: центр на бойце и прижимается к краям (20 тайлов = 320 px). */
     w.x = 4u;

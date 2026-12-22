@@ -190,19 +190,33 @@ int wah_walk_step(wah_walk *w, int back)
     return 1;
 }
 
-int wah_walk_door_toggle(wah_walk *w)
+int wah_walk_press_b(wah_walk *w)
 {
+    int ax;
+    int ay;
     int idx;
 
     if (w == NULL || w->def == NULL || w->stepping) {
-        return 0;
+        return WAH_WALK_B_BLOCKED; /* во время шага ввод блокирован */
     }
-    idx = wah_walk_door_at(w, wah_walk_ahead_x(w, 0), wah_walk_ahead_y(w, 0));
-    if (idx < 0) {
-        return 0;
+    ax = wah_walk_ahead_x(w, 0);
+    ay = wah_walk_ahead_y(w, 0);
+    idx = wah_walk_door_at(w, ax, ay);
+    if (idx >= 0) {
+        if (w->door_closed[idx]) {
+            w->door_closed[idx] = 0u;
+            return WAH_WALK_B_DOOR_OPENED;
+        }
+        /* открытая дверь проходима: [B] — шаг в неё */
+        return wah_walk_step(w, 0) ? WAH_WALK_B_STEP : WAH_WALK_B_BLOCKED;
     }
-    w->door_closed[idx] = w->door_closed[idx] ? 0u : 1u;
-    return 1;
+    idx = wah_walk_door_at(w, (int)w->x, (int)w->y);
+    if (idx >= 0) {
+        /* стоим на двери: [B] закрывает/открывает её за собой */
+        w->door_closed[idx] = w->door_closed[idx] ? 0u : 1u;
+        return w->door_closed[idx] ? WAH_WALK_B_DOOR_CLOSED : WAH_WALK_B_DOOR_OPENED;
+    }
+    return wah_walk_step(w, 0) ? WAH_WALK_B_STEP : WAH_WALK_B_BLOCKED;
 }
 
 void wah_walk_camera(wah_walk *w)

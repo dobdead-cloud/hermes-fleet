@@ -21,6 +21,7 @@
 #include "content.h"
 #include "curse.h"
 #include "font6x8.h"
+#include "maps_embed.h"
 #include "patrol.h"
 #include "save.h"
 #include "tick.h"
@@ -698,6 +699,23 @@ static void save_and_reload_check(TestCtx *t, const char *save_path)
     }
     t->shot_no = tt.shot_no;
     t->frames += tt.frames;
+}
+
+/* T-0082: поставить бойца на тайл (проверки геометрии карты в самотесте). */
+static void selftest_place(wah_walk *w, int x, int y, int dir)
+{
+    w->x = (uint8_t)x;
+    w->y = (uint8_t)y;
+    w->from_x = (uint8_t)x;
+    w->from_y = (uint8_t)y;
+    w->to_x = (uint8_t)x;
+    w->to_y = (uint8_t)y;
+    w->dir = (uint8_t)(dir & 3);
+    w->stepping = 0u;
+    w->step_back = 0u;
+    w->step_t = 0.0;
+    w->step_ms = 0.0;
+    wah_walk_camera(w);
 }
 
 static int run_selftest(const char *shots_dir, uint64_t seed)
@@ -2349,6 +2367,234 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
     WAH_PRINTF("selftest: M T-0066 gen art (72 sprites/anim, 12 bg, 2-frame anim)=ok\n");
 
+    /* ==== N. T-0082: ходьба по карте (tut1, cm1, cmp01) ==== */
+    {
+        static const char *const MAP_IDS[3] = { "tut1", "cm1", "cmp01" };
+        static const int MDX[4] = { 0, 1, 0, -1 };
+        static const int MDY[4] = { -1, 0, 1, 0 };
+        int mi;
+
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        for (mi = 0; mi < 3; mi++) {
+            const wah_map_def *def = emu_map_find(MAP_IDS[mi]);
+            char nm[64];
+            int d0;
+            int x;
+            int y;
+            int k;
+            int sx = -1;
+            int sy = -1;
+            int sdir = 0;
+            int wx = -1;
+            int wy = -1;
+            int wdir = 0;
+            int dx = -1;
+            int dy = -1;
+            int ddir = 0;
+            int bx = -1;
+            int by = -1;
+            int bdir = 0;
+            int mx;
+            int my;
+            int ex;
+            int ey;
+
+            t_check(&t, def != NULL, "N: карта вшита в эмулятор");
+            if (def == NULL) {
+                continue;
+            }
+            t_check(&t, emu_map_start(&e, def) == 1, "N: вход в режим карты");
+            t_check(&t, e.map_active == 1 && e.walk.def == def, "N: слой карты активен");
+            t_check(&t, e.walk.x == def->marines[0].x && e.walk.y == def->marines[0].y &&
+                            e.walk.dir == (def->marines[0].dir & 3u),
+                    "N: старт на морпехе 0 (тайл и направление)");
+            snprintf(nm, sizeof(nm), "t0082_%s_start", MAP_IDS[mi]);
+            t_shot(&t, nm);
+
+            /* Поворот на 90°: [C] вправо, [A] влево, 4 поворота — круг. */
+            d0 = (int)e.walk.dir;
+            t_tap(&t, SDLK_RIGHT);
+            t_check(&t, (int)e.walk.dir == (d0 + 1) % 4, "N: [C] — поворот на 90° вправо");
+            snprintf(nm, sizeof(nm), "t0082_%s_turn", MAP_IDS[mi]);
+            t_shot(&t, nm);
+            t_tap(&t, SDLK_LEFT);
+            t_check(&t, (int)e.walk.dir == d0, "N: [A] — поворот на 90° влево");
+            t_tap(&t, SDLK_LEFT);
+            t_tap(&t, SDLK_LEFT);
+            t_tap(&t, SDLK_LEFT);
+            t_tap(&t, SDLK_LEFT);
+            t_check(&t, (int)e.walk.dir == d0, "N: 4 поворота влево — то же направление");
+
+            /* Геометрия для проб (пол/стена/дверь) — по сетке карты. */
+            for (y = 0; y < (int)def->height; y++) {
+                for (x = 0; x < (int)def->width; x++) {
+                    char c = def->rows[y * def->width + x];
+                    if (c == '#' || c == '+') {
+                        continue;
+                    }
+                    for (k = 0; k < 4; k++) {
+                        int ax = x + MDX[k];
+                        int ay = y + MDY[k];
+                        int px2 = x - MDX[k];
+                        int py2 = y - MDY[k];
+                        char a;
+                        if (ax < 0 || ay < 0 || ax >= (int)def->width ||
+                            ay >= (int)def->height) {
+                            continue;
+                        }
+                        a = def->rows[ay * def->width + ax];
+                        if (sx < 0 && a != '#' && a != '+') {
+                            sx = x;
+                            sy = y;
+                            sdir = k;
+                        }
+                        if (bx < 0 && a != '#' && a != '+' && px2 >= 0 && py2 >= 0 &&
+                            px2 < (int)def->width && py2 < (int)def->height &&
+                            def->rows[py2 * def->width + px2] != '#' &&
+                            def->rows[py2 * def->width + px2] != '+') {
+                            bx = x;
+                            by = y;
+                            bdir = k;
+                        }
+                        if (wx < 0 && a == '#') {
+                            wx = x;
+                            wy = y;
+                            wdir = k;
+                        }
+                        if (dx < 0 && a == '+') {
+                            dx = x;
+                            dy = y;
+                            ddir = k;
+                        }
+                    }
+                }
+            }
+            t_check(&t, sx >= 0 && wx >= 0 && dx >= 0 && bx >= 0,
+                    "N: на карте есть пол/стена/дверь/тыл для проб");
+
+            /* Шаг вперёд: 0.35 с, во время шага ввод блокирован. */
+            selftest_place(&e.walk, sx, sy, sdir);
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.walk.stepping == 1 && e.walk.step_back == 0,
+                    "N: [B] — шаг вперёд начат");
+            d0 = (int)e.walk.dir;
+            t_tap(&t, SDLK_LEFT);
+            t_check(&t, (int)e.walk.dir == d0, "N: во время шага поворот блокирован");
+            t_frames(&t, 4, 0); /* ~133 мс */
+            t_check(&t, e.walk.stepping == 1, "N: шаг ещё идёт на 133 мс");
+            snprintf(nm, sizeof(nm), "t0082_%s_step", MAP_IDS[mi]);
+            t_shot(&t, nm);
+            t_frames(&t, 8, 0); /* ещё ~267 мс, всего ~400 мс */
+            t_check(&t, e.walk.stepping == 0, "N: шаг завершён после 0.35 с");
+            t_check(&t, (int)e.walk.x == sx + MDX[sdir] && (int)e.walk.y == sy + MDY[sdir],
+                    "N: боец сдвинулся на 1 тайл вперёд");
+
+            /* Стена не пропускает. */
+            selftest_place(&e.walk, wx, wy, wdir);
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.walk.stepping == 0 && (int)e.walk.x == wx && (int)e.walk.y == wy,
+                    "N: стена не пропускает шаг [B]");
+
+            /* Дверь: открытая проходима, закрытая блокирует, [B] у двери — открыть/закрыть. */
+            selftest_place(&e.walk, dx, dy, ddir);
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.walk.stepping == 1, "N: открытая дверь — [B] шаг в неё");
+            t_frames(&t, 12, 0);
+            t_check(&t, (int)e.walk.x == dx + MDX[ddir] && (int)e.walk.y == dy + MDY[ddir],
+                    "N: боец стоит в тайле двери");
+            snprintf(nm, sizeof(nm), "t0082_%s_door", MAP_IDS[mi]);
+            t_shot(&t, nm);
+            /* Стоим на двери: повернуться туда, где впереди не дверь, [B] — закрыть за собой. */
+            for (k = 0; k < 4; k++) {
+                int nx = (int)e.walk.x + MDX[k];
+                int ny = (int)e.walk.y + MDY[k];
+                char a = def->rows[ny * def->width + nx];
+                if (a != '+') {
+                    e.walk.dir = (uint8_t)k;
+                    break;
+                }
+            }
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, wah_walk_door_closed(&e.walk, (int)e.walk.x, (int)e.walk.y) == 1 &&
+                            e.walk.stepping == 0,
+                    "N: [B] на двери — закрыть её за собой");
+            /* Отходим назад (долгое [B]) — закрытая дверь видна с тайла перед ней. */
+            e.walk.dir = (uint8_t)ddir; /* смотрим на дверь: назад = тайл, откуда пришли */
+            t_hold(&t, SDLK_SPACE, 1100.0);
+            t_frames(&t, 20, 0);
+            t_check(&t, (int)e.walk.x == dx && (int)e.walk.y == dy &&
+                            wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 1,
+                    "N: шаг назад встал на тайл перед закрытой дверью");
+            snprintf(nm, sizeof(nm), "t0082_%s_door_closed", MAP_IDS[mi]);
+            t_shot(&t, nm);
+            /* Закрытая дверь впереди не пропускает: [B] сначала открывает. */
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.walk.stepping == 0 && (int)e.walk.x == dx && (int)e.walk.y == dy &&
+                            wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 0,
+                    "N: закрытая дверь блокирует шаг, [B] открывает её");
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.walk.stepping == 1, "N: после открытия [B] — шаг в дверь");
+            t_frames(&t, 12, 0);
+            t_check(&t, e.walk.stepping == 0, "N: шаг в дверь завершён");
+
+            /* Долгое [B] — шаг назад, медленнее (550 мс). */
+            selftest_place(&e.walk, bx, by, bdir);
+            t_hold(&t, SDLK_SPACE, 1100.0);
+            t_check(&t, e.walk.stepping == 1 && e.walk.step_back == 1,
+                    "N: долгое [B] — шаг назад");
+            t_check(&t, e.walk.step_ms > WAH_MAP_STEP_MS, "N: шаг назад медленнее переднего");
+            t_frames(&t, 20, 0);
+            t_check(&t, e.walk.stepping == 0 && (int)e.walk.x == bx - MDX[bdir] &&
+                            (int)e.walk.y == by - MDY[bdir],
+                    "N: шаг назад вернул на тайл позади");
+
+            /* Камера: центр на бойце, у краёв карты прижимается. */
+            mx = (int)def->width * WAH_MAP_TILE - WAH_MAP_VIEW_PX;
+            my = (int)def->height * WAH_MAP_TILE - WAH_MAP_VIEW_PX;
+            if (mx < 0) {
+                mx = 0;
+            }
+            if (my < 0) {
+                my = 0;
+            }
+            selftest_place(&e.walk, (int)def->width / 2, (int)def->height / 2, 0);
+            ex = ((int)def->width / 2) * WAH_MAP_TILE + WAH_MAP_TILE / 2 - WAH_MAP_VIEW_PX / 2;
+            ey = ((int)def->height / 2) * WAH_MAP_TILE + WAH_MAP_TILE / 2 - WAH_MAP_VIEW_PX / 2;
+            if (ex < 0) {
+                ex = 0;
+            }
+            if (ex > mx) {
+                ex = mx;
+            }
+            if (ey < 0) {
+                ey = 0;
+            }
+            if (ey > my) {
+                ey = my;
+            }
+            t_check(&t, e.walk.cam_x == ex && e.walk.cam_y == ey,
+                    "N: камера центрирована на бойце");
+            selftest_place(&e.walk, 1, 1, 0);
+            t_check(&t, e.walk.cam_x == 0 && e.walk.cam_y == 0,
+                    "N: камера прижата к левому верхнему краю");
+            selftest_place(&e.walk, (int)def->width - 2, (int)def->height - 2, 0);
+            t_check(&t, e.walk.cam_x == mx && e.walk.cam_y == my,
+                    "N: камера прижата к правому нижнему краю");
+            snprintf(nm, sizeof(nm), "t0082_%s_corner", MAP_IDS[mi]);
+            t_shot(&t, nm);
+
+            /* Долгое [A] — выход из карты. */
+            t_hold(&t, SDLK_LEFT, 1100.0);
+            t_check(&t, e.map_active == 0, "N: долгое [A] — выход из карты");
+            e.g.state = ST_MAIN;
+            e.page = EMU_PAGE_BRIDGE;
+            e.g.marine.lastUpdateEpoch = e.epoch;
+            (void)emu_save(&e);
+        }
+        WAH_PRINTF("selftest: N T-0082 map walk (3 maps: turn/step/wall/door/camera)=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();
@@ -2469,6 +2715,7 @@ static void print_help(const char *argv0)
     printf("  --selftest        автотест v3 через SDL-события клавиатуры\n");
     printf("  --shots DIR       папка для снимков BMP в самотесте\n");
     printf("  --benchmark SEC   замер FPS (скрытое окно 720x720)\n");
+    printf("  --map ID          войти сразу в ходьбу по карте: tut1, cm1, cmp01 (T-0082)\n");
     printf("  --help            эта справка\n");
     printf("Клавиши (три кнопки):\n");
     printf("  [A] VOL-  : Left / Up   (карусель назад, в списке влево/вверх, сброс тепла на радаре)\n");
@@ -2487,6 +2734,7 @@ int main(int argc, char **argv)
     double bench_sec = 3.0;
     double speed = -1.0;
     const char *shots = "";
+    const char *map_id = NULL;
     int i;
     Emu e;
 
@@ -2507,6 +2755,8 @@ int main(int argc, char **argv)
             do_selftest = 1;
         } else if (strcmp(argv[i], "--shots") == 0 && i + 1 < argc) {
             shots = argv[++i];
+        } else if (strcmp(argv[i], "--map") == 0 && i + 1 < argc) {
+            map_id = argv[++i];
         } else if (strcmp(argv[i], "--benchmark") == 0) {
             do_bench = 1;
             if (i + 1 < argc && argv[i + 1][0] != '-') {
@@ -2573,6 +2823,21 @@ int main(int argc, char **argv)
         emu_init(&e, seed, save_path, fresh);
         if (speed > 0.0) {
             e.time_mult = speed;
+        }
+        if (map_id != NULL) {
+            const wah_map_def *md = emu_map_find(map_id);
+            if (md == NULL) {
+                fprintf(stderr, "Карта не найдена: %s (есть: tut1, cm1, cmp01)\n", map_id);
+                SDL_DestroyTexture(tex);
+                SDL_DestroyRenderer(ren);
+                SDL_DestroyWindow(win);
+                SDL_Quit();
+                return 2;
+            }
+            if (e.g.state == ST_BOOT) {
+                emu_finish_boot(&e);
+            }
+            (void)emu_map_start(&e, md);
         }
         last_wall = wall_ms();
         {

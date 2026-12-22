@@ -13,6 +13,7 @@
 #include "patrol.h"
 #include "save.h"
 #include "tick.h"
+#include "maps_embed.h"
 
 static void copy_str(char *dst, size_t cap, const char *src)
 {
@@ -701,6 +702,38 @@ void emu_advance_offline(Emu *e, uint32_t secs)
     sync_after_core(e);
 }
 
+/* T-0082: вход/выход режима ходьбы по карте (TZ_V6 §T-0082). */
+int emu_map_start(Emu *e, const wah_map_def *def)
+{
+    int i;
+
+    if (e == NULL || def == NULL) {
+        return 0;
+    }
+    if (!wah_walk_init(&e->walk, def)) {
+        return 0;
+    }
+    e->map_active = 1;
+    e->map_idx = 0;
+    for (i = 0; i < emu_map_count(); i++) {
+        if (emu_map_get(i) == def) {
+            e->map_idx = i;
+            break;
+        }
+    }
+    e->dirty = 1;
+    return 1;
+}
+
+void emu_map_stop(Emu *e)
+{
+    if (e == NULL) {
+        return;
+    }
+    e->map_active = 0;
+    e->dirty = 1;
+}
+
 static void handle_short_ac(Emu *e, int button);
 static void handle_short_b(Emu *e);
 static void handle_long_b(Emu *e);
@@ -877,6 +910,13 @@ static void handle_short_ac(Emu *e, int button)
     if (e == NULL) {
         return;
     }
+    if (e->map_active) {
+        /* T-0082: [A]/[C] — поворот на 90°; во время шага ввод блокирован. */
+        if (wah_walk_turn(&e->walk, delta)) {
+            e->dirty = 1;
+        }
+        return;
+    }
     if (e->splash_active) {
         return; /* T-0058: [A]/[C] на заставке «ВЫСАДКА» игнорируются */
     }
@@ -971,6 +1011,22 @@ static void handle_short_ac(Emu *e, int button)
 static void handle_short_b(Emu *e)
 {
     if (e == NULL) {
+        return;
+    }
+    if (e->map_active) {
+        /* T-0082: [B] — дверь (открыть/шаг/закрыть за собой) или шаг вперёд. */
+        int rc = wah_walk_press_b(&e->walk);
+        if (rc == WAH_WALK_B_DOOR_OPENED) {
+            emu_toast(e, "ДВЕРЬ ОТКРЫТА");
+            e->dirty = 1;
+        } else if (rc == WAH_WALK_B_DOOR_CLOSED) {
+            emu_toast(e, "ДВЕРЬ ЗАКРЫТА");
+            e->dirty = 1;
+        } else if (rc == WAH_WALK_B_STEP) {
+            e->dirty = 1;
+        } else {
+            emu_toast(e, "ПРОХОД ЗАКРЫТ");
+        }
         return;
     }
     if (e->splash_active) {
@@ -1255,6 +1311,11 @@ static void handle_long_b(Emu *e)
     if (e == NULL) {
         return;
     }
+    if (e->map_active) {
+        /* T-0082: долгое [B] — шаг назад (медленнее). */
+        (void)wah_walk_step(&e->walk, 1);
+        return;
+    }
     if (e->splash_active) {
         return; /* T-0058: долгое [B] на заставке ничего не делает */
     }
@@ -1461,6 +1522,25 @@ void emu_update(Emu *e, double dt_ms)
         e->boot_ms += dt_ms;
         if (e->boot_ms >= 600.0) {
             emu_finish_boot(e);
+        }
+        return;
+    }
+
+    /* T-0082: ходьба по карте — на реальных мс, ядро/голод/сейв не трогаем;
+     * долгое [A] — выход из карты (в TZ долгое [B] занято шагом назад). */
+    if (e->map_active) {
+        wah_walk_update(&e->walk, dt_ms);
+        if (e->btn_down[EMU_BTN_B] && !e->btn_long_fired[EMU_BTN_B] &&
+            !e->btn_suppress[EMU_BTN_B] &&
+            e->now_ms - e->btn_down_ms[EMU_BTN_B] >= 1000.0) {
+            e->btn_long_fired[EMU_BTN_B] = 1;
+            (void)wah_walk_step(&e->walk, 1); /* долгое [B] — шаг назад */
+        }
+        if (e->btn_down[EMU_BTN_A] && !e->btn_long_fired[EMU_BTN_A] &&
+            !e->btn_suppress[EMU_BTN_A] &&
+            e->now_ms - e->btn_down_ms[EMU_BTN_A] >= 1000.0) {
+            e->btn_long_fired[EMU_BTN_A] = 1;
+            emu_map_stop(e);
         }
         return;
     }
