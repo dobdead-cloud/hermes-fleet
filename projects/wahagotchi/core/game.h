@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "curse.h"
 #include "fsm.h"
 #include "model.h"
 #include "radar.h"
@@ -81,6 +82,8 @@ typedef struct wah_game {
     uint32_t sleepStartEpoch;
     wah_report report;
     wah_radar radar;
+    int16_t thSrcCenti[WAH_CURSE_SRC_COUNT]; /* T-0080: вклад источников в TH (сотые) */
+    int16_t rgSrc[WAH_CURSE_SRC_COUNT];      /* T-0080: вклад источников в RG */
     uint16_t chronicleHead;
     uint16_t chronicleCount;
     wah_chronicle_entry chronicle[WAH_CHRONICLE_MAX];

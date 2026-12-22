@@ -1,5 +1,7 @@
 #include "curse.h"
 
+#include <string.h>
+
 #include "content.h"
 #include "game.h"
 #include "progression.h"
@@ -23,9 +25,44 @@ uint32_t wah_curse_floor_rage(const wah_game *g)
     return wah_min_rage(g->marine.level);
 }
 
-/* T-0071: дробный прирост Жажды (сотые доли TH): +0.5 TH за промах. */
-void wah_curse_add_thirst_centi(wah_game *g, int centi)
+static void src_add(int16_t *acc, uint8_t src, int delta)
 {
+    if (acc == NULL || src >= WAH_CURSE_SRC_COUNT) {
+        return;
+    }
+    acc[src] = (int16_t)(acc[src] + delta);
+}
+
+/* T-0080: чистка копилок источников — на старте вылазки/патруля. */
+void wah_curse_src_reset(wah_game *g)
+{
+    if (g == NULL) {
+        return;
+    }
+    memset(g->thSrcCenti, 0, sizeof(g->thSrcCenti));
+    memset(g->rgSrc, 0, sizeof(g->rgSrc));
+}
+
+int wah_curse_th_src_centi(const wah_game *g, uint8_t src)
+{
+    if (g == NULL || src >= WAH_CURSE_SRC_COUNT) {
+        return 0;
+    }
+    return (int)g->thSrcCenti[src];
+}
+
+int wah_curse_rg_src(const wah_game *g, uint8_t src)
+{
+    if (g == NULL || src >= WAH_CURSE_SRC_COUNT) {
+        return 0;
+    }
+    return (int)g->rgSrc[src];
+}
+
+/* T-0071: дробный прирост Жажды (сотые доли TH): +0.5 TH за промах. */
+void wah_curse_add_thirst_centi_src(wah_game *g, int centi, uint8_t src)
+{
+    int before;
     int total;
 
     if (g == NULL) {
@@ -35,7 +72,8 @@ void wah_curse_add_thirst_centi(wah_game *g, int centi)
         g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
         centi /= 2; /* T-0079: Дредноут копит TH медленнее */
     }
-    total = (int)g->marine.thirst * 100 + (int)g->marine.thirstFrac + centi;
+    before = (int)g->marine.thirst * 100 + (int)g->marine.thirstFrac;
+    total = before + centi;
     if (total < 0) {
         total = 0;
     }
@@ -44,6 +82,17 @@ void wah_curse_add_thirst_centi(wah_game *g, int centi)
     }
     g->marine.thirst = (uint8_t)(total / 100);
     g->marine.thirstFrac = (uint8_t)(total % 100);
+    src_add(g->thSrcCenti, src, total - before);
+}
+
+void wah_curse_add_thirst_centi(wah_game *g, int centi)
+{
+    wah_curse_add_thirst_centi_src(g, centi, WAH_CURSE_SRC_OTHER);
+}
+
+void wah_curse_add_thirst_src(wah_game *g, int delta, uint8_t src)
+{
+    wah_curse_add_thirst_centi_src(g, delta * 100, src);
 }
 
 void wah_curse_add_thirst(wah_game *g, int delta)
@@ -51,9 +100,10 @@ void wah_curse_add_thirst(wah_game *g, int delta)
     wah_curse_add_thirst_centi(g, delta * 100);
 }
 
-void wah_curse_add_rage(wah_game *g, int delta)
+void wah_curse_add_rage_src(wah_game *g, int delta, uint8_t src)
 {
     int floor_rage;
+    int before;
     int v;
 
     if (g == NULL) {
@@ -70,12 +120,19 @@ void wah_curse_add_rage(wah_game *g, int delta)
         delta /= 2; /* T-0079: Дредноут копит RG медленнее */
     }
     floor_rage = (int)wah_min_rage(g->marine.level);
-    v = (int)g->marine.rage + delta;
+    before = (int)g->marine.rage;
+    v = before + delta;
     if (v < floor_rage) {
         v = floor_rage;
     }
     g->marine.rage = clamp_u8(v, floor_rage, 100);
     g->marine.rageFrac = 0u;
+    src_add(g->rgSrc, src, (int)g->marine.rage - before);
+}
+
+void wah_curse_add_rage(wah_game *g, int delta)
+{
+    wah_curse_add_rage_src(g, delta, WAH_CURSE_SRC_OTHER);
 }
 
 void wah_curse_enter_dc(wah_game *g)

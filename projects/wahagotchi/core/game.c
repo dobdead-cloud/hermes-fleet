@@ -307,6 +307,7 @@ int game_ritual_chalice_trial(wah_game *g, int hits)
     if (hits > 3) {
         hits = 3;
     }
+    wah_curse_src_reset(g); /* T-0080: копилки источников — с чистого листа */
     g->progress.requisitionPoints -= cost;
     all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
     if (all_bonus < 0) {
@@ -317,10 +318,10 @@ int game_ritual_chalice_trial(wah_game *g, int hits)
     if (drop < 1) {
         drop = 1;
     }
-    wah_curse_add_thirst(g, -drop);
+    wah_curse_add_thirst_src(g, -drop, WAH_CURSE_SRC_RITUAL);
     /* T-0076: Красная чаша снижает RG; T-0078: −2 RG на полном эффекте;
      * T-0079d: каждый промах добавляет +1 Ярости (0/3 -> +1). */
-    wah_curse_add_rage(g, (3 - hits) - 2);
+    wah_curse_add_rage_src(g, (3 - hits) - 2, WAH_CURSE_SRC_RITUAL);
     game_chronicle_add(g, WAH_CHRON_RITUAL, 3, (int16_t)drop);
     return 0;
 }
@@ -357,6 +358,7 @@ int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
         dur = 1u;
     }
     g->marine.activeActionType = WAH_ACTION_RITUAL_ART;
+    wah_curse_src_reset(g); /* T-0080: копилки источников — с чистого листа */
     /* T-0079d: hits + 1 (1..4) — результат испытания на 3 импульса;
      * 0 — испытания не было (старые сейвы) -> полный эффект. */
     g->marine.actionParam = (uint8_t)(hits + 1);
@@ -405,7 +407,7 @@ void game_art_complete(wah_game *g)
         rg_drop = rg_drop * pct / 100;
     }
     rg_drop -= misses;
-    wah_curse_add_thirst(g, -th_drop);
+    wah_curse_add_thirst_src(g, -th_drop, WAH_CURSE_SRC_RITUAL);
     floor_rage = (int)wah_curse_floor_rage(g);
     new_rage = (int)g->marine.rage - rg_drop;
     if (new_rage < floor_rage) {
@@ -417,7 +419,8 @@ void game_art_complete(wah_game *g)
     if (new_rage > 100) {
         new_rage = 100;
     }
-    g->marine.rage = (uint8_t)new_rage;
+    /* T-0080: сброс RG идёт через _src, чтобы попал в копилку РИТУАЛ. */
+    wah_curse_add_rage_src(g, new_rage - (int)g->marine.rage, WAH_CURSE_SRC_RITUAL);
     g->marine.rageFrac = 0u;
     g->progress.ritualArtCount++;
     g->marine.activeActionType = WAH_ACTION_NONE;

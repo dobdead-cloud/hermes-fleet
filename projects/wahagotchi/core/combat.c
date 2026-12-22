@@ -232,11 +232,12 @@ static void reward_kill(wah_game *g, uint8_t mode)
     g->radar.req_frag += 1u;
     g->marine.killsTotal++;
     if (mode == 0u) {
-        wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 10u)); /* T-0073: +0.1 TH за фраг */
+        wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 10u),
+                                       WAH_CURSE_SRC_FRAG); /* T-0073: +0.1 TH за фраг */
     } else {
         /* парирование (+8 TH); обычный фраг даёт только +0.3 TH */
         if (!wah_relic_param_has(&g->progress, WCH_RP_PARRY_NO_THIRST)) {
-            wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 8u));
+            wah_curse_add_thirst_src(g, (int)wah_combat_th_gain(g, 8u), WAH_CURSE_SRC_PARRY);
         }
         {
             int apct = wah_relic_param_sum(&g->progress, WCH_RP_PARRY_AR_RESTORE_PCT);
@@ -295,7 +296,7 @@ static void add_center_rage(wah_game *g)
     if (v < 0) {
         v = 0;
     }
-    wah_curse_add_rage(g, v);
+    wah_curse_add_rage_src(g, v, WAH_CURSE_SRC_BREACH);
     (void)wah_curse_on_rage(g);
 }
 
@@ -411,7 +412,7 @@ static void boss_center_hit(wah_game *g, uint8_t idx)
             return;
         }
     }
-    wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 5u));
+    wah_curse_add_thirst_src(g, (int)wah_combat_th_gain(g, 5u), WAH_CURSE_SRC_BREACH);
     add_center_rage(g);
     if (g->newRecruit) {
         wah_radar_finish(g, 0u, 1u);
@@ -455,7 +456,7 @@ static void center_resolve(wah_game *g, uint8_t idx)
     if (g->radar.status != WAH_RADAR_ACTIVE) {
         return;
     }
-    wah_curse_add_thirst(g, (int)wah_combat_th_gain(g, 5u));
+    wah_curse_add_thirst_src(g, (int)wah_combat_th_gain(g, 5u), WAH_CURSE_SRC_BREACH);
     add_center_rage(g);
     if (g->newRecruit) {
         wah_radar_finish(g, 0u, 1u);
@@ -715,7 +716,8 @@ int wah_combat_press_b(wah_game *g)
     if (idx < 0) {
         /* выстрел в пустоту: нагрев +10, +0.5 TH, RG +3 (штраф) */
         wah_combat_add_heat(g, 10);
-        wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 50u));
+        wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 50u),
+                                       WAH_CURSE_SRC_MISS);
         if (!wah_relic_param_has(&g->progress, WCH_RP_MISS_NO_RAGE)) {
             int pct = wah_relic_param_sum(&g->progress, WCH_RP_COMBAT_RAGE_GROWTH_PCT);
             int v;
@@ -726,7 +728,7 @@ int wah_combat_press_b(wah_game *g)
             if (v < 0) {
                 v = 0;
             }
-            wah_curse_add_rage(g, v);
+            wah_curse_add_rage_src(g, v, WAH_CURSE_SRC_MISS);
             (void)wah_curse_on_rage(g);
             if (g->newRecruit) {
                 wah_radar_finish(g, 0u, 1u);

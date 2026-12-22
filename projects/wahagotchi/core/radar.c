@@ -124,6 +124,7 @@ void wah_radar_start(wah_game *g, uint8_t duration_min, uint32_t nowEpoch)
         return;
     }
     r = &g->radar;
+    wah_curse_src_reset(g); /* T-0080: копилки источников — с чистого листа на вылазку */
     wah_radar_reset_state(r);
     r->breath_done = 1u; /* T-0079c: первый спавн без выдоха */
     r->status = WAH_RADAR_ACTIVE;
@@ -269,7 +270,7 @@ static void radar_complete_normal(wah_game *g)
             else if (duration_min == 5u) victory_delta = -6;
         }
         if (victory_delta != 0) {
-            wah_curse_add_rage(g, victory_delta);
+            wah_curse_add_rage_src(g, victory_delta, WAH_CURSE_SRC_VICTORY);
         }
     }
     wah_progression_achievements_sync(g);
@@ -312,7 +313,7 @@ static void radar_complete_evac(wah_game *g)
     r->status = WAH_RADAR_EVAC;
     wah_progression_add_xp(g, xp);
     /* T-0075: эвакуация +6 RG; сама эвакуация не бросает срыв (RG зажимается 99). */
-    wah_curse_add_rage(g, 6);
+    wah_curse_add_rage_src(g, 6, WAH_CURSE_SRC_EVAC);
     if (g->marine.rank != WAH_RANK_DEATH_COMPANY && g->marine.rage >= 100u) {
         g->marine.rage = 99u;
         g->marine.rageFrac = 0u;
@@ -687,7 +688,8 @@ static void kill_all_blips(wah_game *g)
             g->radar.xp_frag += v;
             g->radar.req_frag += 1u;
             g->marine.killsTotal++;
-            wah_curse_add_thirst_centi(g, (int)wah_combat_th_gain_centi(g, 10u)); /* +0.1 TH за фраг */
+            wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 10u),
+                                           WAH_CURSE_SRC_FRAG); /* +0.1 TH за фраг */
         }
     }
     wah_progression_achievements_sync(g);

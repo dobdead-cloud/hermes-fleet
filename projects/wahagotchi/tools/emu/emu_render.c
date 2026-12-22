@@ -3004,6 +3004,68 @@ static void render_rankup(Emu *e)
                    phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
 }
 
+/* T-0080: подписи источников прироста TH/RG в сводке (порядок = WAH_CURSE_SRC_*). */
+static const char *const CURSE_SRC_LABEL[WAH_CURSE_SRC_COUNT] = {
+    "ФРАГ", "ПРОРЫВ", "ПРОМАХ", "ПАРИР", "СОБЫТИЕ", "ПАТРУЛЬ",
+    "РИТУАЛ", "ЭВАК", "ПОБЕДА", "ВРЕМЯ", "ПРОЧЕЕ"
+};
+
+/* T-0080: строка «ЖАЖДА +7 (ПРОРЫВ 5, ФРАГ 2)». Вклад берётся из копилок ядра
+ * (e->g.thSrcCenti / rgSrc), до двух крупнейших источников по модулю.
+ * Дробный вклад меньше единицы в скобки не попадает. */
+static void curse_summary_line(const Emu *e, int is_rage, char *out, size_t cap)
+{
+    const int16_t *acc = is_rage ? e->g.rgSrc : e->g.thSrcCenti;
+    int delta = is_rage ? ((int)e->g.marine.rage - e->mission_rg0)
+                        : ((int)e->g.marine.thirst - e->mission_th0);
+    int best = -1;
+    int second = -1;
+    int bv = 0;
+    int sv = 0;
+    int i;
+    size_t len;
+
+    for (i = 0; i < WAH_CURSE_SRC_COUNT; i++) {
+        int v = (int)acc[i];
+
+        if (v == 0) {
+            continue;
+        }
+        if (!is_rage) {
+            /* сотые доли -> целые, округление к ближайшему */
+            v = (v > 0) ? (v + 50) / 100 : -((-v + 50) / 100);
+        }
+        if (v == 0) {
+            continue;
+        }
+        if (abs(v) > abs(bv)) {
+            second = best;
+            sv = bv;
+            best = i;
+            bv = v;
+        } else if (abs(v) > abs(sv)) {
+            second = i;
+            sv = v;
+        }
+    }
+    if (is_rage) {
+        len = (size_t)snprintf(out, cap, "ЯРОСТЬ %+d", delta);
+    } else {
+        len = (size_t)snprintf(out, cap, "ЖАЖДА %+d", delta);
+    }
+    if (best < 0 || len >= cap) {
+        return;
+    }
+    len += (size_t)snprintf(out + len, cap - len, " (%s %+d", CURSE_SRC_LABEL[best], bv);
+    if (second >= 0 && len < cap) {
+        len += (size_t)snprintf(out + len, cap - len, ", %s %+d",
+                                CURSE_SRC_LABEL[second], sv);
+    }
+    if (len < cap) {
+        snprintf(out + len, cap - len, ")");
+    }
+}
+
 static void render_result(Emu *e)
 {
     const wah_report *rep = &e->g.report;
@@ -3070,12 +3132,20 @@ static void render_result(Emu *e)
     }
     if (e->mission_tracked &&
         ((int)e->g.marine.thirst != e->mission_th0 || (int)e->g.marine.rage != e->mission_rg0)) {
-        /* T-0079a: прирост TH/RG за бой с причиной (промaxи → Жажда). */
+        /* T-0080: прирост TH/RG честно, по копилкам источников из ядра:
+         * своя строка на шкалу, причина — до двух крупнейших вкладов. */
         int dth = (int)e->g.marine.thirst - e->mission_th0;
         int drg = (int)e->g.marine.rage - e->mission_rg0;
-        snprintf(buf, sizeof(buf), "ЖАЖДА %+d (ПРОМАХИ %u)  ЯРОСТЬ %+d (БОЙ)",
-                 dth, (unsigned)rep->missed, drg);
-        fb_text_center(e, 186, buf, EMU_COL_STEEL, 1);
+        int cy = 185;
+        if (dth != 0) {
+            curse_summary_line(e, 0, buf, sizeof(buf));
+            fb_text_center(e, cy, buf, EMU_COL_STEEL, 1);
+            cy += 9;
+        }
+        if (drg != 0) {
+            curse_summary_line(e, 1, buf, sizeof(buf));
+            fb_text_center(e, cy, buf, EMU_COL_STEEL, 1);
+        }
     }
     if (e->mission_tracked && e->g.marine.level > (uint8_t)e->mission_level0) {
         /* T-0079b: строка повышения уровня — даже если ранг не сменился. */

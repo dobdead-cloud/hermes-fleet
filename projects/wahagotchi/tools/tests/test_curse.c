@@ -195,5 +195,45 @@ int main(void)
     CHECK(g.marine.rage == 100u);
     CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
 
+    /* T-0080: копилки источников — вклад по источникам, сброс, фактическое изменение */
+    game_init(&g, 88u, 0u);
+    g.marine.thirst = 20u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 10u;
+    wah_curse_src_reset(&g);
+    wah_curse_add_thirst_src(&g, 5, WAH_CURSE_SRC_BREACH);
+    wah_curse_add_thirst_centi_src(&g, 50, WAH_CURSE_SRC_MISS);
+    wah_curse_add_thirst_centi_src(&g, 30, WAH_CURSE_SRC_FRAG);
+    wah_curse_add_rage_src(&g, 4, WAH_CURSE_SRC_BREACH);
+    wah_curse_add_rage_src(&g, 3, WAH_CURSE_SRC_MISS);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_BREACH) == 500);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_MISS) == 50);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_FRAG) == 30);
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_BREACH) == 4);
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_MISS) == 3);
+    CHECK(g.marine.thirst == 25u && g.marine.thirstFrac == 80u);
+    CHECK(g.marine.rage == 17u);
+    /* обрез по потолку: в копилку идёт фактическое изменение, а не запрошенное */
+    g.marine.thirst = 98u;
+    g.marine.thirstFrac = 0u;
+    wah_curse_src_reset(&g);
+    wah_curse_add_thirst_src(&g, 10, WAH_CURSE_SRC_EVENT);
+    CHECK(g.marine.thirst == 100u);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_EVENT) == 200);
+    /* Дредноут: вклад в копилку — уже с коэффициентом 0.5 */
+    game_init(&g, 89u, 0u);
+    g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+    g.marine.thirst = 10u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 10u;
+    wah_curse_src_reset(&g);
+    wah_curse_add_thirst_src(&g, 5, WAH_CURSE_SRC_BREACH);
+    wah_curse_add_rage_src(&g, 4, WAH_CURSE_SRC_BREACH);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_BREACH) == 250);
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_BREACH) == 2);
+    wah_curse_src_reset(&g);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_BREACH) == 0);
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_BREACH) == 0);
+
     return 0;
 }

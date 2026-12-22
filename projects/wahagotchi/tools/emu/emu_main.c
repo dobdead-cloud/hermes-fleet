@@ -1081,6 +1081,51 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.card_active == 0, "D: [B] ДАЛЕЕ закрыл карточку события");
     WAH_PRINTF("selftest: R rankup window + level line=ok\n");
 
+    /* ==== W. T-0080: честная атрибуция прироста TH/RG в сводке ==== */
+    emu_init(&e, seed + 32u, NULL, 1);
+    emu_finish_boot(&e);
+    t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.g.state == ST_MAIN, "W: MAIN для сводки TH/RG");
+    e.g.marine.thirst = 30u;
+    e.g.marine.thirstFrac = 0u;
+    e.g.marine.rage = 20u;
+    e.g.marine.rageFrac = 0u;
+    e.mission_tracked = 1;
+    e.mission_th0 = 30;
+    e.mission_rg0 = 20;
+    e.mission_level0 = (int)e.g.marine.level;
+    e.mission_rank0 = (int)e.g.marine.rank;
+    e.rankup_active = 0;
+    wah_curse_src_reset(&e.g);
+    wah_curse_add_thirst_src(&e.g, 5, WAH_CURSE_SRC_BREACH);  /* прорыв: +5 TH */
+    wah_curse_add_rage_src(&e.g, 4, WAH_CURSE_SRC_BREACH);    /* прорыв: +4 RG */
+    wah_curse_add_thirst_centi_src(&e.g, 50, WAH_CURSE_SRC_MISS); /* выстрел в пустоту: +0.5 TH */
+    wah_curse_add_rage_src(&e.g, 3, WAH_CURSE_SRC_MISS);      /* выстрел в пустоту: +3 RG */
+    wah_curse_add_thirst_centi_src(&e.g, 100, WAH_CURSE_SRC_FRAG); /* 10 фрагов: +1 TH */
+    t_check(&t, wah_curse_th_src_centi(&e.g, WAH_CURSE_SRC_BREACH) == 500,
+            "W: TH-копилка ПРОРЫВ = 5");
+    t_check(&t, wah_curse_rg_src(&e.g, WAH_CURSE_SRC_BREACH) == 4,
+            "W: RG-копилка ПРОРЫВ = 4");
+    t_check(&t, wah_curse_th_src_centi(&e.g, WAH_CURSE_SRC_MISS) == 50,
+            "W: TH-копилка ПРОМАХ = 0.5");
+    t_check(&t, wah_curse_rg_src(&e.g, WAH_CURSE_SRC_MISS) == 3,
+            "W: RG-копилка ПРОМАХ = 3");
+    t_check(&t, (int)e.g.marine.thirst == 36 && (int)e.g.marine.rage == 27,
+            "W: шкалы 36/27 после вкладов");
+    e.g.state = ST_RESULT;
+    e.g.report.valid = 1u;
+    e.g.report.kind = WAH_REPORT_SORTIE;
+    e.g.report.xp = 90u;
+    e.g.report.kills = 10u;
+    e.g.report.missed = 1u;
+    emu_render(&e);
+    t_shot(&t, "result_th_causes");
+    wah_curse_src_reset(&e.g);
+    t_check(&t, wah_curse_th_src_centi(&e.g, WAH_CURSE_SRC_BREACH) == 0 &&
+                  wah_curse_rg_src(&e.g, WAH_CURSE_SRC_BREACH) == 0,
+            "W: сброс копилок на старте");
+    WAH_PRINTF("selftest: W TH/RG causes=ok\n");
+
     /* ==== B. Активная вылазка: крит, попадание, промах, клин, прочистка, эвакуация, итоги ==== */
     emu_init(&e, seed + 1u, NULL, 1);
     emu_finish_boot(&e);

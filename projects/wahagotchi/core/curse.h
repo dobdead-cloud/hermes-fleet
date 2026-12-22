@@ -13,10 +13,34 @@ enum {
     WAH_RAGE_SHOCK = 4 /* T-0076: пси-шок саркофага Дредноута */
 };
 
+/* T-0080: источники прироста Жажды/Ярости за вылазку — по ним строится
+ * честная строка сводки (сколько какая шкала получила от чего). */
+enum {
+    WAH_CURSE_SRC_FRAG = 0,
+    WAH_CURSE_SRC_BREACH,   /* цель дошла до центра: +5 TH / +4 RG */
+    WAH_CURSE_SRC_MISS,     /* выстрел в пустоту: +0.5 TH / +3 RG */
+    WAH_CURSE_SRC_PARRY,    /* парирование: +8 TH, фраг +0.3 TH */
+    WAH_CURSE_SRC_EVENT,    /* карточка дозора/события */
+    WAH_CURSE_SRC_PATROL,   /* груз патруля */
+    WAH_CURSE_SRC_RITUAL,   /* ритуал: сброс TH, Ярость за промах испытания */
+    WAH_CURSE_SRC_EVAC,     /* эвакуация: +6 RG */
+    WAH_CURSE_SRC_VICTORY,  /* сброс RG за победу (отрицательный) */
+    WAH_CURSE_SRC_TICK,     /* пассивный тик */
+    WAH_CURSE_SRC_OTHER,    /* остальное */
+    WAH_CURSE_SRC_COUNT
+};
+
 uint32_t wah_curse_floor_rage(const struct wah_game *g);
 void wah_curse_add_thirst(struct wah_game *g, int delta);
 void wah_curse_add_thirst_centi(struct wah_game *g, int centi);
 void wah_curse_add_rage(struct wah_game *g, int delta);
+/* T-0080: то же, но с записью фактического вклада в копилку источника. */
+void wah_curse_add_thirst_centi_src(struct wah_game *g, int centi, uint8_t src);
+void wah_curse_add_thirst_src(struct wah_game *g, int delta, uint8_t src);
+void wah_curse_add_rage_src(struct wah_game *g, int delta, uint8_t src);
+void wah_curse_src_reset(struct wah_game *g);
+int wah_curse_th_src_centi(const struct wah_game *g, uint8_t src);
+int wah_curse_rg_src(const struct wah_game *g, uint8_t src);
 int wah_curse_roll(struct wah_game *g);
 int wah_curse_on_rage(struct wah_game *g);
 int wah_curse_check_rage_online(struct wah_game *g);

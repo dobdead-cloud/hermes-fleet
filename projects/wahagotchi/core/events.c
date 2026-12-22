@@ -133,10 +133,10 @@ int wah_card_apply(wah_game *g, uint8_t ev, uint8_t choice, char *out, size_t ou
     g->marine.armor = (uint16_t)v;
 
     if (c->dth != 0) {
-        wah_curse_add_thirst(g, (int)c->dth);
+        wah_curse_add_thirst_src(g, (int)c->dth, WAH_CURSE_SRC_EVENT);
     }
     if (c->drg != 0) {
-        wah_curse_add_rage(g, (int)c->drg);
+        wah_curse_add_rage_src(g, (int)c->drg, WAH_CURSE_SRC_EVENT);
     }
     if (c->dreq != 0) {
         v = (int)g->progress.requisitionPoints + (int)c->dreq;

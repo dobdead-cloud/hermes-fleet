@@ -42,6 +42,7 @@ int wah_patrol_start(wah_game *g, uint8_t hours, uint32_t nowEpoch)
         return -2;
     }
     dur = game_patrol_duration_sec(g, hours);
+    wah_curse_src_reset(g); /* T-0080: копилки источников — с чистого листа на патруль */
     g->marine.activeActionType = WAH_ACTION_PATROL;
     g->marine.actionParam = hours;
     g->marine.lastUpdateEpoch = nowEpoch;
@@ -139,8 +140,8 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
     }
 
     /* T-0071: базовая нагрузка патруля: TH/RG, затем износ AR. */
-    wah_curse_add_thirst(g, (int)PATROL_LOAD_TH[h]);
-    wah_curse_add_rage(g, (int)PATROL_LOAD_RG[h]);
+    wah_curse_add_thirst_src(g, (int)PATROL_LOAD_TH[h], WAH_CURSE_SRC_PATROL);
+    wah_curse_add_rage_src(g, (int)PATROL_LOAD_RG[h], WAH_CURSE_SRC_PATROL);
 
     /* Урон AR/HP и смерть */
     {
