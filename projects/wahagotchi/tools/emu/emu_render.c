@@ -3777,6 +3777,48 @@ static void render_map(Emu *e)
     fb_rect(e, fx - 4, fy - 4, 8, 8, EMU_COL_WHITE);
     map_draw_nose(e, fx, fy, (int)e->walk.dir, EMU_COL_WHITE);
 
+    /* T-0084: луч выстрела и подсказка окна [B]. */
+    if (e->battle.shot_flash_ms > 0.0 && e->battle.shot_x >= 0 && e->battle.shot_y >= 0) {
+        int tx = (int)e->battle.shot_x * T + T / 2 - e->walk.cam_x;
+        int ty = (int)e->battle.shot_y * T + T / 2 - e->walk.cam_y;
+        fb_line(e, fx, fy, tx, ty, EMU_COL_GOLD_BRIGHT);
+    }
+    if (e->battle.parry_active) {
+        fb_text(e, 78, 196, "[B] ПАРИРОВАТЬ", EMU_COL_RED_BRIGHT, 1);
+    }
+    /* T-0084: полоса жара / перегрева / охлаждения. */
+    {
+        char lb[24];
+        int hpct = wah_battle_heat_pct(&e->battle);
+        double hfrac;
+        uint16_t hcol;
+
+        fb_rect(e, 0, 211, EMU_W, 12, EMU_COL_BG);
+        if (e->battle.overheat_ms > 0.0) {
+            snprintf(lb, sizeof(lb), "ПЕРЕГРЕВ %.1f", e->battle.overheat_ms / 1000.0);
+            hfrac = e->battle.overheat_ms / WAH_BATTLE_OVERHEAT_MS;
+            hcol = EMU_COL_RED_BRIGHT;
+        } else if (e->battle.cooling) {
+            snprintf(lb, sizeof(lb), "ОХЛАДИТЬ %d", hpct);
+            hfrac = (double)hpct / WAH_BATTLE_HEAT_MAX;
+            hcol = EMU_COL_BLUE;
+        } else {
+            snprintf(lb, sizeof(lb), "ЖАР %d", hpct);
+            hfrac = (double)hpct / WAH_BATTLE_HEAT_MAX;
+            hcol = (hpct >= 75) ? EMU_COL_RED_BRIGHT
+                                : (hpct >= 50) ? EMU_COL_GOLD : EMU_COL_FG;
+        }
+        if (hfrac < 0.0) {
+            hfrac = 0.0;
+        }
+        if (hfrac > 1.0) {
+            hfrac = 1.0;
+        }
+        fb_text(e, 3, 213, lb, hcol, 1);
+        fb_rect(e, 86, 215, 151, 4, EMU_COL_PANEL);
+        fb_rect(e, 86, 215, (int)(151.0 * hfrac), 4, hcol);
+    }
+
     /* T-0083: HUD — полоса/счётчик таймера волны, фаза и статус цели. */
     {
         char line[64];

@@ -714,6 +714,7 @@ int emu_map_start(Emu *e, const wah_map_def *def)
         return 0;
     }
     (void)wah_mission_init(&e->mission, def, 0, (uint32_t)(e->seed ^ 0x9E3779B9u));
+    wah_battle_init(&e->battle, def, (uint32_t)(e->seed ^ 0xA5A5A5A5u));
     e->map_active = 1;
     e->map_idx = 0;
     for (i = 0; i < emu_map_count(); i++) {
@@ -914,6 +915,14 @@ static void handle_short_ac(Emu *e, int button)
     if (e->map_active) {
         /* T-0082: [A]/[C] — поворот на 90°; во время шага/волны ввод блокирован. */
         if (!wah_mission_walk_allowed(&e->mission)) {
+            /* T-0084: [A] во время волны — рычаг 1, «ОХЛАДИТЬ» (автоогонь вкл/выкл). */
+            if (button == EMU_BTN_A &&
+                (e->mission.phase == WAH_WAVE_HUNT ||
+                 e->mission.phase == WAH_WAVE_SPAWN)) {
+                int on = wah_battle_toggle_cooling(&e->battle);
+                emu_toast(e, on ? "ОХЛАДИТЬ: ВКЛ" : "АВТООГОНЬ: ВКЛ");
+                e->dirty = 1;
+            }
             return;
         }
         if (wah_walk_turn(&e->walk, delta)) {
@@ -1022,6 +1031,19 @@ static void handle_short_b(Emu *e)
         if (e->mission.phase != WAH_WAVE_IDLE || e->mission.mission_done) {
             if (e->mission.mission_done) {
                 return; /* миссия пройдена — ходьба закрыта, долгое [A] на выход */
+            }
+            /* T-0084: [B] во время волны — рычаг 2, удар в окно 0.4 с. */
+            if (e->mission.phase == WAH_WAVE_HUNT) {
+                if (wah_battle_press_b(&e->battle, &e->mission, &e->g)) {
+                    emu_toast(e, "ПАРИРОВАНИЕ — УДАР БЛИЖНЕГО БОЯ");
+                    e->dirty = 1;
+                } else if (wah_battle_adjacent(&e->mission, (int)e->walk.x,
+                                               (int)e->walk.y)) {
+                    emu_toast(e, "ЖДИ ОКНО [B]");
+                } else {
+                    emu_toast(e, "ВОЛНА идет — СТОЯТЬ");
+                }
+                return;
             }
             emu_toast(e, "ВОЛНА идет — СТОЯТЬ");
             return;
@@ -1560,6 +1582,14 @@ void emu_update(Emu *e, double dt_ms)
         int was_done = e->mission.mission_done;
         wah_walk_update(&e->walk, dt_ms);
         wah_mission_update(&e->mission, dt_ms, (int)e->walk.x, (int)e->walk.y);
+        /* T-0084: бой на карте — автоогонь, heat, BFS-генокрады, ближний бой. */
+        wah_battle_update(&e->battle, &e->mission, &e->walk, &e->g, dt_ms,
+                          (int)e->walk.x, (int)e->walk.y);
+        if (e->g.marine.hp == 0u) {
+            emu_map_stop(e); /* боец погиб — дальше экран смерти/итогов ядра */
+            sync_after_core(e);
+            return;
+        }
         if (!was_done && e->mission.mission_done) {
             /* T-0083: пройдена — флаг missionsDone в прогрессе (бит миссии-1). */
             e->g.progress.missionsDone |=

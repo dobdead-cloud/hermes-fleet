@@ -718,6 +718,34 @@ static void selftest_place(wah_walk *w, int x, int y, int dir)
     wah_walk_camera(w);
 }
 
+/* T-0084: посадить генокрада в миссию (самотест боя на карте). */
+static void bt_put(Emu *e, int idx, int x, int y)
+{
+    wah_mission *m = &e->mission;
+
+    m->mobs[idx].alive = 1u;
+    m->mobs[idx].x = (uint8_t)x;
+    m->mobs[idx].y = (uint8_t)y;
+    if ((int)m->mob_count < idx + 1) {
+        m->mob_count = (uint8_t)(idx + 1);
+    }
+    m->wave_total = m->mob_count;
+    m->wave_spawned = m->mob_count;
+    m->wave_alive = m->mob_count;
+    m->phase = WAH_WAVE_HUNT;
+    m->timer_ms = 100000.0;
+    if ((int)e->battle.mob_seen < idx + 1) {
+        e->battle.mob_seen = (uint8_t)(idx + 1);
+    }
+    e->battle.hp[idx] = WAH_BATTLE_MOB_HP;
+    e->battle.step_ms[idx] = 0.0;
+    e->battle.atk_ms[idx] = 0.0;
+    e->battle.vis[idx] = 0u;
+    e->battle.vis_ms[idx] = 0.0;
+    e->battle.door_bx[idx] = -1;
+    e->battle.door_by[idx] = -1;
+}
+
 static int run_selftest(const char *shots_dir, uint64_t seed)
 {
     TestCtx t;
@@ -2780,6 +2808,195 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         (void)emu_save(&e);
         WAH_PRINTF("selftest: O T-0083 waves/goals (timer/spawn/block/clear/breathe/goals 1-4)=ok\n");
+    }
+
+    /* ==== P. T-0084: бой на карте (автоогонь, heat, BFS, ближний бой, крит) ==== */
+    {
+        static const char B4_ROWS[] =
+            "##############"
+            "#....+.......#"
+            "#....#.......#"
+            "#....#.......#"
+            "#............#"
+            "#............#"
+            "##############";
+        static const wah_map_def B4_DEF = {
+            "b4", 14u, 7u, B4_ROWS,
+            1u, { { 1u, 1u, 1u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u
+        };
+        int k;
+        int before;
+        uint32_t shots0;
+        int wdmg = (int)wah_combat_weapon(wah_marine_base_rank(&e.g.marine))->damage;
+
+        e.g.progress.missionsDone = 0u;
+        t_check(&t, emu_map_start(&e, &B4_DEF) == 1, "P: вход в карту боя");
+        t_check(&t, e.walk.door_count == 1u && e.walk.door_closed[0] == 0u,
+                "P: дверь на карте открыта по умолчанию");
+
+        /* Автоогонь: ближайший в LOS и радиусе, раз в 0.6 с, heat растёт. */
+        bt_put(&e, 0, 6, 1);
+        e.battle.hp[0] = 500u;
+        t_frames(&t, 17, 0);
+        t_check(&t, e.battle.shots == 0, "P: до 0.6 с выстрела нет");
+        t_frames(&t, 3, 0); /* 20 кадров = 0.67 с */
+        t_check(&t, e.battle.shots == 1, "P: выстрел на 0.6 с");
+        t_check(&t, e.battle.heat > 5.0 && e.battle.heat < 9.0,
+                "P: heat растёт от выстрела");
+        t_shot(&t, "t0084_autofire");
+        t_frames(&t, 14, 0); /* 34 кадра = 1.13 с */
+        t_check(&t, e.battle.shots == 1, "P: 0.6 с — один выстрел");
+        t_frames(&t, 4, 0); /* 38 кадров = 1.27 с */
+        t_check(&t, e.battle.shots == 2, "P: второй выстрел через 0.6 с");
+
+        /* Heat до ПЕРЕГРЕВА: 6 с блокировки, затем heat 0. */
+        e.battle.hp[0] = 2000u;
+        for (k = 0; k < 900 && e.battle.overheats == 0u; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 1u; /* прибит: не подходит к бойцу */
+        }
+        t_check(&t, e.battle.overheats == 1u, "P: heat 100 -> ПЕРЕГРЕВ");
+        t_check(&t, e.battle.heat == 100.0, "P: heat на 100");
+        t_check(&t, e.battle.overheat_ms > 0.0, "P: блокировка ПЕРЕГРЕВА пошла");
+        t_shot(&t, "t0084_overheat");
+        shots0 = e.battle.shots;
+        for (k = 0; k < 170; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 1u;
+        }
+        t_check(&t, e.battle.shots == shots0, "P: во время ПЕРЕГРЕВА выстрелов нет");
+        for (k = 0; k < 20; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 1u;
+        }
+        t_check(&t, e.battle.overheat_ms == 0.0 && e.battle.heat == 0.0,
+                "P: 6 с ПЕРЕГРЕВА -> heat 0");
+        for (k = 0; k < 25; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 1u;
+        }
+        t_check(&t, e.battle.shots > shots0, "P: после ПЕРЕГРЕВА автоогонь снова бьёт");
+
+        /* Рычаг 1: [A] в волне — «ОХЛАДИТЬ» (20/с), автоогонь молчит. */
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.battle.cooling == 1u, "P: [A] — ОХЛАДИТЬ вкл");
+        e.battle.heat = 50.0;
+        shots0 = e.battle.shots;
+        t_frames(&t, 30, 0); /* 1 с */
+        t_check(&t, e.battle.heat > 28.0 && e.battle.heat < 32.0,
+                "P: ОХЛАДИТЬ 20/с");
+        t_check(&t, e.battle.shots == shots0, "P: в ОХЛАДИТЬ автоогонь молчит");
+        t_shot(&t, "t0084_cooling");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.battle.cooling == 0u, "P: [A] — автоогонь вкл");
+
+        /* Пассивное охлаждение 8/с (врага нет — цель снята). */
+        e.mission.mobs[0].alive = 0u;
+        e.mission.wave_alive = 0u;
+        e.battle.heat = 50.0;
+        t_frames(&t, 30, 0); /* 1 с */
+        t_check(&t, e.battle.heat > 39.0 && e.battle.heat < 45.0,
+                "P: пассивное охлаждение 8/с");
+        t_frames(&t, 90, 0); /* 3 с: CLEAR -> выдох 2.5 с -> IDLE */
+        t_check(&t, e.mission.phase == WAH_WAVE_IDLE, "P: зачистка -> выдох -> IDLE");
+
+        /* Ближний бой: окно 0.4 с, [B] — удар, иначе 8..12 в AR/HP; добой -> CLEAR. */
+        t_check(&t, emu_map_start(&e, &B4_DEF) == 1, "P: перезаход в карту боя");
+        bt_put(&e, 0, 2, 1); /* соседний тайл */
+        before = (int)e.g.marine.armor + (int)e.g.marine.hp;
+        for (k = 0; k < 60 && e.battle.parry_active == 0u; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 1u, "P: удар раз в 1.1 с — окно [B] открылось");
+        t_check(&t, e.battle.shots == 0, "P: пока рядом враг — автоогонь молчит");
+        t_shot(&t, "t0084_parry");
+        t_frames(&t, 14, 0); /* 0.47 с > окна 0.4 с */
+        t_check(&t, e.battle.parry_active == 0u, "P: окно 0.4 с закрылось");
+        t_check(&t, e.battle.mob_hits == 1u, "P: удар генокрада прошёл");
+        t_check(&t, e.battle.dmg_taken >= WAH_BATTLE_MELEE_DMG_MIN &&
+                        e.battle.dmg_taken <= WAH_BATTLE_MELEE_DMG_MAX,
+                "P: урон 8..12");
+        t_check(&t, before - ((int)e.g.marine.armor + (int)e.g.marine.hp) > 0,
+                "P: урон ушёл в AR/HP");
+        for (k = 0; k < 60 && e.battle.parry_active == 0u; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 1u, "P: второй замах через 1.1 с");
+        t_tap(&t, SDLK_SPACE); /* [B] в окно */
+        t_check(&t, e.battle.parries == 1u, "P: [B] в окно 0.4 с — парирование");
+        t_check(&t, e.battle.melee_hits == 1u, "P: ответный удар ближнего боя");
+        t_check(&t, e.battle.hp[0] == (uint16_t)(WAH_BATTLE_MOB_HP - wdmg),
+                "P: урон генокраду от оружия");
+        t_check(&t, e.battle.mob_hits == 1u, "P: удар генокрада отменён");
+        for (k = 0; k < 60 && e.battle.parry_active == 0u; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 1u, "P: третий замах");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.battle.parries == 2u && e.battle.kills == 1u,
+                "P: добой — генокрад убит");
+        t_check(&t, e.mission.mobs[0].alive == 0u && e.mission.wave_alive == 0u,
+                "P: волна закрыта");
+        t_check(&t, e.mission.phase == WAH_WAVE_CLEAR, "P: зачистка -> CLEAR");
+        t_frames(&t, 90, 0); /* 3 с: выдох 2.5 с -> IDLE */
+        t_check(&t, e.mission.phase == WAH_WAVE_IDLE, "P: CLEAR -> выдох -> IDLE");
+
+        /* Крит: цель вошла в видимость (дверь открылась) — окно 0.3 с. */
+        t_check(&t, emu_map_start(&e, &B4_DEF) == 1, "P: перезаход (крит)");
+        e.walk.door_closed[0] = 1u;
+        bt_put(&e, 0, 7, 1);
+        e.battle.hp[0] = 100u;
+        for (k = 0; k < 40; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 7u;
+            e.mission.mobs[0].y = 1u;
+        }
+        t_check(&t, e.battle.shots == 0, "P: закрытая дверь режет LOS — выстрелов нет");
+        t_check(&t, e.battle.beam_ms == WAH_BATTLE_BEAM_PERIOD_MS, "P: ствол заряжен");
+        e.walk.door_closed[0] = 0u;
+        t_frames(&t, 2, 0);
+        t_check(&t, e.battle.shots == 1, "P: дверь открыта — выстрел сразу");
+        t_check(&t, e.battle.crits == 1u, "P: крит в окне 0.3 с");
+        t_check(&t, e.battle.hp[0] == (uint16_t)(100 - 2 * wdmg), "P: крит x2");
+        t_shot(&t, "t0084_crit");
+
+        /* BFS-движение: генокрад шагает по волне расстояний (1 тайл / 0.45 с). */
+        t_check(&t, emu_map_start(&e, &B4_DEF) == 1, "P: перезаход (BFS)");
+        bt_put(&e, 0, 9, 1);
+        t_tap(&t, SDLK_LEFT); /* ОХЛАДИТЬ: без выстрелов, моб идёт */
+        t_frames(&t, 30, 0); /* 1 с: 2 шага */
+        t_check(&t, e.mission.mobs[0].x == 7u && e.mission.mobs[0].y == 1u,
+                "P: BFS-шаг 1 тайл / 0.45 с");
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        t_check(&t, e.map_active == 0, "P: выход из карты боя");
+        WAH_PRINTF("selftest: P T-0084 map battle (autofire/heat/overheat/cooling/BFS/melee/crit)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
