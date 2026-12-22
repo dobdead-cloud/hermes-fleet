@@ -64,6 +64,15 @@
 
 /* v3.3: тексты и геометрия, общие для рендера и самотеста. */
 #define EMU_RITUAL_QUICK_SEC 3
+/* T-0079d: ритуал-испытание (Чаша/Молитва) — 3 импульса по 800 мс = 2.4 с. */
+#define EMU_TRIAL_IMPULSES 3
+#define EMU_TRIAL_IMPULSE_MS 800.0
+#define EMU_TRIAL_DUR_MS (EMU_TRIAL_IMPULSES * EMU_TRIAL_IMPULSE_MS)
+#define EMU_TRIAL_ZONE_HALF 0.12     /* половина ширины зоны на полосе 0..1 */
+#define EMU_TRIAL_BAR_X 30
+#define EMU_TRIAL_BAR_Y 118
+#define EMU_TRIAL_BAR_W 180
+#define EMU_TRIAL_BAR_H 14
 #define EMU_HINT_BRIDGE "[A/C] МЕНЮ  [B] ПРИКАЗ"
 #define EMU_SORTIE_TITLE_FULL "ВЫСАДКА НА СКИТАЛЬЦА"
 #define EMU_SORTIE_TITLE_SHORT "ВЫСАДКА"
@@ -160,6 +169,13 @@ typedef struct Emu {
     int ritual_card;        /* 1 — открыта карточка-подменю ритуала в ST_LIST */
     int ritual_quick_kind;  /* 0 нет; 1 ремонт, 2 апотекарион, 3 чаша (таймер 3 с) */
     double ritual_quick_until_ms;
+    /* T-0079d: ритуал-испытание на 3 импульса (kind 3 — Чаша, 4 — Молитва). */
+    int trial_active;
+    int trial_kind;
+    int trial_hits;
+    int trial_resolved[EMU_TRIAL_IMPULSES];
+    double trial_start_ms;
+    double trial_zone_c[EMU_TRIAL_IMPULSES];
     int relic_tab;
     int relic_cursor;
     int chron_tab;
@@ -246,6 +262,13 @@ int emu_sortie_mode_available(const Emu *e, int mode);
 int emu_sortie_next_in_mode(const Emu *e, int mode, int cur, int delta);
 int emu_ritual_active_kind(const Emu *e);
 double emu_ritual_remaining_ms(const Emu *e);
+/* T-0079d: испытание ритуала на 3 импульса (Чаша/Молитва). */
+int emu_ritual_trial_active(const Emu *e);
+int emu_ritual_trial_kind(const Emu *e);
+int emu_ritual_trial_impulse(const Emu *e);
+int emu_ritual_trial_hits(const Emu *e);
+double emu_ritual_trial_pos(const Emu *e);
+double emu_ritual_trial_zone_c(const Emu *e, int i);
 /* v3.3: спрайт T-0053 для анимаций (rank * 6 + state; состояния calm/repair/pray/thirst/rage/wounded). */
 int emu_bridge_sprite_state(const Emu *e);
 int emu_bridge_sprite_index(const Emu *e);

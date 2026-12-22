@@ -279,6 +279,10 @@ void emu_reset_progress(Emu *e)
     e->ritual_card = 0;
     e->ritual_quick_kind = 0;
     e->ritual_quick_until_ms = 0.0;
+    e->trial_active = 0;
+    e->trial_kind = 0;
+    e->trial_hits = 0;
+    e->trial_start_ms = 0.0;
     e->relic_tab = 0;
     e->relic_cursor = 0;
     e->chron_tab = 0;
@@ -531,6 +535,161 @@ double emu_ritual_remaining_ms(const Emu *e)
     }
 }
 
+/* T-0079d: ритуал-испытание на 3 импульса (Чаша kind=3, Молитва kind=4).
+ * Полоса 0..1, маркер идёт слева направо за 800 мс; зона у каждого импульса
+ * своя (RNG 0.15..0.85, полуширина 0.12). [B] в зоне — попадание; импульс,
+ * который прошёл без нажатия, — промах. 3 импульса = 2.4 с. */
+int emu_ritual_trial_active(const Emu *e)
+{
+    return (e != NULL) ? (e->trial_active != 0) : 0;
+}
+
+int emu_ritual_trial_kind(const Emu *e)
+{
+    return (e != NULL && e->trial_active) ? e->trial_kind : 0;
+}
+
+int emu_ritual_trial_hits(const Emu *e)
+{
+    return (e != NULL && e->trial_active) ? e->trial_hits : 0;
+}
+
+int emu_ritual_trial_impulse(const Emu *e)
+{
+    int imp;
+
+    if (e == NULL || !e->trial_active) {
+        return -1;
+    }
+    imp = (int)((e->now_ms - e->trial_start_ms) / EMU_TRIAL_IMPULSE_MS);
+    if (imp < 0) {
+        imp = 0;
+    }
+    if (imp >= EMU_TRIAL_IMPULSES) {
+        imp = EMU_TRIAL_IMPULSES - 1;
+    }
+    return imp;
+}
+
+double emu_ritual_trial_pos(const Emu *e)
+{
+    double t;
+
+    if (e == NULL || !e->trial_active) {
+        return 0.0;
+    }
+    t = e->now_ms - e->trial_start_ms;
+    if (t < 0.0) {
+        t = 0.0;
+    }
+    t -= (double)emu_ritual_trial_impulse(e) * EMU_TRIAL_IMPULSE_MS;
+    if (t < 0.0) {
+        t = 0.0;
+    }
+    if (t > EMU_TRIAL_IMPULSE_MS) {
+        t = EMU_TRIAL_IMPULSE_MS;
+    }
+    return t / EMU_TRIAL_IMPULSE_MS;
+}
+
+double emu_ritual_trial_zone_c(const Emu *e, int i)
+{
+    if (e == NULL || i < 0 || i >= EMU_TRIAL_IMPULSES) {
+        return 0.5;
+    }
+    return e->trial_zone_c[i];
+}
+
+static void ritual_trial_resolve(Emu *e);
+static void toast_ritual_rc(Emu *e, int rc);
+
+static void ritual_trial_start(Emu *e, int kind)
+{
+    int i;
+    char buf[48];
+
+    e->trial_active = 1;
+    e->trial_kind = kind;
+    e->trial_hits = 0;
+    e->trial_start_ms = e->now_ms;
+    for (i = 0; i < EMU_TRIAL_IMPULSES; i++) {
+        e->trial_resolved[i] = 0;
+        /* 0.15..0.85, шаг 0.001 */
+        e->trial_zone_c[i] = 0.15 + (double)wah_rng_bounded(&e->g.rng, 701u) / 1000.0;
+    }
+    e->ritual_card = 0;
+    snprintf(buf, sizeof(buf), kind == 3 ? "ИСПЫТАНИЕ ЧАШИ" : "ИСПЫТАНИЕ МОЛИТВЫ");
+    emu_toast(e, buf);
+    e->dirty = 1;
+}
+
+static void ritual_trial_resolve(Emu *e)
+{
+    char buf[48];
+    int kind = e->trial_kind;
+    int hits = e->trial_hits;
+    int rc;
+
+    e->trial_active = 0;
+    if (kind == 3) {
+        rc = game_ritual_chalice_trial(&e->g, hits);
+        if (rc == 0) {
+            snprintf(buf, sizeof(buf), "КРАСНАЯ ЧАША: %d/3", hits);
+            emu_toast(e, buf);
+        }
+    } else {
+        rc = game_ritual_art_start_trial(&e->g, e->epoch, hits);
+        if (rc == 0) {
+            snprintf(buf, sizeof(buf), "МОЛИТВА НАЧАТА: %d/3", hits);
+            emu_toast(e, buf);
+        }
+    }
+    if (rc != 0) {
+        toast_ritual_rc(e, rc);
+    }
+    e->dirty = 1;
+}
+
+static void ritual_trial_press(Emu *e)
+{
+    int imp = emu_ritual_trial_impulse(e);
+    double pos = emu_ritual_trial_pos(e);
+    double d;
+    int i;
+    int all = 1;
+
+    if (imp < 0 || e->trial_resolved[imp]) {
+        return;
+    }
+    d = pos - e->trial_zone_c[imp];
+    if (d < 0.0) {
+        d = -d;
+    }
+    e->trial_resolved[imp] = 1;
+    if (d <= EMU_TRIAL_ZONE_HALF + 1e-9) {
+        e->trial_hits++;
+    }
+    for (i = 0; i < EMU_TRIAL_IMPULSES; i++) {
+        if (!e->trial_resolved[i]) {
+            all = 0;
+        }
+    }
+    e->dirty = 1;
+    if (all) {
+        ritual_trial_resolve(e);
+    }
+}
+
+static void ritual_trial_update(Emu *e)
+{
+    if (e == NULL || !e->trial_active) {
+        return;
+    }
+    if (e->now_ms - e->trial_start_ms >= EMU_TRIAL_DUR_MS) {
+        ritual_trial_resolve(e); /* непройденные импульсы = промахи */
+    }
+}
+
 void emu_advance_offline(Emu *e, uint32_t secs)
 {
     if (e == NULL) {
@@ -600,13 +759,13 @@ static void ritual_quick_update(Emu *e)
 
 static int quick_ritual_precheck(Emu *e, int idx)
 {
-    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && idx == 2) {
-        return -1; /* T-0072: Чаша запрещена; ремонт и Апотекарион доступны */
+    if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && idx >= 2) {
+        return -1; /* T-0072: Чаша и Молитва запрещены; ремонт и Апотекарион доступны */
     }
     if (e->g.marine.activeActionType == WAH_ACTION_SORTIE ||
         e->g.marine.activeActionType == WAH_ACTION_PATROL ||
         e->g.marine.activeActionType == WAH_ACTION_RITUAL_ART ||
-        emu_ritual_active_kind(e) != 0) {
+        emu_ritual_active_kind(e) != 0 || e->trial_active) {
         return -4;
     }
     if (idx == 0) {
@@ -688,28 +847,27 @@ static void ritual_apply_selected(Emu *e)
     if (idx < 0 || idx > 3) {
         return;
     }
-    if (idx < 3) {
-        rc = quick_ritual_precheck(e, idx);
-        if (rc != 0) {
-            toast_ritual_rc(e, rc);
-            return;
-        }
-        e->ritual_quick_kind = idx + 1;
-        e->ritual_quick_until_ms =
-            e->now_ms + (double)EMU_RITUAL_QUICK_SEC * 1000.0 / (double)game_time_scale(&e->g);
-        e->ritual_card = 0;
-        emu_toast(e, "РИТУАЛ НАЧАТ");
-        e->dirty = 1;
-    } else {
-        rc = game_ritual_art_start(&e->g, e->epoch);
-        if (rc == 0) {
-            e->ritual_card = 0;
-            emu_toast(e, "МОЛИТВА НАЧАТА");
-            e->dirty = 1;
-            return;
-        }
+    rc = quick_ritual_precheck(e, idx);
+    if (rc != 0) {
         toast_ritual_rc(e, rc);
+        return;
     }
+    /* T-0079d: Чаша (2) и Молитва (3) — сначала испытание на 3 импульса;
+     * эффект (чаша) или таймер 15–30 мин (молитва) — по итогу испытания. */
+    if (idx == 2) {
+        ritual_trial_start(e, 3);
+        return;
+    }
+    if (idx == 3) {
+        ritual_trial_start(e, 4);
+        return;
+    }
+    e->ritual_quick_kind = idx + 1;
+    e->ritual_quick_until_ms =
+        e->now_ms + (double)EMU_RITUAL_QUICK_SEC * 1000.0 / (double)game_time_scale(&e->g);
+    e->ritual_card = 0;
+    emu_toast(e, "РИТУАЛ НАЧАТ");
+    e->dirty = 1;
 }
 
 static void handle_short_ac(Emu *e, int button)
@@ -721,6 +879,9 @@ static void handle_short_ac(Emu *e, int button)
     }
     if (e->splash_active) {
         return; /* T-0058: [A]/[C] на заставке «ВЫСАДКА» игнорируются */
+    }
+    if (e->trial_active) {
+        return; /* T-0079d: во время испытания [A]/[C] не листают */
     }
     if (e->card_active) {
         const wah_card_event *ev = wah_card_event_get((uint8_t)e->card_event);
@@ -815,6 +976,10 @@ static void handle_short_b(Emu *e)
     if (e->splash_active) {
         /* T-0058: [B] в любой момент — пропустить заставку и сразу стартовать миссию. */
         splash_finish(e);
+        return;
+    }
+    if (e->trial_active) {
+        ritual_trial_press(e); /* T-0079d: [B] — удар по зоне испытания */
         return;
     }
     if (e->card_active) {
@@ -1096,6 +1261,9 @@ static void handle_long_b(Emu *e)
     if (e->rankup_active) {
         return; /* T-0079b: долгое [B] на окне «НОВЫЙ РАНГ» ничего не делает */
     }
+    if (e->trial_active) {
+        return; /* T-0079d: во время испытания долгое [B] не выходит из ритуала */
+    }
     switch (e->g.state) {
     case ST_MAIN:
         if (e->page == EMU_PAGE_BRIDGE) {
@@ -1263,7 +1431,8 @@ static void event_card_update(Emu *e)
     if (e->last_state != ST_RESULT && e->g.state == ST_RESULT &&
         e->g.report.kind == WAH_REPORT_PATROL) {
         e->card_active = 1;
-        e->card_event = wah_card_event_pick(&e->g);
+        /* T-0079d: архетип привязан к часам поисковой миссии (1/2/3 ч). */
+        e->card_event = wah_card_event_pick_for(&e->g, e->g.report.duration_h);
         e->card_choice = 0;
         e->card_done = 0;
         e->card_res[0] = '\0';
@@ -1286,6 +1455,7 @@ void emu_update(Emu *e, double dt_ms)
     e->frames++;
 
     ritual_quick_update(e);
+    ritual_trial_update(e); /* T-0079d: 3 импульса испытания Чаши/Молитвы */
 
     if (e->g.state == ST_BOOT) {
         e->boot_ms += dt_ms;

@@ -208,6 +208,74 @@ static void t_hold(TestCtx *t, SDL_Keycode key, double ms)
     t_pump(t);
 }
 
+/* T-0079d: ритуал-испытание — дождаться, пока маркер войдёт в зону текущего
+ * импульса, и ударить [B]. Если импульс уже битый — сначала дождаться
+ * следующего. */
+static void trial_hit_frame(TestCtx *t)
+{
+    Emu *e = t->e;
+    int imp;
+    double zc;
+    int guard = 0;
+
+    imp = emu_ritual_trial_impulse(e);
+    while (e->trial_active && emu_ritual_trial_impulse(e) == imp &&
+           e->trial_resolved[imp] && guard < 200) {
+        emu_update(e, t->dt);
+        t->frames++;
+        guard++;
+    }
+    if (!e->trial_active) {
+        return;
+    }
+    imp = emu_ritual_trial_impulse(e);
+    zc = emu_ritual_trial_zone_c(e, imp);
+    guard = 0;
+    while (e->trial_active && emu_ritual_trial_impulse(e) == imp && guard < 200) {
+        double pos = emu_ritual_trial_pos(e);
+        double d = pos - zc;
+        if (d < 0.0) {
+            d = -d;
+        }
+        if (d <= 0.06) {
+            break;
+        }
+        emu_update(e, t->dt);
+        t->frames++;
+        guard++;
+    }
+    if (e->trial_active) {
+        t_tap(t, SDLK_SPACE);
+    }
+}
+
+/* T-0079d: пропустить текущий импульс испытания (не жать [B]) — промах. */
+static void trial_skip_impulse(TestCtx *t)
+{
+    Emu *e = t->e;
+    int imp = emu_ritual_trial_impulse(e);
+    int guard = 0;
+
+    while (e->trial_active && emu_ritual_trial_impulse(e) == imp && guard < 200) {
+        emu_update(e, t->dt);
+        t->frames++;
+        guard++;
+    }
+}
+
+/* T-0079d: дождаться конца испытания (непройденные импульсы = промахи). */
+static void trial_wait_end(TestCtx *t)
+{
+    Emu *e = t->e;
+    int guard = 0;
+
+    while (e->trial_active && guard < 200) {
+        emu_update(e, t->dt);
+        t->frames++;
+        guard++;
+    }
+}
+
 static void clear_radar_blips(wah_game *g)
 {
     int i;
@@ -1251,6 +1319,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.report.req > 0u && e.g.report.xp > 0u,
                 "C: патруль дал XP и реквизицию");
         t_shot(&t, "result_patrol");
+        t_frames(&t, 1, 0); /* T-0079d: карточка дозор-события перед сводкой */
+        t_check(&t, e.card_active == 1 &&
+                      (e.card_event == 1 || e.card_event == 3),
+                "C: T-0079d — событие Эвакуации (засада/брат в беде) по 1 ч");
+        t_shot(&t, "event_card_patrol");
+        t_tap(&t, SDLK_SPACE); /* выбор → строка итога */
+        t_tap(&t, SDLK_SPACE); /* [B] ДАЛЕЕ → карточка закрыта */
+        t_check(&t, e.card_active == 0, "C: карточка события закрыта");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.state == ST_MAIN, "C: патруль итоги -> ST_MAIN");
     }
@@ -1412,22 +1488,37 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.ritual_quick_kind == 3 && e.g.marine.thirst == 60u,
-            "D: Красная чаша — таймер 3 с, TH пока 60");
+    /* T-0079d: Чаша — сначала испытание на 3 импульса (полоса и маркер), TH пока 60 */
+    t_check(&t, emu_ritual_trial_active(&e) && emu_ritual_trial_kind(&e) == 3 &&
+                  e.g.marine.thirst == 60u && e.g.marine.rage == 5u,
+            "D: Красная чаша — испытание на 3 импульса, TH пока 60");
     emu_render(&e);
-    t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
-            "D: T-0059 — активная Красная чаша (kind=3): свечей нет");
+    /* T-0079d: полоса испытания — зона (FG_DIM) и белый маркер в полосе */
+    t_check(&t, fb_count_col(&e, EMU_TRIAL_BAR_X, EMU_TRIAL_BAR_Y - 4,
+                             EMU_TRIAL_BAR_X + EMU_TRIAL_BAR_W - 1,
+                             EMU_TRIAL_BAR_Y + EMU_TRIAL_BAR_H + 3,
+                             EMU_COL_WHITE) > 0 &&
+                  fb_count_col(&e, EMU_TRIAL_BAR_X, EMU_TRIAL_BAR_Y,
+                               EMU_TRIAL_BAR_X + EMU_TRIAL_BAR_W - 1,
+                               EMU_TRIAL_BAR_Y + EMU_TRIAL_BAR_H - 1,
+                               EMU_COL_FG_DIM) > 0,
+            "D: T-0079d — в испытании Чаши нарисованы полоса, зона и маркер");
     t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_CHALICE),
-            "D: T-0066 — активная Красная чаша (kind=3): фон чаши");
+            "D: T-0066 — испытание Чаши: фон чаши");
     t_check(&t, emu_bridge_sprite_state(&e) == 7 &&
                   emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT &&
                   emu_bridge_sprite_index(&e) % WAH_V3_GEN_SPRITE_STATES == 7,
             "D: T-0066 — Красная чаша -> спрайт chalice (state 7)");
     t_shot(&t, "t0066_chalice_active");
-    t_frames(&t, 100, 0);
-    t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.thirst == 20u &&
+    t_shot(&t, "trial_chalice");
+    trial_hit_frame(&t);
+    t_check(&t, emu_ritual_trial_active(&e) && emu_ritual_trial_hits(&e) == 1,
+            "D: испытание Чаши — попадание в зону засчитано (1 из 3)");
+    trial_hit_frame(&t);
+    trial_hit_frame(&t);
+    t_check(&t, !emu_ritual_trial_active(&e) && e.g.marine.thirst == 20u &&
                   e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 3u,
-            "D: Красная чаша TH-40, RG-2, 20 рекв. (T-0078)");
+            "D: Красная чаша 3/3 — TH-40, RG-2, 20 рекв. (T-0078)");
     e.g.marine.thirst = 60u; e.g.marine.rage = 50u;
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
@@ -1441,9 +1532,28 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "D: T-0059 — карточка Молитвы: свечи не рисуются поверх (зоны пусты)");
     t_shot(&t, "t0059_card");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART &&
-                  emu_ritual_active_kind(&e) == 4,
-            "D: Молитва — таймер 15–30 мин пошёл");
+    t_check(&t, emu_ritual_trial_active(&e) && emu_ritual_trial_kind(&e) == 4 &&
+                  e.g.marine.activeActionType == WAH_ACTION_NONE,
+            "D: Молитва — сначала испытание на 3 импульса, таймер после него");
+    emu_render(&e);
+    t_check(&t, candles_cluster_pixels(&e) > 0 && candle_single_pixels(&e) > 0,
+            "D: T-0059 — испытание Молитвы: сцена свечей видна");
+    t_check(&t, bg_region_only(&e, WAH_V3_GEN_BG_CHAPEL),
+            "D: T-0066 — испытание Молитвы: фон капеллы");
+    t_check(&t, emu_bridge_sprite_state(&e) == 2 &&
+                  emu_bridge_sprite_index(&e) < WAH_V3_GEN_SPRITES_COUNT &&
+                  emu_bridge_sprite_index(&e) % WAH_V3_GEN_SPRITE_STATES == 2,
+            "D: T-0066 — Молитва -> спрайт pray (state 2)");
+    t_shot(&t, "trial_prayer");
+    /* импульс 1 — мимо (не жмём), импульсы 2 и 3 — в зону: 2/3 */
+    trial_skip_impulse(&t);
+    trial_hit_frame(&t);
+    trial_hit_frame(&t);
+    trial_wait_end(&t); /* 3-й импульс не нажат — дожидаемся таймаута (2.4 с) */
+    t_check(&t, !emu_ritual_trial_active(&e) &&
+                  e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART &&
+                  e.g.marine.actionParam == 3u && emu_ritual_active_kind(&e) == 4,
+            "D: Молитва 2/3 — таймер 15–30 мин пошёл, hits в actionParam");
     t_tap(&t, SDLK_LEFT);
     t_check(&t, e.ritual_cursor == 3 && e.ritual_card == 0,
             "D: Молитва активна — остальные серые/недоступны");
@@ -1461,11 +1571,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_shot(&t, "ritual_prayer");
     {
         uint8_t th_before = e.g.marine.thirst;
+        uint8_t rg_before = e.g.marine.rage;
         emu_advance_offline(&e, 1900u);
         t_check(&t, e.g.marine.activeActionType == WAH_ACTION_NONE,
                 "D: молитва завершилась по таймеру");
         t_check(&t, e.g.progress.ritualArtCount == 1u, "D: счётчик молитв = 1");
-        t_check(&t, e.g.marine.thirst < th_before, "D: молитва снизила TH");
+        t_check(&t, th_before == 60u && e.g.marine.thirst == 48u,
+                "D: молитва 2/3 — TH −12 (15 × 83%)");
+        t_check(&t, rg_before == 50u && e.g.marine.rage == 39u,
+                "D: молитва 2/3 — RG −11 (12 − 1 промах)");
     }
     t_frames(&t, 1, 0);
     t_shot(&t, "ritual_selector_done");

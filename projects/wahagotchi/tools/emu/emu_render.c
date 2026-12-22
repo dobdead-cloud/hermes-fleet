@@ -401,6 +401,11 @@ static int asset_state_index(const wah_game *g, const Emu *e)
     uint8_t r = g->marine.rank;
     int rk = (e != NULL) ? emu_ritual_active_kind(e) : 0;
 
+    /* T-0079d: во время испытания Чаши/Молитвы спрайт уже ритуальный. */
+    if (rk == 0 && e != NULL && emu_ritual_trial_active(e)) {
+        rk = emu_ritual_trial_kind(e);
+    }
+
     /* T-0066: активный ритуал важнее состояния спрайта: идёт ремонт — спрайт
      * ремонта, после него — состояние бойца (Рота/ярость/ранение/жажда). */
     if (rk == 1) {
@@ -1853,6 +1858,75 @@ static void draw_ritual_candles(Emu *e)
                        EMU_CANDLE_SINGLE_Y, 10);
 }
 
+/* T-0079d: испытание Чаши/Молитвы — та же сцена (чаша/свечи), поверх полоса
+ * с зоной и маркером. Маркер идёт 0..1 за 800 мс; зона — золотой блок. */
+static void render_ritual_trial(Emu *e)
+{
+    int kind = emu_ritual_trial_kind(e);
+    int imp = emu_ritual_trial_impulse(e);
+    int hits = emu_ritual_trial_hits(e);
+    double pos = emu_ritual_trial_pos(e);
+    double zc = emu_ritual_trial_zone_c(e, imp < 0 ? 0 : imp);
+    int bx = EMU_TRIAL_BAR_X;
+    int by = EMU_TRIAL_BAR_Y;
+    int bw = EMU_TRIAL_BAR_W;
+    int bh = EMU_TRIAL_BAR_H;
+    int inner = bw - 2;
+    int zx;
+    int zw;
+    int mx;
+    char buf[48];
+
+    draw_bg(e, (kind == 3) ? WAH_V3_GEN_BG_CHALICE : WAH_V3_GEN_BG_CHAPEL);
+    render_page_header(e, EMU_PAGE_RITUAL);
+    snprintf(buf, sizeof(buf), "РЕКВ: %u", (unsigned)e->g.progress.requisitionPoints);
+    fb_text_right(e, 236, 6, buf, EMU_COL_GOLD_BRIGHT, 1);
+
+    fb_frame(e, 14, 22, 212, 130, EMU_COL_GOLD);
+    draw_fighter_anim(e, 72, 34, 1, 100, kind);
+    if (kind == 4) {
+        draw_ritual_candles(e);
+    }
+    fb_rect(e, 16, 23, 208, 12, EMU_COL_DARK);
+    fb_text_center(e, 26, (kind == 3) ? "КРАСНАЯ ЧАША" : "МОЛИТВА",
+                   EMU_COL_GOLD_BRIGHT, 1);
+
+    snprintf(buf, sizeof(buf), "ИМПУЛЬС %d/%d", imp + 1, EMU_TRIAL_IMPULSES);
+    fb_rect(e, 16, 102, 208, 12, EMU_COL_DARK);
+    fb_text_center(e, 104, buf, EMU_COL_WHITE, 1);
+
+    /* Полоса: тёмная подложка (чтобы свечи не лезли в трек), фон, зона, маркер. */
+    fb_rect(e, bx - 4, by - 4, bw + 8, bh + 8, EMU_COL_DARK);
+    fb_rect(e, bx, by, bw, bh, EMU_COL_DARK);
+    fb_frame(e, bx, by, bw, bh, EMU_COL_GOLD);
+    zx = bx + 1 + (int)((zc - (double)EMU_TRIAL_ZONE_HALF) * (double)inner);
+    zw = (int)(2.0 * (double)EMU_TRIAL_ZONE_HALF * (double)inner);
+    if (zw < 4) {
+        zw = 4;
+    }
+    if (zx < bx + 1) {
+        zx = bx + 1;
+    }
+    if (zx + zw > bx + bw - 1) {
+        zw = bx + bw - 1 - zx;
+    }
+    fb_rect(e, zx, by + 1, zw, bh - 2, EMU_COL_FG_DIM);
+    fb_frame(e, zx, by, zw, bh, EMU_COL_FG);
+    mx = bx + 2 + (int)(pos * (double)(inner - 4));
+    if (mx < bx + 2) {
+        mx = bx + 2;
+    }
+    if (mx > bx + bw - 4) {
+        mx = bx + bw - 4;
+    }
+    fb_rect(e, mx - 1, by - 4, 4, bh + 8, EMU_COL_WHITE);
+
+    snprintf(buf, sizeof(buf), "ПОПАДАНИЙ: %d", hits);
+    fb_rect(e, 16, 136, 208, 11, EMU_COL_DARK);
+    fb_text_center(e, 138, buf, EMU_COL_WHITE, 1);
+    render_footer(e, "[B] — УДАР В ЗОНУ");
+}
+
 static void render_ritual(Emu *e)
 {
     int in_list = (e->g.state == ST_LIST);
@@ -1885,6 +1959,11 @@ static void render_ritual(Emu *e)
     int i;
     int blink = ((int)(e->now_ms / 450.0)) & 1;
     char buf[80];
+
+    if (emu_ritual_trial_active(e)) {
+        render_ritual_trial(e);
+        return;
+    }
 
     if (cursor < 0 || cursor > 3) {
         cursor = 0;

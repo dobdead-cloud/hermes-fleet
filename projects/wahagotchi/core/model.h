@@ -74,7 +74,7 @@ typedef struct {
     uint32_t lastUpdateEpoch;
     uint32_t actionEndEpoch;
     uint8_t activeActionType;  /* 0/1/2/3/4 */
-    uint8_t actionParam;       /* часы патруля (1..3) */
+    uint8_t actionParam;       /* часы патруля (1..3); T-0079d: hits испытания Молитвы + 1 (0 — без испытания) */
     uint8_t thirstFrac;        /* дробная часть TH, сотые */
     uint8_t rageFrac;          /* дробная часть RG, сотые */
 } wah_marine;
