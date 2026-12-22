@@ -709,7 +709,7 @@ Issue: #43 (T-0079e)
 Критерий: коммит + отчёт T-0079e.
 Итог: parity PASS 30/0 (T-0079a Фуриозо/Библиарий, T-0079c волны радара в Python), balance PASS 11/0, selftest PASS 341, Windows-сборка LLVM-MinGW 23.1.8 (`build/wahagotchi_emu.exe`), SPEC/README v4, отчёт T-0079e; коммит `84f9bfd`. Принято (parity 30/0 воспроизведён на VM, `c1af2c7`).
 
-### T-0080 | agent: vm | status: doing
+### T-0080 | agent: vm | status: review
 
 Issue: #44 (T-0080)
 Спека: `projects/wahagotchi/TZ_V5.md` §T-0080.
@@ -717,3 +717,4 @@ Issue: #44 (T-0080)
 Критерий: коммит + C-тесты + selftest PASS; отчёт T-0080; скрин сводки.
 Итог: `core/curse.*`, `core/game.*`, `core/combat.c`, `core/radar.c`, `core/events.c`, `core/patrol.c`, `core/game.c`, `emu_render.c` (`curse_summary_line`), `emu_main.c` блок W, `test_curse.c`; selftest PASS 348 (checks, 1608 frames, 77 shots), C-тесты 13/13; Windows-exe пересобран (3 651 584 Б); отчёт `reports/T-0080.md`; коммит `386eb5c`; правки формата в TZ/SPEC `cb17fe2`.
 Ревью (vm, `cb17fe2`): на доработку — (1) `emu_render.c:3036` округляет вклад 0.5 TH до +1 в скобках, а TZ и отчёт требуют «дробный вклад <1 не попадает» (сумма скобок может расходиться с дельтой); (2) `WAH_CURSE_SRC_TICK` (ВРЕМЯ) в TZ есть, но пассивный тик в `core/tick.c` идёт мимо копилок; (3) `cb17fe2` подогнал согласованный формат TZ/SPEC под код (`ПРОРЫВ +5` вместо `ПРОРЫВ 5`, знак — только у отрицательных).
+Доработка: вклад TH усекается к нулю (|v|<100 сотых в скобки не идёт), пассивный тик пишет фактическую дельту TH/RG в копилки как ВРЕМЯ (`wah_curse_note_th_centi`/`wah_curse_note_rage`), формат скобок `%d` (плюс только у отрицательных), TZ_V5/SPEC возвращены к согласованному тексту; тесты note/тика в `test_curse.c`, блок W selftest +4 проверки (348→352); C-тесты 13/13 PASS, selftest PASS 352/1608/77, скрин `29_result_th_causes` — `ЖАЖДА +6 (ПРОРЫВ 5, ФРАГ 1)`, `ЯРОСТЬ +7 (ПРОРЫВ 4, ПРОМАХ 3)`; Windows-exe 3 658 240 Б; отчёт `reports/T-0080.md` дополнен (п. 5 добавлен); статус review.
