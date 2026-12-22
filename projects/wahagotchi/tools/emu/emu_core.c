@@ -2012,6 +2012,9 @@ void emu_update(Emu *e, double dt_ms)
     /* T-0058: заставка «ВЫСАДКА» идёт на реальных мс (dt_ms, не time_mult/timeScale);
      * ядро, таймеры миссии/голода/жажды/патруля и сейв до её конца не трогаем. */
     if (e->splash_active) {
+        /* T-0092: звук высадки — космос (hulkfx_29) и приземление (hulkfx_39);
+         * poll сам отслеживает переходы заставки и пишет события в e->snd. */
+        (void)wah_snd_map_poll(&e->snd, e, dt_ms);
         splash_update(e);
         return;
     }

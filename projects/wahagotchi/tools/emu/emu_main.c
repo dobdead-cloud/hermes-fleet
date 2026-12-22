@@ -3953,9 +3953,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             0u
         };
         static int16_t pcm[WAH_SND_MAX_SAMPLES];
-        static const int EVS[9] = { WAH_SND_PING, WAH_SND_CLICK, WAH_SND_SHOT,
-                                    WAH_SND_HIT, WAH_SND_SCREAM, WAH_SND_SIREN,
-                                    WAH_SND_STEP, WAH_SND_DOOR, WAH_SND_OVERHEAT };
+        static const int EVS[16] = { WAH_SND_PING, WAH_SND_CLICK, WAH_SND_SHOT,
+                                     WAH_SND_HIT, WAH_SND_SCREAM, WAH_SND_OVERHEAT,
+                                     WAH_SND_STEP_L, WAH_SND_STEP_R, WAH_SND_DOOR_OPEN,
+                                     WAH_SND_DOOR_CLOSE, WAH_SND_WARNING, WAH_SND_GROWL_A,
+                                     WAH_SND_GROWL_B, WAH_SND_MELEE, WAH_SND_SPACE,
+                                     WAH_SND_LANDING };
         int k;
         int n;
         int ok = 1;
@@ -3966,12 +3969,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         double iv_near;
         double zc_prev = -1.0;
 
-        /* 1. Сэмплы: 9 событий — длина>0, рендер, не тишина; бюджет флэша. */
+        /* 1. Сэмплы T-0092: 16 событий (отбор владельца) — длина>0, рендер, не
+         * тишина; бюджет флэша. Шаги L/R и дверь open/close — разные клипы. */
         t_check(&t, wah_snd_sample_bytes() > 150000u && wah_snd_sample_bytes() <= 409600u,
                 "T: сэмплы в бюджете до 400 КБ");
-        t_check(&t, wah_snd_sample_count() == 11,
-                "T: 11 сэмплов (9 событий + 2 фоновые дорожки)");
-        for (k = 0; k < 9; k++) {
+        t_check(&t, wah_snd_sample_count() == 18,
+                "T: 18 сэмплов (16 событий + 2 фоновые дорожки)");
+        for (k = 0; k < 16; k++) {
             int ev = EVS[k];
             int mx = 0;
             int i;
@@ -3996,7 +4000,71 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 ok = 0;
             }
         }
-        t_check(&t, ok == 1, "T: 9 сэмплов 3DO — длина, рендер, не тишина");
+        t_check(&t, ok == 1, "T: 16 сэмплов 3DO — длина, рендер, не тишина");
+
+        /* T-0092: шаги L/R (hulkfx_20/21) — разные клипы; дверь open/close
+         * (hulkfx_12/13) — разные; melee — алиас scream (hulkfx_09). */
+        t_check(&t, wah_snd_sample_len(WAH_SND_STEP_L, WAH_SND_RATE) !=
+                            wah_snd_sample_len(WAH_SND_STEP_R, WAH_SND_RATE) &&
+                        wah_snd_sample_len(WAH_SND_STEP_L, WAH_SND_RATE) > 0 &&
+                        wah_snd_sample_len(WAH_SND_STEP_L, WAH_SND_RATE) < WAH_SND_RATE / 4,
+                "T: шаги L/R — два коротких разных клипа (hulkfx_20/21)");
+        {
+            static int16_t pcm_b[WAH_SND_MAX_SAMPLES];
+            int dl = wah_snd_render(WAH_SND_DOOR_OPEN, pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
+            int dc = wah_snd_render(WAH_SND_DOOR_CLOSE, pcm_b, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
+            int diff = 0;
+            int i;
+            for (i = 0; i < dl && i < dc; i++) {
+                if (pcm[i] != pcm_b[i]) {
+                    diff = 1;
+                    break;
+                }
+            }
+            t_check(&t, dl > WAH_SND_RATE / 2 && dc > WAH_SND_RATE / 2 && diff == 1,
+                    "T: дверь open/close — два длинных разных клипа (hulkfx_12/13)");
+        }
+        {
+            int n_m = wah_snd_render(WAH_SND_MELEE, pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
+            int n_s = wah_snd_sample_len(WAH_SND_SCREAM, WAH_SND_RATE);
+            t_check(&t, n_m == n_s && n_m > 0,
+                    "T: melee (hulkfx_09) — тот же клип, что scream (алиас)");
+        }
+        {
+            int n_w = wah_snd_sample_len(WAH_SND_WARNING, WAH_SND_RATE);
+            int n_g = wah_snd_sample_len(WAH_SND_GROWL_A, WAH_SND_RATE);
+            int n_l = wah_snd_sample_len(WAH_SND_LANDING, WAH_SND_RATE);
+            int n_sp = wah_snd_sample_len(WAH_SND_SPACE, WAH_SND_RATE);
+            t_check(&t, n_w > 0 && n_w <= WAH_SND_MAX_SAMPLES &&
+                            n_g > 0 && n_g > WAH_SND_RATE * 4 / 10 &&
+                            n_l > WAH_SND_RATE && n_l <= WAH_SND_MAX_SAMPLES &&
+                            n_sp > WAH_SND_RATE / 2 && n_sp <= WAH_SND_MAX_SAMPLES,
+                    "T: warning/growl/space/landing — длины в 1.5-с лимите");
+        }
+
+        /* T-0092: высадка вне карты — старт заставки = космос (hulkfx_29),
+         * с фазы 2 (EMU_SPLASH_PHASE2_MS) = приземление/сопла (hulkfx_39), один раз. */
+        {
+            double now0 = e.now_ms;
+            uint32_t sp0 = e.snd.events[WAH_SND_SPACE];
+            uint32_t ld0 = e.snd.events[WAH_SND_LANDING];
+            e.splash_active = 1;
+            e.splash_start_ms = e.now_ms;
+            (void)wah_snd_map_poll(&e.snd, &e, 0.0);
+            t_check(&t, e.snd.events[WAH_SND_SPACE] == sp0 + 1u &&
+                            e.snd.events[WAH_SND_LANDING] == ld0,
+                    "T: высадка — старт заставки = космос (hulkfx_29)");
+            e.now_ms += EMU_SPLASH_PHASE2_MS + 1.0;
+            (void)wah_snd_map_poll(&e.snd, &e, 0.0);
+            t_check(&t, e.snd.events[WAH_SND_LANDING] == ld0 + 1u,
+                    "T: высадка — фаза 2 = приземление (hulkfx_39)");
+            (void)wah_snd_map_poll(&e.snd, &e, 0.0);
+            t_check(&t, e.snd.events[WAH_SND_LANDING] == ld0 + 1u,
+                    "T: высадка — landing один раз за заставку");
+            e.splash_active = 0;
+            (void)wah_snd_map_poll(&e.snd, &e, 0.0);
+            e.now_ms = now0;
+        }
 
         /* Частоты писка и клика по нулям сигнала (T-0091: ping = hulkfx_11
          * 1050 Гц-тон с низом, click = hulkfx_27 0.044 с ~900 Гц). */
@@ -4100,25 +4168,46 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_snd_ping_interval_ms(-1) == 0.0,
                 "T: нет генокрадов — писка нет");
 
-        /* 3. Карта: лог событий (шаг/клик/дверь/выстрел/попадание/вопль/перегрев). */
+        /* 3. Карта: лог событий (шаг L/R/клик/дверь open-close/выстрел/попадание/
+         * вопль/ближний бой/перегрев). */
         e.g.progress.missionsDone = 0u;
         t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: вход в карту звуков");
-        t_check(&t, e.snd.events[WAH_SND_STEP] == 0u && e.snd.log_n == 0,
+        t_check(&t, e.snd.events[WAH_SND_STEP_L] == 0u &&
+                        e.snd.events[WAH_SND_STEP_R] == 0u && e.snd.log_n == 0,
                 "T: трекер чист на старте карты");
 
-        t_tap(&t, SDLK_SPACE); /* шаг вперёд */
+        t_tap(&t, SDLK_SPACE); /* шаг 1 вперёд */
         t_frames(&t, 2, 0);
-        t_check(&t, e.snd.events[WAH_SND_STEP] >= 1u &&
+        t_check(&t, e.snd.events[WAH_SND_STEP_L] == 1u &&
+                        e.snd.events[WAH_SND_STEP_R] == 0u &&
                         e.snd.events[WAH_SND_CLICK] >= 1u,
-                "T: шаг и клик кнопки — события в логе");
+                "T: первый шаг — step_l (левая) и клик кнопки в логе");
+        t_frames(&t, 12, 0); /* шаг 0.35 с завершён */
+        t_tap(&t, SDLK_SPACE); /* шаг 2 вперёд */
+        t_frames(&t, 2, 0);
+        t_check(&t, e.snd.events[WAH_SND_STEP_L] == 1u &&
+                        e.snd.events[WAH_SND_STEP_R] == 1u,
+                "T: второй шаг — step_r (правая), шаги чередуются L/R");
+        t_frames(&t, 12, 0);
 
-        base = e.snd.events[WAH_SND_DOOR];
+        base = e.snd.events[WAH_SND_DOOR_CLOSE];
         e.walk.door_closed[0] = 1u;
         t_frames(&t, 1, 0);
+        t_check(&t, e.snd.events[WAH_SND_DOOR_CLOSE] == base + 1u &&
+                        e.snd.events[WAH_SND_DOOR_OPEN] == 0u,
+                "T: закрытие гермодвери — событие door_close (hulkfx_13)");
+        base = e.snd.events[WAH_SND_DOOR_OPEN];
         e.walk.door_closed[0] = 0u;
         t_frames(&t, 1, 0);
-        t_check(&t, e.snd.events[WAH_SND_DOOR] == base + 2u,
-                "T: закрытие/открытие гермодвери — два события DOOR");
+        t_check(&t, e.snd.events[WAH_SND_DOOR_OPEN] == base + 1u,
+                "T: открытие гермодвери — событие door_open (hulkfx_12)");
+
+        /* T-0092: удар генокрада в ближнем бою (battle.mob_hits) -> melee. */
+        base = e.snd.events[WAH_SND_MELEE];
+        e.battle.mob_hits++;
+        t_frames(&t, 2, 0);
+        t_check(&t, e.snd.events[WAH_SND_MELEE] == base + 1u,
+                "T: ближний бой — событие melee (hulkfx_09)");
 
         /* Выстрел -> попадание -> вопль. Генокрад в LOS, позицию держим. */
         bt_put(&e, 0, 6, 1);
@@ -4209,15 +4298,25 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "T: вплотную писк частит (>=3 за 0.6 с)");
         t_check(&t, iv_far > iv_near, "T: писк ускоряется с приближением");
 
-        /* 5. Сирена волны: таймер 1 мс, миссия 6 (0% пустых) — волна стартует. */
-        t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: перезаход (сирена)");
+        /* 5. Волна T-0092: таймер 1 мс, миссия 6 (0% пустых) — волна стартует:
+         * варнинг hulkfx_16 + рык ксеносов (growl_a/growl_b по кругу). */
+        t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: перезаход (волна)");
         e.mission.mission_no = 6u;
         e.mission.phase = WAH_WAVE_IDLE;
         e.mission.timer_ms = 1.0;
         t_frames(&t, 4, 0);
         t_check(&t, e.mission.waves_started >= 1u &&
-                        e.snd.events[WAH_SND_SIREN] >= 1u,
-                "T: старт волны — сирена в логе");
+                        e.snd.events[WAH_SND_WARNING] >= 1u,
+                "T: старт волны — варнинг hulkfx_16 в логе");
+        t_check(&t, e.snd.events[WAH_SND_GROWL_A] == 1u &&
+                        e.snd.events[WAH_SND_GROWL_B] == 0u,
+                "T: первая волна — рык growl_a (hulkfx_24)");
+        e.mission.waves_started++;
+        t_frames(&t, 4, 0);
+        t_check(&t, e.snd.events[WAH_SND_GROWL_A] == 1u &&
+                        e.snd.events[WAH_SND_GROWL_B] == 1u &&
+                        e.snd.events[WAH_SND_WARNING] >= 2u,
+                "T: вторая волна — рык growl_b (hulkfx_25), рыки чередуются");
 
         /* Лог не пуст и все записи — известные события. */
         ok = e.snd.log_n > 0 ? 1 : 0;
@@ -4231,7 +4330,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
-        WAH_PRINTF("selftest: T T-0091 sounds (11 samples 24k/%u B, ping 1.2->0.15s, music 03/16, events log)=ok\n",
+        WAH_PRINTF("selftest: T T-0092 sounds (18 samples/%u B, step L/R, door open/close, warning+growl, melee, splash space/landing, ping 1.2->0.15s, music 03/16)=ok\n",
                    (unsigned)wah_snd_sample_bytes());
     }
 

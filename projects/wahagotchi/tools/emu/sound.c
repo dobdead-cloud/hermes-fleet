@@ -117,16 +117,30 @@ const char *wah_snd_name(int ev)
         return "hit";
     case WAH_SND_SCREAM:
         return "scream";
-    case WAH_SND_SIREN:
-        return "siren";
-    case WAH_SND_STEP:
-        return "step";
-    case WAH_SND_DOOR:
-        return "door";
+    case WAH_SND_WARNING:
+        return "warning";
+    case WAH_SND_STEP_L:
+        return "step_l";
+    case WAH_SND_DOOR_OPEN:
+        return "door_open";
     case WAH_SND_OVERHEAT:
         return "overheat";
     case WAH_SND_MUSIC:
         return "music";
+    case WAH_SND_STEP_R:
+        return "step_r";
+    case WAH_SND_DOOR_CLOSE:
+        return "door_close";
+    case WAH_SND_GROWL_A:
+        return "growl_a";
+    case WAH_SND_GROWL_B:
+        return "growl_b";
+    case WAH_SND_MELEE:
+        return "melee";
+    case WAH_SND_SPACE:
+        return "space";
+    case WAH_SND_LANDING:
+        return "landing";
     default:
         return "none";
     }
@@ -204,30 +218,33 @@ static int snd_sample_at(const WahSndSample *s, uint32_t i)
     return ((int)((const uint8_t *)s->data)[i] - 128) << 8;
 }
 
-/* Рендер сэмпла: длина масштабируется под sample_rate, линейная интерполяция. */
+/* Рендер сэмпла: длина масштабируется под sample_rate, линейная интерполяция.
+ * T-0092: исходная частота — s->rate (24 000 или родная 11 025). */
 static int snd_render_sample(const WahSndSample *s, int16_t *out, int max_samples,
                              int sample_rate)
 {
     int n;
     int i;
+    int src_rate;
 
     if (s == NULL || out == NULL || max_samples <= 0 || sample_rate <= 0 ||
-        s->len == 0u) {
+        s->len == 0u || s->rate == 0u) {
         return 0;
     }
+    src_rate = (int)s->rate;
     n = (int)((unsigned long long)s->len * (unsigned long long)sample_rate /
-              (unsigned long long)WAH_SND_SAMPLE_RATE);
+              (unsigned long long)src_rate);
     if (n > max_samples) {
         n = max_samples;
     }
-    if (sample_rate == WAH_SND_SAMPLE_RATE) {
+    if (sample_rate == src_rate) {
         for (i = 0; i < n; i++) {
             out[i] = (int16_t)snd_sample_at(s, (uint32_t)i);
         }
         return n;
     }
     for (i = 0; i < n; i++) {
-        double pos = (double)i * (double)WAH_SND_SAMPLE_RATE / (double)sample_rate;
+        double pos = (double)i * (double)src_rate / (double)sample_rate;
         uint32_t j = (uint32_t)pos;
         double f = pos - (double)j;
         int a;
@@ -256,11 +273,11 @@ int wah_snd_sample_len(int ev, int sample_rate)
 {
     const WahSndSample *s = snd_sample_find(ev);
 
-    if (s == NULL || sample_rate <= 0) {
+    if (s == NULL || sample_rate <= 0 || s->rate == 0u) {
         return 0;
     }
     return (int)((unsigned long long)s->len * (unsigned long long)sample_rate /
-                 (unsigned long long)WAH_SND_SAMPLE_RATE);
+                 (unsigned long long)s->rate);
 }
 
 double wah_snd_ping_interval_ms(int dist_tiles)
@@ -317,11 +334,11 @@ int wah_snd_music_len(int track, int sample_rate)
 {
     const WahSndSample *s = snd_music_find(track);
 
-    if (s == NULL || sample_rate <= 0) {
+    if (s == NULL || sample_rate <= 0 || s->rate == 0u) {
         return 0;
     }
     return (int)((unsigned long long)s->len * (unsigned long long)sample_rate /
-                 (unsigned long long)WAH_SND_SAMPLE_RATE);
+                 (unsigned long long)s->rate);
 }
 
 int wah_snd_render_music(int track, int16_t *out, int max_samples, int sample_rate, uint32_t *pos)
@@ -332,11 +349,11 @@ int wah_snd_render_music(int track, int16_t *out, int max_samples, int sample_ra
     int i;
 
     if (s == NULL || out == NULL || max_samples <= 0 || sample_rate <= 0 ||
-        s->len == 0u) {
+        s->len == 0u || s->rate == 0u) {
         return 0;
     }
     loop_n = (int)((unsigned long long)s->len * (unsigned long long)sample_rate /
-                   (unsigned long long)WAH_SND_SAMPLE_RATE);
+                   (unsigned long long)s->rate);
     if (loop_n <= 0) {
         return 0;
     }
@@ -345,7 +362,7 @@ int wah_snd_render_music(int track, int16_t *out, int max_samples, int sample_ra
         uint32_t j = (pos != NULL) ? (uint32_t)(((uint32_t)(*pos + (uint32_t)i)) %
                                                 (uint32_t)loop_n)
                                    : (uint32_t)i;
-        double src = (double)j * (double)WAH_SND_SAMPLE_RATE / (double)sample_rate;
+        double src = (double)j * (double)s->rate / (double)sample_rate;
         uint32_t k = (uint32_t)src;
         if (k >= s->len) {
             k = s->len - 1u;
@@ -575,7 +592,9 @@ void wah_snd_map_init(EmuSndState *st, const Emu *e)
         st->prev_overheats = e->battle.overheats;
         st->prev_doors = (uint32_t)snd_closed_doors(e);
         st->prev_waves = e->mission.waves_started;
+        st->prev_mob_hits = e->battle.mob_hits;
         st->prev_stepping = e->walk.stepping;
+        st->prev_splash = (uint8_t)(e->splash_active ? 1 : 0);
         st->ping_dist = wah_snd_nearest_stealer(e);
     }
 }
@@ -588,7 +607,29 @@ int wah_snd_map_poll(EmuSndState *st, const Emu *e, double dt_ms)
     uint32_t mask;
     int b;
 
-    if (st == NULL || e == NULL || !e->map_active) {
+    if (st == NULL || e == NULL) {
+        return WAH_SND_NONE;
+    }
+    /* T-0092: высадка — заставка «ВЫСАДКА» (splash) вне карты: на старте
+     * космос (hulkfx_29), с фазы 2 (EMU_SPLASH_PHASE2_MS) — приземление/сопла
+     * (hulkfx_39, затухающий). Одно событие за кадр. */
+    if (!e->map_active) {
+        if (e->splash_active) {
+            double el = e->now_ms - e->splash_start_ms;
+            if (!st->prev_splash) {
+                st->splash_landed = 0;
+                ev = WAH_SND_SPACE;
+            } else if (!st->splash_landed && el >= EMU_SPLASH_PHASE2_MS) {
+                st->splash_landed = 1;
+                ev = WAH_SND_LANDING;
+            }
+            st->prev_splash = 1;
+            if (ev != WAH_SND_NONE) {
+                wah_snd_event_note(st, ev);
+            }
+            return ev;
+        }
+        st->prev_splash = 0;
         return WAH_SND_NONE;
     }
     if (dt_ms < 0.0) {
@@ -603,7 +644,13 @@ int wah_snd_map_poll(EmuSndState *st, const Emu *e, double dt_ms)
         mask |= 1u << WAH_SND_SCREAM;
     }
     if (e->mission.waves_started > st->prev_waves) {
-        mask |= 1u << WAH_SND_SIREN;
+        /* T-0092: волна — плашка/варнинг hulkfx_16 + рык ксеносов (по кругу). */
+        mask |= 1u << WAH_SND_WARNING;
+        mask |= 1u << (st->growl_phase ? WAH_SND_GROWL_B : WAH_SND_GROWL_A);
+        st->growl_phase ^= 1u;
+    }
+    if (e->battle.mob_hits > st->prev_mob_hits) {
+        mask |= 1u << WAH_SND_MELEE;
     }
     if (e->battle.shots > st->prev_shots) {
         mask |= 1u << WAH_SND_SHOT;
@@ -615,11 +662,14 @@ int wah_snd_map_poll(EmuSndState *st, const Emu *e, double dt_ms)
         mask |= 1u << WAH_SND_OVERHEAT;
     }
     doors = snd_closed_doors(e);
-    if ((uint32_t)doors != st->prev_doors) {
-        mask |= 1u << WAH_SND_DOOR;
+    if ((uint32_t)doors > st->prev_doors) {
+        mask |= 1u << WAH_SND_DOOR_CLOSE;
+    } else if ((uint32_t)doors < st->prev_doors) {
+        mask |= 1u << WAH_SND_DOOR_OPEN;
     }
     if (e->walk.stepping && !st->prev_stepping) {
-        mask |= 1u << WAH_SND_STEP;
+        mask |= 1u << (st->step_phase ? WAH_SND_STEP_R : WAH_SND_STEP_L);
+        st->step_phase ^= 1u;
     }
 
     /* Писк радара: интервал 1.2 с -> 0.15 с по дистанции до ближайшего
@@ -657,6 +707,7 @@ int wah_snd_map_poll(EmuSndState *st, const Emu *e, double dt_ms)
     st->prev_overheats = e->battle.overheats;
     st->prev_doors = (uint32_t)snd_closed_doors(e);
     st->prev_waves = e->mission.waves_started;
+    st->prev_mob_hits = e->battle.mob_hits;
     st->prev_stepping = e->walk.stepping;
     return ev;
 }

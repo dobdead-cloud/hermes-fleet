@@ -26,12 +26,21 @@ enum {
     WAH_SND_SHOT = 9,     /* выстрел (болтер) */
     WAH_SND_HIT = 10,     /* попадание */
     WAH_SND_SCREAM = 11,  /* вопль/смерть генокрада */
-    WAH_SND_SIREN = 12,   /* сирена волны */
-    WAH_SND_STEP = 13,    /* шаг по металлу */
-    WAH_SND_DOOR = 14,    /* гермодверь */
-    WAH_SND_OVERHEAT = 15,/* перегрев ствола */
-    WAH_SND_MUSIC = 16,   /* фоновая дорожка (хор/орган), петлёй */
-    WAH_SND_COUNT = 17
+    /* T-0092: отбор владельца (TZ_V6 §T-0086 «Отбор владельца») — шаги L/R,
+     * дверь open/close, варнинг волны, рыки ксеносов, ближний бой, высадка. */
+    WAH_SND_WARNING = 12,   /* плашка «ВОЛНА»/дейли — hulkfx_16 */
+    WAH_SND_STEP_L = 13,    /* шаг, левая нога — hulkfx_20 */
+    WAH_SND_DOOR_OPEN = 14, /* гермодверь открыть — hulkfx_12 */
+    WAH_SND_OVERHEAT = 15,  /* перегрев ствола — hulkfx_34 */
+    WAH_SND_MUSIC = 16,     /* фоновая дорожка (хор/орган), петлёй */
+    WAH_SND_STEP_R = 17,    /* шаг, правая нога — hulkfx_21 */
+    WAH_SND_DOOR_CLOSE = 18,/* гермодверь закрыть — hulkfx_13 */
+    WAH_SND_GROWL_A = 19,   /* рык ксеноса — hulkfx_24 */
+    WAH_SND_GROWL_B = 20,   /* рык ксеноса — hulkfx_25 */
+    WAH_SND_MELEE = 21,     /* удар генокрада в ближнем бою — hulkfx_09 (клип scream) */
+    WAH_SND_SPACE = 22,     /* высадка: звук космоса — hulkfx_29 */
+    WAH_SND_LANDING = 23,   /* высадка: приземление/сопла — hulkfx_39 */
+    WAH_SND_COUNT = 24
 };
 
 #define WAH_SND_RATE 24000
@@ -74,6 +83,8 @@ const char *wah_snd_score_name(int score);
 /* T-0086: сэмплы 3DO. Длина сэмпла события в сэмплах при sample_rate (0 — нет
  * сэмпла, событие синтезное); интервал писка радара по дистанции (тайлы,
  * 1 -> 150 мс, 12+ -> 1200 мс, -1 -> 0); фоновая дорожка петлёй (pos — курсор). */
+/* T-0092: сэмпл может храниться в своей частоте (WahSndSample.rate, напр.
+ * 11 025 — родная банка); длина/рендер пересчитываются на sample_rate. */
 int wah_snd_sample_len(int ev, int sample_rate);
 uint32_t wah_snd_sample_bytes(void); /* суммарный размер встроенных сэмплов, Б */
 int wah_snd_sample_count(void);       /* число встроенных сэмплов */

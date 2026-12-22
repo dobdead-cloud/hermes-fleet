@@ -188,7 +188,12 @@ typedef struct {
     uint32_t prev_overheats;
     uint32_t prev_doors;   /* число закрытых дверей */
     uint32_t prev_waves;   /* waves_started */
+    uint32_t prev_mob_hits;/* T-0092: удары генокрадов в ближнем бою (battle.mob_hits) */
     uint8_t prev_stepping;
+    uint8_t growl_phase;   /* T-0092: чередование рыков growl_a/growl_b (волна) */
+    uint8_t step_phase;    /* T-0092: чередование шагов step_l/step_r (нога) */
+    uint8_t prev_splash;   /* T-0092: заставка «ВЫСАДКА» была активна */
+    uint8_t splash_landed; /* T-0092: landing по фазе 2 заставки уже сыграл */
     uint32_t pending;      /* отложенные события кадра — битовая маска WAH_SND_* */
     uint32_t pings;        /* сколько раз пискнул радар */
     double ping_ms;        /* накопитель до следующего писка */

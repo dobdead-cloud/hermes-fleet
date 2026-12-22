@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""T-0086: отбор сэмплов из распакованного банка -> assets/sounds/ + sound_samples.h.
+"""T-0086/T-0092: отбор сэмплов из распакованного банка -> assets/sounds/ + sound_samples.h.
 
-Читает `tools/sounds/selection.json` (событие -> клип HULKFX), ресемплит
-11 025 -> 24 000 Гц (линейная интерполяция), режет по длительности, нормирует
-пик, кладёт WAV в `assets/sounds/` и пишет C-заголовок для `tools/emu/sound.c`.
-Музыка (TRACK*) хранится в заголовке 8-битной (бюджет flash), в assets — 16-битной.
+Читает `tools/sounds/selection.json` (событие -> клип HULKFX), ресемплит в
+целевую частоту события (`rate`, по умолчанию 24 000; новые клипы T-0092 —
+в родной частоте банка 11 025), режет по длительности, нормирует пик, кладёт
+WAV в `assets/sounds/` и пишет C-заголовок для `tools/emu/sound.c`.
+Биты события — `bits` (16/8); `alias` — событие-алиас на уже собранный клип
+(тот же массив, без второго WAV). Музыка (TRACK*) — 8-битная (бюджет flash).
 
 Запуск (из каталога projects/wahagotchi):
   python3 tools/sounds/select_sound.py --src ~/spacehulk/snd/out
 """
 import argparse
-import io
 import json
 import os
 import struct
@@ -22,17 +23,24 @@ SEL = os.path.join(HERE, "selection.json")
 ASSETS = os.path.join(ROOT, "assets", "sounds")
 HDR = os.path.join(ROOT, "tools", "emu", "sound_samples.h")
 
-# порядок совпадает с WAH_SND_* в tools/emu/sound.h (T-0086)
+# порядок совпадает с WAH_SND_* в tools/emu/sound.h (T-0086/T-0092)
 EVENT_IDS = {
     "ping": "WAH_SND_PING",
     "click": "WAH_SND_CLICK",
     "shot": "WAH_SND_SHOT",
     "hit": "WAH_SND_HIT",
     "scream": "WAH_SND_SCREAM",
-    "siren": "WAH_SND_SIREN",
-    "step": "WAH_SND_STEP",
-    "door": "WAH_SND_DOOR",
     "overheat": "WAH_SND_OVERHEAT",
+    "step_l": "WAH_SND_STEP_L",
+    "step_r": "WAH_SND_STEP_R",
+    "door_open": "WAH_SND_DOOR_OPEN",
+    "door_close": "WAH_SND_DOOR_CLOSE",
+    "warning": "WAH_SND_WARNING",
+    "growl_a": "WAH_SND_GROWL_A",
+    "growl_b": "WAH_SND_GROWL_B",
+    "melee": "WAH_SND_MELEE",
+    "space": "WAH_SND_SPACE",
+    "landing": "WAH_SND_LANDING",
     "music": "WAH_SND_MUSIC",
 }
 
@@ -102,53 +110,77 @@ def cut(s, sr, ms, from_ms=0):
     return s[a:b]
 
 
+def to_bits(s, bits):
+    """PCM16 -> U8 со смещением 128 для bits=8, либо S16 как есть."""
+    if bits == 16:
+        return list(s)
+    if bits == 8:
+        return [max(0, min(255, int(round(v / 256.0)) + 128)) for v in s]
+    raise SystemExit("bits: только 16 или 8, а тут %d" % bits)
+
+
+MAX_OUT_SAMPLES = 24000 * 3 // 2  # WAH_SND_MAX_SAMPLES (1.5 с при 24 кГц)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True, help="каталог из extract_sound.py (с hulkfx_*.wav)")
     a = ap.parse_args()
     sel = json.load(open(SEL, encoding="utf-8"))
-    rate = int(sel["rate"])
+    default_rate = int(sel["rate"])
     os.makedirs(ASSETS, exist_ok=True)
 
-    arrays = []   # (name, bits, list[int])
-    table = []    # (event, array_index, len, bits, loop)
+    arrays = []   # (name, bits, rate, list[int])
+    table = []    # (event, array_index, len, bits, loop, rate)
     total_bytes = 0
-    print("событие    клип              длина  пик")
+    print("событие    клип              длина  бит  Гц     пик")
     for ev in sel["events"]:
+        name = ev["event"]
+        if "alias" in ev:
+            tgt = ev["alias"]
+            hit = [row for row in table if row[0] == tgt]
+            if not hit:
+                raise SystemExit("%s: алиас на неизвестное событие %s" % (name, tgt))
+            _n, ai, ln, bits, _loop, rate = hit[0]
+            table.append((name, ai, ln, bits, 0, rate))
+            print("%-10s %-17s %5d %4d %5d  (алиас %s)" % (name, "alias:" + tgt, ln, bits, rate, tgt))
+            continue
+        rate = int(ev.get("rate", default_rate))
+        bits = int(ev.get("bits", 16))
         src = os.path.join(a.src, ev["src"])
         s, sr = read_wav(src)
         s = resample(s, sr, rate)
         s = cut(s, rate, ev["ms"], ev.get("from_ms", 0))
         s = fade_tail(s, rate)
         s = normalize(s)
-        name = ev["event"]
+        out_n = int(len(s) * default_rate / float(rate))
+        if out_n > MAX_OUT_SAMPLES:
+            raise SystemExit("%s: %d сэмплов на %d Гц > WAH_SND_MAX_SAMPLES (%d)"
+                             % (name, out_n, default_rate, MAX_OUT_SAMPLES))
         write_wav(os.path.join(ASSETS, name + ".wav"), s, rate)
-        arrays.append((name, 16, s))
-        table.append((name, len(arrays) - 1, len(s), 16, 0))
-        total_bytes += len(s) * 2
-        print("%-10s %-17s %5d мс  %5d" % (name, ev["src"], ev["ms"],
-                                           max(abs(v) for v in s)))
+        q = to_bits(s, bits)
+        arrays.append((name, bits, rate, q))
+        table.append((name, len(arrays) - 1, len(q), bits, 0, rate))
+        total_bytes += len(q) * (2 if bits == 16 else 1)
+        print("%-10s %-17s %5d %4d %5d  %5d" % (name, ev["src"], out_n, bits, rate,
+                                                max(abs(v) for v in s)))
 
     musics = sel.get("music", [])
     if isinstance(musics, dict):
         musics = [musics]
     for mu in musics:
         s, sr = read_wav(os.path.join(a.src, mu["src"]))
-        s = resample(s, sr, rate)
-        s = cut(s, rate, mu["ms"], mu.get("from_ms", 0))
+        s = resample(s, sr, default_rate)
+        s = cut(s, default_rate, mu["ms"], mu.get("from_ms", 0))
         s = normalize(s, 0.80)
         mname = mu.get("name", "music")
-        write_wav(os.path.join(ASSETS, mname + ".wav"), s, rate)
+        write_wav(os.path.join(ASSETS, mname + ".wav"), s, default_rate)
         bits = int(mu.get("bits", 8))
-        if bits == 8:
-            q = [max(0, min(255, int(round(v / 256.0)) + 128)) for v in s]
-            arrays.append((mname, 8, q))
-            total_bytes += len(q)
-        else:
-            arrays.append((mname, 16, s))
-            total_bytes += len(s) * 2
-        table.append((mname, len(arrays) - 1, len(s), bits, 1))
-        print("%-12s %-17s %5d мс  %d бит" % (mname, mu["src"], mu["ms"], bits))
+        q = to_bits(s, bits)
+        arrays.append((mname, bits, default_rate, q))
+        total_bytes += len(q) * (2 if bits == 16 else 1)
+        table.append((mname, len(arrays) - 1, len(q), bits, 1, default_rate))
+        print("%-12s %-17s %5d %4d %5d" % (mname, mu["src"], len(s), bits, default_rate))
 
     max_bytes = int(sel["max_bytes"])
     print("итого встроено: %d Б (бюджет %d Б)" % (total_bytes, max_bytes))
@@ -157,7 +189,8 @@ def main():
 
     lines = []
     lines.append("/* Сгенерировано tools/sounds/select_sound.py из tools/sounds/selection.json.")
-    lines.append(" * T-0086/T-0091: сэмплы Space Hulk 3DO (HULKFX.FRM, MUSIC.FF) 24 кГц, моно.")
+    lines.append(" * T-0086/T-0091/T-0092: сэмплы Space Hulk 3DO (HULKFX.FRM, MUSIC.FF), моно.")
+    lines.append(" * rate — частота хранения клипа (Гц); новые клипы T-0092 — 11025 (родная банка).")
     lines.append(" * Не править руками — менять selection.json и перегенерировать. */")
     lines.append("#ifndef WAH_SOUND_SAMPLES_H")
     lines.append("#define WAH_SOUND_SAMPLES_H")
@@ -172,18 +205,19 @@ def main():
     lines.append("    uint32_t len;     /* сэмплов */")
     lines.append("    uint8_t bits;     /* 16 / 8 */")
     lines.append("    uint8_t loop;     /* 1 — фоновая дорожка, играть петлёй */")
+    lines.append("    uint16_t rate;    /* частота хранения, Гц (24000 / 11025) */")
     lines.append("    const char *name;")
     lines.append("} WahSndSample;")
     lines.append("")
-    for i, (name, bits, arr) in enumerate(arrays):
+    for i, (name, bits, rate, arr) in enumerate(arrays):
         if bits == 16:
-            lines.append("/* %s: %d сэмплов (S16) */" % (name, len(arr)))
+            lines.append("/* %s: %d сэмплов (S16, %d Гц) */" % (name, len(arr), rate))
             lines.append("static const int16_t WAH_SND_DATA_%d[%d] = {" % (i, len(arr)))
             for k in range(0, len(arr), 16):
                 lines.append("    " + ",".join(str(v) for v in arr[k:k + 16]) + ",")
             lines.append("};")
         else:
-            lines.append("/* %s: %d сэмплов (U8, 24 кГц) */" % (name, len(arr)))
+            lines.append("/* %s: %d сэмплов (U8, %d Гц) */" % (name, len(arr), rate))
             lines.append("static const uint8_t WAH_SND_DATA_%d[%d] = {" % (i, len(arr)))
             for k in range(0, len(arr), 24):
                 lines.append("    " + ",".join(str(v) for v in arr[k:k + 24]) + ",")
@@ -191,8 +225,8 @@ def main():
         lines.append("")
     lines.append("#define WAH_SND_SAMPLE_COUNT %d" % len(table))
     lines.append("static const WahSndSample WAH_SND_SAMPLES[WAH_SND_SAMPLE_COUNT] = {")
-    for (name, ai, ln, bits, loop) in table:
-        lines.append('    { WAH_SND_DATA_%d, %du, %d, %d, "%s" },' % (ai, ln, bits, loop, name))
+    for (name, ai, ln, bits, loop, rate) in table:
+        lines.append('    { WAH_SND_DATA_%d, %du, %d, %d, %du, "%s" },' % (ai, ln, bits, loop, rate, name))
     lines.append("};")
     lines.append("")
     lines.append("#endif /* WAH_SOUND_SAMPLES_H */")
