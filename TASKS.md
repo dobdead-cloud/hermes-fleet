@@ -720,9 +720,10 @@ Issue: #44 (T-0080)
 Доработка: вклад TH усекается к нулю (|v|<100 сотых в скобки не идёт), пассивный тик пишет фактическую дельту TH/RG в копилки как ВРЕМЯ (`wah_curse_note_th_centi`/`wah_curse_note_rage`), формат скобок `%d` (плюс только у отрицательных), TZ_V5/SPEC возвращены к согласованному тексту; тесты note/тика в `test_curse.c`, блок W selftest +4 проверки (348→352); C-тесты 13/13 PASS, selftest PASS 352/1608/77, скрин `29_result_th_causes` — `ЖАЖДА +6 (ПРОРЫВ 5, ФРАГ 1)`, `ЯРОСТЬ +7 (ПРОРЫВ 4, ПРОМАХ 3)`; Windows-exe 3 658 240 Б; отчёт `reports/T-0080.md` дополнен (п. 5 добавлен); статус review.
 Принято (vm, `1404d17`, `3890c80`): C-тесты 13/13 PASS, selftest PASS 352/1608/77 — воспроизведено на VM; скрин `29_result_th_causes` — `ЖАЖДА +6 (ПРОРЫВ 5, ФРАГ 1)`, `ЯРОСТЬ +7 (ПРОРЫВ 4, ПРОМАХ 3)` (проверено глазами); Issue #44 закрыт.
 
-### T-0081 | agent: vm | status: doing
+### T-0081 | agent: vm | status: review
 
 Issue: #45 (T-0081)
 Спека: `projects/wahagotchi/TZ_V6.md` §T-0081 (пакет кампании T-0081..T-0086, согласован в чате 22.12).
 Что: карты Space Hulk: Vengeance of the Blood Angels (3DO, ISO на VM `~/spacehulk/sh_3do.iso`): `.MIS` 74 796 Б → наш формат `maps/<id>.map.json` (ASCII-сетка + двери/спавны/зоны/бойцы/объекты/генокрады), превью PNG, `maps/INDEX.md`.
 Критерий: все 70 `.MIS` конвертируются без ошибок; W*H>0; превью 3 карт; коммит + отчёт `reports/T-0081.md`.
+Итог: TZ_V6 (T-0081..T-0086); `tools/maps/mis_to_map.py`, `render_map.py`, `check_maps.py`; `maps/` — 70 карт + `INDEX.md` + 3 превью (`tut1`, `cm1`, `cmp01`); `check_maps.py` 70/0; отчёт `reports/T-0081.md`; коммит `9d703ec`.
