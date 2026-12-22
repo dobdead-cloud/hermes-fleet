@@ -2091,6 +2091,26 @@ static void render_dossier(Emu *e)
     w = wah_combat_weapon(br);
     draw_bg(e, WAH_V3_GEN_BG_COGITATOR);
     render_page_header(e, EMU_PAGE_DOSSIER);
+    if (m->rank == WAH_RANK_DEATH_COMPANY) {
+        /* T-0079 аудит: Рота Смерти — своё досье, без «золотого доспеха/перьев»
+         * Сангвинарной гвардии (base_rank по уровню их подставлял). */
+        snprintf(buf, sizeof(buf), "РАНГ: %s   УР. %u/20", wah_rank_name(m->rank),
+                 (unsigned)m->level);
+        put_line(e, &y, buf, EMU_COL_RED_BRIGHT);
+        snprintf(buf, sizeof(buf), "МАКС HP: %u   МАКС AR: %u", (unsigned)maxhp,
+                 (unsigned)maxar);
+        put_line(e, &y, buf, EMU_COL_FG);
+        snprintf(buf, sizeof(buf), "УРОН: %u X%u   НАГРЕВ: %u", (unsigned)w->damage,
+                 (unsigned)w->shots, (unsigned)w->heat);
+        put_line(e, &y, buf, EMU_COL_FG);
+        put_line(e, &y, "ЭКИПИРОВКА:", EMU_COL_STEEL);
+        put_line(e, &y, "ЧЁРНЫЙ ДОСПЕХ, АЛЫЙ КРЕСТ", EMU_COL_WHITE);
+        put_line(e, &y, "СПОСОБНОСТЬ:", EMU_COL_STEEL);
+        put_line(e, &y, "ЧЁРНАЯ ЯРОСТЬ: ВИДИТ ТОЛЬКО ГОРА", EMU_COL_RED_BRIGHT);
+        put_line(e, &y, "ПУТЬ В ГВАРДИЮ ЗАКРЫТ", EMU_COL_GOLD);
+        render_footer(e, e->g.state == ST_LIST ? "ДОЛГО [B] НАЗАД" : "[A/C] СТРАНИЦА [B] ВЫБОР");
+        return;
+    }
     if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
         m->rank == WAH_RANK_DREADNOUGHT_LIB) {
         uint16_t mxhp = wah_max_hp(&e->g.progress, m);
