@@ -746,6 +746,21 @@ static void bt_put(Emu *e, int idx, int x, int y)
     e->battle.door_by[idx] = -1;
 }
 
+/* T-0084 (доработка): открыть/закрыть дверь карты по координатам (самотест на
+ * реальных cm1/cmp01). Возвращает индекс двери или -1. */
+static int selftest_door_set(Emu *e, int x, int y, int closed)
+{
+    int i;
+
+    for (i = 0; i < (int)e->walk.door_count; i++) {
+        if ((int)e->walk.door_x[i] == x && (int)e->walk.door_y[i] == y) {
+            e->walk.door_closed[i] = (uint8_t)(closed ? 1 : 0);
+            return i;
+        }
+    }
+    return -1;
+}
+
 static int run_selftest(const char *shots_dir, uint64_t seed)
 {
     TestCtx t;
@@ -3019,6 +3034,123 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         t_check(&t, e.map_active == 0, "P: выход из карты боя");
         WAH_PRINTF("selftest: P T-0084 map battle (autofire/heat/overheat/cooling/BFS/melee/crit)=ok\n");
+    }
+
+    /* ==== P2. T-0084 (доработка): бой на реальных картах cm1 и cmp01 ==== */
+    {
+        const wah_map_def *def = emu_map_find("cm1");
+        const wah_weapon *wp = wah_combat_weapon(wah_marine_base_rank(&e.g.marine));
+        int k;
+        int di;
+        double wheat = (double)wp->heat;
+
+        /* --- cm1: автоогонь 0.6 с, heat, попадание (старт (2,14), цель (6,13)) --- */
+        e.g.progress.missionsDone = 0u;
+        t_check(&t, def != NULL, "P2: карта cm1 найдена");
+        t_check(&t, emu_map_start(&e, def) == 1, "P2: вход в cm1");
+        t_check(&t, e.walk.x == 2u && e.walk.y == 14u, "P2: cm1 старт (2,14)");
+        bt_put(&e, 0, 6, 13);
+        e.battle.hp[0] = 500u;
+        for (k = 0; k < 17; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 13u;
+        }
+        t_check(&t, e.battle.shots == 0, "P2: cm1 до 0.6 с выстрела нет");
+        for (k = 0; k < 3; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 13u;
+        }
+        t_check(&t, e.battle.shots == 1, "P2: cm1 выстрел на 0.6 с");
+        t_check(&t, e.battle.heat > wheat - 2.0 && e.battle.heat <= wheat + 0.5,
+                "P2: cm1 heat растёт от выстрела");
+        t_check(&t, e.battle.hp[0] < 500u, "P2: cm1 попадание в генокрада");
+        t_shot(&t, "t0084_real_cm1");
+
+        /* --- cm1: BFS-шаг по реальной геометрии (1 тайл / 0.45 с) --- */
+        t_check(&t, emu_map_start(&e, def) == 1, "P2: перезаход в cm1 (BFS)");
+        bt_put(&e, 0, 9, 13);
+        e.battle.hp[0] = 500u;
+        t_tap(&t, SDLK_LEFT); /* ОХЛАДИТЬ: без выстрелов, моб идёт */
+        t_frames(&t, 30, 0);  /* 1 с: 2 шага */
+        t_check(&t, e.mission.mobs[0].x == 7u && e.mission.mobs[0].y == 13u,
+                "P2: cm1 BFS-шаг 9,13 -> 7,13 за 1 с");
+
+        /* --- cm1: закрытая дверь (5,13) на пути — генокрад ломает её --- */
+        t_check(&t, emu_map_start(&e, def) == 1, "P2: перезаход в cm1 (дверь)");
+        di = selftest_door_set(&e, 5, 13, 1);
+        t_check(&t, di >= 0, "P2: cm1 дверь (5,13) найдена");
+        bt_put(&e, 0, 6, 13);
+        e.battle.hp[0] = 500u;
+        e.battle.door_need[0] = 3u;
+        t_tap(&t, SDLK_LEFT); /* ОХЛАДИТЬ: не стреляем, моб ломает дверь */
+        t_frames(&t, 40, 0);
+        t_check(&t, e.battle.door_bx[0] == 5 && e.battle.door_by[0] == 13,
+                "P2: cm1 генокрад бьёт в закрытую дверь (5,13)");
+        t_check(&t, e.battle.door_hits[0] >= 1u, "P2: cm1 первый удар по двери");
+        t_check(&t, e.walk.door_closed[di] == 1u && e.battle.doors_broken == 0u,
+                "P2: cm1 дверь ещё закрыта (3..5 ударов, не сразу)");
+        t_check(&t, e.mission.mobs[0].x == 6u && e.mission.mobs[0].y == 13u,
+                "P2: cm1 генокрад стоит перед дверью");
+        t_frames(&t, 80, 0);
+        t_check(&t, e.walk.door_closed[di] == 0u, "P2: cm1 дверь сломана (3 удара)");
+        t_check(&t, e.battle.doors_broken == 1u, "P2: cm1 doors_broken==1");
+
+        /* --- cmp01: автоогонь 0.6 с, heat; закрытая дверь (8,13) режет LOS --- */
+        def = emu_map_find("cmp01");
+        t_check(&t, def != NULL, "P2: карта cmp01 найдена");
+        e.g.progress.missionsDone = 0u;
+        t_check(&t, emu_map_start(&e, def) == 1, "P2: вход в cmp01");
+        t_check(&t, e.walk.x == 6u && e.walk.y == 13u, "P2: cmp01 старт (6,13)");
+        di = selftest_door_set(&e, 8, 13, 1);
+        t_check(&t, di >= 0, "P2: cmp01 дверь (8,13) найдена");
+        bt_put(&e, 0, 11, 13);
+        e.battle.hp[0] = 500u;
+        for (k = 0; k < 20; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 11u;
+            e.mission.mobs[0].y = 13u;
+        }
+        t_check(&t, e.battle.shots == 0,
+                "P2: cmp01 закрытая дверь режет LOS — выстрелов нет");
+        t_check(&t, e.battle.beam_ms == WAH_BATTLE_BEAM_PERIOD_MS,
+                "P2: cmp01 ствол заряжен");
+        e.walk.door_closed[di] = 0u;
+        for (k = 0; k < 3; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 11u;
+            e.mission.mobs[0].y = 13u;
+        }
+        t_check(&t, e.battle.shots == 1, "P2: cmp01 дверь открыта — выстрел на 0.6 с");
+        t_check(&t, e.battle.heat > wheat - 2.0 && e.battle.heat <= wheat + 0.5,
+                "P2: cmp01 heat растёт от выстрела");
+        t_check(&t, e.battle.hp[0] < 500u, "P2: cmp01 попадание в генокрада");
+        t_shot(&t, "t0084_real_cmp01");
+
+        /* --- cmp01: BFS-шаг по реальной геометрии --- */
+        t_check(&t, emu_map_start(&e, def) == 1, "P2: перезаход в cmp01 (BFS)");
+        bt_put(&e, 0, 14, 13);
+        e.battle.hp[0] = 500u;
+        t_tap(&t, SDLK_LEFT);
+        t_frames(&t, 30, 0); /* 1 с: 2 шага */
+        t_check(&t, e.mission.mobs[0].x == 12u && e.mission.mobs[0].y == 13u,
+                "P2: cmp01 BFS-шаг 14,13 -> 12,13 за 1 с");
+
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        t_check(&t, e.map_active == 0, "P2: выход из карты боя (реальные карты)");
+        WAH_PRINTF("selftest: P2 T-0084 map battle on real maps "
+                   "(cm1/cmp01 autofire/heat/BFS/door/LOS)=ok\n");
     }
 
     /* ==== Q. T-0087: плашки взаимодействия на карте (пауза) ==== */
