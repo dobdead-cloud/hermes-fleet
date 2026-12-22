@@ -954,18 +954,17 @@ static void loadout_press(Emu *e)
     if (e == NULL) {
         return;
     }
-    if (e->loadout_row >= 0 && e->loadout_row <= 2) {
-        if (!wah_loadout_cycle(&e->loadout, e->loadout_row, 1)) {
-            emu_toast(e, (e->loadout_row == WAH_LSLOT_MAIN ||
-                          e->loadout_row == WAH_LSLOT_MELEE) &&
-                             wah_loadout_rank_fixed((int)e->loadout.rank)
-                         ? "ДРЕДНОУТ: ФИКС"
-                         : "ВЫБОРА НЕТ");
+    /* T-0089 (§T-0085b): строки — набор 1, набор 2, реликвия, «В БОЙ». */
+    if (e->loadout_row >= 0 && e->loadout_row <= 1) {
+        if (!wah_loadout_kit_apply(&e->loadout, e->loadout_row)) {
+            emu_toast(e, wah_loadout_rank_fixed((int)e->loadout.rank)
+                             ? "ДРЕДНОУТ: ФИКС"
+                             : "ОДИН НАБОР");
         }
         e->dirty = 1;
         return;
     }
-    if (e->loadout_row == 3) {
+    if (e->loadout_row == 2) {
         int n = loadout_relic_count(e);
         int pos = loadout_relic_pos(e);
         pos = (pos + 1) % n;
@@ -973,7 +972,7 @@ static void loadout_press(Emu *e)
         e->dirty = 1;
         return;
     }
-    if (e->loadout_row == 4 && e->loadout_def != NULL) {
+    if (e->loadout_row == 3 && e->loadout_def != NULL) {
         const wah_map_def *def = e->loadout_def;
         e->loadout_active = 0;
         e->loadout_def = NULL;
@@ -1165,7 +1164,7 @@ static void handle_short_ac(Emu *e, int button)
         return;
     }
     if (e->loadout_active) {
-        e->loadout_row = iwrap(e->loadout_row + delta, 5);
+        e->loadout_row = iwrap(e->loadout_row + delta, 4);
         e->dirty = 1;
         return;
     }

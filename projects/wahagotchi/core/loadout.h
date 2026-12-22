@@ -55,10 +55,20 @@ typedef struct {
     uint16_t melee_delay_ms; /* задержка после удара ближнего боя, мс */
 } wah_weapon_def;
 
+/* T-0089 (§T-0085b): готовый набор — до двух стволов (первый — огнестрел,
+ * второй — ближний бой; двуручное — один ствол и вторая рука пуста). */
+#define WAH_LOADOUT_KIT_MAX 2
+#define WAH_LOADOUT_KIT_WEAPONS 2
+
+typedef struct {
+    int8_t w[WAH_LOADOUT_KIT_WEAPONS]; /* id оружия или WAH_LOADOUT_NONE */
+} wah_loadout_kit;
+
 typedef struct {
     int8_t w[WAH_LOADOUT_SLOTS]; /* id оружия или WAH_LOADOUT_NONE */
     int16_t relic;               /* индекс активной реликвии или -1 */
     uint8_t rank;                /* ранг бойца, для которого собран */
+    int8_t kit;                  /* выбранный набор 0..kit_count-1 (T-0089) */
 } wah_loadout;
 
 /* Эффекты активной реликвии в миссии (только они; вне миссий всё как раньше). */
@@ -88,7 +98,15 @@ int wah_loadout_pool(int rank, int slot, int *out, int max);
 int wah_loadout_available(int rank, int wid);
 int wah_loadout_rank_fixed(int rank); /* 1 — Дредноут, оружие фиксировано */
 
-/* Сборка по умолчанию: первый допустимый вариант в каждом слоте пула. */
+/* T-0089: готовые наборы ранга (TZ_V6 §T-0085b). По 2 на ранг (у Гвардии
+ * и Дредноута — 1). wah_loadout_kit_count — число наборов, wah_loadout_kit_at —
+ * описание набора (NULL вне диапазона), wah_loadout_kit_apply — разложить
+ * набор по слотам lo (w[main/pistol/melee]) и запомнить lo->kit. */
+int wah_loadout_kit_count(int rank);
+const wah_loadout_kit *wah_loadout_kit_at(int rank, int idx);
+int wah_loadout_kit_apply(wah_loadout *lo, int kit);
+
+/* Сборка по умолчанию: набор 0 ранга. */
 void wah_loadout_default(wah_loadout *lo, int rank);
 /* Надеть оружие в слот (с проверкой ранга, слота и правила рук).
  * 1 — надето, 0 — отказ. */

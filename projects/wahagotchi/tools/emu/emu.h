@@ -224,7 +224,7 @@ typedef struct Emu {
     int loadout_active;        /* 1 — открыт экран СБОР */
     const wah_map_def *loadout_def; /* карта, в которую пойдём после [B] В БОЙ */
     wah_loadout loadout;       /* текущий выбор слотов и реликвии */
-    int loadout_row;           /* 0..2 слоты, 3 реликвия, 4 «[B] В БОЙ» */
+    int loadout_row;           /* T-0089: 0 набор 1, 1 набор 2, 2 реликвия, 3 «[B] В БОЙ» */
     int loadout_ready;         /* 1 — применить сбор при emu_map_start */
     int map_has_loadout;       /* 1 — карта запущена со СБОРа */
     uint16_t map_buff_hp;      /* миссионная надбавка HP от реликвии */

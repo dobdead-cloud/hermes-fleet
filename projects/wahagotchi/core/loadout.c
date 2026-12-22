@@ -61,6 +61,52 @@ static const int8_t g_pool_dc_melee[] = { WAH_W_CHAINSWORD, WAH_W_POWER_SWORD };
 static const int8_t g_pool_dread_main[] = { WAH_W_ASSAULT_CANNON };
 static const int8_t g_pool_dread_melee[] = { WAH_W_POWER_FIST };
 
+/* T-0089 (§T-0085b): готовые наборы по рангу — таблица ТЗ (черновик,
+ * сверен с пулами ранга). Каждый набор — до 2 стволов: огнестрел + ближний
+ * бой; двуручное — один ствол. Слот берётся из самого оружия. */
+static const int8_t g_kits[WAH_RANK_COUNT][WAH_LOADOUT_KIT_MAX][WAH_LOADOUT_KIT_WEAPONS] = {
+    [WAH_RANK_SCOUT] = {
+        { WAH_W_SHOTGUN, WAH_W_KNIFE },
+        { WAH_W_BOLT_PISTOL, WAH_W_KNIFE },
+    },
+    [WAH_RANK_DEVASTATOR] = {
+        { WAH_W_HEAVY_BOLTER, WAH_LOADOUT_NONE },
+        { WAH_W_FLAMER, WAH_LOADOUT_NONE },
+    },
+    [WAH_RANK_STORMTROOPER] = {
+        { WAH_W_BOLT_PISTOL, WAH_W_CHAINSWORD },
+        { WAH_W_PLASMA_PISTOL, WAH_W_POWER_SWORD },
+    },
+    [WAH_RANK_TACTICAL] = {
+        { WAH_W_BOLTER, WAH_W_CHAINSWORD },
+        { WAH_W_STORM_BOLTER, WAH_W_CHAINSWORD },
+    },
+    [WAH_RANK_SERGEANT] = {
+        { WAH_W_STORM_BOLTER, WAH_W_POWER_SWORD },
+        { WAH_W_THUNDER_HAMMER, WAH_LOADOUT_NONE },
+    },
+    [WAH_RANK_TERMINATOR] = {
+        { WAH_W_STORM_BOLTER, WAH_W_POWER_FIST },
+        { WAH_W_ASSAULT_CANNON, WAH_LOADOUT_NONE },
+    },
+    [WAH_RANK_SANGUINARY_GUARD] = {
+        { WAH_W_ENCARMINE_GLAIVE, WAH_LOADOUT_NONE },
+        { WAH_LOADOUT_NONE, WAH_LOADOUT_NONE },
+    },
+    [WAH_RANK_DEATH_COMPANY] = {
+        { WAH_W_BOLTER, WAH_W_CHAINSWORD },
+        { WAH_W_STORM_BOLTER, WAH_W_POWER_SWORD },
+    },
+    [WAH_RANK_DREADNOUGHT_FURIOSO] = {
+        { WAH_W_ASSAULT_CANNON, WAH_W_POWER_FIST },
+        { WAH_LOADOUT_NONE, WAH_LOADOUT_NONE },
+    },
+    [WAH_RANK_DREADNOUGHT_LIB] = {
+        { WAH_W_ASSAULT_CANNON, WAH_W_POWER_FIST },
+        { WAH_LOADOUT_NONE, WAH_LOADOUT_NONE },
+    },
+};
+
 typedef struct {
     const int8_t *ids;
     int count;
@@ -239,47 +285,73 @@ int wah_loadout_rank_fixed(int rank)
                : 0;
 }
 
+int wah_loadout_kit_count(int rank)
+{
+    if (rank < 0 || rank >= (int)WAH_RANK_COUNT) {
+        return 0;
+    }
+    return (rank == WAH_RANK_SANGUINARY_GUARD ||
+            rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+            rank == WAH_RANK_DREADNOUGHT_LIB)
+               ? 1
+               : WAH_LOADOUT_KIT_MAX;
+}
+
+const wah_loadout_kit *wah_loadout_kit_at(int rank, int idx)
+{
+    static wah_loadout_kit k;
+
+    if (rank < 0 || rank >= (int)WAH_RANK_COUNT || idx < 0 ||
+        idx >= wah_loadout_kit_count(rank)) {
+        return NULL;
+    }
+    k.w[0] = g_kits[rank][idx][0];
+    k.w[1] = g_kits[rank][idx][1];
+    return &k;
+}
+
+int wah_loadout_kit_apply(wah_loadout *lo, int kit)
+{
+    const wah_loadout_kit *k;
+    int i;
+    int s;
+
+    if (lo == NULL) {
+        return 0;
+    }
+    k = wah_loadout_kit_at((int)lo->rank, kit);
+    if (k == NULL) {
+        return 0;
+    }
+    for (s = 0; s < WAH_LOADOUT_SLOTS; s++) {
+        lo->w[s] = (int8_t)WAH_LOADOUT_NONE;
+    }
+    for (i = 0; i < WAH_LOADOUT_KIT_WEAPONS; i++) {
+        int id = (int)k->w[i];
+        const wah_weapon_def *w;
+        if (id < 0) {
+            continue;
+        }
+        w = wah_loadout_weapon_at(id);
+        if (w == NULL) {
+            return 0;
+        }
+        lo->w[(int)w->slot] = (int8_t)id;
+    }
+    lo->kit = (int8_t)kit;
+    return 1;
+}
+
 void wah_loadout_default(wah_loadout *lo, int rank)
 {
-    int s;
-    int wid[8];
-
     if (lo == NULL) {
         return;
     }
     memset(lo, 0, sizeof(*lo));
     lo->relic = -1;
     lo->rank = (uint8_t)((rank < 0) ? 0 : (rank > 9 ? 9 : rank));
-    for (s = 0; s < WAH_LOADOUT_SLOTS; s++) {
-        int n = wah_loadout_pool((int)lo->rank, s, wid, 8);
-        lo->w[s] = (n > 0) ? (int8_t)wid[0] : (int8_t)WAH_LOADOUT_NONE;
-    }
-    /* Дредноут: штурм-пушка + кулак — фиксированная пара, правило рук не
-     * применяется (две руки-орудия, TZ: «фикс»). */
-    if (wah_loadout_rank_fixed((int)lo->rank)) {
-        int n = wah_loadout_pool((int)lo->rank, WAH_LSLOT_MAIN, wid, 8);
-        lo->w[WAH_LSLOT_MAIN] = (n > 0) ? (int8_t)wid[0] : (int8_t)WAH_LOADOUT_NONE;
-        n = wah_loadout_pool((int)lo->rank, WAH_LSLOT_MELEE, wid, 8);
-        lo->w[WAH_LSLOT_MELEE] = (n > 0) ? (int8_t)wid[0] : (int8_t)WAH_LOADOUT_NONE;
-        lo->w[WAH_LSLOT_PISTOL] = (int8_t)WAH_LOADOUT_NONE;
-        return;
-    }
-    /* Правило рук: первый вариант пула может быть двуручным — второй слот
-     * остаётся пуст (например, Опустошитель — только основное, Гвардия —
-     * только глефа). */
-    if (!wah_loadout_hands_ok(lo)) {
-        int i;
-        for (i = 0; i < WAH_LOADOUT_SLOTS; i++) {
-            if (lo->w[i] >= 0 && g_weapons[(int)lo->w[i]].hands >= 2u) {
-                int j;
-                for (j = 0; j < WAH_LOADOUT_SLOTS; j++) {
-                    if (j != i) {
-                        lo->w[j] = (int8_t)WAH_LOADOUT_NONE;
-                    }
-                }
-            }
-        }
-    }
+    lo->kit = 0;
+    (void)wah_loadout_kit_apply(lo, 0);
 }
 
 int wah_loadout_hands_ok(const wah_loadout *lo)
@@ -542,13 +614,17 @@ void wah_loadout_effect_text(const wah_relic_effect *re, char *out, size_t cap)
     if (re->heat_pct != 0) {
         APPEND_FMT("%sНАГРЕВ %d%%", n > 0 ? ", " : "", re->heat_pct);
     }
-    if (re->hp_bonus != 0 || re->hp_pct != 0) {
-        APPEND_FMT("%sHP +%d%s", n > 0 ? ", " : "", re->hp_bonus,
-                   re->hp_pct != 0 ? "%" : "");
+    if (re->hp_bonus != 0) {
+        APPEND_FMT("%sHP +%d", n > 0 ? ", " : "", re->hp_bonus);
     }
-    if (re->ar_bonus != 0 || re->ar_pct != 0) {
-        APPEND_FMT("%sБРОНЯ +%d%s", n > 0 ? ", " : "", re->ar_bonus,
-                   re->ar_pct != 0 ? "%" : "");
+    if (re->hp_pct != 0) {
+        APPEND_FMT("%sHP +%d%%", n > 0 ? ", " : "", re->hp_pct);
+    }
+    if (re->ar_bonus != 0) {
+        APPEND_FMT("%sБРОНЯ +%d", n > 0 ? ", " : "", re->ar_bonus);
+    }
+    if (re->ar_pct != 0) {
+        APPEND_FMT("%sБРОНЯ +%d%%", n > 0 ? ", " : "", re->ar_pct);
     }
     if (re->armor_taken_pct != 0) {
         APPEND_FMT("%sБРОНЯ %d%%", n > 0 ? ", " : "", re->armor_taken_pct);

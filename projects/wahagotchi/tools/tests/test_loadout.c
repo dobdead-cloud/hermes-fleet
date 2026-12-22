@@ -193,17 +193,18 @@ static void test_defaults_and_hands(void)
         }
     }
 
-    /* Скаут по умолчанию: дробовик + болт-пистолет + нож. */
+    /* Скаут по умолчанию (T-0089, набор 1): дробовик + нож, пистолет пуст. */
     wah_loadout_default(&lo, WAH_RANK_SCOUT);
     CHECK(lo.w[WAH_LSLOT_MAIN] == WAH_W_SHOTGUN);
-    CHECK(lo.w[WAH_LSLOT_PISTOL] == WAH_W_BOLT_PISTOL);
+    CHECK(lo.w[WAH_LSLOT_PISTOL] == WAH_LOADOUT_NONE);
     CHECK(lo.w[WAH_LSLOT_MELEE] == WAH_W_KNIFE);
+    CHECK(lo.kit == 0);
 
-    /* Тактик: выбор штурмболтера в основном не снимает пистолет/клинок. */
+    /* Тактик: выбор штурмболтера в основном не снимает клинок. */
     wah_loadout_default(&lo, WAH_RANK_TACTICAL);
     CHECK(wah_loadout_cycle(&lo, WAH_LSLOT_MAIN, 1) == 1);
     CHECK(lo.w[WAH_LSLOT_MAIN] == WAH_W_STORM_BOLTER);
-    CHECK(lo.w[WAH_LSLOT_PISTOL] == WAH_W_BOLT_PISTOL);
+    CHECK(lo.w[WAH_LSLOT_PISTOL] == WAH_LOADOUT_NONE);
     CHECK(lo.w[WAH_LSLOT_MELEE] == WAH_W_CHAINSWORD);
     CHECK(wah_loadout_hands_ok(&lo) == 1);
 
@@ -272,6 +273,170 @@ static void test_defaults_and_hands(void)
     CHECK(lo.w[WAH_LSLOT_PISTOL] == WAH_LOADOUT_NONE);
     CHECK(wah_loadout_cycle(&lo, WAH_LSLOT_MAIN, 1) == 1);
     CHECK(lo.w[WAH_LSLOT_MAIN] == WAH_W_HEAVY_BOLTER);
+}
+
+static void test_kits(void)
+{
+    wah_loadout lo;
+    wah_battle b;
+    wah_relic_effect re;
+    const wah_loadout_kit *k;
+    int r;
+    int i;
+
+    memset(&re, 0, sizeof(re));
+
+    /* По 2 набора на ранг, у Гвардии и Дредноутов — 1. */
+    for (r = 0; r < (int)WAH_RANK_COUNT; r++) {
+        int expect = (r == WAH_RANK_SANGUINARY_GUARD ||
+                      r == WAH_RANK_DREADNOUGHT_FURIOSO ||
+                      r == WAH_RANK_DREADNOUGHT_LIB)
+                         ? 1
+                         : 2;
+        CHECK(wah_loadout_kit_count(r) == expect);
+        CHECK(wah_loadout_kit_at(r, -1) == NULL);
+        CHECK(wah_loadout_kit_at(r, expect) == NULL);
+        for (i = 0; i < expect; i++) {
+            k = wah_loadout_kit_at(r, i);
+            CHECK(k != NULL);
+            CHECK((k->w[0] >= 0 || k->w[1] >= 0));
+            wah_loadout_default(&lo, r);
+            CHECK(wah_loadout_kit_apply(&lo, i) == 1);
+            CHECK(lo.kit == (int8_t)i);
+            /* Набор каждого ранга — из пулов этого ранга, руки не нарушены. */
+            {
+                int j;
+                for (j = 0; j < WAH_LOADOUT_KIT_WEAPONS; j++) {
+                    int wid = (int)k->w[j];
+                    if (wid >= 0) {
+                        CHECK(wah_loadout_available(r, wid) == 1);
+                    }
+                }
+            }
+            CHECK(wah_loadout_hands_ok(&lo) == 1);
+        }
+        CHECK(wah_loadout_kit_apply(&lo, expect) == 0);
+    }
+
+    /* Таблица наборов ТЗ §T-0085b (все ранги). */
+    /* Скаут: дробовик+нож / болт-пистолет+нож. */
+    k = wah_loadout_kit_at(WAH_RANK_SCOUT, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_SHOTGUN && k->w[1] == WAH_W_KNIFE);
+    k = wah_loadout_kit_at(WAH_RANK_SCOUT, 1);
+    CHECK(k != NULL && k->w[0] == WAH_W_BOLT_PISTOL && k->w[1] == WAH_W_KNIFE);
+    /* Тактик: болтер+цепной меч / штурмболтер+цепной меч. */
+    k = wah_loadout_kit_at(WAH_RANK_TACTICAL, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_BOLTER && k->w[1] == WAH_W_CHAINSWORD);
+    k = wah_loadout_kit_at(WAH_RANK_TACTICAL, 1);
+    CHECK(k != NULL && k->w[0] == WAH_W_STORM_BOLTER &&
+          k->w[1] == WAH_W_CHAINSWORD);
+    /* Опустошитель: тяж. болтер / огнемёт (один ствол). */
+    k = wah_loadout_kit_at(WAH_RANK_DEVASTATOR, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_HEAVY_BOLTER && k->w[1] == WAH_LOADOUT_NONE);
+    k = wah_loadout_kit_at(WAH_RANK_DEVASTATOR, 1);
+    CHECK(k != NULL && k->w[0] == WAH_W_FLAMER && k->w[1] == WAH_LOADOUT_NONE);
+    /* Штурмовик: болт-пистолет+цепной меч / плазмо-пистолет+силовой меч. */
+    k = wah_loadout_kit_at(WAH_RANK_STORMTROOPER, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_BOLT_PISTOL &&
+          k->w[1] == WAH_W_CHAINSWORD);
+    k = wah_loadout_kit_at(WAH_RANK_STORMTROOPER, 1);
+    CHECK(k != NULL && k->w[0] == WAH_W_PLASMA_PISTOL &&
+          k->w[1] == WAH_W_POWER_SWORD);
+    /* Сержант: штурмболтер+силовой меч / гром. молот+щит (двуруч.). */
+    k = wah_loadout_kit_at(WAH_RANK_SERGEANT, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_STORM_BOLTER &&
+          k->w[1] == WAH_W_POWER_SWORD);
+    k = wah_loadout_kit_at(WAH_RANK_SERGEANT, 1);
+    CHECK(k != NULL && k->w[0] == WAH_W_THUNDER_HAMMER &&
+          k->w[1] == WAH_LOADOUT_NONE);
+    /* Терминатор: штурмболтер+силовой кулак / штурм-пушка (двуруч.). */
+    k = wah_loadout_kit_at(WAH_RANK_TERMINATOR, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_STORM_BOLTER &&
+          k->w[1] == WAH_W_POWER_FIST);
+    k = wah_loadout_kit_at(WAH_RANK_TERMINATOR, 1);
+    CHECK(k != NULL && k->w[0] == WAH_W_ASSAULT_CANNON &&
+          k->w[1] == WAH_LOADOUT_NONE);
+    /* Гвардия: глефа Энкармин (один набор). */
+    k = wah_loadout_kit_at(WAH_RANK_SANGUINARY_GUARD, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_ENCARMINE_GLAIVE &&
+          k->w[1] == WAH_LOADOUT_NONE);
+    /* Рота Смерти: болтер+цепной меч / штурмболтер+силовой меч. */
+    k = wah_loadout_kit_at(WAH_RANK_DEATH_COMPANY, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_BOLTER && k->w[1] == WAH_W_CHAINSWORD);
+    k = wah_loadout_kit_at(WAH_RANK_DEATH_COMPANY, 1);
+    CHECK(k != NULL && k->w[0] == WAH_W_STORM_BOLTER &&
+          k->w[1] == WAH_W_POWER_SWORD);
+    /* Дредноут: штурм-пушка + кулак (фикс, один набор). */
+    k = wah_loadout_kit_at(WAH_RANK_DREADNOUGHT_FURIOSO, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_ASSAULT_CANNON &&
+          k->w[1] == WAH_W_POWER_FIST);
+    k = wah_loadout_kit_at(WAH_RANK_DREADNOUGHT_LIB, 0);
+    CHECK(k != NULL && k->w[0] == WAH_W_ASSAULT_CANNON &&
+          k->w[1] == WAH_W_POWER_FIST);
+
+    /* Раскладка по слотам: пистолет+меч — во второй и третий слот. */
+    wah_loadout_default(&lo, WAH_RANK_SCOUT);
+    CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
+    CHECK(lo.w[WAH_LSLOT_MAIN] == WAH_LOADOUT_NONE);
+    CHECK(lo.w[WAH_LSLOT_PISTOL] == WAH_W_BOLT_PISTOL);
+    CHECK(lo.w[WAH_LSLOT_MELEE] == WAH_W_KNIFE);
+
+    /* Терминатор, штурм-пушка: один ствол, оба слота пусты, руки ок. */
+    wah_loadout_default(&lo, WAH_RANK_TERMINATOR);
+    CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
+    CHECK(lo.w[WAH_LSLOT_MAIN] == WAH_W_ASSAULT_CANNON);
+    CHECK(lo.w[WAH_LSLOT_PISTOL] == WAH_LOADOUT_NONE);
+    CHECK(lo.w[WAH_LSLOT_MELEE] == WAH_LOADOUT_NONE);
+    CHECK(wah_loadout_hands_ok(&lo) == 1);
+
+    /* Сержант, молот+щит: двуручное занимает обе руки. */
+    wah_loadout_default(&lo, WAH_RANK_SERGEANT);
+    CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
+    CHECK(lo.w[WAH_LSLOT_MELEE] == WAH_W_THUNDER_HAMMER);
+    CHECK(lo.w[WAH_LSLOT_MAIN] == WAH_LOADOUT_NONE);
+    CHECK(lo.w[WAH_LSLOT_PISTOL] == WAH_LOADOUT_NONE);
+
+    /* Выбор набора меняет бой через существующий loadout. */
+    wah_loadout_default(&lo, WAH_RANK_TACTICAL);
+    wah_battle_init(&b, &MAP, 1u);
+    wah_battle_apply_loadout(&b, &lo, &re);
+    CHECK(b.w_damage == 22 && b.w_burst == 1 && b.w_range == 8 && b.w_heat == 9);
+    CHECK(b.w_melee_damage == 24 && b.w_melee_delay_ms == 350.0);
+    CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
+    wah_battle_init(&b, &MAP, 1u);
+    wah_battle_apply_loadout(&b, &lo, &re);
+    CHECK(b.w_damage == 18 && b.w_burst == 2 && b.w_range == 8 && b.w_heat == 5);
+    CHECK(b.w_melee_damage == 24 && b.w_melee_delay_ms == 350.0);
+
+    /* Скаут, набор 2: болт-пистолет 20/1/6/8 + нож 18/300 мс. */
+    wah_loadout_default(&lo, WAH_RANK_SCOUT);
+    CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
+    wah_battle_init(&b, &MAP, 1u);
+    wah_battle_apply_loadout(&b, &lo, &re);
+    CHECK(b.w_damage == 20 && b.w_burst == 1 && b.w_range == 6 && b.w_heat == 8);
+    CHECK(b.w_melee_damage == 18 && b.w_melee_delay_ms == 300.0);
+
+    /* Опустошитель, набор 2: огнемёт 14/1/4/7. */
+    wah_loadout_default(&lo, WAH_RANK_DEVASTATOR);
+    CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
+    wah_battle_init(&b, &MAP, 1u);
+    wah_battle_apply_loadout(&b, &lo, &re);
+    CHECK(b.w_damage == 14 && b.w_range == 4 && b.w_heat == 7);
+
+    /* Терминатор, штурм-пушка: 20×3/9/8. */
+    wah_loadout_default(&lo, WAH_RANK_TERMINATOR);
+    CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
+    wah_battle_init(&b, &MAP, 1u);
+    wah_battle_apply_loadout(&b, &lo, &re);
+    CHECK(b.w_damage == 20 && b.w_burst == 3 && b.w_range == 9 && b.w_heat == 8);
+
+    /* Рота Смерти, набор 2: штурмболтер + силовой меч, урон x1.5. */
+    wah_loadout_default(&lo, WAH_RANK_DEATH_COMPANY);
+    CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
+    wah_battle_init(&b, &MAP, 1u);
+    wah_battle_apply_loadout(&b, &lo, &re);
+    CHECK(b.dc_dmg_x15 == 1u && b.w_burst == 2 && b.w_damage == 18);
+    CHECK(b.w_melee_damage == 30 && b.w_melee_delay_ms == 400.0);
 }
 
 static void test_relics(void)
@@ -418,10 +583,8 @@ static void test_battle_bolter_burst(void)
     CHECK(wah_walk_init(&w, &MAP) == 1);
     game_init(&g, 42u, 0u);
 
-    /* Тактик: болтер 22/8/9. */
+    /* Тактик (T-0089, набор 1): болтер + цепной меч. */
     wah_loadout_default(&lo, WAH_RANK_TACTICAL);
-    CHECK(wah_loadout_equip(&lo, WAH_LSLOT_PISTOL, WAH_LOADOUT_NONE) == 1);
-    CHECK(wah_loadout_equip(&lo, WAH_LSLOT_MELEE, WAH_LOADOUT_NONE) == 1);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.w_damage == 22 && b.w_burst == 1 && b.w_range == 8 && b.w_heat == 9);
@@ -677,6 +840,7 @@ int main(void)
     test_catalog();
     test_pools();
     test_defaults_and_hands();
+    test_kits();
     test_relics();
     test_battle_scout();
     test_battle_bolter_burst();
