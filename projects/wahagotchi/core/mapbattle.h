@@ -1,0 +1,117 @@
+#ifndef WAH_MAPBATTLE_H
+#define WAH_MAPBATTLE_H
+
+#include <stdint.h>
+
+#include "mapmission.h"
+#include "mapwalk.h"
+
+/* T-0084: бой на карте — автобой с двумя рычагами (TZ_V6 §T-0084).
+ * Автоогонь по ближайшему генокраду в LOS и радиусе ствола раз в 0.6 с,
+ * heat 0..100 (100 -> ПЕРЕГРЕВ 6 с -> heat 0), охлаждение 8/с (пассив) или
+ * 20/с («ОХЛАДИТЬ» — автоогонь выключен). Ближний бой: генокрад на соседнем
+ * тайле бьёт раз в 1.1 с (8..12 в AR/HP), [B] в окно 0.4 с — ответный удар.
+ * Генокрады идут по BFS-волне расстояний от тайла игрока (dist[H*W], u8;
+ * закрытая дверь проходима с ценой 4), скорость 1 тайл / 0.45 с, занятый
+ * тайл — ждать 0.2 с, закрытую дверь ломают 3..5 ударов по 0.8 с.
+ * Числа черновые (TZ: тюнить после первого прогона). */
+
+#define WAH_BATTLE_BEAM_PERIOD_MS 600.0
+#define WAH_BATTLE_RANGE_TILES 8       /* радиус ствола, тайлов (черновое) */
+#define WAH_BATTLE_HEAT_MAX 100.0
+#define WAH_BATTLE_OVERHEAT_MS 6000.0
+#define WAH_BATTLE_COOL_PASSIVE_PS 8.0  /* пассивное охлаждение, heat/с */
+#define WAH_BATTLE_COOL_ACTIVE_PS 20.0  /* в режиме «ОХЛАДИТЬ», heat/с */
+#define WAH_BATTLE_MELEE_INTERVAL_MS 1100.0
+#define WAH_BATTLE_MELEE_DMG_MIN 8
+#define WAH_BATTLE_MELEE_DMG_MAX 12
+#define WAH_BATTLE_PARRY_MS 400.0       /* окно [B], как парирование Штурмовика */
+#define WAH_BATTLE_CRIT_MS 300.0        /* окно крита по вошедшему в видимость */
+#define WAH_BATTLE_MOB_STEP_MS 450.0    /* скорость 1 тайл / 0.45 с */
+#define WAH_BATTLE_MOB_WAIT_MS 200.0    /* ожидание занятого тайла */
+#define WAH_BATTLE_DOOR_HIT_MS 800.0
+#define WAH_BATTLE_DOOR_HITS_MIN 3
+#define WAH_BATTLE_DOOR_HITS_MAX 5
+#define WAH_BATTLE_MOB_HP 30            /* генокрад: 1–2 попадания (content.h) */
+#define WAH_BATTLE_DMG_FALLBACK 20      /* урон без игры (юнит-тест) */
+#define WAH_BATTLE_HEAT_FALLBACK 10     /* нагрев выстрела без игры */
+
+#define WAH_BATTLE_DIST_INF 255u
+
+struct wah_game;
+
+typedef struct {
+    const wah_map_def *def;
+    uint32_t rng;
+
+    double heat;         /* 0..100 */
+    double overheat_ms;  /* остаток блокировки после ПЕРЕГРЕВА */
+    uint8_t cooling;     /* 1 — «ОХЛАДИТЬ»: автоогонь выключен, heat падает 20/с */
+    double beam_ms;      /* накопитель периода автоогня 0.6 с */
+
+    /* Окно парирования (рычаг 2). */
+    uint8_t parry_active;
+    int8_t parry_target;
+    double parry_ms;
+
+    /* BFS-волна расстояний от тайла игрока. */
+    uint8_t dist[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+    uint16_t dist_sig;
+    uint8_t dist_ok;
+    int last_px;
+    int last_py;
+    uint16_t q_next[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM]; /* цепочки Dial-очереди */
+
+    /* Состояние по каждому мобу (индекс = индекс в mission.mobs[]). */
+    uint16_t hp[WAH_MAP_MAX_ALIENS];
+    double step_ms[WAH_MAP_MAX_ALIENS];
+    double atk_ms[WAH_MAP_MAX_ALIENS];
+    double vis_ms[WAH_MAP_MAX_ALIENS];
+    uint8_t vis[WAH_MAP_MAX_ALIENS];
+    double door_ms[WAH_MAP_MAX_ALIENS];
+    uint8_t door_hits[WAH_MAP_MAX_ALIENS];
+    uint8_t door_need[WAH_MAP_MAX_ALIENS];
+    int8_t door_bx[WAH_MAP_MAX_ALIENS];
+    int8_t door_by[WAH_MAP_MAX_ALIENS];
+    uint8_t mob_seen;
+
+    uint8_t prev_phase;
+
+    /* Луч/вспышка выстрела для рендера (игровое время, мс). */
+    int8_t shot_x;
+    int8_t shot_y;
+    double shot_flash_ms;
+
+    /* Счётчики (самотест/отчёт). */
+    uint32_t shots;
+    uint32_t shot_hits;
+    uint32_t crits;
+    uint32_t kills;
+    uint32_t parries;
+    uint32_t melee_hits;
+    uint32_t mob_hits;
+    uint32_t dmg_taken;
+    uint32_t overheats;
+    uint32_t doors_broken;
+    uint32_t waits;
+} wah_battle;
+
+void wah_battle_init(wah_battle *b, const wah_map_def *def, uint32_t seed);
+int wah_battle_overheated(const wah_battle *b);
+/* Тик боя. m — миссия (мобы/фаза), w — ходьба (двери), g — игра (оружие,
+ * HP/AR; NULL — без урона игроку). px,py — тайл игрока. */
+void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
+                       struct wah_game *g, double dt_ms, int px, int py);
+/* Рычаг 1: переключить «ОХЛАДИТЬ». Возвращает новое состояние (1 — вкл). */
+int wah_battle_toggle_cooling(wah_battle *b);
+/* Рычаг 2: [B] в окно 0.4 с -> удар оружием ближнего боя. 1 — удар нанесён. */
+int wah_battle_press_b(wah_battle *b, wah_mission *m, struct wah_game *g);
+/* LOS Брезенхэмом по тайлам: стена и закрытая дверь режут. 1 — видно. */
+int wah_battle_los(const wah_map_def *def, const wah_walk *w, int x0, int y0,
+                   int x1, int y1);
+/* BFS-волна расстояний от тайла игрока (dist[H*W], u8, закрытая дверь = 4). */
+void wah_battle_build_dist(wah_battle *b, const wah_walk *w, int px, int py);
+int wah_battle_adjacent(const wah_mission *m, int px, int py);
+int wah_battle_heat_pct(const wah_battle *b);
+
+#endif /* WAH_MAPBATTLE_H */
