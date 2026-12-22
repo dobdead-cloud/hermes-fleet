@@ -1,0 +1,112 @@
+#ifndef WAH_MAPWALK_H
+#define WAH_MAPWALK_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+/* T-0082: ходьба по карте (TZ_V6 §T-0082).
+ * Тайл 16x16, экран 240x240 -> видно 15x15 тайлов, камера тащится за бойцом
+ * (центр, у краёв карты прижимается). */
+
+#define WAH_MAP_TILE 16
+#define WAH_MAP_VIEW 15 /* 15x15 тайлов */
+#define WAH_MAP_VIEW_PX (WAH_MAP_TILE * WAH_MAP_VIEW)
+
+#define WAH_MAP_MAX_DIM 64
+#define WAH_MAP_MAX_MARINES 8
+#define WAH_MAP_MAX_ALIENS 32
+#define WAH_MAP_MAX_OBJECTS 16
+#define WAH_MAP_MAX_ZONES 16
+#define WAH_MAP_MAX_DOORS 64
+
+#define WAH_MAP_STEP_MS 350.0      /* шаг вперёд, мс (TZ: 0.35 с) */
+#define WAH_MAP_STEP_BACK_MS 550.0 /* шаг назад — медленнее (TZ: медленнее) */
+
+typedef enum {
+    WAH_MAP_DIR_N = 0,
+    WAH_MAP_DIR_E = 1,
+    WAH_MAP_DIR_S = 2,
+    WAH_MAP_DIR_W = 3
+} wah_map_dir;
+
+typedef enum {
+    WAH_MAP_ZONE_ROOM = 0,
+    WAH_MAP_ZONE_EXIT = 1,
+    WAH_MAP_ZONE_WAYPOINT = 2,
+    WAH_MAP_ZONE_RULE = 3
+} wah_map_zone_kind;
+
+typedef struct {
+    uint8_t x;
+    uint8_t y;
+    uint8_t dir; /* 0=N, 1=E, 2=S, 3=W */
+} wah_map_actor;
+
+typedef struct {
+    uint8_t x;
+    uint8_t y;
+    uint8_t w;
+    uint8_t h;
+    uint8_t kind; /* wah_map_zone_kind */
+} wah_map_zone;
+
+typedef struct {
+    uint8_t x;
+    uint8_t y;
+    uint16_t subtype;
+} wah_map_object;
+
+typedef struct {
+    const char *id;
+    uint8_t width;
+    uint8_t height;
+    const char *rows; /* width*height, row-major: '#' стена, '.' пол, '+' дверь,
+                         '!' триггер/цель, '^' опасность */
+    uint8_t marine_count;
+    wah_map_actor marines[WAH_MAP_MAX_MARINES];
+    uint8_t alien_count;
+    wah_map_actor aliens[WAH_MAP_MAX_ALIENS];
+    uint8_t object_count;
+    wah_map_object objects[WAH_MAP_MAX_OBJECTS];
+    uint8_t zone_count;
+    wah_map_zone zones[WAH_MAP_MAX_ZONES]; /* только campaign: true (TZ_V6 §T-0081) */
+} wah_map_def;
+
+typedef struct {
+    const wah_map_def *def;
+    uint8_t x; /* тайл бойца (при шаге — цель шага) */
+    uint8_t y;
+    uint8_t dir;
+    uint8_t door_count;
+    uint8_t door_x[WAH_MAP_MAX_DOORS];
+    uint8_t door_y[WAH_MAP_MAX_DOORS];
+    uint8_t door_closed[WAH_MAP_MAX_DOORS]; /* 1 — закрыта */
+    uint8_t stepping;  /* 1 — идёт шаг, ввод заблокирован */
+    uint8_t step_back; /* 1 — шаг назад (медленнее) */
+    double step_ms;    /* длительность текущего шага */
+    double step_t;     /* 0..1 прогресс шага */
+    uint8_t from_x;
+    uint8_t from_y;
+    uint8_t to_x;
+    uint8_t to_y;
+    int cam_x; /* пиксель левого верхнего угла окна 240x240 */
+    int cam_y;
+} wah_walk;
+
+int wah_walk_init(wah_walk *w, const wah_map_def *def);
+char wah_walk_tile(const wah_walk *w, int x, int y);
+int wah_walk_passable(const wah_walk *w, int x, int y);
+int wah_walk_door_at(const wah_walk *w, int x, int y); /* индекс двери или -1 */
+int wah_walk_door_closed(const wah_walk *w, int x, int y);
+int wah_walk_turn(wah_walk *w, int delta);   /* +1 вправо, -1 влево; 1 — повернулся */
+int wah_walk_step(wah_walk *w, int back);    /* 1 — шаг начат */
+int wah_walk_blocked(const wah_walk *w);     /* шаг вперёд невозможен */
+int wah_walk_door_toggle(wah_walk *w);       /* дверь в тайле впереди; 1 — переключил */
+void wah_walk_update(wah_walk *w, double dt_ms);
+void wah_walk_camera(wah_walk *w);
+int wah_walk_px_x(const wah_walk *w); /* пиксель центра бойца (с интерполяцией шага) */
+int wah_walk_px_y(const wah_walk *w);
+int wah_walk_ahead_x(const wah_walk *w, int back);
+int wah_walk_ahead_y(const wah_walk *w, int back);
+
+#endif /* WAH_MAPWALK_H */
