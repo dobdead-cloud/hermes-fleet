@@ -33,6 +33,9 @@ typedef struct {
 const wah_card_event *wah_card_event_get(uint8_t idx);
 int wah_card_event_count(void);
 int wah_card_event_pick(const wah_game *g);
+/* T-0079d: дозор-событие по часам поисковой миссии (1 Эвакуация, 2 Шёпот
+ * улья, 3 Реликвариум); 0 — любой архетип (RNG). */
+int wah_card_event_pick_for(const wah_game *g, uint8_t hours);
 int wah_card_apply(wah_game *g, uint8_t ev, uint8_t choice, char *out, size_t out_cap);
 
 #endif /* WAH_EVENTS_H */

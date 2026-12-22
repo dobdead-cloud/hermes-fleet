@@ -107,7 +107,10 @@ uint8_t game_pick_sector(wah_game *g);
 int game_ritual_repair(wah_game *g);
 int game_ritual_apothecary(wah_game *g);
 int game_ritual_chalice(wah_game *g);
+/* T-0079d: ритуал-испытание — hits из 3 импульсов (3/3 = полный эффект). */
+int game_ritual_chalice_trial(wah_game *g, int hits);
 int game_ritual_art_start(wah_game *g, uint32_t nowEpoch);
+int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits);
 void game_art_complete(wah_game *g);
 
 int game_daily_assign(wah_game *g, uint8_t type);

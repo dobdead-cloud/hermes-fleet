@@ -73,6 +73,28 @@ int wah_card_event_pick(const wah_game *g)
     return (int)wah_rng_bounded((wah_rng *)&g->rng, (uint32_t)WAH_CARD_EVENT_COUNT);
 }
 
+/* T-0079d: привязка дозор-события к поисковой миссии по её часам:
+ * 1 ч «ЭВАКУАЦИЯ» — ЗАСАДА НА КОНВОЕ (1) или БРАТ В БЕДЕ (3), 50/50;
+ * 2 ч «ШЁПОТ УЛЬЯ» — СИГНАЛ ИЗ УЛЬЯ (0);
+ * 3 ч «РЕЛИКВАРИЙ» — РЕЛИКВАРИЙ (2);
+ * 0/прочее — любой архетип по RNG. */
+int wah_card_event_pick_for(const wah_game *g, uint8_t hours)
+{
+    if (g == NULL) {
+        return 0;
+    }
+    if (hours == 1u) {
+        return (wah_rng_bounded((wah_rng *)&g->rng, 2u) == 0u) ? 1 : 3;
+    }
+    if (hours == 2u) {
+        return 0;
+    }
+    if (hours == 3u) {
+        return 2;
+    }
+    return wah_card_event_pick(g);
+}
+
 int wah_card_apply(wah_game *g, uint8_t ev, uint8_t choice, char *out, size_t out_cap)
 {
     const wah_card_event *e;

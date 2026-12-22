@@ -60,6 +60,23 @@ int main(void)
     CHECK(wah_card_apply(&g, 0u, 9u, res, sizeof(res)) == -1);
     CHECK(wah_card_apply(&g, 99u, 0u, res, sizeof(res)) == -1);
 
+    /* T-0079d: дозор-событие привязано к часам поисковой миссии */
+    game_init(&g, 11u, 1000u);
+    CHECK(wah_card_event_pick_for(&g, 2u) == 0); /* Шёпот улья — сигнал из улья */
+    CHECK(wah_card_event_pick_for(&g, 3u) == 2); /* Реликвариум — реликварий */
+    CHECK(wah_card_event_pick_for(&g, 2u) == 0);
+    {
+        int ev1 = wah_card_event_pick_for(&g, 1u); /* Эвакуация — засада или брат */
+        int ev2 = wah_card_event_pick_for(&g, 1u);
+        CHECK(ev1 == 1 || ev1 == 3);
+        CHECK(ev2 == 1 || ev2 == 3);
+        CHECK(wah_card_event_get((uint8_t)ev1) != NULL);
+    }
+    {
+        int any = wah_card_event_pick_for(&g, 0u);
+        CHECK(any >= 0 && any < WAH_CARD_EVENT_COUNT);
+    }
+
     if (fails) {
         fprintf(stderr, "FAILED %d\n", fails);
         return 1;

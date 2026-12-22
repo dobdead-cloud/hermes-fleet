@@ -281,7 +281,10 @@ int game_ritual_apothecary(wah_game *g)
     return 0;
 }
 
-int game_ritual_chalice(wah_game *g)
+/* T-0079d: ритуал-испытание Красной чаши — hits из 3 импульсов.
+ * 3/3 — полный эффект T-0078 (−40 TH, −2 RG); промах слабее сбрасывает Жажду
+ * (× (3+hits)/6) и добавляет +1 Ярости за каждый промах. Не смертельно. */
+int game_ritual_chalice_trial(wah_game *g, int hits)
 {
     int rc;
     int all_bonus;
@@ -298,20 +301,36 @@ int game_ritual_chalice(wah_game *g)
     if (g->progress.requisitionPoints < cost) {
         return -2;
     }
+    if (hits < 0) {
+        hits = 0;
+    }
+    if (hits > 3) {
+        hits = 3;
+    }
     g->progress.requisitionPoints -= cost;
     all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
     if (all_bonus < 0) {
         all_bonus = 0;
     }
     drop = 40 * (100 + all_bonus) / 100; /* T-0078: −40 TH (× бонус Ритуала) */
+    drop = drop * (3 + hits) / 6;        /* T-0079d: 3/3 — полный, 0/3 — половина */
+    if (drop < 1) {
+        drop = 1;
+    }
     wah_curse_add_thirst(g, -drop);
-    /* T-0076: Красная чаша теперь снижает RG на −10 (а не повышает). */
-    wah_curse_add_rage(g, -2); /* T-0078: −2 RG */
+    /* T-0076: Красная чаша снижает RG; T-0078: −2 RG на полном эффекте;
+     * T-0079d: каждый промах добавляет +1 Ярости (0/3 -> +1). */
+    wah_curse_add_rage(g, (3 - hits) - 2);
     game_chronicle_add(g, WAH_CHRON_RITUAL, 3, (int16_t)drop);
     return 0;
 }
 
-int game_ritual_art_start(wah_game *g, uint32_t nowEpoch)
+int game_ritual_chalice(wah_game *g)
+{
+    return game_ritual_chalice_trial(g, 3);
+}
+
+int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
 {
     int rc;
     uint32_t base;
@@ -325,6 +344,12 @@ int game_ritual_art_start(wah_game *g, uint32_t nowEpoch)
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         return -1; /* T-0072: Молитва/Искусство недоступны в Роте Смерти */
     }
+    if (hits < 0) {
+        hits = 0;
+    }
+    if (hits > 3) {
+        hits = 3;
+    }
     ts = game_time_scale(g);
     base = wah_rng_range(&g->rng, 900u, 1800u);
     dur = base / ts;
@@ -332,11 +357,18 @@ int game_ritual_art_start(wah_game *g, uint32_t nowEpoch)
         dur = 1u;
     }
     g->marine.activeActionType = WAH_ACTION_RITUAL_ART;
-    g->marine.actionParam = 0u;
+    /* T-0079d: hits + 1 (1..4) — результат испытания на 3 импульса;
+     * 0 — испытания не было (старые сейвы) -> полный эффект. */
+    g->marine.actionParam = (uint8_t)(hits + 1);
     g->marine.lastUpdateEpoch = nowEpoch;
     g->marine.actionEndEpoch = nowEpoch + dur;
     game_chronicle_add(g, WAH_CHRON_RITUAL, 4, (int16_t)dur);
     return 0;
+}
+
+int game_ritual_art_start(wah_game *g, uint32_t nowEpoch)
+{
+    return game_ritual_art_start_trial(g, nowEpoch, 3);
 }
 
 void game_art_complete(wah_game *g)
@@ -347,6 +379,7 @@ void game_art_complete(wah_game *g)
     int rg_drop;
     int floor_rage;
     int new_rage;
+    int misses = 0;
 
     if (g == NULL) {
         return;
@@ -361,6 +394,17 @@ void game_art_complete(wah_game *g)
     }
     th_drop = 15 * (100 + art_bonus + all_bonus) / 100; /* T-0078: −15 TH */
     rg_drop = 15 * (100 + art_bonus + all_bonus) / 100; /* T-0078: −15 RG */
+    /* T-0079d: результат испытания на 3 импульса лежит в actionParam
+     * (hits + 1; 0 — испытания не было -> полный эффект). Сброс масштабируется
+     * (× (3+hits)/6), каждый промах возвращает +1 Ярости. */
+    if (g->marine.actionParam >= 1u && g->marine.actionParam <= 4u) {
+        int hits = (int)g->marine.actionParam - 1;
+        int pct = 50 + (50 * hits) / 3;
+        misses = 3 - hits;
+        th_drop = th_drop * pct / 100;
+        rg_drop = rg_drop * pct / 100;
+    }
+    rg_drop -= misses;
     wah_curse_add_thirst(g, -th_drop);
     floor_rage = (int)wah_curse_floor_rage(g);
     new_rage = (int)g->marine.rage - rg_drop;
@@ -369,6 +413,9 @@ void game_art_complete(wah_game *g)
     }
     if (new_rage < 0) {
         new_rage = 0;
+    }
+    if (new_rage > 100) {
+        new_rage = 100;
     }
     g->marine.rage = (uint8_t)new_rage;
     g->marine.rageFrac = 0u;
