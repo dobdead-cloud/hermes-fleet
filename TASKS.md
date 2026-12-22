@@ -852,7 +852,7 @@ Issue: #56 (T-0092)
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 Итог: отбор владельца применён: `step_l`/`step_r` (hulkfx_20/21) чередуются по шагам (`step_phase`), `door_open`/`door_close` (hulkfx_12/13, обрезаны до 1.5 с) по числу закрытых дверей, `warning` (hulkfx_16) + `growl_a`/`growl_b` (hulkfx_24/25 по кругу) на старт волны, `melee` (hulkfx_09, алиас `scream`) по `battle.mob_hits`, высадка `space` (hulkfx_29) → `landing` (hulkfx_39) в заставке «ВЫСАДКА»; `ping`/`click`/`shot` сверены — совпали, `hit`/`overheat` оставлены из T-0091; `select_sound.py` → `rate` (родные 11 025 Гц), `bits`, `alias`; `WahSndSample.rate`, `sound.c` рендер/длина от `s->rate`; `main/main.c` — map_poll всегда (высадка вне карты); 18 сэмплов / 403 957 Б; `--selftest PASS (fails=0, checks=769, frames=4344, screenshots=136)`, блок `T` +12 проверок; отчёт `reports/T-0092.md`, лог `reports/T-0092-selftest.txt`; коммит `250ca20`. Статус review.
 
-### T-0093 | agent: vm | status: todo
+### T-0093 | agent: vm | status: doing
 
 Issue: #57 (T-0093)
 Спека: `projects/wahagotchi/TESTPLAN.md` (методика тестирования кампании, по слову владельца 22.12).
