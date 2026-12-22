@@ -3681,6 +3681,33 @@ static void map_draw_zone(Emu *e, const wah_map_zone *z, int cam_x, int cam_y, u
     fb_rect(e, x1, y1 - L + 1, 1, L, col);
 }
 
+/* T-0087: плашка взаимодействия поверх замороженной карты — рамка/фон как у
+ * окон «НОВЫЙ РАНГ»/карточки события, крупный заголовок по центру, внизу
+ * [B] ПРОДОЛЖИТЬ (или [B] ОТКРЫТЬ у закрытой гермодвери). */
+static void render_map_plaque(Emu *e)
+{
+    char lines[3][EMU_TEXT_MAX];
+    int nl = 0;
+    int i;
+    int phase = ((int)(e->now_ms / 500.0)) & 1;
+    const char *title = (e->map_pause_title != NULL) ? e->map_pause_title : "";
+    const char *sub = (e->map_pause_sub != NULL) ? e->map_pause_sub : "";
+    const char *hint = (e->map_pause_hint != NULL) ? e->map_pause_hint
+                                                   : EMU_PLAQUE_HINT_CONTINUE;
+
+    fb_rect(e, 2, 54, 236, 128, EMU_COL_BG);
+    fb_frame(e, 4, 56, 232, 124, EMU_COL_GOLD);
+    fb_frame(e, 8, 60, 224, 116, EMU_COL_FG_DIM);
+    emu_wrap_text(title, 17, lines, 3, &nl);
+    for (i = 0; i < nl && i < 3; i++) {
+        fb_text_center(e, 76 + i * 18, lines[i], EMU_COL_GOLD_BRIGHT, 2);
+    }
+    if (sub[0] != '\0') {
+        fb_text_center(e, 132, sub, EMU_COL_WHITE, 1);
+    }
+    fb_text_center(e, 158, hint, phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
+}
+
 static void render_map(Emu *e)
 {
     const wah_map_def *def = e->walk.def;
@@ -3888,6 +3915,9 @@ static void render_map(Emu *e)
         }
         fb_rect(e, 0, 236, EMU_W, 4, EMU_COL_PANEL);
         fb_rect(e, 0, 236, (int)((double)EMU_W * frac), 4, bar_col);
+    }
+    if (e->map_pause) {
+        render_map_plaque(e); /* T-0087: пауза + плашка взаимодействия */
     }
 }
 

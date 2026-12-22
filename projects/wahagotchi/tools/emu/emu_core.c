@@ -702,6 +702,29 @@ void emu_advance_offline(Emu *e, uint32_t secs)
     sync_after_core(e);
 }
 
+/* T-0087: показать плашку взаимодействия и поставить карту на паузу (dt = 0). */
+static void map_plaque(Emu *e, int kind, const char *title, const char *sub,
+                       const char *hint)
+{
+    e->map_pause = 1;
+    e->map_pause_kind = kind;
+    e->map_pause_title = title;
+    e->map_pause_sub = sub;
+    e->map_pause_hint = (hint != NULL) ? hint : EMU_PLAQUE_HINT_CONTINUE;
+    e->map_plaques++;
+    e->dirty = 1;
+}
+
+static void map_plaque_clear(Emu *e)
+{
+    e->map_pause = 0;
+    e->map_pause_kind = EMU_PLAQUE_NONE;
+    e->map_pause_title = NULL;
+    e->map_pause_sub = NULL;
+    e->map_pause_hint = NULL;
+    e->dirty = 1;
+}
+
 /* T-0082: вход/выход режима ходьбы по карте (TZ_V6 §T-0082). */
 int emu_map_start(Emu *e, const wah_map_def *def)
 {
@@ -717,6 +740,14 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     wah_battle_init(&e->battle, def, (uint32_t)(e->seed ^ 0xA5A5A5A5u));
     e->map_active = 1;
     e->map_idx = 0;
+    /* T-0087: новая карта — без паузы и счётчика прошлых плашек. */
+    e->map_pause = 0;
+    e->map_pause_kind = EMU_PLAQUE_NONE;
+    e->map_pause_title = NULL;
+    e->map_pause_sub = NULL;
+    e->map_pause_hint = NULL;
+    e->map_in_exit = 0;
+    e->map_plaques = 0;
     for (i = 0; i < emu_map_count(); i++) {
         if (emu_map_get(i) == def) {
             e->map_idx = i;
@@ -733,6 +764,9 @@ void emu_map_stop(Emu *e)
         return;
     }
     e->map_active = 0;
+    if (e->map_pause) {
+        map_plaque_clear(e);
+    }
     e->dirty = 1;
 }
 
@@ -913,6 +947,10 @@ static void handle_short_ac(Emu *e, int button)
         return;
     }
     if (e->map_active) {
+        /* T-0087: на паузе плашки ввод ходьбы заблокирован (в т.ч. [A] ОХЛАДИТЬ). */
+        if (e->map_pause) {
+            return;
+        }
         /* T-0082: [A]/[C] — поворот на 90°; во время шага/волны ввод блокирован. */
         if (!wah_mission_walk_allowed(&e->mission)) {
             /* T-0084: [A] во время волны — рычаг 1, «ОХЛАДИТЬ» (автоогонь вкл/выкл). */
@@ -1027,6 +1065,19 @@ static void handle_short_b(Emu *e)
         return;
     }
     if (e->map_active) {
+        /* T-0087: [B] на плашке — ПРОДОЛЖИТЬ (или ОТКРЫТЬ дверь перед бойцом). */
+        if (e->map_pause) {
+            if (e->map_pause_kind == EMU_PLAQUE_DOOR_LOCKED) {
+                int ax = wah_walk_ahead_x(&e->walk, 0);
+                int ay = wah_walk_ahead_y(&e->walk, 0);
+                int di = wah_walk_door_at(&e->walk, ax, ay);
+                if (di >= 0) {
+                    e->walk.door_closed[di] = 0u;
+                }
+            }
+            map_plaque_clear(e);
+            return;
+        }
         /* T-0083: [B] на тайле цели — взаимодействие (улей/маркер/реликвия). */
         if (e->mission.phase != WAH_WAVE_IDLE || e->mission.mission_done) {
             if (e->mission.mission_done) {
@@ -1048,32 +1099,64 @@ static void handle_short_b(Emu *e)
             emu_toast(e, "ВОЛНА идет — СТОЯТЬ");
             return;
         }
-        if (wah_mission_interact(&e->mission, (int)e->walk.x, (int)e->walk.y)) {
-            if (e->mission.goal == WAH_GOAL_SEAL_EXIT) {
-                emu_toast(e, "УЛЕЙ ЗАПЕЧАТАН");
-            } else if (e->mission.goal == WAH_GOAL_MARKERS_EXIT) {
-                char tb[40];
-                snprintf(tb, sizeof(tb), "МАРКЕР %u/%u", (unsigned)e->mission.markers_taken,
-                         (unsigned)e->mission.markers_need);
-                emu_toast(e, tb);
-            } else {
-                emu_toast(e, "РЕЛИКВИЯ ВЗЯТА");
+        {
+            uint16_t got0 = e->mission.objects_got;
+            if (wah_mission_interact(&e->mission, (int)e->walk.x, (int)e->walk.y)) {
+                /* T-0087: взаимодействие — плашка с паузой (TZ_V6 §T-0087). */
+                if (e->mission.goal == WAH_GOAL_SEAL_EXIT) {
+                    map_plaque(e, EMU_PLAQUE_HIVE, EMU_PLAQUE_T_HIVE, NULL, NULL);
+                } else if (e->mission.goal == WAH_GOAL_MARKERS_EXIT) {
+                    uint16_t fresh = (uint16_t)(e->mission.objects_got &
+                                                (uint16_t)~got0);
+                    int idx = -1;
+                    int bi;
+                    for (bi = 0; bi < 16; bi++) {
+                        if (fresh & (uint16_t)(1u << (unsigned)bi)) {
+                            idx = bi;
+                            break;
+                        }
+                    }
+                    if (idx >= 0 && e->walk.def != NULL &&
+                        idx < (int)e->walk.def->object_count &&
+                        e->walk.def->objects[idx].subtype == EMU_PLAQUE_SUBTYPE_BROTHER) {
+                        map_plaque(e, EMU_PLAQUE_BROTHER, EMU_PLAQUE_T_BROTHER, NULL,
+                                   NULL);
+                    } else {
+                        map_plaque(e, EMU_PLAQUE_MARKERS, EMU_PLAQUE_T_MARKERS, NULL,
+                                   NULL);
+                    }
+                } else {
+                    map_plaque(e, EMU_PLAQUE_RELIC, EMU_PLAQUE_T_RELIC, NULL, NULL);
+                }
+                return;
             }
-            e->dirty = 1;
-            return;
+        }
+        /* T-0087: попытка шага в закрытую дверь — плашка «ГЕРМОДВЕРЬ ЗАКРЫТА»
+         * с подсказкой [B] ОТКРЫТЬ (открывает следующий [B]). */
+        {
+            int ax = wah_walk_ahead_x(&e->walk, 0);
+            int ay = wah_walk_ahead_y(&e->walk, 0);
+            if (wah_walk_door_at(&e->walk, ax, ay) >= 0 &&
+                wah_walk_door_closed(&e->walk, ax, ay)) {
+                map_plaque(e, EMU_PLAQUE_DOOR_LOCKED, EMU_PLAQUE_T_DOOR_CLOSED, NULL,
+                           EMU_PLAQUE_HINT_OPEN);
+                return;
+            }
         }
         /* T-0082: [B] — дверь (открыть/шаг/закрыть за собой) или шаг вперёд. */
-        int rc = wah_walk_press_b(&e->walk);
-        if (rc == WAH_WALK_B_DOOR_OPENED) {
-            emu_toast(e, "ДВЕРЬ ОТКРЫТА");
-            e->dirty = 1;
-        } else if (rc == WAH_WALK_B_DOOR_CLOSED) {
-            emu_toast(e, "ДВЕРЬ ЗАКРЫТА");
-            e->dirty = 1;
-        } else if (rc == WAH_WALK_B_STEP) {
-            e->dirty = 1;
-        } else {
-            emu_toast(e, "ПРОХОД ЗАКРЫТ");
+        {
+            int rc = wah_walk_press_b(&e->walk);
+            if (rc == WAH_WALK_B_DOOR_OPENED) {
+                map_plaque(e, EMU_PLAQUE_DOOR_OPENED, EMU_PLAQUE_T_DOOR_OPEN, NULL,
+                           NULL);
+            } else if (rc == WAH_WALK_B_DOOR_CLOSED) {
+                map_plaque(e, EMU_PLAQUE_DOOR_CLOSED, EMU_PLAQUE_T_DOOR_CLOSED, NULL,
+                           NULL);
+            } else if (rc == WAH_WALK_B_STEP) {
+                e->dirty = 1;
+            } else {
+                emu_toast(e, "ПРОХОД ЗАКРЫТ");
+            }
         }
         return;
     }
@@ -1360,7 +1443,10 @@ static void handle_long_b(Emu *e)
         return;
     }
     if (e->map_active) {
-        /* T-0082: долгое [B] — шаг назад (медленнее); во время волны ходить нельзя. */
+        /* T-0087: долгое [B] — шаг назад (медленнее); на паузе плашки и в волне ходить нельзя. */
+        if (e->map_pause) {
+            return;
+        }
         if (wah_mission_walk_allowed(&e->mission)) {
             (void)wah_walk_step(&e->walk, 1);
         }
@@ -1579,7 +1665,16 @@ void emu_update(Emu *e, double dt_ms)
     /* T-0082: ходьба по карте — на реальных мс, ядро/голод/сейв не трогаем;
      * долгое [A] — выход из карты (в TZ долгое [B] занято шагом назад). */
     if (e->map_active) {
-        int was_done = e->mission.mission_done;
+        int was_done;
+        int prev_in_exit;
+        int now_in_exit;
+
+        /* T-0087: плашка взаимодействия — пауза: dt = 0 для ходьбы, волны, боя и heat. */
+        if (e->map_pause) {
+            return;
+        }
+        was_done = e->mission.mission_done;
+        prev_in_exit = e->map_in_exit;
         wah_walk_update(&e->walk, dt_ms);
         wah_mission_update(&e->mission, dt_ms, (int)e->walk.x, (int)e->walk.y);
         /* T-0084: бой на карте — автоогонь, heat, BFS-генокрады, ближний бой. */
@@ -1590,16 +1685,22 @@ void emu_update(Emu *e, double dt_ms)
             sync_after_core(e);
             return;
         }
+        now_in_exit = wah_mission_exit_zone_hit(e->walk.def, (int)e->walk.x, (int)e->walk.y);
         if (!was_done && e->mission.mission_done) {
             /* T-0083: пройдена — флаг missionsDone в прогрессе (бит миссии-1). */
             e->g.progress.missionsDone |=
                 (uint8_t)(1u << (unsigned)(e->mission.mission_no > 0u
                                                ? e->mission.mission_no - 1u
                                                : 0u));
-            emu_toast(e, "МИССИЯ ВЫПОЛНЕНА");
+            /* T-0087: плашка «МИССИЯ ВЫПОЛНЕНА» и пауза до [B]. */
+            map_plaque(e, EMU_PLAQUE_MISSION_DONE, EMU_PLAQUE_T_DONE, NULL, NULL);
             (void)emu_save(e);
-            e->dirty = 1;
+        } else if (now_in_exit && !prev_in_exit && !e->mission.mission_done) {
+            /* T-0087: вход в exit-зону с невыполненной целью — плашка эвакдвери. */
+            map_plaque(e, EMU_PLAQUE_EXIT_LOCKED, EMU_PLAQUE_T_EXIT,
+                       EMU_PLAQUE_T_EXIT_CLOSED, NULL);
         }
+        e->map_in_exit = now_in_exit;
         if (e->btn_down[EMU_BTN_B] && !e->btn_long_fired[EMU_BTN_B] &&
             !e->btn_suppress[EMU_BTN_B] &&
             e->now_ms - e->btn_down_ms[EMU_BTN_B] >= 1000.0) {

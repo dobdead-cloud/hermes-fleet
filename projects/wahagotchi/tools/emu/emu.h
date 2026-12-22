@@ -109,6 +109,35 @@ typedef enum {
     EMU_BTN_COUNT = 3
 } EmuButton;
 
+/* T-0087: плашки взаимодействия на карте (TZ_V6 §T-0087) — событие ставит
+ * карту на паузу, в центре плашка с фразой, внизу [B] ПРОДОЛЖИТЬ. */
+typedef enum {
+    EMU_PLAQUE_NONE = 0,
+    EMU_PLAQUE_DOOR_OPENED, /* «ГЕРМОДВЕРЬ ОТКРЫТА» */
+    EMU_PLAQUE_DOOR_CLOSED, /* «ГЕРМОДВЕРЬ ЗАКРЫТА» (закрыта за собой) */
+    EMU_PLAQUE_DOOR_LOCKED, /* попытка шага в закрытую дверь: [B] ОТКРЫТЬ */
+    EMU_PLAQUE_RELIC,       /* «ВЫ НАШЛИ РЕЛИКВИЮ» */
+    EMU_PLAQUE_BROTHER,     /* «ПРОПАВШИЙ БРАТ НАЙДЕН» */
+    EMU_PLAQUE_MARKERS,     /* «СЛЕДЫ ЭКСПЕДИЦИИ НАЙДЕНЫ» */
+    EMU_PLAQUE_HIVE,        /* «УЛЕЙ ЗАПЕЧАТАН» */
+    EMU_PLAQUE_EXIT_LOCKED, /* эвакуационная дверь, цель не выполнена */
+    EMU_PLAQUE_MISSION_DONE /* «МИССИЯ ВЫПОЛНЕНА» */
+} EmuPlaqueKind;
+
+#define EMU_PLAQUE_HINT_CONTINUE "[B] ПРОДОЛЖИТЬ"
+#define EMU_PLAQUE_HINT_OPEN "[B] ОТКРЫТЬ"
+#define EMU_PLAQUE_T_DOOR_OPEN "ГЕРМОДВЕРЬ ОТКРЫТА"
+#define EMU_PLAQUE_T_DOOR_CLOSED "ГЕРМОДВЕРЬ ЗАКРЫТА"
+#define EMU_PLAQUE_T_RELIC "ВЫ НАШЛИ РЕЛИКВИЮ"
+#define EMU_PLAQUE_T_BROTHER "ПРОПАВШИЙ БРАТ НАЙДЕН"
+#define EMU_PLAQUE_T_MARKERS "СЛЕДЫ ЭКСПЕДИЦИИ НАЙДЕНЫ"
+#define EMU_PLAQUE_T_HIVE "УЛЕЙ ЗАПЕЧАТАН"
+#define EMU_PLAQUE_T_EXIT "ЭВАКУАЦИОННАЯ ДВЕРЬ"
+#define EMU_PLAQUE_T_EXIT_CLOSED "ВЫХОД ЗАКРЫТ: ЦЕЛЬ НЕ ВЫПОЛНЕНА"
+#define EMU_PLAQUE_T_DONE "МИССИЯ ВЫПОЛНЕНА"
+/* subtype объекта-сигнала «пропавший брат» (map json objects[].subtype). */
+#define EMU_PLAQUE_SUBTYPE_BROTHER 0x0600u
+
 typedef enum {
     EMU_PAGE_BRIDGE = 0,
     EMU_PAGE_SORTIE,
@@ -156,6 +185,15 @@ typedef struct Emu {
     wah_walk walk;
     wah_mission mission; /* T-0083: волны и цели миссии */
     wah_battle battle;   /* T-0084: бой на карте (автоогонь, heat, ближний бой) */
+
+    /* T-0087: плашка взаимодействия на карте и пауза по событию. */
+    int map_pause;             /* 1 — карта на паузе, идёт плашка */
+    int map_pause_kind;        /* EmuPlaqueKind */
+    const char *map_pause_title;
+    const char *map_pause_sub;  /* вторая строка (напр. «ВЫХОД ЗАКРЫТ: …»), NULL — нет */
+    const char *map_pause_hint; /* нижняя кнопка: [B] ПРОДОЛЖИТЬ / [B] ОТКРЫТЬ */
+    int map_in_exit;           /* 1 — боец в exit-зоне (фронт для плашки входа) */
+    uint32_t map_plaques;      /* счётчик показанных плашек (самотест) */
 
     char save_path[512];
     int no_save;
