@@ -1,0 +1,28 @@
+=== campaign_probe --selftest ===
+campaign_probe selftest: PASS (fails=0, checks=68)
+
+=== campaign_cross (emu_core, --map tut3 / cm1 эквивалент, seed 1000, Скаут) ===
+{"map": "tut3", "seed": 1000, "rank": 0, "success": 0, "died": 0, "timeout": 0, "blocked": 1, "time_ms": 2600, "xy": [14, 19], "hp": 100, "ar": 40, "waves_started": 0, "waves_cleared": 0, "phase": 0, "mobs_alive": 0, "mob_dist": -1, "kills": 0}
+{"map": "cm1", "seed": 1000, "rank": 0, "success": 0, "died": 0, "timeout": 0, "blocked": 1, "time_ms": 1400, "xy": [2, 14], "hp": 100, "ar": 40, "waves_started": 0, "waves_cleared": 0, "phase": 0, "mobs_alive": 0, "mob_dist": -1, "kills": 0}
+
+=== campaign_probe --trace (честный ввод, seed 1000, Скаут) ===
+TRACE door-block at 14,19 dir=1
+TRACE result: success=0 died=0 timeout=0 stuck=0 blocked=1 time_ms=1500 hp=100/100 ar=40/40 kills=0 waves=0/0/0 objects=0
+TRACE door-block at 2,14 dir=1
+TRACE result: success=0 died=0 timeout=0 stuck=0 blocked=1 time_ms=300 hp=100/100 ar=40/40 kills=0 waves=0/0/0 objects=0
+
+=== map_spawn_check.py ===
+tut3   start=(14,22) tile='.' doors=28 passable=119 | spawns 4/4 bad(wall/unreachable) | zones exit:ok | objects 0/0 reachable
+cm1    start=(2,14) tile='+' doors=96 passable=314 | spawns 9/9 bad(wall/unreachable) | zones room:ok,room:ok,exit:ok | objects 5/5 reachable
+orig4  start=(14,24) tile='.' doors=22 passable=154 | spawns 8/8 bad(wall/unreachable) | zones exit:ok,exit:ok,exit:ok,exit:ok | objects 0/0 reachable
+cmp01  start=(6,13) tile='.' doors=88 passable=351 | spawns 13/13 bad(wall/unreachable) | zones exit:ok | objects 2/2 reachable
+cmp03  start=(24,9) tile='.' doors=54 passable=241 | spawns 10/10 bad(wall/unreachable) | zones exit:ok | objects 5/5 reachable
+cm5    start=(22,44) tile='+' doors=186 passable=635 | spawns 8/8 bad(wall/unreachable) | zones exit:ok | objects 8/8 reachable
+
+=== эмулятор --selftest (регрессия; SDL_VIDEODRIVER=dummy) ===
+selftest: N T-0082 map walk (3 maps: turn/step/wall/door/camera)=ok
+selftest: O T-0083 waves/goals (timer/spawn/block/clear/breathe/goals 1-4)=ok
+selftest: P T-0084 map battle (autofire/heat/overheat/cooling/BFS/melee/crit)=ok
+selftest: S T-0088 campaign (6 maps/numbering/locks/menu/m1/m2/--map)=ok
+selftest: T T-0092 sounds (18 samples/403957 B, step L/R, door open/close, warning+growl, melee, splash space/landing, ping 1.2->0.15s, music 03/16)=ok
+selftest: PASS (fails=0, checks=769, frames=4344, screenshots=136)

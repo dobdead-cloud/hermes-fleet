@@ -130,3 +130,23 @@ python tools/sim/check_parity.py build/parity_c.json build/parity_py.json
 ```
 
 Ожидаемо: `ИТОГО: PASS 20, FAIL 0`.
+
+## Тестирование кампании (T-0093, TESTPLAN.md)
+
+`campaign_probe.c` — харнесс кампании на ядре (без SDL): 10 рангов × 6 карт
+(`tools/emu/maps_embed.c`) × N сидов (seed = 1000+i), бот по TESTPLAN (BFS к
+цели, двери `[B]`, охлаждение по порогам heat 80/20, `[B]` в окне ближнего боя).
+
+```
+bash tools/sim/build_campaign_probe.sh          # build/campaign_probe + build/campaign_cross
+./build/campaign_probe --selftest
+./build/campaign_probe --seeds 50 --json reports/T-0093.json --raw-json reports/T-0093-runs.json
+./build/campaign_probe --seeds 50 --bypass --json reports/T-0093-step.json --raw-json reports/T-0093-step-runs.json
+python3 tools/sim/campaign_report.py reports/T-0093.json
+python3 tools/sim/map_spawn_check.py
+```
+
+Режим по умолчанию — честный ввод (`wah_walk_press_b`, как кнопка игрока);
+`--bypass` — обход бага дверей (шаг с тайла двери напрямую) для оценки
+остального баланса. `campaign_cross.c` — те же 2 прогона через ядро эмулятора
+(`emu_core.c` без SDL, кнопки `[A]/[B]/[C]`, путь `--map`: СБОР → «В БОЙ»).
