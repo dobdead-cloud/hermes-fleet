@@ -807,7 +807,7 @@ Issue: #52 (T-0089)
 Ограничения: `maps/*.map.json` не переписывать; ходьбу T-0082, волны T-0083, бой T-0084, плашки T-0087, кампанию T-0088 и радар T-0079 не ломать; звуки (T-0086) не делать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue + скриншот.
 
-### T-0086 | agent: vm | status: doing
+### T-0086 | agent: vm | status: review
 
 Issue: #53 (T-0086)
 Спека: `projects/wahagotchi/TZ_V6.md` §T-0086 (звуки, по слову владельца 22.12).
@@ -815,3 +815,4 @@ Issue: #53 (T-0086)
 Критерий: extract_sound.py извлекает 44 клипа + TRACK*; в отчёте таблица «клип → длительность → что это → событие»; выбранные звуки в игре (в selftest — длины/частоты/наличие, лог событий); писк ускоряется по дистанции (проверка в selftest); `--selftest PASS` (fails=0); отчёт `reports/T-0086.md`; коммит.
 Ограничения: `maps/*.map.json` не переписывать; ходьбу T-0082, волны T-0083, бой T-0084, плашки T-0087, СБОР T-0085/T-0089, кампанию T-0088 и радар T-0079 не ломать; в репо — только выбранные сэмплы (не весь ISO).
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
+Итог: `tools/sounds/extract_sound.py` режет `HULKFX.FRM` (44 клипа), `FRONTFX.FRM`, `MUSIC.FF` (7 TRACK — реально TRACK01/02/03/04/10/14/16, не 01..08), `CAMPAIGN.FF` (23); `select_sound.py` + `selection.json` → 9 сэмплов 24 кГц (ресемпл 11 025/44 100 → 24 000, обрезка, фейд, нормировка) + дорожка `TRACK03` (орган/хор) 4 с петлёй: встроено 282 804 Б (бюджет 400 КБ), `assets/sounds/` 10 WAV; `sound.c` — `WAH_SND_PING/CLICK` на сэмплах + новые `SHOT/HIT/SCREAM/SIREN/STEP/DOOR/OVERHEAT/MUSIC`, `wah_snd_map_poll` (счётчики боя/волна/двери/шаг/писк по дистанции 1.2→0.15 с, маска `pending`, лог), `Emu.snd`; `emu_core.c` — init в `emu_map_start`, poll в `emu_update`, CLICK в `emu_button_down`; `main/main.c` — прошивка играет map-poll в карте; блок `T` самотеста (+30 проверок): `PASS (fails=0, checks=727, frames=4298, screenshots=128)`, лог `click step door door ping shot hit ping shot hit scream ping shot hit overheat`; ядро 17/17 (`test_mapbattle` 179/0, `test_mapmission` 12127/0); карта клип→событие выбрана по спектру/огибающей (слушать нечем — помечено в отчёте); отчёт `reports/T-0086.md`, лог `reports/T-0086-selftest.txt`, коммит `0ec1c5a`. Статус review.
