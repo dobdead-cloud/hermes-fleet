@@ -243,6 +243,7 @@ static void write_progress(wr_t *w, const wah_progress *p)
     w_u32(w, p->deadMarinesCount);
     w_u16(w, p->ritualArtCount);
     w_u16(w, p->dayOrdersDone);
+    w_u8(w, p->missionsDone);
 }
 
 static void read_progress(rd_t *r, wah_progress *p)
@@ -263,6 +264,7 @@ static void read_progress(rd_t *r, wah_progress *p)
     p->deadMarinesCount = r_u32(r);
     p->ritualArtCount = r_u16(r);
     p->dayOrdersDone = r_u16(r);
+    p->missionsDone = r_u8(r);
 }
 
 static void write_report(wr_t *w, const wah_report *rep)

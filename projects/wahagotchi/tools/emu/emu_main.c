@@ -2595,6 +2595,193 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: N T-0082 map walk (3 maps: turn/step/wall/door/camera)=ok\n");
     }
 
+    /* ==== O. T-0083: волны и цели миссий на картах ==== */
+    {
+        static const char *const MAP_IDS[3] = { "tut1", "cm1", "cmp01" };
+        static const double DELAY_S[3] = { 30.0, 7.0, 145.0 };
+        static const int MISS_NO[3] = { 1, 3, 4 };
+        static const char T2_ROWS[] = "########"
+                                      "#..!...#"
+                                      "#......#"
+                                      "########";
+        static const wah_map_def T2_DEF = {
+            "seal2", 8u, 4u, T2_ROWS,
+            1u, { { 1u, 1u, 1u } },
+            0u, { { 0u, 0u, 0u } },
+            2u, { { 1u, 2u, 0u }, { 2u, 2u, 0u } },
+            1u, { { 6u, 1u, 2u, 2u, WAH_MAP_ZONE_EXIT } },
+            0u, { { 0u, 0u, 0u } },
+            0u
+        };
+        int mi;
+        int i;
+
+        for (mi = 0; mi < 3; mi++) {
+            const wah_map_def *def = emu_map_find(MAP_IDS[mi]);
+            int ex = -1;
+            int ey = -1;
+            char nm[64];
+
+            t_check(&t, def != NULL, "O: карта вшита");
+            if (def == NULL) {
+                continue;
+            }
+            e.g.progress.missionsDone = 0u;
+            t_check(&t, emu_map_start(&e, def) == 1, "O: вход в карту");
+            t_check(&t, e.mission.mission_no == (uint8_t)MISS_NO[mi] &&
+                            e.mission.goal == (wah_goal_kind)MISS_NO[mi],
+                    "O: сценарий миссии по карте");
+            t_check(&t, e.mission.timer_total_ms == DELAY_S[mi] * 1000.0,
+                    "O: таймер волны (30 с / wave.delay карты)");
+            t_check(&t, wah_mission_walk_allowed(&e.mission) == 1,
+                    "O: в IDLE ходить можно");
+            for (i = 0; i < (int)def->zone_count; i++) {
+                if (def->zones[i].kind == WAH_MAP_ZONE_EXIT) {
+                    ex = (int)def->zones[i].x;
+                    ey = (int)def->zones[i].y;
+                    break;
+                }
+            }
+            t_check(&t, ex >= 0 && ey >= 0, "O: на карте есть exit-зона");
+
+            if (MISS_NO[mi] == 1) {
+                /* Цель 1: дойти до exit-зоны -> missionsDone бит 1. */
+                selftest_place(&e.walk, ex, ey, 0);
+                t_frames(&t, 2, 0);
+                t_check(&t, e.mission.mission_done == 1, "O: миссия 1 — выход по exit-зоне");
+                t_check(&t, (e.g.progress.missionsDone & 0x01u) != 0u,
+                        "O: missionsDone — бит миссии 1");
+                t_check(&t, wah_mission_walk_allowed(&e.mission) == 0,
+                        "O: после выполнения миссии ходьба закрыта");
+                snprintf(nm, sizeof(nm), "t0083_%s_done", MAP_IDS[mi]);
+                t_shot(&t, nm);
+            } else if (MISS_NO[mi] == 3) {
+                /* Цель 3: 3 маркера (objects[0..2]), потом выход. */
+                t_check(&t, e.mission.markers_need == 3, "O: миссия 3 — нужно 3 маркера");
+                t_check(&t, wah_mission_exit_open(&e.mission) == 0, "O: выход закрыт до маркеров");
+                for (i = 0; i < 3; i++) {
+                    selftest_place(&e.walk, (int)def->objects[i].x,
+                                   (int)def->objects[i].y, 0);
+                    t_tap(&t, SDLK_SPACE);
+                    t_check(&t, e.mission.markers_taken == (uint8_t)(i + 1),
+                            "O: [B] на объекте — маркер взят");
+                    if (i == 0) {
+                        snprintf(nm, sizeof(nm), "t0083_%s_marker", MAP_IDS[mi]);
+                        t_shot(&t, nm);
+                    }
+                }
+                t_check(&t, wah_mission_exit_open(&e.mission) == 1,
+                        "O: после 3 маркеров выход открыт");
+                selftest_place(&e.walk, ex, ey, 0);
+                t_frames(&t, 2, 0);
+                t_check(&t, e.mission.mission_done == 1, "O: миссия 3 — маркеры и выход");
+                t_check(&t, (e.g.progress.missionsDone & 0x04u) != 0u,
+                        "O: missionsDone — бит миссии 3");
+            } else {
+                /* Цель 4: взять реликвию objects[0], потом выход. */
+                int ox = (int)def->objects[0].x;
+                int oy = (int)def->objects[0].y;
+                t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                        "O: выход закрыт до реликвии");
+                selftest_place(&e.walk, ox, oy, 0);
+                t_tap(&t, SDLK_SPACE);
+                t_check(&t, e.mission.object_taken == 1, "O: [B] на объекте — реликвия взята");
+                snprintf(nm, sizeof(nm), "t0083_%s_relic", MAP_IDS[mi]);
+                t_shot(&t, nm);
+                selftest_place(&e.walk, ex, ey, 0);
+                t_frames(&t, 2, 0);
+                t_check(&t, e.mission.mission_done == 1, "O: миссия 4 — реликвия и выход");
+                t_check(&t, (e.g.progress.missionsDone & 0x08u) != 0u,
+                        "O: missionsDone — бит миссии 4");
+            }
+            /* Сброс карты перед следующей. */
+            e.mission.mission_done = 1u; /* не даём таймеру волны стартовать на выходе */
+            emu_map_stop(&e);
+            e.g.state = ST_MAIN;
+            e.page = EMU_PAGE_BRIDGE;
+        }
+
+        /* Цель 2 (улей '!') — на синтетической карте с '!'-тайлом. */
+        {
+            wah_mission m2;
+            t_check(&t, wah_mission_init(&m2, &T2_DEF, 2, 3u) == 1, "O: миссия 2 init");
+            t_check(&t, wah_mission_exit_open(&m2) == 0, "O: миссия 2 — выход закрыт до печати");
+            t_check(&t, wah_mission_interact(&m2, 3, 1) == 1, "O: миссия 2 — [B] в '!'-тайле");
+            t_check(&t, m2.sealed == 1 && wah_mission_exit_open(&m2) == 1,
+                    "O: миссия 2 — улей запечатан, выход открыт");
+            wah_mission_update(&m2, 100.0, 6, 1);
+            t_check(&t, m2.mission_done == 1, "O: миссия 2 — после печати выход завершает");
+        }
+
+        /* Волна: таймер -> SPAWN (1.2 с) -> блок ходьбы -> зачистка -> выдох 2.5 с. */
+        {
+            const wah_map_def *def = emu_map_find("cm1");
+            int s;
+            int sf = 0;
+            wah_mission tmpm;
+            int dir0;
+
+            for (s = 1; s < 2000 && sf == 0; s++) {
+                (void)wah_mission_init(&tmpm, def, 3, (uint32_t)s);
+                {
+                    int k;
+                    for (k = 0; k < 211; k++) {
+                        wah_mission_update(&tmpm, t.dt, 2, 14);
+                    }
+                }
+                if (!tmpm.wave_empty && tmpm.phase == WAH_WAVE_SPAWN) {
+                    sf = s;
+                }
+            }
+            t_check(&t, sf != 0, "O: найден seed с волной на cm1");
+            e.g.progress.missionsDone = 0u;
+            t_check(&t, emu_map_start(&e, def) == 1, "O: вход в cm1 для волны");
+            t_check(&t, wah_mission_init(&e.mission, def, 3, (uint32_t)sf) == 1,
+                    "O: волна cm1 init");
+            t_frames(&t, 212, 0);
+            t_check(&t, e.mission.phase == WAH_WAVE_SPAWN || e.mission.phase == WAH_WAVE_HUNT,
+                    "O: таймер 7 с сработал — волна началась");
+            t_check(&t, e.mission.wave_empty == 0 && e.mission.wave_total >= 1u &&
+                            e.mission.wave_total <= 3u,
+                    "O: волна 1..N генокрадов (N = миссия 3)");
+            t_check(&t, e.mission.wave_spawned >= 1u, "O: первый генокрад заспавнен");
+            t_check(&t, e.mission.mobs[0].x < def->width && e.mission.mobs[0].y < def->height,
+                    "O: спавн в тайле карты");
+            dir0 = (int)e.walk.dir;
+            t_tap(&t, SDLK_RIGHT);
+            t_check(&t, (int)e.walk.dir == dir0, "O: во время волны поворот блокирован");
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.walk.stepping == 0, "O: во время волны шаг блокирован");
+            t_shot(&t, "t0083_cm1_wave");
+            t_frames(&t, 37, 0); /* ~1.23 с — второй спавн */
+            if (e.mission.wave_total > 1u) {
+                t_check(&t, e.mission.wave_spawned >= 2u, "O: спавн по одному раз в 1.2 с");
+            }
+            /* Добиваем волну до конца спавна и чистим. */
+            t_frames(&t, 40, 0);
+            for (i = 0; i < (int)e.mission.mob_count; i++) {
+                if (e.mission.mobs[i].alive) {
+                    (void)wah_mission_kill_mob_at(&e.mission, e.mission.mobs[i].x,
+                                                  e.mission.mobs[i].y);
+                }
+            }
+            t_check(&t, e.mission.wave_alive == 0, "O: все генокрады волны убиты");
+            t_frames(&t, 1, 0);
+            t_check(&t, e.mission.phase == WAH_WAVE_CLEAR ||
+                            e.mission.phase == WAH_WAVE_BREATHE,
+                    "O: зачистка -> CLEAR/выдох");
+            t_frames(&t, 80, 0); /* 2.67 с > 2.5 с */
+            t_check(&t, e.mission.phase == WAH_WAVE_IDLE, "O: выдох 2.5 с -> IDLE");
+            t_check(&t, e.mission.waves_cleared == 1u, "O: после зачистки таймер заново");
+            t_check(&t, wah_mission_walk_allowed(&e.mission) == 1, "O: после выдоха ходить можно");
+            emu_map_stop(&e);
+            e.g.state = ST_MAIN;
+            e.page = EMU_PAGE_BRIDGE;
+        }
+        (void)emu_save(&e);
+        WAH_PRINTF("selftest: O T-0083 waves/goals (timer/spawn/block/clear/breathe/goals 1-4)=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();

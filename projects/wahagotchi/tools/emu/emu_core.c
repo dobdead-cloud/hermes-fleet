@@ -713,6 +713,7 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     if (!wah_walk_init(&e->walk, def)) {
         return 0;
     }
+    (void)wah_mission_init(&e->mission, def, 0, (uint32_t)(e->seed ^ 0x9E3779B9u));
     e->map_active = 1;
     e->map_idx = 0;
     for (i = 0; i < emu_map_count(); i++) {
@@ -911,7 +912,10 @@ static void handle_short_ac(Emu *e, int button)
         return;
     }
     if (e->map_active) {
-        /* T-0082: [A]/[C] — поворот на 90°; во время шага ввод блокирован. */
+        /* T-0082: [A]/[C] — поворот на 90°; во время шага/волны ввод блокирован. */
+        if (!wah_mission_walk_allowed(&e->mission)) {
+            return;
+        }
         if (wah_walk_turn(&e->walk, delta)) {
             e->dirty = 1;
         }
@@ -1014,6 +1018,28 @@ static void handle_short_b(Emu *e)
         return;
     }
     if (e->map_active) {
+        /* T-0083: [B] на тайле цели — взаимодействие (улей/маркер/реликвия). */
+        if (e->mission.phase != WAH_WAVE_IDLE || e->mission.mission_done) {
+            if (e->mission.mission_done) {
+                return; /* миссия пройдена — ходьба закрыта, долгое [A] на выход */
+            }
+            emu_toast(e, "ВОЛНА идет — СТОЯТЬ");
+            return;
+        }
+        if (wah_mission_interact(&e->mission, (int)e->walk.x, (int)e->walk.y)) {
+            if (e->mission.goal == WAH_GOAL_SEAL_EXIT) {
+                emu_toast(e, "УЛЕЙ ЗАПЕЧАТАН");
+            } else if (e->mission.goal == WAH_GOAL_MARKERS_EXIT) {
+                char tb[40];
+                snprintf(tb, sizeof(tb), "МАРКЕР %u/%u", (unsigned)e->mission.markers_taken,
+                         (unsigned)e->mission.markers_need);
+                emu_toast(e, tb);
+            } else {
+                emu_toast(e, "РЕЛИКВИЯ ВЗЯТА");
+            }
+            e->dirty = 1;
+            return;
+        }
         /* T-0082: [B] — дверь (открыть/шаг/закрыть за собой) или шаг вперёд. */
         int rc = wah_walk_press_b(&e->walk);
         if (rc == WAH_WALK_B_DOOR_OPENED) {
@@ -1312,8 +1338,10 @@ static void handle_long_b(Emu *e)
         return;
     }
     if (e->map_active) {
-        /* T-0082: долгое [B] — шаг назад (медленнее). */
-        (void)wah_walk_step(&e->walk, 1);
+        /* T-0082: долгое [B] — шаг назад (медленнее); во время волны ходить нельзя. */
+        if (wah_mission_walk_allowed(&e->mission)) {
+            (void)wah_walk_step(&e->walk, 1);
+        }
         return;
     }
     if (e->splash_active) {
@@ -1529,12 +1557,26 @@ void emu_update(Emu *e, double dt_ms)
     /* T-0082: ходьба по карте — на реальных мс, ядро/голод/сейв не трогаем;
      * долгое [A] — выход из карты (в TZ долгое [B] занято шагом назад). */
     if (e->map_active) {
+        int was_done = e->mission.mission_done;
         wah_walk_update(&e->walk, dt_ms);
+        wah_mission_update(&e->mission, dt_ms, (int)e->walk.x, (int)e->walk.y);
+        if (!was_done && e->mission.mission_done) {
+            /* T-0083: пройдена — флаг missionsDone в прогрессе (бит миссии-1). */
+            e->g.progress.missionsDone |=
+                (uint8_t)(1u << (unsigned)(e->mission.mission_no > 0u
+                                               ? e->mission.mission_no - 1u
+                                               : 0u));
+            emu_toast(e, "МИССИЯ ВЫПОЛНЕНА");
+            (void)emu_save(e);
+            e->dirty = 1;
+        }
         if (e->btn_down[EMU_BTN_B] && !e->btn_long_fired[EMU_BTN_B] &&
             !e->btn_suppress[EMU_BTN_B] &&
             e->now_ms - e->btn_down_ms[EMU_BTN_B] >= 1000.0) {
             e->btn_long_fired[EMU_BTN_B] = 1;
-            (void)wah_walk_step(&e->walk, 1); /* долгое [B] — шаг назад */
+            if (wah_mission_walk_allowed(&e->mission)) {
+                (void)wah_walk_step(&e->walk, 1); /* долгое [B] — шаг назад */
+            }
         }
         if (e->btn_down[EMU_BTN_A] && !e->btn_long_fired[EMU_BTN_A] &&
             !e->btn_suppress[EMU_BTN_A] &&

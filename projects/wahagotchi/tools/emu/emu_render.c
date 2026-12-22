@@ -3736,20 +3736,39 @@ static void render_map(Emu *e)
     }
     /* Зоны кампании (только campaign: true — TZ_V6 §T-0081). */
     for (i = 0; i < (int)def->zone_count; i++) {
-        uint16_t zc = (def->zones[i].kind == WAH_MAP_ZONE_EXIT) ? EMU_COL_GOLD_BRIGHT
-                                                                : color_shade(EMU_COL_GOLD, 55);
+        uint16_t zc = (def->zones[i].kind == WAH_MAP_ZONE_EXIT)
+                          ? (wah_mission_exit_open(&e->mission) ? EMU_COL_GOLD_BRIGHT
+                                                                : color_shade(EMU_COL_GOLD, 45))
+                          : color_shade(EMU_COL_GOLD, 55);
         map_draw_zone(e, &def->zones[i], e->walk.cam_x, e->walk.cam_y, zc);
     }
-    /* Объекты/цели — маркеры-ромбы. */
+    /* Объекты/цели — маркеры-ромбы (T-0083: цели миссии ярко, взятые гаснут). */
     for (i = 0; i < (int)def->object_count; i++) {
+        int target = (e->mission.goal == WAH_GOAL_MARKERS_EXIT &&
+                      i < (int)e->mission.markers_need) ||
+                     (e->mission.goal == WAH_GOAL_OBJECT_EXIT && i == 0);
         int ox = (int)def->objects[i].x * T + T / 2 - e->walk.cam_x;
         int oy = (int)def->objects[i].y * T + T / 2 - e->walk.cam_y;
-        map_draw_diamond(e, ox, oy, EMU_COL_GOLD_BRIGHT);
+        if (target && wah_mission_object_taken(&e->mission, i)) {
+            continue; /* взят */
+        }
+        map_draw_diamond(e, ox, oy, target ? EMU_COL_GOLD_BRIGHT
+                                           : color_shade(EMU_COL_GOLD, 55));
     }
-    /* Генокрады — точки. */
+    /* Генокрады — точки (стартовые + заспавненные волной T-0083). */
     for (i = 0; i < (int)def->alien_count; i++) {
         int ax = (int)def->aliens[i].x * T + T / 2 - e->walk.cam_x;
         int ay = (int)def->aliens[i].y * T + T / 2 - e->walk.cam_y;
+        fb_rect(e, ax - 2, ay - 2, 4, 4, EMU_COL_PURPLE);
+    }
+    for (i = 0; i < (int)e->mission.mob_count; i++) {
+        int ax;
+        int ay;
+        if (!e->mission.mobs[i].alive) {
+            continue;
+        }
+        ax = (int)e->mission.mobs[i].x * T + T / 2 - e->walk.cam_x;
+        ay = (int)e->mission.mobs[i].y * T + T / 2 - e->walk.cam_y;
         fb_rect(e, ax - 2, ay - 2, 4, 4, EMU_COL_PURPLE);
     }
     /* Боец — квадрат с направлением. */
@@ -3757,6 +3776,77 @@ static void render_map(Emu *e)
     fy = wah_walk_px_y(&e->walk) - e->walk.cam_y;
     fb_rect(e, fx - 4, fy - 4, 8, 8, EMU_COL_WHITE);
     map_draw_nose(e, fx, fy, (int)e->walk.dir, EMU_COL_WHITE);
+
+    /* T-0083: HUD — полоса/счётчик таймера волны, фаза и статус цели. */
+    {
+        char line[64];
+        char right[24];
+        double frac = 0.0;
+        uint16_t bar_col = EMU_COL_FG;
+
+        fb_rect(e, 0, 223, EMU_W, 17, EMU_COL_BG);
+        if (e->mission.mission_done) {
+            snprintf(line, sizeof(line), "МИССИЯ ВЫПОЛНЕНА");
+            snprintf(right, sizeof(right), "%s", "");
+            frac = 1.0;
+            bar_col = EMU_COL_GOLD_BRIGHT;
+        } else if (e->mission.phase == WAH_WAVE_IDLE) {
+            snprintf(line, sizeof(line), "%s",
+                     (e->mission.goal == WAH_GOAL_EXIT) ? "ЦЕЛЬ: ВЫХОД"
+                     : (e->mission.goal == WAH_GOAL_SEAL_EXIT)
+                         ? (e->mission.sealed ? "ЦЕЛЬ: ВЫХОД" : "ЦЕЛЬ: УЛЕЙ [!]")
+                     : (e->mission.goal == WAH_GOAL_MARKERS_EXIT)
+                         ? "ЦЕЛЬ: МАРКЕРЫ"
+                         : (e->mission.object_taken ? "ЦЕЛЬ: ВЫХОД" : "ЦЕЛЬ: РЕЛИКВИЯ"));
+            if (e->mission.goal == WAH_GOAL_MARKERS_EXIT) {
+                snprintf(line, sizeof(line), "МАРКЕРЫ %u/%u",
+                         (unsigned)e->mission.markers_taken,
+                         (unsigned)e->mission.markers_need);
+            }
+            snprintf(right, sizeof(right), "%.1f",
+                     (e->mission.timer_ms > 0.0 ? e->mission.timer_ms : 0.0) / 1000.0);
+            frac = (e->mission.timer_total_ms > 0.0)
+                       ? (e->mission.timer_ms / e->mission.timer_total_ms)
+                       : 0.0;
+        } else if (e->mission.phase == WAH_WAVE_BREATHE) {
+            snprintf(line, sizeof(line), "ВЫДОХ");
+            snprintf(right, sizeof(right), "%.1f",
+                     (WAH_WAVE_BREATHE_MS - (e->mission.breathe_ms > WAH_WAVE_BREATHE_MS
+                                                ? WAH_WAVE_BREATHE_MS
+                                                : e->mission.breathe_ms)) /
+                         1000.0);
+            frac = 1.0 - (e->mission.breathe_ms / WAH_WAVE_BREATHE_MS);
+            bar_col = EMU_COL_STEEL;
+        } else if (e->mission.phase == WAH_WAVE_CLEAR) {
+            snprintf(line, sizeof(line), "ЗАЧИСТКА");
+            snprintf(right, sizeof(right), "0");
+            frac = 1.0;
+            bar_col = EMU_COL_STEEL;
+        } else {
+            snprintf(line, sizeof(line), "%s %u/%u",
+                     (e->mission.phase == WAH_WAVE_SPAWN) ? "СПАВН" : "ОХОТА",
+                     (unsigned)e->mission.wave_spawned, (unsigned)e->mission.wave_total);
+            snprintf(right, sizeof(right), "%u",
+                     (unsigned)e->mission.wave_alive);
+            frac = (e->mission.wave_total > 0u)
+                       ? ((double)e->mission.wave_spawned /
+                          (double)e->mission.wave_total)
+                       : 0.0;
+            bar_col = EMU_COL_RED_BRIGHT;
+        }
+        if (frac < 0.0) {
+            frac = 0.0;
+        }
+        if (frac > 1.0) {
+            frac = 1.0;
+        }
+        fb_text(e, 3, 226, line, EMU_COL_WHITE, 1);
+        if (right[0] != '\0') {
+            fb_text_right(e, 237, 226, right, EMU_COL_GOLD_BRIGHT, 1);
+        }
+        fb_rect(e, 0, 236, EMU_W, 4, EMU_COL_PANEL);
+        fb_rect(e, 0, 236, (int)((double)EMU_W * frac), 4, bar_col);
+    }
 }
 
 void emu_render(Emu *e)

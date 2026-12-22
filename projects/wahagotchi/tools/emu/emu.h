@@ -6,6 +6,7 @@
 #include "fsm.h"
 #include "game.h"
 #include "mapwalk.h"
+#include "mapmission.h"
 #include "model.h"
 #include "progression.h"
 #include "radar.h"
@@ -152,6 +153,7 @@ typedef struct Emu {
     int map_active;
     int map_idx;       /* индекс карты в emu_map_get() */
     wah_walk walk;
+    wah_mission mission; /* T-0083: волны и цели миссии */
 
     char save_path[512];
     int no_save;

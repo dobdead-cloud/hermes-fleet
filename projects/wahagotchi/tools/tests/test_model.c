@@ -66,7 +66,7 @@ int main(void)
 
     /* Прогресс по умолчанию */
     wah_progress_init(&p);
-    CHECK(p.saveVersion == 4u);
+    CHECK(p.saveVersion == 5u);
     CHECK(p.timeScale == 1u);
     CHECK(p.lastNameIndex == 0xFFu);
     CHECK(wah_relic_count(&p) == 0u);

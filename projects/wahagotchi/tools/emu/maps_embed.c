@@ -15,17 +15,20 @@ static const wah_map_def MAPS[] = {
       2u, { { 3u, 10u, 1u }, { 3u, 12u, 1u } },
       0u, { { 0u, 0u, 0u } },
       1u, { { 14u, 9u, 0x0300u } },
-      5u, { { 8u, 6u, 3u, 3u, WAH_MAP_ZONE_ROOM }, { 8u, 14u, 3u, 3u, WAH_MAP_ZONE_ROOM }, { 21u, 6u, 3u, 3u, WAH_MAP_ZONE_ROOM }, { 21u, 14u, 3u, 3u, WAH_MAP_ZONE_ROOM }, { 29u, 11u, 2u, 1u, WAH_MAP_ZONE_EXIT } } },
+      5u, { { 8u, 6u, 3u, 3u, WAH_MAP_ZONE_ROOM }, { 8u, 14u, 3u, 3u, WAH_MAP_ZONE_ROOM }, { 21u, 6u, 3u, 3u, WAH_MAP_ZONE_ROOM }, { 21u, 14u, 3u, 3u, WAH_MAP_ZONE_ROOM }, { 29u, 11u, 2u, 1u, WAH_MAP_ZONE_EXIT } },
+      0u, { { 0u, 0u, 0u } }, 0u },
     { "cm1", 33u, 30u, map_rows_cm1,
       5u, { { 2u, 14u, 0u }, { 2u, 15u, 1u }, { 2u, 16u, 1u }, { 2u, 17u, 2u }, { 2u, 18u, 1u } },
       19u, { { 5u, 6u, 2u }, { 5u, 22u, 0u }, { 9u, 9u, 0u }, { 9u, 8u, 0u }, { 12u, 9u, 0u }, { 13u, 14u, 0u }, { 14u, 14u, 0u }, { 14u, 19u, 0u }, { 15u, 19u, 0u }, { 14u, 18u, 0u }, { 6u, 20u, 0u }, { 8u, 15u, 0u }, { 12u, 11u, 0u }, { 22u, 18u, 1u }, { 22u, 19u, 1u }, { 21u, 18u, 1u }, { 10u, 23u, 3u }, { 11u, 23u, 3u }, { 11u, 24u, 3u } },
       5u, { { 9u, 18u, 0x0600u }, { 12u, 4u, 0x0400u }, { 7u, 15u, 0x0600u }, { 16u, 4u, 0x0400u }, { 23u, 7u, 0x0300u } },
-      3u, { { 10u, 3u, 3u, 2u, WAH_MAP_ZONE_ROOM }, { 16u, 3u, 3u, 2u, WAH_MAP_ZONE_ROOM }, { 29u, 18u, 2u, 3u, WAH_MAP_ZONE_EXIT } } },
+      3u, { { 10u, 3u, 3u, 2u, WAH_MAP_ZONE_ROOM }, { 16u, 3u, 3u, 2u, WAH_MAP_ZONE_ROOM }, { 29u, 18u, 2u, 3u, WAH_MAP_ZONE_EXIT } },
+      9u, { { 21u, 28u, 0u }, { 23u, 28u, 0u }, { 14u, 27u, 0u }, { 12u, 27u, 0u }, { 5u, 3u, 3u }, { 18u, 25u, 1u }, { 19u, 8u, 2u }, { 26u, 25u, 3u }, { 21u, 5u, 3u } }, 7u },
     { "cmp01", 31u, 35u, map_rows_cmp01,
       5u, { { 6u, 13u, 1u }, { 5u, 13u, 1u }, { 4u, 13u, 1u }, { 3u, 13u, 1u }, { 2u, 13u, 1u } },
       6u, { { 15u, 27u, 3u }, { 15u, 18u, 3u }, { 6u, 21u, 0u }, { 17u, 7u, 3u }, { 23u, 4u, 3u }, { 24u, 21u, 3u } },
       2u, { { 17u, 3u, 0x0700u }, { 4u, 13u, 0x0600u } },
-      1u, { { 5u, 22u, 3u, 7u, WAH_MAP_ZONE_EXIT } } },
+      1u, { { 5u, 22u, 3u, 7u, WAH_MAP_ZONE_EXIT } },
+      13u, { { 22u, 2u, 3u }, { 25u, 4u, 3u }, { 27u, 11u, 3u }, { 29u, 19u, 3u }, { 25u, 16u, 0u }, { 26u, 29u, 0u }, { 21u, 28u, 0u }, { 17u, 31u, 0u }, { 14u, 31u, 0u }, { 28u, 27u, 3u }, { 20u, 29u, 3u }, { 27u, 17u, 2u }, { 11u, 31u, 0u } }, 145u },
 };
 
 #define MAP_COUNT ((int)(sizeof(MAPS) / sizeof(MAPS[0])))

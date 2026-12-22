@@ -60,8 +60,12 @@ def main():
                 continue
             zones.append({"x": z["x"], "y": z["y"], "w": z.get("w", 0), "h": z.get("h", 0),
                           "kind": ZONE_KIND[z["kind"]]})
+        spawns = [{"x": s["x"], "y": s["y"],
+                   "dir": DIRS.get(s.get("facing", "E"), 1)} for s in d.get("spawns", [])]
+        wave = d.get("wave") or {}
         maps.append({"id": mid, "w": w, "h": h, "flat": flat, "marines": marines,
-                     "aliens": aliens, "objects": objects, "zones": zones})
+                     "aliens": aliens, "objects": objects, "zones": zones,
+                     "spawns": spawns, "wave_delay": int(wave.get("delay", 0) or 0)})
 
     h_lines = [
         "/* Автогенерация: python3 tools/maps/gen_map_embed.py (T-0082). Руками не править. */",
@@ -100,11 +104,13 @@ def main():
         objects = ", ".join("{ %du, %du, 0x%04Xu }" % (o["x"], o["y"], o["subtype"]) for o in m["objects"]) or "{ 0u, 0u, 0u }"
         zones = ", ".join("{ %du, %du, %du, %du, %s }" % (z["x"], z["y"], z["w"], z["h"], z["kind"])
                           for z in m["zones"]) or "{ 0u, 0u, 0u, 0u, WAH_MAP_ZONE_ROOM }"
+        spawns = ", ".join("{ %du, %du, %du }" % (a["x"], a["y"], a["dir"]) for a in m["spawns"]) or "{ 0u, 0u, 0u }"
         c.append("    { %s, %du, %du, map_rows_%s," % (c_str(m["id"]), m["w"], m["h"], m["id"]))
         c.append("      %du, { %s }," % (len(m["marines"]), marines))
         c.append("      %du, { %s }," % (len(m["aliens"]), aliens))
         c.append("      %du, { %s }," % (len(m["objects"]), objects))
-        c.append("      %du, { %s } }," % (len(m["zones"]), zones))
+        c.append("      %du, { %s }," % (len(m["zones"]), zones))
+        c.append("      %du, { %s }, %du }," % (len(m["spawns"]), spawns, m["wave_delay"]))
     c.append("};")
     c.append("")
     c.append("#define MAP_COUNT ((int)(sizeof(MAPS) / sizeof(MAPS[0])))")

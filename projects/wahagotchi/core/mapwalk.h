@@ -18,6 +18,7 @@
 #define WAH_MAP_MAX_OBJECTS 16
 #define WAH_MAP_MAX_ZONES 16
 #define WAH_MAP_MAX_DOORS 64
+#define WAH_MAP_MAX_SPAWNS 32
 
 #define WAH_MAP_STEP_MS 350.0      /* шаг вперёд, мс (TZ: 0.35 с) */
 #define WAH_MAP_STEP_BACK_MS 550.0 /* шаг назад — медленнее (TZ: медленнее) */
@@ -70,6 +71,10 @@ typedef struct {
     wah_map_object objects[WAH_MAP_MAX_OBJECTS];
     uint8_t zone_count;
     wah_map_zone zones[WAH_MAP_MAX_ZONES]; /* только campaign: true (TZ_V6 §T-0081) */
+    /* T-0083: точки выхода волн и таймер волны из карты (TZ_V6 §T-0083). */
+    uint8_t spawn_count;
+    wah_map_actor spawns[WAH_MAP_MAX_SPAWNS];
+    uint16_t wave_delay_s; /* 0 — таймер по умолчанию 30 с */
 } wah_map_def;
 
 typedef enum {
