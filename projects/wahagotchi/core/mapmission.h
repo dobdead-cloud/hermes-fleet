@@ -3,6 +3,8 @@
 
 #include "mapwalk.h"
 
+struct wah_game;
+
 /* T-0083: волны и цели миссий на карте (TZ_V6 §T-0083).
  * Таймер волны -> d100 на пустоту по сложности (миссия 1..5: 50/35/25/15/5%) ->
  * волна 1..N генокрадов (N = номер миссии), спавн по одному раз в 1.2 с из
@@ -13,6 +15,9 @@
 #define WAH_WAVE_TIMER_DEFAULT_MS 30000.0
 #define WAH_WAVE_SPAWN_INTERVAL_MS 1200.0
 #define WAH_WAVE_BREATHE_MS 2500.0
+/* T-0095: волна в HUNT без убийств дольше этого — сброс (мобы убраны, волна
+ * считается закрытой); спасает от зависания, если моб застрял/недостижим. */
+#define WAH_WAVE_HUNT_TIMEOUT_MS 25000.0
 #define WAH_MISSION_MARKERS 3
 #define WAH_MISSION_COUNT 6 /* T-0088: кампания из 6 карт */
 
@@ -58,6 +63,10 @@ typedef struct {
     uint16_t waves_cleared;
     uint8_t mob_count;
     wah_wave_mob mobs[WAH_MAP_MAX_ALIENS];
+    double hunt_ms;          /* T-0095: время в HUNT без убийств */
+    uint16_t kills;          /* T-0095: убито мобов за миссию */
+    uint16_t wave_timeouts;  /* T-0095: волн сброшено по таймауту HUNT */
+    uint8_t reward_done;     /* T-0095: награда за миссию уже выдана */
 
     /* Цели миссии. */
     wah_goal_kind goal;
@@ -82,5 +91,20 @@ int wah_mission_interact(wah_mission *m, int x, int y);
 int wah_mission_kill_mob_at(wah_mission *m, int x, int y);
 int wah_mission_exit_zone_hit(const wah_map_def *def, int x, int y);
 int wah_mission_object_taken(const wah_mission *m, int idx);
+
+/* T-0095: награда за выполненную миссию (один раз, после mission_done).
+ * Реквизиция 20 + 12*(N-1) = 20..80 за миссию, XP 40 + 10*N базово
+ * (через wah_progression_award_xp — с множителями/бонусом реликвии),
+ * реликвия — из тира по номеру миссии (1-2 -> тир 1, 3-4 -> тир 2, 5 -> тир 3,
+ * 6 -> тир 4; нет свободной — -1). TH: +0.1 за фраг (как в бою); RG: -4
+ * (сброс за победу, как victory_delta на радаре).
+ * Возвращает 1 — награда выдана сейчас; 0 — не выполнена/уже выдана. */
+typedef struct {
+    int req;
+    int xp;
+    int relic; /* индекс выданной реликвии или -1 */
+} wah_mission_reward;
+int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
+                             wah_mission_reward *out);
 
 #endif /* WAH_MAPMISSION_H */

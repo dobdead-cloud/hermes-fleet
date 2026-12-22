@@ -128,11 +128,19 @@ int main(void)
     CHECK(wah_walk_press_b(&w) == WAH_WALK_B_STEP); /* открытая дверь — шаг в неё */
     wah_walk_update(&w, 350.0);
     CHECK(w.x == 5u && w.y == 3u);
-    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_DOOR_CLOSED); /* стоим на двери: закрыть за собой */
+    /* T-0095: [B] на тайле двери — шаг вперёд, дверь не переключается. */
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_STEP);
+    CHECK(w.stepping == 1u && wah_walk_door_closed(&w, 5, 3) == 0);
+    wah_walk_update(&w, 350.0);
+    CHECK(w.x == 6u && w.y == 3u);
+    /* Закрыть за собой — отдельным действием (wah_walk_close_door). */
+    CHECK(wah_walk_step(&w, 1) == 1);
+    wah_walk_update(&w, 550.0);
+    CHECK(w.x == 5u && w.y == 3u);
+    CHECK(wah_walk_close_door(&w) == 1);
     CHECK(wah_walk_door_closed(&w, 5, 3) == 1);
-    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_DOOR_OPENED);
-    CHECK(wah_walk_door_closed(&w, 5, 3) == 0);
-    /* Закрытая дверь впереди: не пропускает, [B] сначала открывает. */
+    CHECK(wah_walk_close_door(&w) == 0); /* уже закрыта */
+    /* T-0095: закрытая дверь впереди — [B] открывает и шагает одним нажатием. */
     w.x = 4u;
     w.y = 3u;
     w.from_x = 4u;
@@ -144,9 +152,9 @@ int main(void)
     w.door_closed[0] = 1u;
     CHECK(wah_walk_passable(&w, 5, 3) == 0);
     CHECK(wah_walk_blocked(&w) == 1);
-    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_DOOR_OPENED);
+    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_DOOR_STEP);
     CHECK(wah_walk_door_closed(&w, 5, 3) == 0);
-    CHECK(wah_walk_press_b(&w) == WAH_WALK_B_STEP);
+    CHECK(w.stepping == 1u);
     wah_walk_update(&w, 350.0);
     CHECK(w.x == 5u && w.y == 3u);
 

@@ -63,6 +63,7 @@ typedef struct {
     int ar_dmg;
     int th_in;
     int th_out;
+    int th_centi_out; /* T-0095: TH в сотых (th*100+frac), как в бою за фраг */
     int rg_in;
     int rg_out;
     int level_in;
@@ -72,6 +73,10 @@ typedef struct {
     int req;
     int relic;
     int objects_taken;
+    int reward_req; /* T-0095: награда за миссию (реквизиция/XP) */
+    int reward_xp;
+    int wave_timeouts; /* T-0095: волн сброшено по таймауту HUNT */
+    int mission_kills; /* T-0095: убито мобов (счётчик миссии) */
 } cp_run;
 
 typedef struct {
@@ -93,11 +98,13 @@ typedef struct {
     double waves_started;
     double waves_empty;
     double waves_cleared;
+    double wave_timeouts;
     double kills;
     double objects;
     double hp_dmg;
     double ar_dmg;
     double th_out;
+    double th_centi_out;
     double rg_out;
 } cp_combo;
 
@@ -330,31 +337,12 @@ static int cp_bot_act(const wah_map_def *def, wah_walk *w, wah_mission *m,
         (void)wah_walk_turn(w, (delta == 3) ? -1 : 1);
         return 1;
     }
-    /* Стоим на двери. Честный ввод (как у игрока): [B] на двери только
-     * переключает её (T-0082: «закрыть за собой», вперёд не шагает) — из
-     * открытой закрываем, из закрытой шагнуть нечем → блок (код 2). */
-    if (wah_walk_door_at(w, (int)w->x, (int)w->y) >= 0) {
-        int di = wah_walk_door_at(w, (int)w->x, (int)w->y);
-        if (door_bypass) {
-            /* обход бага дверей (только для оценки остального баланса) */
-            if (!w->door_closed[di]) {
-                (void)wah_walk_press_b(w);
-            } else {
-                (void)wah_walk_step(w, 0);
-            }
-            return 1;
-        }
-        if (!w->door_closed[di]) {
-            (void)wah_walk_press_b(w); /* закрыть за собой */
-            return 1;
-        }
-        if (trace) {
-            printf("TRACE door-block at %d,%d dir=%d\n", (int)w->x, (int)w->y,
-                   (int)w->dir);
-        }
-        return 2;
-    }
-    (void)wah_walk_press_b(w); /* дверь впереди: открыть/шаг в неё; иначе шаг */
+    /* T-0095: дверь больше не ловушка — [B] с тайла двери шагает вперёд,
+     * [B] у закрытой двери открывает и шагает. Обход (--bypass) больше не
+     * нужен, флаг оставлен для совместимости: честный ввод проходит двери
+     * сам. Закрывать за собой бот не обязан (открытая дверь проходима). */
+    (void)door_bypass;
+    (void)wah_walk_press_b(w); /* дверь впереди/на двери: шаг вперёд */
     return 1;
 }
 
@@ -376,6 +364,7 @@ static void cp_run_one(int rank, int map_idx, uint32_t seed, cp_run *out, int tr
     double t = 0.0;
 
     memset(out, 0, sizeof(*out));
+    out->relic = -1;
     memset(&g, 0, sizeof(g));
     game_init(&g, (uint64_t)seed, 0u);
     g.marine.rank = (uint8_t)rank;
@@ -416,6 +405,14 @@ static void cp_run_one(int rank, int map_idx, uint32_t seed, cp_run *out, int tr
         wah_battle_update(&b, &m, &w, &g, CP_DT_MS, (int)w.x, (int)w.y);
         t += CP_DT_MS;
         if (m.mission_done) {
+            wah_mission_reward rw;
+
+            /* T-0095: награда за миссию — как в эмуляторе (req/xp/relic). */
+            if (wah_mission_grant_reward(&m, &g, &rw)) {
+                out->relic = rw.relic;
+            }
+            out->reward_req = rw.req;
+            out->reward_xp = rw.xp;
             out->success = 1;
             break;
         }
@@ -463,12 +460,14 @@ static void cp_run_one(int rank, int map_idx, uint32_t seed, cp_run *out, int tr
     out->hp_dmg = out->hp_in - out->hp_out;
     out->ar_dmg = out->ar_in - out->ar_out;
     out->th_out = (int)g.marine.thirst;
+    out->th_centi_out = (int)g.marine.thirst * 100 + (int)g.marine.thirstFrac;
     out->rg_out = (int)g.marine.rage;
     out->level_out = (int)g.marine.level;
     out->xp_out = (int)g.marine.xp;
     out->req = (int)g.progress.requisitionPoints;
-    out->relic = -1;
     out->objects_taken = popcount16((unsigned)m.objects_got);
+    out->wave_timeouts = (int)m.wave_timeouts;
+    out->mission_kills = (int)m.kills;
 }
 
 /* ===== Сводки ===== */
@@ -503,11 +502,13 @@ static void cp_aggregate(cp_combo *c)
     c->waves_started = 0.0;
     c->waves_empty = 0.0;
     c->waves_cleared = 0.0;
+    c->wave_timeouts = 0.0;
     c->kills = 0.0;
     c->objects = 0.0;
     c->hp_dmg = 0.0;
     c->ar_dmg = 0.0;
     c->th_out = 0.0;
+    c->th_centi_out = 0.0;
     c->rg_out = 0.0;
     c->time_med = 0.0;
     c->time_mean = 0.0;
@@ -529,9 +530,11 @@ static void cp_aggregate(cp_combo *c)
         c->waves_started += (double)r->waves_started;
         c->waves_empty += (double)r->waves_empty;
         c->waves_cleared += (double)r->waves_cleared;
+        c->wave_timeouts += (double)r->wave_timeouts;
         c->kills += (double)r->kills;
         c->objects += (double)r->objects_taken;
         c->th_out += (double)r->th_out;
+        c->th_centi_out += (double)r->th_centi_out;
         c->rg_out += (double)r->rg_out;
         if (r->success) {
             times[nt++] = r->time_ms;
@@ -549,9 +552,11 @@ static void cp_aggregate(cp_combo *c)
         c->waves_started /= (double)c->n;
         c->waves_empty /= (double)c->n;
         c->waves_cleared /= (double)c->n;
+        c->wave_timeouts /= (double)c->n;
         c->kills /= (double)c->n;
         c->objects /= (double)c->n;
         c->th_out /= (double)c->n;
+        c->th_centi_out /= (double)c->n;
         c->rg_out /= (double)c->n;
     }
     if (nt > 0) {
@@ -582,15 +587,17 @@ static void cp_print_combo(const cp_combo *c, int rank, int map_idx, FILE *f)
             "\"hp_out\": %.1f, \"ar_out\": %.1f, \"hp_pct\": %.1f, \"ar_pct\": %.1f, "
             "\"hp_dmg\": %.1f, \"ar_dmg\": %.1f, "
             "\"th_out\": %.1f, \"rg_out\": %.1f, "
+            "\"th_centi_out\": %.0f, "
             "\"req\": %.2f, \"relic_rate\": %.2f, "
             "\"waves_started\": %.2f, \"waves_empty\": %.2f, \"waves_cleared\": %.2f, "
+            "\"wave_timeouts\": %.2f, "
             "\"kills\": %.2f, \"frags\": %.2f, \"objects\": %.2f}",
             CP_RANK_IDS[rank], CP_MAP_IDS[map_idx], map_idx + 1, c->n, c->success,
             cp_pct(c->success, c->n), c->died, cp_pct(c->died, c->n), c->timeout,
             c->stuck, c->blocked, c->time_med, c->time_mean, c->hp_out, c->ar_out, c->hp_pct,
-            c->ar_pct, c->hp_dmg, c->ar_dmg, c->th_out, c->rg_out, c->req, c->relic,
-            c->waves_started, c->waves_empty, c->waves_cleared, c->kills, c->kills,
-            c->objects);
+            c->ar_pct, c->hp_dmg, c->ar_dmg, c->th_out, c->rg_out, c->th_centi_out, c->req, c->relic,
+            c->waves_started, c->waves_empty, c->waves_cleared, c->wave_timeouts, c->kills,
+            c->kills, c->objects);
 }
 
 static void cp_print_group(const cp_combo *combos, int rank, int map_idx,
@@ -725,6 +732,21 @@ static int cp_selftest(void)
             cp_mission_targets(def, &m, &cand);
             CP_CHECK(cand.n > 0, "у миссии есть тайл-цель");
             CP_CHECK(cp_bfs(def, &cand, dist, queue) == cand.n, "BFS от целей");
+            /* T-0095: лимит дверей 256 — все '+' карты на месте (cm5 — 186). */
+            {
+                wah_walk w;
+                int di;
+                int doors = 0;
+                for (di = 0; di < (int)def->width * (int)def->height; di++) {
+                    if (def->rows[di] == '+') {
+                        doors++;
+                    }
+                }
+                CP_CHECK(wah_walk_init(&w, def) == 1, "walk_init для счёта дверей");
+                CP_CHECK((int)w.door_count == doors && (int)w.door_count <=
+                                                            (int)WAH_MAP_MAX_DOORS,
+                         "все двери карты загружены (лимит 256)");
+            }
         }
     }
     for (rank = 0; rank < CP_RANKS; rank++) {
@@ -754,20 +776,82 @@ static int cp_selftest(void)
     cp_run_one(0, 0, 1000u, &a, 0, 0);
     cp_run_one(0, 0, 1000u, &b, 0, 0);
     CP_CHECK(a.stuck == 0, "tut3 Скаут сид 1000 — бот не застрял (честный ввод)");
+    CP_CHECK(a.blocked == 0, "tut3 дверь больше не ловушка (blocked=0)");
     CP_CHECK(a.success + a.died + a.timeout + a.blocked == 1,
              "tut3 исход классифицирован (честный ввод)");
+    CP_CHECK(a.success == 1 && a.died == 0,
+             "tut3 Скаут сид 1000 — честный ввод проходит миссию 1");
+    CP_CHECK(a.req >= 20 && a.req <= 80, "награда за миссию: реквизиция 20..80");
+    CP_CHECK(a.xp_out > a.xp_in, "награда за миссию: XP вырос");
+    CP_CHECK(a.relic >= 0, "награда за миссию: реликвия выдана");
     CP_CHECK(a.time_ms == b.time_ms && a.kills == b.kills && a.hp_out == b.hp_out,
              "детерминизм: тот же сид — тот же результат");
     cp_run_one(0, 0, 1000u, &a, 0, 1);
     cp_run_one(0, 0, 1000u, &b, 0, 1);
-    CP_CHECK(a.success == 1 && a.died == 0, "tut3 Скаут сид 1000 — с обходом дверей пройдена");
+    CP_CHECK(a.success == 1 && a.died == 0, "tut3 Скаут сид 1000 — --bypass даёт тот же исход");
     CP_CHECK(a.time_ms > 0.0 && a.time_ms <= CP_TIMEOUT_MS, "tut3 время в пределах");
     CP_CHECK(a.time_ms == b.time_ms && a.kills == b.kills && a.hp_out == b.hp_out,
-             "детерминизм с обходом дверей");
+             "детерминизм с --bypass");
     cp_run_one(0, 1, 1000u, &a, 0, 1);
     CP_CHECK(a.stuck == 0, "cm1 Скаут сид 1000 — бот не застрял (логика бота)");
     CP_CHECK(a.success + a.died + a.timeout + a.blocked == 1,
              "cm1 исход классифицирован");
+    /* T-0095: спавн-точки в стенах — моб всё равно встаёт на пол (BFS-фолбэк). */
+    {
+        const wah_map_def *def = emu_map_find("tut3");
+        wah_mission m;
+        int i;
+        int mm;
+        int wall = 0;
+        int saw_mob = 0;
+
+        if (def != NULL) {
+            CP_CHECK(wah_mission_init(&m, def, 0, 7u) == 1, "mission_init tut3 (спавн)");
+            m.timer_ms = 0.0;
+            for (i = 0; i < 4000; i++) {
+                wah_mission_update(&m, 100.0, -1, -1);
+                for (mm = 0; mm < (int)m.mob_count; mm++) {
+                    if (m.mobs[mm].alive) {
+                        char t = def->rows[(int)m.mobs[mm].y * (int)def->width +
+                                           (int)m.mobs[mm].x];
+                        saw_mob = 1;
+                        if (t == '#') {
+                            wall++;
+                        }
+                    }
+                }
+                if (saw_mob && m.wave_spawned >= m.wave_total &&
+                    m.phase != WAH_WAVE_SPAWN) {
+                    break;
+                }
+            }
+            CP_CHECK(saw_mob == 1, "волна заспавнила моба");
+            CP_CHECK(wall == 0, "спавн не в стене (BFS-фолбэк на пол)");
+        }
+    }
+    /* T-0095: таймаут HUNT — моб недостижим, волна сбрасывается за 25 с. */
+    {
+        const wah_map_def *def = emu_map_find("tut3");
+        wah_mission m;
+        int i;
+
+        if (def != NULL) {
+            CP_CHECK(wah_mission_init(&m, def, 0, 11u) == 1, "mission_init tut3 (таймаут)");
+            m.phase = WAH_WAVE_HUNT;
+            m.wave_total = 1u;
+            m.wave_spawned = 1u;
+            m.wave_alive = 1u;
+            m.mob_count = 1u;
+            m.mobs[0].alive = 1u;
+            m.mobs[0].x = 0u;
+            m.mobs[0].y = 0u; /* в стене */
+            for (i = 0; i < 260; i++) {
+                wah_mission_update(&m, 100.0, 1, 1);
+            }
+            CP_CHECK(m.wave_timeouts == 1u && m.wave_alive == 0u,
+                     "таймаут волны 25 с: мобы убраны, волна закрыта");
+        }
+    }
 
     printf("campaign_probe selftest: %s (fails=%d, checks=%d)\n",
            (fails == 0) ? "PASS" : "FAIL", fails, checks);
@@ -863,7 +947,7 @@ int main(int argc, char **argv)
     }
 
     fprintf(jf, "{\n");
-    fprintf(jf, "  \"meta\": {\"task\": \"T-0093\", \"seeds\": %d, \"seed_base\": %d, "
+    fprintf(jf, "  \"meta\": {\"task\": \"T-0095\", \"seeds\": %d, \"seed_base\": %d, "
                 "\"dt_ms\": %.0f, \"timeout_ms\": %.0f, \"combos\": %d, \"runs\": %d, "
                 "\"door_mode\": \"%s\", "
                 "\"rank_levels\": [1, 3, 6, 9, 12, 15, 18, 15, 18, 18], "

@@ -1384,27 +1384,14 @@ static void handle_short_b(Emu *e)
                 return;
             }
         }
-        /* T-0087: попытка шага в закрытую дверь — плашка «ГЕРМОДВЕРЬ ЗАКРЫТА»
-         * с подсказкой [B] ОТКРЫТЬ (открывает следующий [B]). */
-        {
-            int ax = wah_walk_ahead_x(&e->walk, 0);
-            int ay = wah_walk_ahead_y(&e->walk, 0);
-            if (wah_walk_door_at(&e->walk, ax, ay) >= 0 &&
-                wah_walk_door_closed(&e->walk, ax, ay)) {
-                map_plaque(e, EMU_PLAQUE_DOOR_LOCKED, EMU_PLAQUE_T_DOOR_CLOSED, NULL,
-                           EMU_PLAQUE_HINT_OPEN);
-                return;
-            }
-        }
-        /* T-0082: [B] — дверь (открыть/шаг/закрыть за собой) или шаг вперёд. */
+        /* T-0095: [B] — обычный проход. Закрытая дверь впереди: открыть и
+         * шагнуть в неё одним нажатием; на тайле двери — шаг вперёд.
+         * Закрыть за собой — долгое [C] на тайле двери (ниже в тике). */
         {
             int rc = wah_walk_press_b(&e->walk);
-            if (rc == WAH_WALK_B_DOOR_OPENED) {
-                map_plaque(e, EMU_PLAQUE_DOOR_OPENED, EMU_PLAQUE_T_DOOR_OPEN, NULL,
-                           NULL);
-            } else if (rc == WAH_WALK_B_DOOR_CLOSED) {
-                map_plaque(e, EMU_PLAQUE_DOOR_CLOSED, EMU_PLAQUE_T_DOOR_CLOSED, NULL,
-                           NULL);
+            if (rc == WAH_WALK_B_DOOR_STEP) {
+                emu_toast(e, "ДВЕРЬ ОТКРЫТА — ШАГ");
+                e->dirty = 1;
             } else if (rc == WAH_WALK_B_STEP) {
                 e->dirty = 1;
             } else {
@@ -1978,13 +1965,32 @@ void emu_update(Emu *e, double dt_ms)
         }
         now_in_exit = wah_mission_exit_zone_hit(e->walk.def, (int)e->walk.x, (int)e->walk.y);
         if (!was_done && e->mission.mission_done) {
+            static char rsub[56];
+            wah_mission_reward rw;
+
             /* T-0083: пройдена — флаг missionsDone в прогрессе (бит миссии-1). */
             e->g.progress.missionsDone |=
                 (uint8_t)(1u << (unsigned)(e->mission.mission_no > 0u
                                                ? e->mission.mission_no - 1u
                                                : 0u));
+            /* T-0095: награда за миссию — реквизиция, XP, реликвия (запись
+             * в прогресс/реликвию/хроники), строка в плашку. */
+            rw.req = 0;
+            rw.xp = 0;
+            rw.relic = -1;
+            if (wah_mission_grant_reward(&e->mission, &e->g, &rw)) {
+                if (rw.relic >= 0) {
+                    snprintf(rsub, sizeof(rsub), "РЕКВ +%d · XP +%d · РЕЛИКВИЯ",
+                             rw.req, rw.xp);
+                } else {
+                    snprintf(rsub, sizeof(rsub), "РЕКВ +%d · XP +%d", rw.req, rw.xp);
+                }
+            } else {
+                rsub[0] = '\0';
+            }
             /* T-0087: плашка «МИССИЯ ВЫПОЛНЕНА» и пауза до [B]. */
-            map_plaque(e, EMU_PLAQUE_MISSION_DONE, EMU_PLAQUE_T_DONE, NULL, NULL);
+            map_plaque(e, EMU_PLAQUE_MISSION_DONE, EMU_PLAQUE_T_DONE,
+                       (rsub[0] != '\0') ? rsub : NULL, NULL);
             (void)emu_save(e);
         } else if (now_in_exit && !prev_in_exit && !e->mission.mission_done) {
             /* T-0087: вход в exit-зону с невыполненной целью — плашка эвакдвери. */
@@ -2005,6 +2011,20 @@ void emu_update(Emu *e, double dt_ms)
             e->now_ms - e->btn_down_ms[EMU_BTN_A] >= 1000.0) {
             e->btn_long_fired[EMU_BTN_A] = 1;
             emu_map_stop(e);
+        }
+        /* T-0095: долгое [C] на тайле двери — закрыть дверь за собой. */
+        if (e->btn_down[EMU_BTN_C] && !e->btn_long_fired[EMU_BTN_C] &&
+            !e->btn_suppress[EMU_BTN_C] && !e->btn_radar_c_hold[EMU_BTN_C] &&
+            e->now_ms - e->btn_down_ms[EMU_BTN_C] >= 1000.0) {
+            e->btn_long_fired[EMU_BTN_C] = 1;
+            if (wah_mission_walk_allowed(&e->mission)) {
+                if (wah_walk_close_door(&e->walk)) {
+                    emu_toast(e, "ДВЕРЬ ЗАКРЫТА");
+                    e->dirty = 1;
+                } else {
+                    emu_toast(e, "НЕ НА ДВЕРИ");
+                }
+            }
         }
         return;
     }

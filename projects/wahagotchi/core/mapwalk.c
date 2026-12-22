@@ -83,7 +83,7 @@ int wah_walk_init(wah_walk *w, const wah_map_def *def)
         if (def->rows[i] == '+' && (int)w->door_count < (int)WAH_MAP_MAX_DOORS) {
             w->door_x[w->door_count] = (uint8_t)(i % (int)def->width);
             w->door_y[w->door_count] = (uint8_t)(i / (int)def->width);
-            w->door_count++;
+            w->door_count = (uint16_t)(w->door_count + 1u);
         }
     }
     /* Старт — первый морпех карты на проходимом тайле, иначе первый пол. */
@@ -190,6 +190,21 @@ int wah_walk_step(wah_walk *w, int back)
     return 1;
 }
 
+int wah_walk_close_door(wah_walk *w)
+{
+    int idx;
+
+    if (w == NULL || w->def == NULL) {
+        return 0;
+    }
+    idx = wah_walk_door_at(w, (int)w->x, (int)w->y);
+    if (idx < 0 || w->door_closed[idx]) {
+        return 0;
+    }
+    w->door_closed[idx] = 1u;
+    return 1;
+}
+
 int wah_walk_press_b(wah_walk *w)
 {
     int ax;
@@ -204,18 +219,15 @@ int wah_walk_press_b(wah_walk *w)
     idx = wah_walk_door_at(w, ax, ay);
     if (idx >= 0) {
         if (w->door_closed[idx]) {
+            /* T-0095: [B] у закрытой двери — открыть и шагнуть в неё. */
             w->door_closed[idx] = 0u;
-            return WAH_WALK_B_DOOR_OPENED;
+            return wah_walk_step(w, 0) ? WAH_WALK_B_DOOR_STEP : WAH_WALK_B_DOOR_OPENED;
         }
         /* открытая дверь проходима: [B] — шаг в неё */
         return wah_walk_step(w, 0) ? WAH_WALK_B_STEP : WAH_WALK_B_BLOCKED;
     }
-    idx = wah_walk_door_at(w, (int)w->x, (int)w->y);
-    if (idx >= 0) {
-        /* стоим на двери: [B] закрывает/открывает её за собой */
-        w->door_closed[idx] = w->door_closed[idx] ? 0u : 1u;
-        return w->door_closed[idx] ? WAH_WALK_B_DOOR_CLOSED : WAH_WALK_B_DOOR_OPENED;
-    }
+    /* T-0095: стоим на двери — [B] шагает вперёд, не переключая дверь.
+     * Закрыть за собой — wah_walk_close_door (долгое [C] в эмуляторе). */
     return wah_walk_step(w, 0) ? WAH_WALK_B_STEP : WAH_WALK_B_BLOCKED;
 }
 

@@ -2539,7 +2539,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         }
                         if (dx < 0 && a == '+' &&
                             !wah_mission_exit_zone_hit(def, x, y) &&
-                            !wah_mission_exit_zone_hit(def, x + MDX[k], y + MDY[k])) {
+                            !wah_mission_exit_zone_hit(def, x + MDX[k], y + MDY[k]) &&
+                            x + 2 * MDX[k] >= 0 && y + 2 * MDY[k] >= 0 &&
+                            x + 2 * MDX[k] < (int)def->width &&
+                            y + 2 * MDY[k] < (int)def->height &&
+                            def->rows[(y + 2 * MDY[k]) * def->width + (x + 2 * MDX[k])] == '.') {
+                            /* T-0095: за дверью — пол: [B] с двери должен шагать */
                             dx = x;
                             dy = y;
                             ddir = k;
@@ -2573,63 +2578,49 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, e.walk.stepping == 0 && (int)e.walk.x == wx && (int)e.walk.y == wy,
                     "N: стена не пропускает шаг [B]");
 
-            /* Дверь: открытая проходима, закрытая блокирует, [B] у двери — открыть/закрыть. */
+            /* T-0095: дверь проходится без обходов. Открытая — [B] шаг в неё;
+             * на тайле двери [B] — шаг вперёд; закрытая впереди — [B] открывает
+             * и шагает; закрыть за собой — долгое [C] на тайле двери. */
             selftest_place(&e.walk, dx, dy, ddir);
+            e.walk.door_closed[0] = 0u;
             t_tap(&t, SDLK_SPACE);
             t_check(&t, e.walk.stepping == 1, "N: открытая дверь — [B] шаг в неё");
             t_frames(&t, 12, 0);
             t_check(&t, (int)e.walk.x == dx + MDX[ddir] && (int)e.walk.y == dy + MDY[ddir],
                     "N: боец стоит в тайле двери");
-            snprintf(nm, sizeof(nm), "t0082_%s_door", MAP_IDS[mi]);
+            snprintf(nm, sizeof(nm), "t0095_%s_door", MAP_IDS[mi]);
             t_shot(&t, nm);
-            /* Стоим на двери: повернуться туда, где впереди не дверь, [B] — закрыть за собой. */
-            for (k = 0; k < 4; k++) {
-                int nx = (int)e.walk.x + MDX[k];
-                int ny = (int)e.walk.y + MDY[k];
-                char a = def->rows[ny * def->width + nx];
-                if (a != '+') {
-                    e.walk.dir = (uint8_t)k;
-                    break;
-                }
-            }
             t_tap(&t, SDLK_SPACE);
-            t_check(&t, wah_walk_door_closed(&e.walk, (int)e.walk.x, (int)e.walk.y) == 1 &&
-                            e.walk.stepping == 0,
-                    "N: [B] на двери — закрыть её за собой");
-            /* T-0087: закрытие за собой — плашка «ГЕРМОДВЕРЬ ЗАКРЫТА», [B] снимает паузу. */
-            t_check(&t, e.map_pause == 1 &&
-                            strcmp(e.map_pause_title, EMU_PLAQUE_T_DOOR_CLOSED) == 0,
-                    "N: [B] на двери — плашка ГЕРМОДВЕРЬ ЗАКРЫТА");
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.map_pause == 0, "N: [B] ПРОДОЛЖИТЬ снимает паузу плашки");
-            /* Отходим назад (долгое [B]) — закрытая дверь видна с тайла перед ней. */
-            e.walk.dir = (uint8_t)ddir; /* смотрим на дверь: назад = тайл, откуда пришли */
+            t_check(&t, e.walk.stepping == 1 &&
+                            wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 0,
+                    "N: [B] на тайле двери — шаг вперёд (T-0095)");
+            t_frames(&t, 12, 0);
+            t_check(&t, e.walk.stepping == 0 &&
+                            (int)e.walk.x == dx + 2 * MDX[ddir] &&
+                            (int)e.walk.y == dy + 2 * MDY[ddir],
+                    "N: шаг с тайла двери завершён");
+            /* Назад на дверь (долгое [B]) и долгое [C] — закрыть за собой. */
+            e.walk.dir = (uint8_t)ddir;
             t_hold(&t, SDLK_SPACE, 1100.0);
             t_frames(&t, 20, 0);
-            t_check(&t, (int)e.walk.x == dx && (int)e.walk.y == dy &&
-                            wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 1,
-                    "N: шаг назад встал на тайл перед закрытой дверью");
-            snprintf(nm, sizeof(nm), "t0082_%s_door_closed", MAP_IDS[mi]);
+            t_check(&t, (int)e.walk.x == dx + MDX[ddir] && (int)e.walk.y == dy + MDY[ddir],
+                    "N: шаг назад вернул на тайл двери");
+            t_hold(&t, SDLK_RIGHT, 1100.0);
+            t_check(&t, wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 1,
+                    "N: долгое [C] на двери — закрыть за собой");
+            snprintf(nm, sizeof(nm), "t0095_%s_door_closed", MAP_IDS[mi]);
             t_shot(&t, nm);
-            /* Закрытая дверь впереди не пропускает: [B] — плашка «ГЕРМОДВЕРЬ ЗАКРЫТА»
-             * с подсказкой [B] ОТКРЫТЬ, следующий [B] открывает (T-0087). */
+            /* Закрытая дверь впереди: [B] открывает и шагает одним нажатием. */
+            selftest_place(&e.walk, dx, dy, ddir);
             t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.map_pause == 1 &&
-                            strcmp(e.map_pause_title, EMU_PLAQUE_T_DOOR_CLOSED) == 0 &&
-                            strcmp(e.map_pause_hint, EMU_PLAQUE_HINT_OPEN) == 0 &&
-                            e.walk.stepping == 0 && (int)e.walk.x == dx &&
-                            (int)e.walk.y == dy &&
-                            wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 1,
-                    "N: шаг в закрытую дверь — плашка ГЕРМОДВЕРЬ ЗАКРЫТА / [B] ОТКРЫТЬ");
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.map_pause == 0 &&
+            t_check(&t, e.walk.stepping == 1 &&
                             wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 0 &&
-                            e.walk.stepping == 0,
-                    "N: [B] ОТКРЫТЬ — дверь открыта");
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.walk.stepping == 1, "N: после открытия [B] — шаг в дверь");
+                            e.map_pause == 0,
+                    "N: [B] у закрытой двери — открыть и шагнуть");
             t_frames(&t, 12, 0);
-            t_check(&t, e.walk.stepping == 0, "N: шаг в дверь завершён");
+            t_check(&t, e.walk.stepping == 0 &&
+                            (int)e.walk.x == dx + MDX[ddir] && (int)e.walk.y == dy + MDY[ddir],
+                    "N: шаг в открытую дверь завершён");
 
             /* Долгое [B] — шаг назад, медленнее (550 мс). */
             selftest_place(&e.walk, bx, by, bdir);
@@ -2942,6 +2933,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t.frames++;
             e.mission.mobs[0].x = 6u;
             e.mission.mobs[0].y = 1u; /* прибит: не подходит к бойцу */
+            e.mission.hunt_ms = 0.0; /* T-0095: не даём таймауту HUNT сбросить волну */
         }
         t_check(&t, e.battle.overheats == 1u, "P: heat 100 -> ПЕРЕГРЕВ");
         t_check(&t, e.battle.heat == 100.0, "P: heat на 100");
@@ -2954,6 +2946,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t.frames++;
             e.mission.mobs[0].x = 6u;
             e.mission.mobs[0].y = 1u;
+            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
         }
         t_check(&t, e.battle.shots == shots0, "P: во время ПЕРЕГРЕВА выстрелов нет");
         for (k = 0; k < 20; k++) {
@@ -2962,6 +2955,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t.frames++;
             e.mission.mobs[0].x = 6u;
             e.mission.mobs[0].y = 1u;
+            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
         }
         t_check(&t, e.battle.overheat_ms == 0.0 && e.battle.heat == 0.0,
                 "P: 6 с ПЕРЕГРЕВА -> heat 0");
@@ -2971,6 +2965,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t.frames++;
             e.mission.mobs[0].x = 6u;
             e.mission.mobs[0].y = 1u;
+            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
         }
         t_check(&t, e.battle.shots > shots0, "P: после ПЕРЕГРЕВА автоогонь снова бьёт");
 
@@ -3236,32 +3231,55 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(EMU_PLAQUE_T_DONE, "МИССИЯ ВЫПОЛНЕНА") == 0,
                 "Q: тексты эвакдвери и выполнения миссии");
 
-        /* Закрытая дверь впереди: попытка шага — плашка «ГЕРМОДВЕРЬ ЗАКРЫТА» / [B] ОТКРЫТЬ. */
+        /* T-0095: закрытая дверь впереди — [B] открывает и шагает одним нажатием. */
         t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: вход в карту плашек");
         t_check(&t, e.walk.door_count == 1u && e.walk.door_closed[0] == 0u,
                 "Q: дверь на карте открыта по умолчанию");
         e.walk.door_closed[0] = 1u;
         selftest_place(&e.walk, 1, 1, 1); /* смотрим на дверь (2,1) */
+        pl0 = e.map_plaques;
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_DOOR_LOCKED &&
-                        e.map_pause_title != NULL &&
-                        strcmp(e.map_pause_title, EMU_PLAQUE_T_DOOR_CLOSED) == 0 &&
-                        e.map_pause_hint != NULL &&
-                        strcmp(e.map_pause_hint, EMU_PLAQUE_HINT_OPEN) == 0,
-                "Q: шаг в закрытую дверь — плашка ГЕРМОДВЕРЬ ЗАКРЫТА / [B] ОТКРЫТЬ");
-        t_check(&t, e.walk.door_closed[0] == 1u && e.walk.stepping == 0 &&
-                        (int)e.walk.x == 1 && (int)e.walk.y == 1,
-                "Q: дверь ещё закрыта, боец не сдвинулся");
-        t_check(&t, e.map_plaques == 1u, "Q: показана одна плашка");
-        t_shot(&t, "t0087_door_locked");
+        t_check(&t, e.walk.stepping == 1 && e.walk.door_closed[0] == 0u && e.map_pause == 0,
+                "Q: [B] у закрытой двери — открыть и шагнуть без плашки");
+        t_frames(&t, 12, 0);
+        t_check(&t, (int)e.walk.x == 2 && (int)e.walk.y == 1,
+                "Q: боец в тайле двери после [B]");
+        t_check(&t, e.map_plaques == pl0, "Q: дверь не плодит плашку");
+        /* Стоим на двери: [B] — шаг вперёд, без переключения двери. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.walk.stepping == 1 && e.walk.door_closed[0] == 0u,
+                "Q: [B] на тайле двери — шаг вперёд");
+        t_frames(&t, 12, 0);
+        t_check(&t, (int)e.walk.x == 3 && (int)e.walk.y == 1 && e.walk.stepping == 0,
+                "Q: вышли из двери вперёд");
+        /* Назад на тайл двери (долгое [B]) и долгое [C] — закрыть за собой. */
+        e.walk.dir = 1; /* смотрим на восток: назад = запад, тайл двери (2,1) */
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_frames(&t, 20, 0);
+        t_check(&t, (int)e.walk.x == 2 && (int)e.walk.y == 1,
+                "Q: шаг назад вернул на тайл двери");
+        t_hold(&t, SDLK_RIGHT, 1100.0);
+        t_check(&t, e.walk.door_closed[0] == 1u && e.map_pause == 0,
+                "Q: долгое [C] на двери — закрыть за собой");
+        t_shot(&t, "t0095_door_closed");
 
-        /* Пауза реальная: таймер волны, генокрад, heat и ввод ходьбы стоят. */
+        /* Пауза реальная (плашка «УЛЕЙ ЗАПЕЧАТАН»): таймер волны, генокрад,
+         * heat и ввод ходьбы стоят. */
+        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (пауза)");
+        t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 2, 5u) == 1,
+                "Q: миссия 2 init (пауза)");
+        selftest_place(&e.walk, 7, 1, 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission.sealed == 1 && e.map_pause == 1 &&
+                        e.map_pause_kind == EMU_PLAQUE_HIVE,
+                "Q: [B] на улье — плашка УЛЕЙ ЗАПЕЧАТАН и пауза");
+        pl0 = e.map_plaques;
         e.mission.timer_ms = 20000.0;
         e.mission.phase = WAH_WAVE_IDLE;
         e.battle.heat = 40.0;
-        e.battle.cooling = 1u;          /* «ОХЛАДИТЬ»: heat падает, самоогонь молчит */
-        bt_put(&e, 0, 8, 3);            /* генокрад в 7 тайлах */
-        e.mission.phase = WAH_WAVE_IDLE; /* возвращаем IDLE: пауза всё равно держит */
+        e.battle.cooling = 1u;          /* «ОХЛАДИТЬ»: heat падает, автоогонь молчит */
+        bt_put(&e, 0, 8, 3);            /* генокрад в 5 тайлах */
+        e.mission.phase = WAH_WAVE_IDLE;
         e.battle.hp[0] = 500u;
         timer0 = e.mission.timer_ms;
         heat0 = e.battle.heat;
@@ -3279,11 +3297,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.walk.stepping == 0, "Q: шаг на паузе не идёт");
         t_shot(&t, "t0087_pause");
 
-        /* [B] ОТКРЫТЬ: дверь открыта, пауза снята — игра идёт дальше. */
+        /* [B] ПРОДОЛЖИТЬ: пауза снята — игра идёт дальше. */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 0 && e.walk.door_closed[0] == 0u,
-                "Q: [B] ОТКРЫТЬ — дверь открыта, пауза снята");
-        t_check(&t, e.map_plaques == 1u, "Q: [B] на плашке не плодит новую");
+        t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ снимает паузу");
+        t_check(&t, e.map_plaques == pl0, "Q: [B] на плашке не плодит новую");
         t_frames(&t, 15, 0); /* 0.5 с */
         t_check(&t, e.mission.timer_ms < timer0, "Q: после [B] таймер волны снова тикает");
         t_check(&t, e.battle.heat < heat0, "Q: после [B] heat снова падает");
@@ -3292,45 +3309,6 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.mission.mob_count = 0u;
         e.mission.phase = WAH_WAVE_IDLE;
         e.mission.timer_ms = 20000.0;
-
-        /* Стоим на двери: [B] закрывает её за собой — плашка ГЕРМОДВЕРЬ ЗАКРЫТА. */
-        pl0 = e.map_plaques;
-        selftest_place(&e.walk, 2, 1, 1);
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 1 &&
-                        e.map_pause_kind == EMU_PLAQUE_DOOR_CLOSED &&
-                        e.map_pause_title != NULL &&
-                        strcmp(e.map_pause_title, EMU_PLAQUE_T_DOOR_CLOSED) == 0 &&
-                        e.map_pause_hint != NULL &&
-                        strcmp(e.map_pause_hint, EMU_PLAQUE_HINT_CONTINUE) == 0 &&
-                        e.walk.door_closed[0] == 1u,
-                "Q: [B] на двери — плашка ГЕРМОДВЕРЬ ЗАКРЫТА / [B] ПРОДОЛЖИТЬ");
-        t_check(&t, e.map_plaques == pl0 + 1u, "Q: счётчик плашек +1");
-        t_shot(&t, "t0087_door_closed");
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ снимает паузу");
-        t_tap(&t, SDLK_SPACE); /* стоим на закрытой двери: [B] открывает её */
-        t_check(&t, e.map_pause == 1 &&
-                        e.map_pause_kind == EMU_PLAQUE_DOOR_OPENED &&
-                        e.map_pause_title != NULL &&
-                        strcmp(e.map_pause_title, EMU_PLAQUE_T_DOOR_OPEN) == 0 &&
-                        e.walk.door_closed[0] == 0u,
-                "Q: [B] на двери — плашка ГЕРМОДВЕРЬ ОТКРЫТА");
-        t_shot(&t, "t0087_door_open");
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ после ГЕРМОДВЕРЬ ОТКРЫТА");
-
-        /* Дверь не плодит плашку на каждом шаге: ходьба по полу и через открытую дверь. */
-        pl0 = e.map_plaques;
-        selftest_place(&e.walk, 1, 1, 1); /* впереди открытая дверь (2,1) */
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.walk.stepping == 1 && e.map_pause == 0,
-                "Q: шаг в открытую дверь без плашки");
-        t_frames(&t, 12, 0);
-        t_check(&t, (int)e.walk.x == 2 && (int)e.walk.y == 1, "Q: боец в тайле двери");
-        t_frames(&t, 30, 0); /* стоим на открытой двери */
-        t_check(&t, e.map_pause == 0 && e.map_plaques == pl0,
-                "Q: дверь не плодит плашку на каждом шаге");
 
         /* Улей: [B] на '!' — плашка «УЛЕЙ ЗАПЕЧАТАН» и пауза. */
         t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (улей)");
@@ -4218,6 +4196,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t.frames++;
             e.mission.mobs[0].x = 6u;
             e.mission.mobs[0].y = 1u;
+            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
         }
         t_frames(&t, 2, 0); /* отложенные события кадра (маска) */
         t_check(&t, e.battle.shots >= 1u && e.battle.shot_hits >= 1u,
@@ -4233,6 +4212,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t.frames++;
             e.mission.mobs[0].x = 6u;
             e.mission.mobs[0].y = 1u;
+            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
         }
         t_frames(&t, 2, 0);
         t_check(&t, e.battle.kills >= 1u && e.snd.events[WAH_SND_SCREAM] >= 1u,

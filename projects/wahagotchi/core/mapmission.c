@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#include "curse.h"
+#include "game.h"
+#include "progression.h"
+
 static uint32_t ms_rand(wah_mission *m)
 {
     uint32_t x = m->rng;
@@ -211,6 +215,83 @@ static int mob_at(const wah_mission *m, int x, int y)
     return -1;
 }
 
+/* T-0095: BFS-буферы поиска ближайшего проходимого тайла (один экземпляр
+ * игры на процесс — статика, чтобы не есть стек ESP32). */
+static uint8_t mm_spawn_seen[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+static uint16_t mm_spawn_queue[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+
+static int spawn_tile_free(const wah_mission *m, int x, int y, int px, int py)
+{
+    if (x == px && y == py) {
+        return 0; /* не спавним в тайл игрока */
+    }
+    if (mob_at(m, x, y) >= 0) {
+        return 0; /* тайл занят */
+    }
+    return 1;
+}
+
+/* T-0095: ближайший (по BFS) проходимый и свободный тайл от (sx,sy).
+ * Спавн-точки карт стоят в стенах '#' — моб там не ходил (dist=255) и волна
+ * висела в HUNT; теперь моб встаёт на ближайший пол. 1 — нашли (*ox,*oy). */
+static int nearest_open_tile(const wah_mission *m, int sx, int sy, int px, int py,
+                             int *ox, int *oy)
+{
+    static const int bdx[4] = { 0, 1, 0, -1 };
+    static const int bdy[4] = { -1, 0, 1, 0 };
+    const wah_map_def *def = m->def;
+    int W;
+    int H;
+    int N;
+    int head;
+    int tail;
+    int start;
+
+    if (def == NULL || def->rows == NULL) {
+        return 0;
+    }
+    W = (int)def->width;
+    H = (int)def->height;
+    N = W * H;
+    if (sx < 0 || sy < 0 || sx >= W || sy >= H || N > (int)sizeof(mm_spawn_seen)) {
+        return 0;
+    }
+    memset(mm_spawn_seen, 0, (size_t)N);
+    start = sy * W + sx;
+    mm_spawn_seen[start] = 1u;
+    mm_spawn_queue[0] = (uint16_t)start;
+    head = 0;
+    tail = 1;
+    while (head < tail) {
+        int node = (int)mm_spawn_queue[head++];
+        int x = node % W;
+        int y = node / W;
+        int k;
+
+        if (def->rows[node] != '#' && spawn_tile_free(m, x, y, px, py)) {
+            *ox = x;
+            *oy = y;
+            return 1;
+        }
+        for (k = 0; k < 4; k++) {
+            int nx = x + bdx[k];
+            int ny = y + bdy[k];
+            int ni;
+
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H) {
+                continue;
+            }
+            ni = ny * W + nx;
+            if (mm_spawn_seen[ni]) {
+                continue;
+            }
+            mm_spawn_seen[ni] = 1u;
+            mm_spawn_queue[tail++] = (uint16_t)ni;
+        }
+    }
+    return 0;
+}
+
 static int spawn_one(wah_mission *m, int px, int py)
 {
     const wah_map_def *def = m->def;
@@ -227,16 +308,16 @@ static int spawn_one(wah_mission *m, int px, int py)
         int idx = (int)((start + (uint32_t)k) % (uint32_t)n);
         int sx = (int)def->spawns[idx].x;
         int sy = (int)def->spawns[idx].y;
+        int tx = sx;
+        int ty = sy;
 
-        if (sx == px && sy == py) {
-            continue; /* не спавним в тайл игрока */
-        }
-        if (mob_at(m, sx, sy) >= 0) {
-            continue; /* тайл занят */
+        /* T-0095: точка в стене/занята — ближайший проходимый тайл по BFS. */
+        if (!nearest_open_tile(m, sx, sy, px, py, &tx, &ty)) {
+            continue;
         }
         m->mobs[m->mob_count].alive = 1u;
-        m->mobs[m->mob_count].x = (uint8_t)sx;
-        m->mobs[m->mob_count].y = (uint8_t)sy;
+        m->mobs[m->mob_count].x = (uint8_t)tx;
+        m->mobs[m->mob_count].y = (uint8_t)ty;
         m->mob_count++;
         m->wave_spawned++;
         m->wave_alive++;
@@ -264,6 +345,7 @@ static void wave_roll_start(wah_mission *m, int px, int py)
     m->wave_spawned = 0u;
     m->wave_alive = 0u;
     m->mob_count = 0u;
+    m->hunt_ms = 0.0;
     m->spawn_ms = WAH_WAVE_SPAWN_INTERVAL_MS; /* первый — сразу на входе в SPAWN */
     m->phase = WAH_WAVE_SPAWN;
     m->waves_started++;
@@ -306,11 +388,26 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
         }
         if (m->wave_spawned >= m->wave_total) {
             m->spawn_ms = 0.0;
+            m->hunt_ms = 0.0;
             m->phase = (m->wave_alive == 0u) ? WAH_WAVE_CLEAR : WAH_WAVE_HUNT;
         }
         break;
     case WAH_WAVE_HUNT:
         if (m->wave_alive == 0u) {
+            m->phase = WAH_WAVE_CLEAR;
+            break;
+        }
+        /* T-0095: таймаут волны — 25 с без убийств в HUNT: мобы убраны,
+         * волна считается закрытой (иначе зависшая волна вешает миссию). */
+        m->hunt_ms += dt_ms;
+        if (m->hunt_ms >= WAH_WAVE_HUNT_TIMEOUT_MS) {
+            int i;
+            for (i = 0; i < (int)m->mob_count; i++) {
+                m->mobs[i].alive = 0u;
+            }
+            m->wave_alive = 0u;
+            m->hunt_ms = 0.0;
+            m->wave_timeouts++;
             m->phase = WAH_WAVE_CLEAR;
         }
         break;
@@ -401,12 +498,68 @@ int wah_mission_kill_mob_at(wah_mission *m, int x, int y)
         return 0;
     }
     m->mobs[i].alive = 0u;
+    m->kills++;
+    m->hunt_ms = 0.0; /* T-0095: убийство сбрасывает таймер волны */
     if (m->wave_alive > 0u) {
         m->wave_alive--;
     }
     if (m->wave_alive == 0u && m->wave_spawned >= m->wave_total &&
         m->phase == WAH_WAVE_HUNT) {
         m->phase = WAH_WAVE_CLEAR;
+    }
+    return 1;
+}
+
+int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
+                             wah_mission_reward *out)
+{
+    int no;
+    int req;
+    int xp;
+    int relic = -1;
+    uint8_t tier;
+
+    if (out != NULL) {
+        out->req = 0;
+        out->xp = 0;
+        out->relic = -1;
+    }
+    if (m == NULL || g == NULL || !m->mission_done || m->reward_done) {
+        return 0;
+    }
+    m->reward_done = 1u;
+    no = (int)m->mission_no;
+    if (no < 1) {
+        no = 1;
+    }
+    if (no > WAH_MISSION_COUNT) {
+        no = WAH_MISSION_COUNT;
+    }
+    /* T-0095: реквизиция 20..80 за миссию, по номеру. */
+    req = 20 + 12 * (no - 1);
+    g->progress.requisitionPoints += (uint32_t)req;
+    /* XP: база 40 + 10*N через штатную выдачу (множители/бонус реликвии). */
+    xp = (int)wah_progression_award_xp(g, (uint32_t)(40 + 10 * no));
+    /* Реликвия из тира по номеру миссии; нет свободной — -1. */
+    if (no <= 2) {
+        tier = 1u;
+    } else if (no <= 4) {
+        tier = 2u;
+    } else if (no == 5) {
+        tier = 3u;
+    } else {
+        tier = 4u;
+    }
+    relic = wah_progression_grant_relic_tier(g, tier);
+    /* TH/RG как в бою: +0.1 TH за фраг (SRC_FRAG), RG -4 за победу (radar). */
+    if (m->kills > 0u) {
+        wah_curse_add_thirst_centi_src(g, (int)m->kills * 10, WAH_CURSE_SRC_FRAG);
+    }
+    wah_curse_add_rage_src(g, -4, WAH_CURSE_SRC_VICTORY);
+    if (out != NULL) {
+        out->req = req;
+        out->xp = xp;
+        out->relic = relic;
     }
     return 1;
 }
