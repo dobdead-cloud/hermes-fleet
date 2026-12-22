@@ -742,7 +742,7 @@ Issue: #46 (T-0082)
 Итог: `core/mapwalk.c/.h` — ходьба (тайл 16, 15×15 на экране, камера с прижимом, поворот 90°, шаг 350 мс / назад 550 мс с блокировкой ввода, стена `#` не пропускает, дверь `+`: закрытая впереди — `[B]` открыть, открытая — шаг, стоишь на двери — `[B]` закрыть/открыть за собой); `tools/maps/gen_map_embed.py` → `tools/emu/maps_embed.c/.h` (3 карты `tut1`/`cm1`/`cmp01`, зоны только `campaign: true`); `emu_core.c` (слой `map_active`, долгое `[A]` — выход), `emu_render.c` (`render_map`: стены контуром, двери квадратами, боец с носом-стрелкой, генокрады точками, объекты ромбами, зоны уголками), `emu_main.c` (`--map ID`, блок `N` самотеста, 18 скринов); `tools/tests/test_mapwalk.c`; selftest PASS (fails=0, checks=436, frames=2151, screenshots=95), C-тесты 14/14; контактный лист `visual/t0082/mapwalk_sheet.png` и `door_zoom.png` проверены глазами; вход из меню (список миссий) не делался — `--map` до T-0083/Т-0085; Windows-сборка на VM не проверялась (нет mingw); отчёт `reports/T-0082.md`; коммит `af8c31a`. Статус review.
 Принято (vm, `af8c31a`): selftest PASS (fails=0, checks=436, frames=2151, screenshots=95) воспроизведён на VM сборкой из HEAD; блок `N` ok; диффы `bf5af92`+`af8c31a` — ходьба/камера/двери/поворот, `maps_embed` 3 карты, зоны только `campaign: true`; `maps/*.json` не тронуты, радар T-0079 цел; контактный лист (18 кадров) и `door_zoom.png` проверены глазами; `reports/T-0082.md` — 5 пунктов; секретов/путей нет; Issue #46 закрыт.
 
-### T-0083 | agent: vm | status: todo
+### T-0083 | agent: vm | status: doing
 
 Issue: #47 (T-0083)
 Спека: `projects/wahagotchi/TZ_V6.md` §T-0083 (волны и цели). Предыдущая: T-0082 принята (`af8c31a`).
