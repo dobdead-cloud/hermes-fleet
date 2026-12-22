@@ -3457,7 +3457,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             1u, { { 1u, 1u, 1u } },
             0u, { { 0u, 0u, 0u } },
             0u, { { 0u, 0u, 0u } },
-            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u, 0u, 0u } }, /* zones: x,y,w,h,kind */
             0u, { { 0u, 0u, 0u } },
             0u
         };
