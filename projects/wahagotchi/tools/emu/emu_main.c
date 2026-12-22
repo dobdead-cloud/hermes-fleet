@@ -1124,6 +1124,42 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, wah_curse_th_src_centi(&e.g, WAH_CURSE_SRC_BREACH) == 0 &&
                   wah_curse_rg_src(&e.g, WAH_CURSE_SRC_BREACH) == 0,
             "W: сброс копилок на старте");
+    /* T-0080 ревью: дробный вклад <1 в скобки не попадает (усечение к нулю),
+     * формат скобок — положительные без знака, отрицательные со знаком. */
+    {
+        char sbuf[96];
+        e.mission_th0 = 30;
+        e.mission_rg0 = 20;
+        e.g.marine.thirst = 30u;
+        e.g.marine.thirstFrac = 0u;
+        e.g.marine.rage = 20u;
+        e.g.marine.rageFrac = 0u;
+        wah_curse_src_reset(&e.g);
+        wah_curse_add_thirst_centi_src(&e.g, 50, WAH_CURSE_SRC_MISS);  /* 1 промах 0.5 */
+        wah_curse_add_thirst_centi_src(&e.g, 50, WAH_CURSE_SRC_FRAG);  /* 5 фрагов 0.5 */
+        t_check(&t, (int)e.g.marine.thirst == 31 && (int)e.g.marine.thirstFrac == 0,
+                "W: 0.5+0.5 TH -> шкала +1");
+        emu_curse_summary_line(&e, 0, sbuf, sizeof(sbuf));
+        t_check(&t, strcmp(sbuf, "ЖАЖДА +1") == 0,
+                "W: дробный вклад <1 в скобки не попадает");
+        /* целые вклады: формат «ЖАЖДА +7 (ПРОРЫВ 5, ФРАГ 2)», сумма скобок = дельта */
+        e.g.marine.thirst = 30u;
+        e.g.marine.thirstFrac = 0u;
+        wah_curse_src_reset(&e.g);
+        wah_curse_add_thirst_src(&e.g, 5, WAH_CURSE_SRC_BREACH);
+        wah_curse_add_thirst_src(&e.g, 2, WAH_CURSE_SRC_FRAG);
+        emu_curse_summary_line(&e, 0, sbuf, sizeof(sbuf));
+        t_check(&t, strcmp(sbuf, "ЖАЖДА +7 (ПРОРЫВ 5, ФРАГ 2)") == 0,
+                "W: формат без знака у положительных, сумма скобок = дельта");
+        /* отрицательный вклад RG — со знаком */
+        e.g.marine.rage = 20u;
+        e.g.marine.rageFrac = 0u;
+        wah_curse_src_reset(&e.g);
+        wah_curse_add_rage_src(&e.g, -4, WAH_CURSE_SRC_VICTORY);
+        emu_curse_summary_line(&e, 1, sbuf, sizeof(sbuf));
+        t_check(&t, strcmp(sbuf, "ЯРОСТЬ -4 (ПОБЕДА -4)") == 0,
+                "W: отрицательный вклад со знаком");
+    }
     WAH_PRINTF("selftest: W TH/RG causes=ok\n");
 
     /* ==== B. Активная вылазка: крит, попадание, промах, клин, прочистка, эвакуация, итоги ==== */

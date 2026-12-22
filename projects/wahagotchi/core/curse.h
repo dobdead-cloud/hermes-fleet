@@ -41,6 +41,11 @@ void wah_curse_add_rage_src(struct wah_game *g, int delta, uint8_t src);
 void wah_curse_src_reset(struct wah_game *g);
 int wah_curse_th_src_centi(const struct wah_game *g, uint8_t src);
 int wah_curse_rg_src(const struct wah_game *g, uint8_t src);
+/* T-0080: записать фактический вклад в копилку источника, не меняя шкалу.
+ * Нужно пассивному тику: он считает сам (дроби, кап, перелив), а в копилку
+ * идёт разница «было/стало». */
+void wah_curse_note_th_centi(struct wah_game *g, int centi, uint8_t src);
+void wah_curse_note_rage(struct wah_game *g, int delta, uint8_t src);
 int wah_curse_roll(struct wah_game *g);
 int wah_curse_on_rage(struct wah_game *g);
 int wah_curse_check_rage_online(struct wah_game *g);

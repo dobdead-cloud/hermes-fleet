@@ -97,6 +97,8 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
     int pct_th;
     int pct_rg;
     int th_add;
+    int th_before;
+    int rg_before;
     int spill;
     int rg_add;
     int rank;
@@ -127,6 +129,7 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
         th_add = 0;
     }
     spill = 0;
+    th_before = (int)g->marine.thirst * 100 + (int)g->marine.thirstFrac;
     if (g->marine.thirst >= 100u) {
         spill = 1;
     } else {
@@ -141,6 +144,10 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
             g->marine.thirstFrac = (uint8_t)(total % 100u);
         }
     }
+    /* T-0080: пассивный тик — источник ВРЕМЯ; в копилку фактическая дельта. */
+    wah_curse_note_th_centi(g, (int)g->marine.thirst * 100 +
+                                   (int)g->marine.thirstFrac - th_before,
+                            WAH_CURSE_SRC_TICK);
 
     rg_add = 0;
     if (spill) {
@@ -157,6 +164,8 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
         rg_add /= 2; /* T-0076: онлайн-перелив = оффлайн-скорости (×0.5) */
         if (rg_add > 0) {
             uint32_t floor_rage;
+            int rg_diff;
+            rg_before = (int)g->marine.rage * 100 + (int)g->marine.rageFrac;
             total = (uint32_t)g->marine.rage * 100u + (uint32_t)g->marine.rageFrac +
                     (uint32_t)rg_add;
             cap = offline ? 75u : 100u; /* T-0075: оффлайн-кап RG 75 */
@@ -171,6 +180,11 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
                 g->marine.rage = (uint8_t)floor_rage;
                 g->marine.rageFrac = 0u;
             }
+            /* T-0080: пассивный тик — источник ВРЕМЯ (в целых единицах RG,
+             * усечение к нулю: копилка rgSrc ведётся в целых). */
+            rg_diff = (int)g->marine.rage * 100 + (int)g->marine.rageFrac - rg_before;
+            wah_curse_note_rage(g, (rg_diff > 0) ? rg_diff / 100 : -((-rg_diff) / 100),
+                                WAH_CURSE_SRC_TICK);
         }
     }
     /* T-0071: онлайн-тик достиг RG=100 — проверка воли; оффлайн-кап 99. */

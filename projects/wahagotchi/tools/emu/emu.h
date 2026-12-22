@@ -254,6 +254,8 @@ void emu_flash(Emu *e, const char *text, uint16_t color, double ms);
 void emu_advance_offline(Emu *e, uint32_t secs);
 
 int emu_sortie_option_count(const Emu *e);
+/* T-0080: строка сводки TH/RG с честной атрибуцией (для selftest). */
+int emu_curse_summary_line(const Emu *e, int is_rage, char *out, size_t cap);
 int emu_sortie_option_get(const Emu *e, int idx, EmuSortieOpt *out);
 int emu_sortie_choice_count(void);
 int emu_sortie_choice_get(const Emu *e, int idx, EmuSortieOpt *out);

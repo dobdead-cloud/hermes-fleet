@@ -235,5 +235,43 @@ int main(void)
     CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_BREACH) == 0);
     CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_BREACH) == 0);
 
+    /* T-0080 ревью: пассивный тик — источник ВРЕМЯ. note-функции пишут в
+     * копилку фактическую дельту, шкалу не трогают. */
+    game_init(&g, 90u, 0u);
+    g.marine.thirst = 40u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 10u;
+    g.marine.rageFrac = 0u;
+    wah_curse_src_reset(&g);
+    wah_curse_note_th_centi(&g, 100, WAH_CURSE_SRC_TICK);
+    wah_curse_note_rage(&g, 2, WAH_CURSE_SRC_TICK);
+    CHECK(g.marine.thirst == 40u && g.marine.rage == 10u);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_TICK) == 100);
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 2);
+
+    game_init(&g, 91u, 0u);
+    g.marine.level = 1u;
+    g.marine.thirst = 40u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 10u;
+    g.marine.rageFrac = 0u;
+    wah_curse_src_reset(&g);
+    wah_tick_passive_one(&g, 0u);
+    CHECK(g.marine.thirst == 41u);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_TICK) == 100);
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 0);
+    /* перелив TH=100 -> RG: в копилку ВРЕМЯ идёт фактическая дельта RG */
+    game_init(&g, 92u, 0u);
+    g.marine.level = 1u;
+    g.marine.thirst = 99u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 10u;
+    g.marine.rageFrac = 0u;
+    wah_curse_src_reset(&g);
+    wah_tick_passive_one(&g, 0u);
+    CHECK(g.marine.thirst == 100u);
+    CHECK(g.marine.rage == 21u);
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 11);
+
     return 0;
 }

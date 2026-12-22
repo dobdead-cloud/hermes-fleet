@@ -3013,7 +3013,9 @@ static const char *const CURSE_SRC_LABEL[WAH_CURSE_SRC_COUNT] = {
 /* T-0080: строка «ЖАЖДА +7 (ПРОРЫВ 5, ФРАГ 2)». Вклад берётся из копилок ядра
  * (e->g.thSrcCenti / rgSrc), до двух крупнейших источников по модулю.
  * Дробный вклад меньше единицы в скобки не попадает. */
-static void curse_summary_line(const Emu *e, int is_rage, char *out, size_t cap)
+/* T-0080: формат скобок — положительный вклад без знака («ПРОРЫВ 5»),
+ * отрицательный со знаком («ПОБЕДА -4»): обычный %d. */
+int emu_curse_summary_line(const Emu *e, int is_rage, char *out, size_t cap)
 {
     const int16_t *acc = is_rage ? e->g.rgSrc : e->g.thSrcCenti;
     int delta = is_rage ? ((int)e->g.marine.rage - e->mission_rg0)
@@ -3032,8 +3034,9 @@ static void curse_summary_line(const Emu *e, int is_rage, char *out, size_t cap)
             continue;
         }
         if (!is_rage) {
-            /* сотые доли -> целые, округление к ближайшему */
-            v = (v > 0) ? (v + 50) / 100 : -((-v + 50) / 100);
+            /* T-0080: сотые доли -> целые, усечение к нулю; вклад меньше
+             * целой единицы в скобки не попадает. */
+            v = (v > 0) ? v / 100 : -((-v) / 100);
         }
         if (v == 0) {
             continue;
@@ -3054,16 +3057,17 @@ static void curse_summary_line(const Emu *e, int is_rage, char *out, size_t cap)
         len = (size_t)snprintf(out, cap, "ЖАЖДА %+d", delta);
     }
     if (best < 0 || len >= cap) {
-        return;
+        return (int)len;
     }
-    len += (size_t)snprintf(out + len, cap - len, " (%s %+d", CURSE_SRC_LABEL[best], bv);
+    len += (size_t)snprintf(out + len, cap - len, " (%s %d", CURSE_SRC_LABEL[best], bv);
     if (second >= 0 && len < cap) {
-        len += (size_t)snprintf(out + len, cap - len, ", %s %+d",
+        len += (size_t)snprintf(out + len, cap - len, ", %s %d",
                                 CURSE_SRC_LABEL[second], sv);
     }
     if (len < cap) {
-        snprintf(out + len, cap - len, ")");
+        len += (size_t)snprintf(out + len, cap - len, ")");
     }
+    return (int)len;
 }
 
 static void render_result(Emu *e)
@@ -3138,12 +3142,12 @@ static void render_result(Emu *e)
         int drg = (int)e->g.marine.rage - e->mission_rg0;
         int cy = 185;
         if (dth != 0) {
-            curse_summary_line(e, 0, buf, sizeof(buf));
+            emu_curse_summary_line(e, 0, buf, sizeof(buf));
             fb_text_center(e, cy, buf, EMU_COL_STEEL, 1);
             cy += 9;
         }
         if (drg != 0) {
-            curse_summary_line(e, 1, buf, sizeof(buf));
+            emu_curse_summary_line(e, 1, buf, sizeof(buf));
             fb_text_center(e, cy, buf, EMU_COL_STEEL, 1);
         }
     }

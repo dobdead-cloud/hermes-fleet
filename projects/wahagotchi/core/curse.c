@@ -59,6 +59,23 @@ int wah_curse_rg_src(const wah_game *g, uint8_t src)
     return (int)g->rgSrc[src];
 }
 
+/* T-0080: только запись в копилку, шкала уже изменена вызывающим. */
+void wah_curse_note_th_centi(wah_game *g, int centi, uint8_t src)
+{
+    if (g == NULL) {
+        return;
+    }
+    src_add(g->thSrcCenti, src, centi);
+}
+
+void wah_curse_note_rage(wah_game *g, int delta, uint8_t src)
+{
+    if (g == NULL) {
+        return;
+    }
+    src_add(g->rgSrc, src, delta);
+}
+
 /* T-0071: дробный прирост Жажды (сотые доли TH): +0.5 TH за промах. */
 void wah_curse_add_thirst_centi_src(wah_game *g, int centi, uint8_t src)
 {
