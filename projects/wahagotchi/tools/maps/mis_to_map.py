@@ -12,6 +12,36 @@ import sys
 
 MIS_SIZE = 74796
 
+# Тип зоны/цели = flags & 0x0F (space-hulk-recomp: mis_obj_type_name,
+# src/mission/mis_format.c; логика оценки — src/reimpl/objectives.c).
+ZONE_TYPES = {
+    1: 'reach',      # REACH / SURVIVE — дойти до зоны / выжить
+    2: 'deliver',    # DELIVER ITEM — принести предмет в зону
+    3: 'cleanse',    # CLEANSE ROOM — выжечь комнату
+    4: 'seal',       # SEAL DOOR — запечатать дверь
+    5: 'eliminate',  # ELIMINATE — убить N генокрадов (глобальное правило)
+    6: 'timer',      # TIMER — пережить N минут (глобальное правило)
+    7: 'toggle',     # TOGGLE SWITCH — переключить консоль
+    8: 'defend',     # DEFEND ZONE — удержать зону
+    9: 'retrieve',   # RETRIEVE ITEM — вынести предмет (глобальное правило)
+}
+# kind нашего формата (TZ_V6 §T-0081: room|waypoint|exit|rule).
+ZONE_KIND = {
+    1: 'exit',
+    2: 'waypoint',
+    3: 'room',
+    4: 'waypoint',
+    5: 'rule',
+    6: 'rule',
+    7: 'waypoint',
+    8: 'room',
+    9: 'rule',
+}
+# Какие типы наш сюжет кампании (TZ_V6 §T-0083) реально читает:
+# exit-зоны (reach) и комнаты (cleanse room); остальное — mission rules
+# исходной игры, помечены campaign=false.
+CAMPAIGN_TYPES = {1, 3}
+
 
 def u32(raw, off):
     return struct.unpack_from('<I', raw, off)[0]
@@ -95,16 +125,29 @@ def parse_mis(raw, name):
         f = u32(raw, o)
         if f == 0:
             continue
+        p1 = u32(raw, o + 4)
+        p2 = u32(raw, o + 8)
         x = tile_of(fx(raw, o + 12))
         y = tile_of(fx(raw, o + 16))
         w = tile_of(fx(raw, o + 20))
         h = tile_of(fx(raw, o + 24))
-        kind = {0xC0000003: 'room', 0xC0000004: 'waypoint',
-                0xC0000001: 'exit'}.get(f, 'other')
-        if f & 0x80800009 == 0x80800009:
-            kind = 'rule'
-        zones.append({'kind': kind, 'x': x, 'y': y, 'w': w, 'h': h,
-                      'flags': '0x%08X' % f})
+        # Зоны миссии (Space Hulk 3DO/PC): биты 31 = active, 30 = map focus,
+        # 0x00800000 = in-zone only (deliver/retrieve), 0x00400000 = timer fail,
+        # 0x00200000 = scanner highlight; тип — младший ниббл 1..9
+        # (space-hulk-recomp: mis_obj_type_name / reimpl/objectives.c).
+        # В наш kind (TZ_V6 §T-0081: room|waypoint|exit|rule) ложим по смыслу;
+        # сам тип сохраняем в type_id/type, атрибуты — в attrs.
+        type_id = f & 0x0F
+        type_name = ZONE_TYPES.get(type_id, 'none')
+        kind = ZONE_KIND.get(type_id, 'rule')
+        spatial = w > 0 and h > 0
+        zones.append({'kind': kind, 'type': type_name, 'type_id': type_id,
+                      'x': x, 'y': y, 'w': w, 'h': h,
+                      'param1': p1, 'param2': p2,
+                      'spatial': spatial,
+                      'campaign': spatial and type_id in CAMPAIGN_TYPES,
+                      'flags': '0x%08X' % f,
+                      'attrs': '0x%08X' % (f & ~0x0F)})
 
     marines = []
     for i in range(10):
@@ -173,6 +216,75 @@ def parse_mis(raw, name):
     }
 
 
+def zone_summary(zones):
+    """Строка для INDEX.md: счёт по kind + сколько пригодно кампании."""
+    order = ('room', 'waypoint', 'exit', 'rule')
+    cnt = {k: 0 for k in order}
+    camp = 0
+    for z in zones:
+        cnt[z['kind']] = cnt.get(z['kind'], 0) + 1
+        if z.get('campaign'):
+            camp += 1
+    parts = ['%s %d' % (k, cnt[k]) for k in order if cnt[k]]
+    if not parts:
+        parts = ['-']
+    return '%s (camp %d/%d)' % (', '.join(parts), camp, len(zones))
+
+
+def write_index(maps, out_dir):
+    lines = [
+        '# Карты Space Hulk: Vengeance of the Blood Angels (3DO) -> наш формат',
+        '',
+        'Сгенерировано `tools/maps/mis_to_map.py` из `HULKDATA/MISSIONS/*.MIS`.',
+        'Формат — `TZ_V6.md` §T-0081.',
+        '',
+        '| id | W x H | двери | спавны | бойцы | объекты | генокр. | зоны |',
+        '|---|---|---|---|---|---|---|---|',
+    ]
+    for m in maps:
+        lines.append('| %s | %dx%d | %d | %d | %d | %d | %d | %s |' % (
+            m['id'], m['width'], m['height'], len(m['doors']), len(m['spawns']),
+            len(m['marines']), len(m['objects']), len(m['aliens']),
+            zone_summary(m['zones'])))
+    tot = [0] * 12
+    zcnt = {k: 0 for k in ('room', 'waypoint', 'exit', 'rule')}
+    camp = 0
+    tcnt = {}
+    for m in maps:
+        tot[0] += len(m['doors'])
+        tot[1] += len(m['spawns'])
+        tot[2] += len(m['marines'])
+        tot[3] += len(m['objects'])
+        tot[4] += len(m['aliens'])
+        tot[5] += len(m['zones'])
+        for z in m['zones']:
+            zcnt[z['kind']] = zcnt.get(z['kind'], 0) + 1
+            tcnt[z['type']] = tcnt.get(z['type'], 0) + 1
+            if z.get('campaign'):
+                camp += 1
+    lines += [
+        '',
+        'Итого %d карт: двери %d, спавны %d, бойцы %d, объекты %d, '
+        'генокрады %d, зоны %d (room %d, waypoint %d, exit %d, rule %d; '
+        'campaign %d/%d).' % (
+            len(maps), tot[0], tot[1], tot[2], tot[3], tot[4], tot[5],
+            zcnt['room'], zcnt['waypoint'], zcnt['exit'], zcnt['rule'],
+            camp, tot[5]),
+        '',
+        'Зоны: `kind` — room|waypoint|exit|rule (наш формат); `type` — тип '
+        'цели исходной игры (flags & 0x0F): ' + ', '.join(
+            '%s %d' % (t, tcnt[t]) for t in sorted(tcnt)) + '.',
+        '`campaign: true` — пространственная зона типа reach/cleanse '
+        '(exit/room), которую читает наш сюжет T-0083; остальные помечены '
+        '`campaign: false` (deliver/seal/toggle/defend/eliminate/timer/'
+        'retrieve и глобальные правила без геометрии) — T-0082 на них не '
+        'опирается.',
+        '',
+    ]
+    with open(os.path.join(out_dir, 'INDEX.md'), 'w') as f:
+        f.write('\n'.join(lines))
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit('usage: mis_to_map.py <in.mis> [out.json] | --dir <mis_dir> <out_dir>')
@@ -180,15 +292,18 @@ def main():
         mis_dir, out_dir = sys.argv[2], sys.argv[3]
         os.makedirs(out_dir, exist_ok=True)
         n = 0
+        maps = []
         for fn in sorted(os.listdir(mis_dir)):
             if not fn.upper().endswith('.MIS'):
                 continue
             with open(os.path.join(mis_dir, fn), 'rb') as f:
                 raw = f.read()
             m = parse_mis(raw, fn[:-4])
+            maps.append(m)
             with open(os.path.join(out_dir, m['id'] + '.map.json'), 'w') as f:
                 json.dump(m, f, ensure_ascii=False, separators=(',', ':'))
             n += 1
+        write_index(maps, out_dir)
         print('converted', n)
         return
     src = sys.argv[1]
