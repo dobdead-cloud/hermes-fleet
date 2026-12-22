@@ -872,7 +872,7 @@ Issue: #58 (T-0094)
 Ограничения: `maps/*.map.json` не переписывать; логику T-0083..T-0093 и радар T-0079 не ломать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue + скриншот.
 
-### T-0095 | agent: vm | status: doing
+### T-0095 | agent: vm | status: review
 
 Issue: #59 (T-0095)
 Спека: `reports/T-0093.md` (вердикт: игра неиграбельна) + `TESTPLAN.md`.
