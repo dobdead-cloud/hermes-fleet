@@ -709,10 +709,11 @@ Issue: #43 (T-0079e)
 Критерий: коммит + отчёт T-0079e.
 Итог: parity PASS 30/0 (T-0079a Фуриозо/Библиарий, T-0079c волны радара в Python), balance PASS 11/0, selftest PASS 341, Windows-сборка LLVM-MinGW 23.1.8 (`build/wahagotchi_emu.exe`), SPEC/README v4, отчёт T-0079e; коммит `84f9bfd`. Принято (parity 30/0 воспроизведён на VM, `c1af2c7`).
 
-### T-0080 | agent: vm | status: review
+### T-0080 | agent: vm | status: todo
 
 Issue: #44 (T-0080)
 Спека: `projects/wahagotchi/TZ_V5.md` §T-0080.
 Честная атрибуция прироста Жажды и Ярости в сводке: вместо шаблона «ПРОМАХИ n / БОЙ» — копилки источников в ядре (`wah_game.thSrcCenti[]`/`rgSrc[]`, `WAH_CURSE_SRC_*`: ФРАГ, ПРОРЫВ, ПРОМАХ, ПАРИР, СОБЫТИЕ, ПАТРУЛЬ, РИТУАЛ, ЭВАК, ПОБЕДА, ВРЕМЯ, ПРОЧЕЕ), сброс на старте вылазки/патруля/ритуала, в копилку — фактическое изменение (×0.5 Дредноута, обрезы 0..100). Сводка: своя строка на шкалу, до двух крупнейших источников: `ЖАЖДА +7 (ПРОРЫВ 5, ФРАГ 2)`, `ЯРОСТЬ +4 (ПРОРЫВ 4)`; y=185/194, строка уровня на 203.
 Критерий: коммит + C-тесты + selftest PASS; отчёт T-0080; скрин сводки.
-Итог: `core/curse.*`, `core/game.*`, `core/combat.c`, `core/radar.c`, `core/events.c`, `core/patrol.c`, `core/game.c`, `emu_render.c` (`curse_summary_line`), `emu_main.c` блок W, `test_curse.c`; selftest PASS 348 (checks, 1608 frames, 77 shots), C-тесты 13/13; Windows-exe пересобран (3 651 584 Б); отчёт `reports/T-0080.md`; коммит `386eb5c`.
+Итог: `core/curse.*`, `core/game.*`, `core/combat.c`, `core/radar.c`, `core/events.c`, `core/patrol.c`, `core/game.c`, `emu_render.c` (`curse_summary_line`), `emu_main.c` блок W, `test_curse.c`; selftest PASS 348 (checks, 1608 frames, 77 shots), C-тесты 13/13; Windows-exe пересобран (3 651 584 Б); отчёт `reports/T-0080.md`; коммит `386eb5c`; правки формата в TZ/SPEC `cb17fe2`.
+Ревью (vm, `cb17fe2`): на доработку — (1) `emu_render.c:3036` округляет вклад 0.5 TH до +1 в скобках, а TZ и отчёт требуют «дробный вклад <1 не попадает» (сумма скобок может расходиться с дельтой); (2) `WAH_CURSE_SRC_TICK` (ВРЕМЯ) в TZ есть, но пассивный тик в `core/tick.c` идёт мимо копилок; (3) `cb17fe2` подогнал согласованный формат TZ/SPEC под код (`ПРОРЫВ +5` вместо `ПРОРЫВ 5`, знак — только у отрицательных).
