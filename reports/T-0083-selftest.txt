@@ -1,0 +1,16 @@
+selftest: A pages=7 title=ok timescale=ok reset=ok shots=24
+selftest: R rankup window + level line=ok
+selftest: W TH/RG causes=ok
+selftest: B radar crit/miss/jam/clear/evac/sortie=ok
+selftest: C patrol offline=ok xp=32 req=12
+selftest: D ritual 4/4=ok
+selftest: E levels/ranks/guard/dreadnought=ok
+selftest: F death-company no-3-limit + screen + death->summary->memorial=ok
+selftest: F2 burial death->burial->summary->bridge=ok
+selftest: G stormtrooper parry=ok
+selftest: S splash drop-pod (3 phases, skip, 60x, patrol)=ok
+selftest: H save/load title-status=ok
+selftest: M T-0066 gen art (72 sprites/anim, 12 bg, 2-frame anim)=ok
+selftest: N T-0082 map walk (3 maps: turn/step/wall/door/camera)=ok
+selftest: O T-0083 waves/goals (timer/spawn/block/clear/breathe/goals 1-4)=ok
+selftest: PASS (fails=0, checks=489, frames=2527, screenshots=99)
