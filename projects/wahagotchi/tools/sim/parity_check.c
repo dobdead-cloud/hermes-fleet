@@ -73,7 +73,7 @@ static double rate_dread(uint8_t rank, uint8_t relic_a, uint8_t relic_b)
     return pct(saved, N_DREAD);
 }
 
-static double rate_dread_shock_roll(void)
+static double rate_dread_shock_roll(uint8_t rank)
 {
     wah_game g;
     int i;
@@ -81,7 +81,7 @@ static double rate_dread_shock_roll(void)
 
     for (i = 1; i <= N_DREAD; i++) {
         game_init(&g, (uint64_t)i * 99991u + 3u, 0u);
-        g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        g.marine.rank = rank;
         g.marine.level = 18u;
         g.marine.rage = 100u;
         if (wah_curse_roll(&g) == WAH_RAGE_SHOCK) {
@@ -89,6 +89,20 @@ static double rate_dread_shock_roll(void)
         }
     }
     return pct(shocked, N_DREAD);
+}
+
+/* T-0079a: RG=100 у Фуриозо — сразу Рота Смерти, без пси-шока. */
+static int check_furioso_rg100_dc(void)
+{
+    wah_game g;
+
+    game_init(&g, 77u, 0u);
+    g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+    g.marine.level = 18u;
+    g.marine.rage = 100u;
+    g.marine.hp = 220u;
+    (void)wah_curse_roll(&g);
+    return g.marine.rank == WAH_RANK_DEATH_COMPANY && g.marine.hp == 220u;
 }
 
 static int check_dc_survival(void)
@@ -404,7 +418,8 @@ int main(void)
     printf("  \"dread_subtype_50_furioso\": %s,\n", ok_sub50 ? "true" : "false");
     printf("  \"dread_subtype_49_librarian\": %s,\n", ok_sub49 ? "true" : "false");
     printf("  \"dread_no_second_save\": %s,\n", ok_nosave ? "true" : "false");
-    printf("  \"dread_psy_shock_pct\": %.2f,\n", rate_dread_shock_roll());
+    printf("  \"dread_psy_shock_pct\": %.2f,\n", rate_dread_shock_roll(WAH_RANK_DREADNOUGHT_LIB));
+    printf("  \"dread_rg100_furioso_dc\": %s,\n", check_furioso_rg100_dc() ? "true" : "false");
     printf("  \"dc_no_3_limit\": %s,\n", ok_dc ? "true" : "false");
     printf("  \"guard_gate\": {\"no_relics_rank\": %d, \"ok_rank\": %d, "
            "\"hadBlackRage_rank\": %d, \"two_relics_rank\": %d, \"no_key_rank\": %d},\n",

@@ -1,0 +1,13 @@
+policy=t79.1-2026-12-22 seeds=[20261217, 20261218, 20261219, 20261220, 20261221] lives=300
+PASS optimal доминирует attentive: death 0.077 <= 0.087, guard 0.559 >= 0.441
+PASS attentive.death_rate: 0.087±0.017 (цель 0.060..0.100)
+PASS attentive.death_company_rate: 0.316±0.030 (цель 0.250..0.400)
+PASS attentive.dreadnought_rate: 0.015±0.005 (цель 0.002..0.050)
+PASS attentive.guard_rate: 0.441±0.031 (цель 0.350..0.550)
+PASS offline72.death_rate: 0.092±0.018 (цель 0.060..0.150)
+PASS active_only.death_rate: 0.071±0.012 (цель 0.050..0.100)
+PASS active_only.guard_rate: 0.529±0.024 (цель 0.450..0.700)
+PASS patrols_only.death_rate: 0.007±0.003 (цель 0.000..0.010)
+PASS patrols_only.guard_rate: 0.167±0.022 (цель 0.100..0.250)
+PASS careless.death_rate: 1.000±0.000 (цель 0.700..1.000)
+ИТОГО: PASS 11, FAIL 0

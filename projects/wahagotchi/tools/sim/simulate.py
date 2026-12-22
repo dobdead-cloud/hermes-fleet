@@ -40,7 +40,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 CONTENT = HERE.parent / "content"
-POLICY_VERSION = "t78.1-2026-12-21"  # фиксируем политику бота для сравнений
+POLICY_VERSION = "t79.1-2026-12-22"  # фиксируем политику бота для сравнений
 
 LEVEL_XP = [0, 125, 250, 533, 817, 1100, 1600, 2100, 2600, 3333,
             4067, 4800, 5867, 6933, 8000, 9500, 11000, 12500, 15000, 17500]
@@ -853,7 +853,6 @@ class Life:
         was_dc = (self.rank == 7)
         r = self.base_rank()
         weapon = WEAPONS[r]
-        spawn_count = max(1, int((dur - 1) // SPAWN_INTERVAL) + 1)
         crit_bonus = self.param_sum("crit_window_bonus_pct")
         crit_factor = 0.80 + 0.20 * min(1.5, weapon["crit_ms"] / 300.0)
         if crit_bonus:
@@ -863,8 +862,7 @@ class Life:
         # прожатием [A] (jam clear), поэтому одна цель имеет несколько окон
         # на выстрел, а не один бросок skill*crit.
         p_shot = max(0.05, min(0.98, self.skill * crit_factor))
-        # T-0077b: шесть окон выстрела на спавн; цели разные по HP и оружию
-        # (45% single 30 HP, 20% swarm 50 HP, 15% jumper 25 HP, 20% shooter 25 HP).
+        # T-0077b: шесть окон выстрела на спавн.
         def hit_at_least(need: int, p: float, n: int = 6) -> float:
             if need <= 0:
                 return 1.0
@@ -876,16 +874,38 @@ class Life:
                 prob += math.comb(n, k) * (p ** k) * ((1.0 - p) ** (n - k))
             return prob
         dmg = max(1, int(weapon["damage"]))
-        enemy_mix = ((30, 0.45), (50, 0.20), (25, 0.15), (25, 0.20))
-        p_kill = 0.0
-        for ehp, weight in enemy_mix:
+        # T-0079c / T-0079e: волны идут по сценариям C-радара (одиночка 1,
+        # рой 2-3 медленные, смешанный 2), спавн раз в 4 с; после зачистки
+        # волны «выдох» 2.5 с. Модель пошаговая по времени, цели по HP
+        # (30 single, 50 swarm, 25 jumper/shooter); 6 окон на цель и выдох
+        # в ~70% зачищенных волн откалиброваны по radar_probe C-ядра.
+        p_kill_by = {}
+        for ehp in (30, 50, 25):
             need = (ehp + dmg - 1) // dmg
-            p_kill += weight * hit_at_least(need, p_shot, 6)
-        p_kill = max(0.05, min(0.99, p_kill))
-        exp_kills = spawn_count * p_kill
-        sd = math.sqrt(max(0.01, exp_kills * (1.0 - p_kill)))
-        kills = int(round(exp_kills + self.rng.gauss(0.0, sd)))
-        kills = max(0, min(kills, spawn_count))
+            p_kill_by[ehp] = max(0.05, min(0.99, hit_at_least(need, p_shot, 6)))
+        t_ms = 1000.0
+        dur_ms = dur * 1000.0
+        spawn_count = 0
+        kills = 0
+        while t_ms < dur_ms:
+            wave = int(t_ms // 4000.0) % 3
+            if wave == 0:
+                kinds = [30]
+            elif wave == 1:
+                kinds = [50] * (2 + self.rng.randrange(2))
+            elif self.rng.randrange(100) < 50:
+                kinds = [30, 25]
+            else:
+                kinds = [25, 30]
+            cleared = True
+            for ehp in kinds:
+                spawn_count += 1
+                if self.rng.random() < p_kill_by[ehp]:
+                    kills += 1
+                else:
+                    cleared = False
+            breath = cleared and self.rng.random() < 0.70
+            t_ms += 4000.0 + (2500.0 if breath else 0.0)
         missed = spawn_count - kills
         contacts = min(missed, int(missed * self.rng.uniform(0.35, 0.75)))
         self._sortie_kills = kills
@@ -1145,9 +1165,11 @@ class Life:
                         if self.do_repair():
                             acted = True
                 if not acted and self.rank != 7:
-                    if self.rage >= 60 or self.thirst >= 80:
-                        # T-0077b: чашу — только при запасе реквизиции под лечение
-                        if self.thirst >= 80 and self.req >= 40:
+                    if self.rage >= 48 or self.thirst >= 68:
+                        # T-0077b: чашу — только при запасе реквизиции под лечение;
+                        # T-0079e: пороги упреждающей опеки подняты (48/68), иначе
+                        # новый темп радара T-0079c даёт Жажде накопиться к срыву.
+                        if self.thirst >= 68 and self.req >= 40:
                             acted = self.do_chalice()
                         else:
                             acted = self.do_art()

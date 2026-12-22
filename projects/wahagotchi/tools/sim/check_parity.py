@@ -77,9 +77,18 @@ def python_stats():
         life = simulate.Life(20261217, 0, "attentive")
         life.level = lvl
         floors[str(lvl)] = life.min_rage()
+    fur_dc = 0
+    for i in range(n):
+        life = simulate.Life(20261217, i, "attentive")
+        life.rank = 8  # Дредноут Фуриозо
+        life.rage = 100
+        life.roll_rage()
+        if life.became_dc:
+            fur_dc += 1
     return {
         "fall_base_pct": round(100.0 * fell / n, 2),
         "dread_scout_base_pct": round(100.0 * dread / n, 2),
+        "rg100_furioso_dc_pct": round(100.0 * fur_dc / n, 2),
         "rage_floor": floors,
         "scenarios": sorted(simulate.SCENARIOS.keys()),
         "beam_period_s": simulate.BEAM_PERIOD,
@@ -128,9 +137,12 @@ def main(argv=None) -> int:
         f"50->furioso={c['dread_subtype_50_furioso']}, 49->librarian={c['dread_subtype_49_librarian']}")
     chk("второго спасения нет (C)", c["dread_no_second_save"],
         str(c["dread_no_second_save"]))
-    chk("пси-шок Дредноута при RG=100 = 75% (C)",
+    chk("T-0079a: пси-шок Библиария при RG=100 = 75% (C)",
         near(c["dread_psy_shock_pct"], 75.0, 3.5),
         f"{c['dread_psy_shock_pct']}%")
+    chk("T-0079a: RG=100 у Фуриозо -> Рота Смерти (бросок 75%), без пси-шока (C + Python)",
+        c["dread_rg100_furioso_dc"] and near(py["rg100_furioso_dc_pct"], 75.0, 3.5),
+        f"C={c['dread_rg100_furioso_dc']}, Python={py['rg100_furioso_dc_pct']}%")
     chk("Рота Смерти: нет лимита 3 вылазок, гибель только HP<=0 (C)",
         c["dc_no_3_limit"], str(c["dc_no_3_limit"]))
     gg = c["guard_gate"]
@@ -149,8 +161,8 @@ def main(argv=None) -> int:
         pas["rg_spill_98_offline"] == 75,
         f"spill={pas['rg_spill_0_to']}, online 98->{pas['rg_spill_98_online']}, "
         f"offline 98->{pas['rg_spill_98_offline']}")
-    chk("T-0078: Фуриозо +4/60мин, Библиарий ×0.5, перелив ×0.5 (C)",
-        pas["rg_furioso_10_to"] == 23 and pas["rg_lib_10_to"] == 15 and
+    chk("T-0079a: Фуриозо и Библиарий ×0.5 по TH/RG (C)",
+        pas["rg_furioso_10_to"] == 16 and pas["rg_lib_10_to"] == 15 and
         pas["rg_lib_frac"] == 50,
         f"Фуриозо 10->{pas['rg_furioso_10_to']}, Библиарий 10->{pas['rg_lib_10_to']}.{pas['rg_lib_frac']:02d}")
     cg = c["combat_th_gain"]

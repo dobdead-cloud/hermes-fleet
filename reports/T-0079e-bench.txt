@@ -1,0 +1,7 @@
+policy=t79.1-2026-12-22 seeds=[20261217, 20261218, 20261219, 20261220, 20261221] lives=300 horizon=30d
+attentive          death=0.087±0.017 DC=0.316 Dread=0.015 Guard=0.441 days=4.18; DC_entry={'contact': 4, 'passive_tick': 470}; deaths={'black_rage/contact': 1, 'contact': 3, 'dc_burn': 40, 'patrol': 87}
+offline72          death=0.092±0.018 DC=0.766 Dread=0.003 Guard=0.096 days=4.70; DC_entry={'contact': 4, 'passive_tick': 1145}; deaths={'contact': 1, 'dc_burn': 46, 'patrol': 91}
+active_only        death=0.071±0.012 DC=0.248 Dread=0.114 Guard=0.529 days=5.71; DC_entry={'contact': 5, 'passive_tick': 367}; deaths={'black_rage/contact': 5, 'black_rage/passive_tick': 14, 'contact': 83, 'dc_burn': 5}
+patrols_only       death=0.007±0.003 DC=0.000 Dread=0.036 Guard=0.167 days=27.74; DC_entry={}; deaths={'patrol': 11}
+careless           death=1.000±0.000 DC=0.889 Dread=0.175 Guard=0.002 days=1.00; DC_entry={'boss_hit': 1, 'contact': 95, 'passive_tick': 1105, 'patrol_end': 132}; deaths={'black_rage/contact': 10, 'black_rage/passive_tick': 7, 'black_rage/patrol_end': 6, 'contact': 123, 'dc_burn': 421, 'patrol': 933}
+optimal            death=0.077±0.009 DC=0.219 Dread=0.000 Guard=0.559 days=2.86; DC_entry={'passive_tick': 329}; deaths={'dc_burn': 48, 'patrol': 67}
