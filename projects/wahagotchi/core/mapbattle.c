@@ -48,6 +48,89 @@ static int weapon_heat(const struct wah_game *g)
     return (w != NULL) ? (int)w->heat : WAH_BATTLE_HEAT_FALLBACK;
 }
 
+/* T-0085: процентная поправка (округление вверх при плюсе, как в combat.c). */
+static int pct_apply(int base, int pct)
+{
+    long v;
+
+    if (pct < -90) {
+        pct = -90;
+    }
+    v = (long)base * (long)(100 + pct);
+    if (pct > 0) {
+        v = (v + 99) / 100;
+    } else {
+        v = v / 100;
+    }
+    if (v < 0) {
+        v = 0;
+    }
+    return (int)v;
+}
+
+void wah_battle_apply_loadout(wah_battle *b, const wah_loadout *lo,
+                              const wah_relic_effect *re)
+{
+    int ranged = WAH_LOADOUT_NONE;
+    int melee = WAH_LOADOUT_NONE;
+    const wah_weapon_def *w;
+
+    if (b == NULL || lo == NULL) {
+        return;
+    }
+    if (lo->w[WAH_LSLOT_MAIN] >= 0) {
+        ranged = (int)lo->w[WAH_LSLOT_MAIN];
+    } else if (lo->w[WAH_LSLOT_PISTOL] >= 0) {
+        ranged = (int)lo->w[WAH_LSLOT_PISTOL];
+    }
+    if (lo->w[WAH_LSLOT_MELEE] >= 0) {
+        melee = (int)lo->w[WAH_LSLOT_MELEE];
+    }
+    b->use_loadout = 1u;
+    b->beam_period_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+    if (ranged >= 0 && (w = wah_loadout_weapon_at(ranged)) != NULL) {
+        b->w_damage = (int)w->damage;
+        b->w_burst = (int)w->burst;
+        b->w_range = (int)w->range;
+        b->w_heat = (int)w->heat;
+    } else {
+        b->w_damage = 0;
+        b->w_burst = 1;
+        b->w_range = 0;
+        b->w_heat = 0;
+    }
+    if (melee >= 0 && (w = wah_loadout_weapon_at(melee)) != NULL) {
+        b->w_melee_damage = (int)w->damage;
+        b->w_melee_delay_ms = (double)w->melee_delay_ms;
+    } else if (ranged >= 0 && (w = wah_loadout_weapon_at(ranged)) != NULL) {
+        b->w_melee_damage = (int)w->damage;
+        b->w_melee_delay_ms = 0.0;
+    } else {
+        b->w_melee_damage = WAH_BATTLE_DMG_FALLBACK;
+        b->w_melee_delay_ms = 0.0;
+    }
+    b->relic_damage_pct = (re != NULL) ? re->damage_pct : 0;
+    b->relic_cooling_pct = (re != NULL) ? re->cooling_pct : 0;
+    b->relic_heat_pct = (re != NULL) ? re->heat_pct : 0;
+    b->relic_armor_taken_pct = (re != NULL) ? re->armor_taken_pct : 0;
+    b->relic_parry_ar_pct = (re != NULL) ? re->parry_ar_pct : 0;
+    b->relic_swarm_pct = (re != NULL) ? re->swarm_pct : 0;
+    b->relic_every3rd_crit =
+        (re != NULL && re->every3rd_crit_double) ? 1u : 0u;
+    {
+        int cp = (re != NULL) ? re->crit_pct : 0;
+        if (cp < -90) {
+            cp = -90;
+        }
+        b->crit_ms = (double)pct_apply((int)WAH_BATTLE_CRIT_MS, cp);
+        if (b->crit_ms < 1.0) {
+            b->crit_ms = 1.0;
+        }
+    }
+    b->melee_cd_ms = 0.0;
+    b->crit_seq = 0u;
+}
+
 static char tile_of(const wah_map_def *def, int x, int y)
 {
     if (def == NULL || def->rows == NULL || x < 0 || y < 0 ||
@@ -343,16 +426,18 @@ static void hit_mob(wah_battle *b, wah_mission *m, int idx, int dmg)
     }
 }
 
-static int auto_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int px,
-                     int py)
+static int find_shot_target(wah_battle *b, wah_mission *m, int px, int py,
+                            int range)
 {
     int i;
     int best = -1;
     uint32_t best_d = 0u;
-    uint32_t r2 = (uint32_t)WAH_BATTLE_RANGE_TILES * (uint32_t)WAH_BATTLE_RANGE_TILES;
-    int dmg;
-    int crit;
+    uint32_t r2;
 
+    if (range <= 0) {
+        return -1;
+    }
+    r2 = (uint32_t)range * (uint32_t)range;
     for (i = 0; i < (int)m->mob_count; i++) {
         int dx;
         int dy;
@@ -372,28 +457,71 @@ static int auto_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int px,
             best_d = d2;
         }
     }
-    if (best < 0) {
-        return 0; /* нет цели — ствол остаётся заряженным */
+    return best;
+}
+
+static void battle_add_heat(wah_battle *b, int heat)
+{
+    if (heat < 0) {
+        heat = 0;
     }
-    crit = (b->vis_ms[best] <= WAH_BATTLE_CRIT_MS) ? 1 : 0;
-    dmg = weapon_damage(g);
-    if (crit) {
-        dmg *= 2;
-        b->crits++;
-    }
-    b->shots++;
-    b->shot_hits++;
-    b->shot_x = (int8_t)m->mobs[best].x;
-    b->shot_y = (int8_t)m->mobs[best].y;
-    b->shot_flash_ms = 150.0;
-    hit_mob(b, m, best, dmg);
-    b->heat += (double)weapon_heat(g);
+    b->heat += (double)heat;
     if (b->heat >= WAH_BATTLE_HEAT_MAX) {
         b->heat = WAH_BATTLE_HEAT_MAX;
         b->overheat_ms = WAH_BATTLE_OVERHEAT_MS;
         b->overheats++;
     }
-    return 1;
+}
+
+static int auto_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int px,
+                     int py)
+{
+    int best;
+    int fired = 0;
+    int range = b->use_loadout ? b->w_range : WAH_BATTLE_RANGE_TILES;
+    int burst = (b->use_loadout && b->w_burst > 0) ? b->w_burst : 1;
+    int base_dmg = b->use_loadout ? b->w_damage : weapon_damage(g);
+    int base_heat = b->use_loadout ? b->w_heat : weapon_heat(g);
+    double crit_ms = b->use_loadout ? b->crit_ms : WAH_BATTLE_CRIT_MS;
+    int s;
+
+    if (b->use_loadout) {
+        base_dmg = pct_apply(base_dmg, b->relic_damage_pct);
+        base_heat = pct_apply(base_heat, b->relic_heat_pct);
+    }
+    for (s = 0; s < burst; s++) {
+        int dmg;
+        int crit;
+
+        best = find_shot_target(b, m, px, py, range);
+        if (best < 0) {
+            break; /* нет цели — ствол остаётся заряженным */
+        }
+        crit = (b->vis_ms[best] <= crit_ms) ? 1 : 0;
+        dmg = base_dmg;
+        if (crit) {
+            dmg *= 2;
+            b->crits++;
+            if (b->use_loadout && b->relic_every3rd_crit) {
+                b->crit_seq++;
+                if ((b->crit_seq % 3u) == 0u) {
+                    dmg *= 2;
+                }
+            }
+        }
+        b->shots++;
+        b->shot_hits++;
+        b->shot_x = (int8_t)m->mobs[best].x;
+        b->shot_y = (int8_t)m->mobs[best].y;
+        b->shot_flash_ms = 150.0;
+        hit_mob(b, m, best, dmg);
+        battle_add_heat(b, base_heat);
+        fired = 1;
+        if (b->overheat_ms > 0.0) {
+            break;
+        }
+    }
+    return fired;
 }
 
 int wah_battle_toggle_cooling(wah_battle *b)
@@ -408,6 +536,7 @@ int wah_battle_toggle_cooling(wah_battle *b)
 int wah_battle_press_b(wah_battle *b, wah_mission *m, struct wah_game *g)
 {
     int t;
+    int dmg;
 
     if (b == NULL || m == NULL || !b->parry_active) {
         return 0;
@@ -420,8 +549,27 @@ int wah_battle_press_b(wah_battle *b, wah_mission *m, struct wah_game *g)
         return 0;
     }
     b->parries++;
+    if (b->use_loadout && b->relic_parry_ar_pct > 0 && g != NULL) {
+        uint16_t max_ar = wah_max_armor(&g->progress, &g->marine);
+        uint32_t add = (uint32_t)max_ar * (uint32_t)b->relic_parry_ar_pct / 100u;
+        uint32_t na = (uint32_t)g->marine.armor + add;
+        if (na > (uint32_t)max_ar) {
+            na = (uint32_t)max_ar;
+        }
+        g->marine.armor = (uint16_t)na;
+    }
+    /* T-0085: задержка после удара ближнего боя — в окне парирования удар не
+     * проходит, пока оружие не готово (парирование при этом состоялось). */
+    if (b->use_loadout && b->melee_cd_ms > 0.0) {
+        return 0;
+    }
+    dmg = b->use_loadout ? pct_apply(b->w_melee_damage, b->relic_damage_pct)
+                         : weapon_damage(g);
     b->melee_hits++;
-    hit_mob(b, m, t, weapon_damage(g));
+    hit_mob(b, m, t, dmg);
+    if (b->use_loadout) {
+        b->melee_cd_ms = b->w_melee_delay_ms;
+    }
     return 1;
 }
 
@@ -476,9 +624,22 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
     } else if (b->heat > 0.0) {
         double rate = b->cooling ? WAH_BATTLE_COOL_ACTIVE_PS
                                  : WAH_BATTLE_COOL_PASSIVE_PS;
+        if (b->use_loadout && b->relic_cooling_pct != 0) {
+            int cp = b->relic_cooling_pct;
+            if (cp < -90) {
+                cp = -90;
+            }
+            rate = rate * (double)(100 + cp) / 100.0;
+        }
         b->heat -= rate * dt_ms / 1000.0;
         if (b->heat < 0.0) {
             b->heat = 0.0;
+        }
+    }
+    if (b->melee_cd_ms > 0.0) {
+        b->melee_cd_ms -= dt_ms;
+        if (b->melee_cd_ms < 0.0) {
+            b->melee_cd_ms = 0.0;
         }
     }
     if (b->shot_flash_ms > 0.0) {
@@ -532,6 +693,12 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
                 int dmg = WAH_BATTLE_MELEE_DMG_MIN +
                           (int)(ms_rand(b) % (uint32_t)(WAH_BATTLE_MELEE_DMG_MAX -
                                                         WAH_BATTLE_MELEE_DMG_MIN + 1));
+                if (b->use_loadout && b->relic_armor_taken_pct != 0) {
+                    dmg = pct_apply(dmg, b->relic_armor_taken_pct);
+                    if (dmg < 1) {
+                        dmg = 1;
+                    }
+                }
                 b->mob_hits++;
                 b->dmg_taken += (uint32_t)dmg;
                 if (g != NULL) {
@@ -681,13 +848,16 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
         /* Автоогонь: ближайший в LOS и радиусе, пока рядом враг — молчит. */
         if (!b->cooling && b->overheat_ms <= 0.0 &&
             !wah_battle_adjacent(m, px, py)) {
+            double period = (b->use_loadout && b->beam_period_ms > 0.0)
+                                ? b->beam_period_ms
+                                : WAH_BATTLE_BEAM_PERIOD_MS;
             b->beam_ms += dt_ms;
-            while (b->beam_ms >= WAH_BATTLE_BEAM_PERIOD_MS) {
+            while (b->beam_ms >= period) {
                 if (!auto_shot(b, m, g, px, py)) {
-                    b->beam_ms = WAH_BATTLE_BEAM_PERIOD_MS; /* ствол готов */
+                    b->beam_ms = period; /* ствол готов */
                     break;
                 }
-                b->beam_ms -= WAH_BATTLE_BEAM_PERIOD_MS;
+                b->beam_ms -= period;
                 if (b->overheat_ms > 0.0) {
                     b->beam_ms = 0.0;
                     break;

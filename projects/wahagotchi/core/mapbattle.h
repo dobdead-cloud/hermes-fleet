@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "loadout.h"
 #include "mapmission.h"
 #include "mapwalk.h"
 
@@ -94,9 +95,33 @@ typedef struct {
     uint32_t overheats;
     uint32_t doors_broken;
     uint32_t waits;
+
+    /* T-0085: сбор — оружие и активная реликвия с экрана СБОР.
+     * use_loadout = 0 — старые числа T-0084 (юнит-тесты/старые сейвы). */
+    uint8_t use_loadout;
+    int w_damage;
+    int w_burst;
+    int w_range;
+    int w_heat;
+    int w_melee_damage;
+    double w_melee_delay_ms;
+    double melee_cd_ms;
+    double crit_ms;
+    double beam_period_ms;
+    int relic_damage_pct;
+    int relic_cooling_pct;
+    int relic_heat_pct;
+    int relic_armor_taken_pct;
+    int relic_parry_ar_pct;
+    int relic_swarm_pct;
+    uint8_t relic_every3rd_crit;
+    uint32_t crit_seq;
 } wah_battle;
 
 void wah_battle_init(wah_battle *b, const wah_map_def *def, uint32_t seed);
+/* T-0085: применить сбор (оружие из слотов + активная реликвия) к бою. */
+void wah_battle_apply_loadout(wah_battle *b, const wah_loadout *lo,
+                              const wah_relic_effect *re);
 int wah_battle_overheated(const wah_battle *b);
 /* Тик боя. m — миссия (мобы/фаза), w — ходьба (двери), g — игра (оружие,
  * HP/AR; NULL — без урона игроку). px,py — тайл игрока. */
