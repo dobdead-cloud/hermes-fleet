@@ -45,13 +45,14 @@ enum {
 };
 
 static const char *const PAGE_TITLES[EMU_PAGE_COUNT] = {
-    "МОСТИК", "ВЫСАДКА", "РИТУАЛ", "ДОСЬЕ",
+    "МОСТИК", "КАМПАНИЯ", "ВЫСАДКА", "РИТУАЛ", "ДОСЬЕ",
     "РЕЛИКВАРИЙ", "ХРОНИКА", "КОГИТАТОР"
 };
 
 static const int PAGE_ICONS[EMU_PAGE_COUNT] = {
-    IC_PAGE_BRIDGE, IC_PAGE_SORTIE, IC_PAGE_RITUAL, IC_PAGE_DOSSIER,
-    IC_PAGE_RELIQUARY, IC_PAGE_CHRONICLE, IC_PAGE_COGITATOR
+    IC_PAGE_BRIDGE, IC_ORDER, IC_PAGE_SORTIE, IC_PAGE_RITUAL,
+    IC_PAGE_DOSSIER, IC_PAGE_RELIQUARY, IC_PAGE_CHRONICLE,
+    IC_PAGE_COGITATOR
 };
 
 /* ==== Кадр и примитивы ==== */
@@ -1408,7 +1409,7 @@ static void render_footer(Emu *e, const char *hint)
     if (hint != NULL && hint[0] != '\0') {
         fb_text_center(e, 211, hint, color_shade(EMU_COL_FG, 70), 1);
     }
-    snprintf(buf, sizeof(buf), "%d/7", e->page + 1);
+    snprintf(buf, sizeof(buf), "%d/%d", e->page + 1, EMU_PAGE_COUNT);
     w = emu_utf8_chars(buf) * 6;
     fb_text(e, (EMU_W - w) / 2, 224, buf, EMU_COL_FG, 1);
     draw_tri(e, (EMU_W - w) / 2 - 14, 224, -1, tri_c);
@@ -1831,9 +1832,14 @@ static void render_mission_menu(Emu *e)
     char buf[64];
 
     draw_bg(e, WAH_V3_GEN_BG_BRIDGE);
-    fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
-    fb_text(e, 6, 4, "КАМПАНИЯ", EMU_COL_GOLD_BRIGHT, 2);
-    fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
+    if (e->page == EMU_PAGE_CAMPAIGN) {
+        /* T-0094: как страница меню — своя шапка из карусели. */
+        render_page_header(e, EMU_PAGE_CAMPAIGN);
+    } else {
+        fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
+        fb_text(e, 6, 4, "КАМПАНИЯ", EMU_COL_GOLD_BRIGHT, 2);
+        fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
+    }
     fb_text_center(e, 23, "ВЫБОР МИССИИ", EMU_COL_FG, 1);
 
     for (i = 0; i < WAH_MISSION_COUNT; i++) {
@@ -1856,8 +1862,13 @@ static void render_mission_menu(Emu *e)
             draw_tri(e, 8, y + 8, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
         }
     }
-    fb_text_center(e, 211, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД",
-                   color_shade(EMU_COL_FG, 70), 1);
+    if (e->page == EMU_PAGE_CAMPAIGN) {
+        render_footer(e, e->g.state == ST_LIST ? "[A/C] ВЫБОР [B] СТАРТ"
+                                               : "[B] ВЫБОР МИССИИ");
+    } else {
+        fb_text_center(e, 211, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД",
+                       color_shade(EMU_COL_FG, 70), 1);
+    }
 }
 
 /* ==== 3/7 РИТУАЛ ==== */
@@ -4342,6 +4353,9 @@ void emu_render(Emu *e)
         case EMU_PAGE_BRIDGE:
             render_bridge(e);
             break;
+        case EMU_PAGE_CAMPAIGN:
+            render_mission_menu(e); /* T-0094: страница кампании в карусели */
+            break;
         case EMU_PAGE_SORTIE:
             render_sortie(e);
             break;
@@ -4367,6 +4381,9 @@ void emu_render(Emu *e)
         break;
     case ST_LIST:
         switch (e->page) {
+        case EMU_PAGE_CAMPAIGN:
+            render_mission_menu(e); /* T-0094: выбор миссии [A]/[C] + [B] СТАРТ */
+            break;
         case EMU_PAGE_SORTIE:
             render_sortie(e);
             break;

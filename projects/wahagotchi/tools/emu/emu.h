@@ -141,6 +141,7 @@ typedef enum {
 
 typedef enum {
     EMU_PAGE_BRIDGE = 0,
+    EMU_PAGE_CAMPAIGN, /* T-0094: страница выбора миссии кампании */
     EMU_PAGE_SORTIE,
     EMU_PAGE_RITUAL,
     EMU_PAGE_DOSSIER,

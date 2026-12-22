@@ -158,6 +158,18 @@ static void t_shot(TestCtx *t, const char *name)
     shot_emu(t, t->e, name);
 }
 
+/* T-0094: кадр с тостом (shot_emu гасит тост ради чистого кадра). */
+static void t_shot_toast(TestCtx *t, const char *name)
+{
+    char path[700];
+    if (t->shots == NULL || t->shots[0] == '\0') {
+        return;
+    }
+    emu_render(t->e);
+    snprintf(path, sizeof(path), "%s/%02d_%s.bmp", t->shots, t->shot_no++, name);
+    emu_save_bmp(t->e, path);
+}
+
 static void t_push_key(SDL_Keycode key, int down)
 {
     SDL_Event ev;
@@ -904,33 +916,33 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_MAIN, "A: заголовок снова -> ST_MAIN");
     e.g.progress.dailyQuestProgress = 0u;
 
-    /* 7 страниц по кругу */
+    /* 8 страниц по кругу (T-0094: добавлена КАМПАНИЯ) */
     {
         int p;
         static const char *const PAGE_SHOTS[EMU_PAGE_COUNT] = {
-            "bridge_page", "sortie", "ritual", "dossier",
+            "bridge_page", "campaign_page", "sortie", "ritual", "dossier",
             "reliquary", "chronicle", "cogitator"
         };
-        t_check(&t, e.page == 0, "A: снова 1/7");
+        t_check(&t, e.page == 0, "A: снова 1/8");
         for (p = 1; p < EMU_PAGE_COUNT; p++) {
             t_tap(&t, SDLK_RIGHT);
             t_check(&t, e.page == p, "A: [C] листает карусель вперёд");
             t_shot(&t, PAGE_SHOTS[p]);
         }
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.page == 0, "A: 7/7 -> 1/7 по кругу");
+        t_check(&t, e.page == 0, "A: 8/8 -> 1/8 по кругу");
         t_tap(&t, SDLK_LEFT);
-        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 1/7 -> 7/7 по кругу");
+        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 1/8 -> 8/8 по кругу");
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.page == EMU_PAGE_COUNT - 2, "A: [A] листает назад");
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 6/7 -> 7/7");
+        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 7/8 -> 8/8");
     }
 
     /* Когитатор: timeScale 1x -> 60x, индикатор [60x] на Мостике */
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_COGITATOR,
-            "A: 7/7 Когитатор -> список");
+            "A: 8/8 Когитатор -> список");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.cog_cursor == 2, "A: курсор на ВРЕМЯ");
@@ -942,12 +954,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_COGITATOR,
             "A: долгое [B] из списка -> карусель");
     t_tap(&t, SDLK_RIGHT);
-    t_check(&t, e.page == 0, "A: 7/7 -> 1/7");
+    t_check(&t, e.page == 0, "A: 8/8 -> 1/8");
     t_frames(&t, 2, 0);
     t_shot(&t, "bridge_60x");
     /* обратно 1x */
     t_tap(&t, SDLK_LEFT);
-    t_check(&t, e.page == EMU_PAGE_COGITATOR, "A: 1/7 -> 7/7 (A)");
+    t_check(&t, e.page == EMU_PAGE_COGITATOR, "A: 1/8 -> 8/8 (A)");
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
     t_check(&t, game_time_scale(&e.g) == 1u, "A: ВРЕМЯ переключено на 1x");
@@ -2423,9 +2435,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     {
         int p;
         static const char *const SHOT_NAMES[EMU_PAGE_COUNT] = {
-            "t0066_menu_bridge", "t0066_menu_sortie", "t0066_menu_ritual",
-            "t0066_menu_dossier", "t0066_menu_reliquary", "t0066_menu_chronicle",
-            "t0066_menu_cogitator"
+            "t0066_menu_bridge", "t0066_menu_campaign", "t0066_menu_sortie",
+            "t0066_menu_ritual", "t0066_menu_dossier", "t0066_menu_reliquary",
+            "t0066_menu_chronicle", "t0066_menu_cogitator"
         };
         for (p = 0; p < EMU_PAGE_COUNT; p++) {
             e.g.state = ST_MAIN;
@@ -4312,6 +4324,97 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         WAH_PRINTF("selftest: T T-0092 sounds (18 samples/%u B, step L/R, door open/close, warning+growl, melee, splash space/landing, ping 1.2->0.15s, music 03/16)=ok\n",
                    (unsigned)wah_snd_sample_bytes());
+    }
+
+    /* ==== U. T-0094: кампания — страница КАМПАНИЯ в карусели ==== */
+    {
+        emu_map_stop(&e);
+        emu_loadout_close(&e);
+        emu_mission_menu_close(&e);
+        e.g.state = ST_MAIN;
+        e.g.progress.missionsDone = 0u;
+        e.g.progress.dailyQuestProgress = 0u;
+        e.g.progress.dailyQuestClaimed = 0u;
+        e.mission_cursor = 0; /* S-блок оставил курсор на 2; page-флоу стартует с миссии 1 */
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* [C] с Мостика — страница КАМПАНИЯ (2/8), шапка и список миссий. */
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_CAMPAIGN,
+                "U: [C] с Мостика — страница КАМПАНИЯ");
+        t_check(&t, emu_mission_unlocked(&e, 1) == 1 &&
+                        emu_mission_unlocked(&e, 2) == 0,
+                "U: на странице — миссия 1 открыта, 2 закрыта (замок)");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0094_campaign_page");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.page == EMU_PAGE_BRIDGE, "U: [A] — назад на Мостик");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.page == EMU_PAGE_CAMPAIGN, "U: [C] снова КАМПАНИЯ (2/8)");
+
+        /* [B] — вход в список: ST_LIST, курсор на миссии 1. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_CAMPAIGN &&
+                        e.mission_cursor == 0,
+                "U: [B] на странице КАМПАНИЯ — список миссий (курсор 1)");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0094_campaign_list");
+
+        /* Закрытая миссия 2: [C] курсор 1, [B] — плашка МИССИЯ ЗАКРЫТА, не СБОР. */
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.mission_cursor == 1, "U: [C] — курсор на миссии 2");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.loadout_active == 0 && e.map_active == 0 &&
+                        strcmp(e.toast, "МИССИЯ ЗАКРЫТА") == 0,
+                "U: закрытая миссия 2 — МИССИЯ ЗАКРЫТА, не стартует");
+        t_shot_toast(&t, "t0094_campaign_locked");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.mission_cursor == 0, "U: [A] — курсор на миссии 1");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout_active == 1 && e.loadout_def == emu_mission_map(1),
+                "U: [B] на открытой миссии 1 -> экран СБОР");
+        t_shot(&t, "t0094_campaign_loadout");
+        /* Долгое [B] — отмена СБОРа -> назад в список КАМПАНИИ. */
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.loadout_active == 0 && e.g.state == ST_LIST &&
+                        e.page == EMU_PAGE_CAMPAIGN,
+                "U: долгое [B] в СБОРе — назад в список миссий");
+        /* Снова [B] -> СБОР -> В БОЙ: карта tut3, миссия 1. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout_active == 1, "U: повторно СБОР миссии 1");
+        e.loadout_row = 3;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_active == 1 && e.walk.def != NULL &&
+                        strcmp(e.walk.def->id, "tut3") == 0 &&
+                        e.mission.mission_no == 1u,
+                "U: В БОЙ из КАМПАНИИ — карта tut3 (миссия 1)");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0094_campaign_mission1");
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_CAMPAIGN;
+
+        /* Долгое [B] из списка — назад на страницу КАМПАНИЯ. */
+        t_tap(&t, SDLK_SPACE);
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_CAMPAIGN,
+                "U: долгое [B] из списка — назад на страницу КАМПАНИЯ");
+
+        /* Старый вход с Мостика работает: короткое [B] -> меню миссий. */
+        e.page = EMU_PAGE_BRIDGE;
+        e.mission_menu_active = 0;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_menu_active == 1 && e.g.state == ST_MAIN,
+                "U: старый вход с Мостика ([B]) — меню миссий как раньше");
+        t_shot(&t, "t0094_bridge_legacy_entry");
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.mission_menu_active == 0,
+                "U: долгое [B] закрыло меню с Мостика");
+
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        WAH_PRINTF("selftest: U T-0094 campaign page (carousel/head/list/locked/loadout/tut3/legacy)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

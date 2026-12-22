@@ -1215,6 +1215,11 @@ static void handle_short_ac(Emu *e, int button)
         break;
     case ST_LIST:
         switch (e->page) {
+        case EMU_PAGE_CAMPAIGN:
+            /* T-0094: выбор миссии кампании 1..6 по кругу. */
+            e->mission_cursor = iwrap(e->mission_cursor + delta, WAH_MISSION_COUNT);
+            e->dirty = 1;
+            break;
         case EMU_PAGE_SORTIE:
             if (e->sortie_screen == 0) {
                 /* T-0079b: экран 1 — переключение режима ЗАЧИСТКА/ПОИСК */
@@ -1461,6 +1466,13 @@ static void handle_short_b(Emu *e)
                 (void)emu_mission_menu_open(e);
             }
             break;
+        case EMU_PAGE_CAMPAIGN:
+            /* T-0094: страница кампании — [B] входит в список миссий ([A]/[C] выбор). */
+            fsm_open_list(&e->g);
+            if (e->mission_cursor < 0 || e->mission_cursor >= WAH_MISSION_COUNT) {
+                e->mission_cursor = 0;
+            }
+            break;
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
             fsm_open_list(&e->g);
@@ -1498,6 +1510,23 @@ static void handle_short_b(Emu *e)
         break;
     case ST_LIST:
         switch (e->page) {
+        case EMU_PAGE_CAMPAIGN: {
+            /* T-0094: [B] на открытой миссии → СБОР → бой; закрытая — плашка. */
+            int no = e->mission_cursor + 1;
+            if (!emu_mission_unlocked(e, no)) {
+                emu_toast(e, "МИССИЯ ЗАКРЫТА");
+                break;
+            }
+            {
+                const wah_map_def *md = emu_mission_map(no);
+                if (md == NULL) {
+                    emu_toast(e, "КАРТА НЕ НАЙДЕНА");
+                } else if (!emu_loadout_open(e, md)) {
+                    emu_toast(e, "КАРТА НЕ ОТКРЫЛАСЬ");
+                }
+            }
+            break;
+        }
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
             if (e->sortie_screen == 0) {
