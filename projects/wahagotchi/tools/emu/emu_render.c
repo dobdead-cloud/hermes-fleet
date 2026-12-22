@@ -1812,6 +1812,54 @@ static void render_sortie(Emu *e)
     }
 }
 
+/* T-0088: экран выбора миссии кампании (из Мостика). Список 1..6, закрытые —
+ * замок (missionsDone), [B] на открытой — СБОР и карта. */
+static void render_mission_menu(Emu *e)
+{
+    static const char *const MID[WAH_MISSION_COUNT] = {
+        "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
+    };
+    static const char *const MNAME[WAH_MISSION_COUNT] = {
+        "НАЙТИ ВЫХОД",
+        "ЗАПЕЧАТАТЬ УЛЕЙ",
+        "ЭКСПЕДИЦИЯ: 3 МАРКЕРА",
+        "НАЙТИ РЕЛИКВИЮ",
+        "УЛЕЙ: ВТОРОЙ КРУГ",
+        "ФИНАЛ: РЕЛИКВИЯ"
+    };
+    int i;
+    char buf[64];
+
+    draw_bg(e, WAH_V3_GEN_BG_BRIDGE);
+    fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
+    fb_text(e, 6, 4, "КАМПАНИЯ", EMU_COL_GOLD_BRIGHT, 2);
+    fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
+    fb_text_center(e, 23, "ВЫБОР МИССИИ", EMU_COL_FG, 1);
+
+    for (i = 0; i < WAH_MISSION_COUNT; i++) {
+        int y = 38 + i * 28;
+        int selected = (i == e->mission_cursor);
+        int unlocked = emu_mission_unlocked(e, i + 1);
+        uint16_t fg = unlocked ? (selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG)
+                               : color_shade(EMU_COL_STEEL, 55);
+        fb_rect(e, 6, y, 228, 24, selected ? EMU_COL_PANEL : EMU_COL_DARK);
+        fb_frame(e, 6, y, 228, 24,
+                 selected ? EMU_COL_GOLD_BRIGHT
+                          : (unlocked ? EMU_COL_FG_DIM : color_shade(EMU_COL_FG, 25)));
+        snprintf(buf, sizeof(buf), "%d  %s  %s", i + 1, MID[i], MNAME[i]);
+        fb_text(e, 12, y + 8, buf, fg, 1);
+        if (!unlocked) {
+            draw_icon(e, IC_LOCK, 212, y + 2, 80);
+        }
+        if (selected) {
+            int phase = ((int)(e->now_ms / 450.0)) & 1;
+            draw_tri(e, 8, y + 8, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
+        }
+    }
+    fb_text_center(e, 211, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД",
+                   color_shade(EMU_COL_FG, 70), 1);
+}
+
 /* ==== 3/7 РИТУАЛ ==== */
 
 /* T-0059: свечи-алтарь у «МОЛИТВА». 3 кадра, 6 fps (167 мс): только верхние
@@ -4137,6 +4185,12 @@ void emu_render(Emu *e)
     }
     if (e->g.state == ST_SLEEP) {
         fb_clear(e, EMU_RGB565(0, 0, 0));
+        return;
+    }
+    if (e->mission_menu_active) {
+        /* T-0088: экран выбора миссии кампании. */
+        render_mission_menu(e);
+        apply_brightness(e);
         return;
     }
     if (e->loadout_active) {

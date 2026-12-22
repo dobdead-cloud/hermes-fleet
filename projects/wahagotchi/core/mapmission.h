@@ -14,6 +14,7 @@
 #define WAH_WAVE_SPAWN_INTERVAL_MS 1200.0
 #define WAH_WAVE_BREATHE_MS 2500.0
 #define WAH_MISSION_MARKERS 3
+#define WAH_MISSION_COUNT 6 /* T-0088: кампания из 6 карт */
 
 typedef enum {
     WAH_WAVE_IDLE = 0,  /* таймер тикает, можно ходить */
@@ -38,7 +39,7 @@ typedef struct {
 
 typedef struct {
     const wah_map_def *def;
-    uint8_t mission_no; /* 1..5: сложность и сценарий */
+    uint8_t mission_no; /* 1..6: сложность и сценарий (T-0088) */
 
     /* Таймер и фазы волны. */
     uint32_t rng;
@@ -66,10 +67,12 @@ typedef struct {
     uint8_t sealed;
     uint16_t objects_got; /* битовая маска взятых objects[] */
     uint8_t mission_done;
+    uint8_t seal_uses_rooms; /* T-0088: на карте нет '!', улей = ROOM-зона */
 } wah_mission;
 
-int wah_mission_default_no(const char *map_id); /* tut1→1, cm1→3, cmp01→4 */
-int wah_mission_empty_pct(int mission_no);      /* 50/35/25/15/5 */
+int wah_mission_default_no(const char *map_id); /* T-0088: tut3→1, cm1→2, orig4→3, cmp01→4, cmp03→5, cm5→6 */
+int wah_mission_empty_pct(int mission_no);      /* 50/35/25/15/5/0 */
+int wah_mission_unlocked(uint8_t missions_done, int mission_no); /* 1 или 2: N открыта после N-1 */
 int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                      uint32_t seed);
 void wah_mission_update(wah_mission *m, double dt_ms, int px, int py);

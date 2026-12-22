@@ -92,7 +92,7 @@ typedef struct {
     uint32_t deadMarinesCount;
     uint16_t ritualArtCount;
     uint16_t dayOrdersDone;
-    uint8_t missionsDone;      /* T-0083: битовая маска пройденных миссий 1..5 */
+    uint8_t missionsDone;      /* T-0083/0088: битовая маска пройденных миссий 1..6 */
 } wah_progress;
 
 extern const uint32_t wah_level_xp[WAH_LEVEL_MAX];

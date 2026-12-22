@@ -63,15 +63,33 @@ static void test_table(void)
 {
     int n;
 
-    CHECK(wah_mission_default_no("tut1") == 1);
-    CHECK(wah_mission_default_no("cm1") == 3);
+    /* T-0088: таблица кампании maps/CAMPAIGN.md. */
+    CHECK(wah_mission_default_no("tut3") == 1);
+    CHECK(wah_mission_default_no("cm1") == 2);
+    CHECK(wah_mission_default_no("orig4") == 3);
     CHECK(wah_mission_default_no("cmp01") == 4);
+    CHECK(wah_mission_default_no("cmp03") == 5);
+    CHECK(wah_mission_default_no("cm5") == 6);
+    CHECK(wah_mission_default_no("tut1") == 1);
+    CHECK(wah_mission_default_no(NULL) == 1);
     CHECK(wah_mission_empty_pct(1) == 50);
     CHECK(wah_mission_empty_pct(2) == 35);
     CHECK(wah_mission_empty_pct(3) == 25);
     CHECK(wah_mission_empty_pct(4) == 15);
     CHECK(wah_mission_empty_pct(5) == 5);
-    CHECK(wah_mission_empty_pct(9) == 5);
+    CHECK(wah_mission_empty_pct(6) == 0);
+    CHECK(wah_mission_empty_pct(9) == 0);
+    /* T-0088: замки миссий (бит N-2 в missionsDone). */
+    CHECK(wah_mission_unlocked(0u, 1) == 1);
+    CHECK(wah_mission_unlocked(0u, 2) == 0);
+    CHECK(wah_mission_unlocked(0x01u, 2) == 1);
+    CHECK(wah_mission_unlocked(0x01u, 3) == 0);
+    CHECK(wah_mission_unlocked(0x03u, 3) == 1);
+    CHECK(wah_mission_unlocked(0x03u, 4) == 0);
+    CHECK(wah_mission_unlocked(0x1Fu, 6) == 1);
+    CHECK(wah_mission_unlocked(0x0Fu, 6) == 0);
+    CHECK(wah_mission_unlocked(0xFFu, 7) == 0);
+    CHECK(wah_mission_unlocked(0xFFu, 0) == 1);
     /* Детерминированный d100: одинаковый seed -> одинаковый бросок. */
     {
         wah_mission a;
@@ -98,7 +116,7 @@ static void test_table(void)
         CHECK(m.waves_empty + m.waves_started == 1);
     }
     /* Доли пустых волн по таблице сложности (серии по 2000 бросков). */
-    for (n = 1; n <= 5; n++) {
+    for (n = 1; n <= 6; n++) {
         int seed;
         int empty = 0;
         for (seed = 1; seed <= 2000; seed++) {
@@ -230,6 +248,44 @@ static void test_goals(void)
     CHECK(m.object_taken == 1 && wah_mission_exit_open(&m) == 1);
     run_ms(&m, 100.0, 9, 2);
     CHECK(m.mission_done == 1);
+
+    /* T-0088: миссия 5 — улей (SEAL_EXIT), миссия 6 — реликвия (OBJECT_EXIT). */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 5, 1u) == 1);
+    CHECK(m.mission_no == 5u && m.goal == WAH_GOAL_SEAL_EXIT);
+    CHECK(wah_mission_exit_open(&m) == 0);
+    CHECK(wah_mission_interact(&m, 5, 1) == 1 && m.sealed == 1);
+    CHECK(wah_mission_exit_open(&m) == 1);
+    CHECK(wah_mission_init(&m, &TEST_MAP, 6, 1u) == 1);
+    CHECK(m.mission_no == 6u && m.goal == WAH_GOAL_OBJECT_EXIT);
+    CHECK(wah_mission_interact(&m, 2, 2) == 1 && m.object_taken == 1);
+
+    /* T-0088: карта без '!'-тайла (cm1) — улей в кампанийной ROOM-зоне. */
+    {
+        static const char NOROWS[] =
+            "##########"
+            "#........#"
+            "#........#"
+            "##########";
+        static const wah_map_def NO_SEAL = {
+            "noseal", 10u, 4u, NOROWS,
+            1u, { { 1u, 2u, 1u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            2u, { { 3u, 1u, 2u, 2u, WAH_MAP_ZONE_ROOM },
+                  { 7u, 1u, 4u, 1u, WAH_MAP_ZONE_EXIT } },
+            0u, { { 0u, 0u, 0u } },
+            0u
+        };
+        CHECK(wah_mission_init(&m, &NO_SEAL, 2, 1u) == 1);
+        CHECK(m.goal == WAH_GOAL_SEAL_EXIT && m.seal_uses_rooms == 1u);
+        CHECK(wah_mission_interact(&m, 1, 1) == 0); /* вне комнаты */
+        CHECK(wah_mission_interact(&m, 3, 1) == 1); /* ROOM-зона */
+        CHECK(m.sealed == 1 && wah_mission_exit_open(&m) == 1);
+        CHECK(wah_mission_interact(&m, 4, 2) == 0);
+        /* На карте с '!' (TEST_MAP) ROOM-фолбэк не включается. */
+        CHECK(wah_mission_init(&m, &TEST_MAP, 2, 1u) == 1);
+        CHECK(m.seal_uses_rooms == 0u);
+    }
 }
 
 static void test_progress_save(void)
@@ -240,11 +296,11 @@ static void test_progress_save(void)
     size_t n;
 
     game_init(&g, 42u, 0u);
-    g.progress.missionsDone = 0x07u;
+    g.progress.missionsDone = 0x3Fu;
     n = save_serialize(&g, buf, sizeof(buf));
     CHECK(n > 0u);
     CHECK(save_deserialize(&g2, buf, n) == 0);
-    CHECK(g2.progress.missionsDone == 0x07u);
+    CHECK(g2.progress.missionsDone == 0x3Fu);
 }
 
 int main(void)

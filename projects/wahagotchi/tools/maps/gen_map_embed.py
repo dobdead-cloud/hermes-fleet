@@ -5,7 +5,7 @@
 только поля, нужные ходьбе и показу: сетка rows, стартовые морпехи,
 генокрады, объекты и зоны только с `campaign: true` (TZ_V6 §T-0081).
 
-Запуск: python3 tools/maps/gen_map_embed.py [--maps tut1,cm1,cmp01]
+Запуск: python3 tools/maps/gen_map_embed.py [--maps tut3,cm1,orig4,cmp01,cmp03,cm5]
 """
 import argparse
 import json
@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))  # projects/wahagotchi
 MAPS = os.path.join(ROOT, "maps")
 OUT_DIR = os.path.join(ROOT, "tools", "emu")
-DEFAULT_MAPS = ["tut1", "cm1", "cmp01"]
+DEFAULT_MAPS = ["tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"]  # T-0088: кампания
 
 DIRS = {"N": 0, "E": 1, "S": 2, "W": 3}
 ZONE_KIND = {"room": "WAH_MAP_ZONE_ROOM", "exit": "WAH_MAP_ZONE_EXIT",

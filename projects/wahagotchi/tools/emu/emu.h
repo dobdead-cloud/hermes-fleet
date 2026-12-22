@@ -206,6 +206,10 @@ typedef struct Emu {
     uint16_t map_buff_hp;      /* миссионная надбавка HP от реликвии */
     uint16_t map_buff_ar;      /* миссионная надбавка AR от реликвии */
 
+    /* T-0088: экран выбора миссии кампании из Мостика (список 1..6, замки). */
+    int mission_menu_active;   /* 1 — открыт экран выбора миссии */
+    int mission_cursor;        /* 0..5 — выбранная миссия 1..6 */
+
     char save_path[512];
     int no_save;
     int had_save;
@@ -318,6 +322,12 @@ void emu_map_stop(Emu *e);
 /* T-0085: экран СБОР перед миссией. 1 — открыт. */
 int emu_loadout_open(Emu *e, const wah_map_def *def);
 void emu_loadout_close(Emu *e);
+/* T-0088: кампания — 6 карт, выбор миссии из Мостика и замки по missionsDone. */
+int emu_mission_count(void);
+const wah_map_def *emu_mission_map(int mission_no); /* 1..6 или NULL */
+int emu_mission_unlocked(const Emu *e, int mission_no);
+int emu_mission_menu_open(Emu *e);
+void emu_mission_menu_close(Emu *e);
 
 int emu_sortie_option_count(const Emu *e);
 /* T-0080: строка сводки TH/RG с честной атрибуцией (для selftest). */

@@ -857,17 +857,22 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
     t_check(&t, emu_bridge_sprite_state(&e) == 0, "A: крит. состояния сняты -> снова calm");
 
-    /* Короткое [B] на Мостике: Приказ дня (активен) -> назад; долгое [B] — сон */
+    /* T-0088: короткое [B] на Мостике — список миссий; Приказ дня (есть
+     * прогресс и не сдан) -> карточка приказа; долгое [B] — сон. */
+    e.g.progress.dailyQuestProgress = 40u;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_ORDER, "A: короткое [B] на Мостике -> карточка Приказ дня");
-    e.g.progress.dailyQuestProgress = 40u;
     t_frames(&t, 2, 0);
     t_shot(&t, "order");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] из приказа -> ST_MAIN");
     e.g.progress.dailyQuestClaimed = 1u;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MAIN, "A: приказ сдан — карточка не открывается");
+    t_check(&t, e.g.state == ST_MAIN && e.mission_menu_active == 1,
+            "A: приказ сдан — [B] открывает список миссий");
+    t_hold(&t, SDLK_SPACE, 1100.0);
+    t_check(&t, e.mission_menu_active == 0 && e.g.state == ST_MAIN,
+            "A: долгое [B] из списка миссий -> назад на Мостик");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_SLEEP, "A: долгое [B] на Мостике -> сон");
     t_shot(&t, "sleep");
@@ -875,6 +880,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_TITLE, "A: любое нажатие в сне -> STATE_TITLE");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_MAIN, "A: заголовок снова -> ST_MAIN");
+    e.g.progress.dailyQuestProgress = 0u;
 
     /* 7 страниц по кругу */
     {
@@ -2410,9 +2416,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
     WAH_PRINTF("selftest: M T-0066 gen art (72 sprites/anim, 12 bg, 2-frame anim)=ok\n");
 
-    /* ==== N. T-0082: ходьба по карте (tut1, cm1, cmp01) ==== */
+    /* ==== N. T-0082: ходьба по карте (tut3, cm1, cmp01) ==== */
     {
-        static const char *const MAP_IDS[3] = { "tut1", "cm1", "cmp01" };
+        static const char *const MAP_IDS[3] = { "tut3", "cm1", "cmp01" };
         static const int MDX[4] = { 0, 1, 0, -1 };
         static const int MDY[4] = { -1, 0, 1, 0 };
         int mi;
@@ -2448,6 +2454,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 continue;
             }
             t_check(&t, emu_map_start(&e, def) == 1, "N: вход в режим карты");
+            /* T-0088: ходьба проверяется без целей/волн — нейтрализуем миссию,
+             * иначе [B] на exit/ROOM/объекте ставит плашку-паузу. */
+            e.mission.goal = (wah_goal_kind)0;
+            e.mission.timer_ms = 1e9;
             t_check(&t, e.map_active == 1 && e.walk.def == def, "N: слой карты активен");
             t_check(&t, e.walk.x == def->marines[0].x && e.walk.y == def->marines[0].y &&
                             e.walk.dir == (def->marines[0].dir & 3u),
@@ -2505,7 +2515,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                             wy = y;
                             wdir = k;
                         }
-                        if (dx < 0 && a == '+') {
+                        if (dx < 0 && a == '+' &&
+                            !wah_mission_exit_zone_hit(def, x, y) &&
+                            !wah_mission_exit_zone_hit(def, x + MDX[k], y + MDY[k])) {
                             dx = x;
                             dy = y;
                             ddir = k;
@@ -2654,11 +2666,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: N T-0082 map walk (3 maps: turn/step/wall/door/camera)=ok\n");
     }
 
-    /* ==== O. T-0083: волны и цели миссий на картах ==== */
+    /* ==== O. T-0083: волны и цели миссий на картах (T-0088: номера 1/2/4) ==== */
     {
-        static const char *const MAP_IDS[3] = { "tut1", "cm1", "cmp01" };
+        static const char *const MAP_IDS[3] = { "tut3", "cm1", "cmp01" };
         static const double DELAY_S[3] = { 30.0, 7.0, 145.0 };
-        static const int MISS_NO[3] = { 1, 3, 4 };
+        static const int MISS_NO[3] = { 1, 2, 4 };
         static const char T2_ROWS[] = "########"
                                       "#..!...#"
                                       "#......#"
@@ -2714,30 +2726,39 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         "O: после выполнения миссии ходьба закрыта");
                 snprintf(nm, sizeof(nm), "t0083_%s_done", MAP_IDS[mi]);
                 t_shot(&t, nm);
-            } else if (MISS_NO[mi] == 3) {
-                /* Цель 3: 3 маркера (objects[0..2]), потом выход. */
-                t_check(&t, e.mission.markers_need == 3, "O: миссия 3 — нужно 3 маркера");
-                t_check(&t, wah_mission_exit_open(&e.mission) == 0, "O: выход закрыт до маркеров");
-                for (i = 0; i < 3; i++) {
-                    selftest_place(&e.walk, (int)def->objects[i].x,
-                                   (int)def->objects[i].y, 0);
-                    t_tap(&t, SDLK_SPACE);
-                    t_check(&t, e.mission.markers_taken == (uint8_t)(i + 1),
-                            "O: [B] на объекте — маркер взят");
-                    if (i == 0) {
-                        snprintf(nm, sizeof(nm), "t0083_%s_marker", MAP_IDS[mi]);
-                        t_shot(&t, nm);
+            } else if (MISS_NO[mi] == 2) {
+                /* T-0088: миссия 2 (cm1) — улей в ROOM-зоне (нет '!'-тайла), потом выход. */
+                int rzx = -1;
+                int rzy = -1;
+                t_check(&t, e.mission.seal_uses_rooms == 1u,
+                        "O: cm1 без '!'-тайла — улей в ROOM-зоне");
+                t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                        "O: миссия 2 — выход закрыт до печати");
+                for (i = 0; i < (int)def->zone_count; i++) {
+                    if (def->zones[i].kind == WAH_MAP_ZONE_ROOM &&
+                        def->zones[i].w > 0u && def->zones[i].h > 0u) {
+                        rzx = (int)def->zones[i].x;
+                        rzy = (int)def->zones[i].y;
+                        break;
                     }
-                    t_check(&t, e.map_pause == 1, "O: маркер — плашка-пауза (T-0087)");
-                    t_tap(&t, SDLK_SPACE); /* T-0087: [B] ПРОДОЛЖИТЬ */
                 }
-                t_check(&t, wah_mission_exit_open(&e.mission) == 1,
-                        "O: после 3 маркеров выход открыт");
+                t_check(&t, rzx >= 0 && rzy >= 0, "O: на cm1 есть кампанийная ROOM-зона");
+                selftest_place(&e.walk, rzx, rzy, 0);
+                t_tap(&t, SDLK_SPACE);
+                t_check(&t, e.mission.sealed == 1 &&
+                                e.map_pause == 1 &&
+                                e.map_pause_kind == EMU_PLAQUE_HIVE,
+                        "O: миссия 2 — [B] в ROOM-зоне, плашка УЛЕЙ ЗАПЕЧАТАН");
+                t_shot(&t, "t0088_cm1_hive");
+                t_tap(&t, SDLK_SPACE); /* [B] ПРОДОЛЖИТЬ */
+                t_check(&t, e.map_pause == 0 &&
+                                wah_mission_exit_open(&e.mission) == 1,
+                        "O: миссия 2 — улей запечатан, выход открыт");
                 selftest_place(&e.walk, ex, ey, 0);
                 t_frames(&t, 2, 0);
-                t_check(&t, e.mission.mission_done == 1, "O: миссия 3 — маркеры и выход");
-                t_check(&t, (e.g.progress.missionsDone & 0x04u) != 0u,
-                        "O: missionsDone — бит миссии 3");
+                t_check(&t, e.mission.mission_done == 1, "O: миссия 2 — печать и выход");
+                t_check(&t, (e.g.progress.missionsDone & 0x02u) != 0u,
+                        "O: missionsDone — бит миссии 2");
             } else {
                 /* Цель 4: взять реликвию objects[0], потом выход. */
                 int ox = (int)def->objects[0].x;
@@ -3606,6 +3627,177 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: R T-0085 loadout (arms/pools/relics/buff/forecast)=ok\n");
     }
 
+    /* ==== S. T-0088: кампания — 6 карт, замки, меню миссий ==== */
+    {
+        static const char *const IDS[6] = { "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5" };
+        static const int NOS[6] = { 1, 2, 3, 4, 5, 6 };
+        int i;
+        int ex;
+        int ey;
+        const wah_map_def *md;
+
+        emu_map_stop(&e);
+        emu_loadout_close(&e);
+        emu_mission_menu_close(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+
+        t_check(&t, emu_mission_count() == 6, "S: кампания — 6 миссий");
+        for (i = 0; i < 6; i++) {
+            md = emu_mission_map(NOS[i]);
+            t_check(&t, md != NULL && strcmp(md->id, IDS[i]) == 0 &&
+                            wah_mission_default_no(md->id) == NOS[i],
+                    "S: карта миссии по таблице кампании (1..6)");
+        }
+        t_check(&t, emu_mission_map(0) == NULL && emu_mission_map(7) == NULL,
+                "S: вне 1..6 — NULL");
+        t_check(&t, emu_mission_unlocked(&e, 1) == 1 &&
+                        emu_mission_unlocked(&e, 2) == 0 &&
+                        emu_mission_unlocked(&e, 6) == 0,
+                "S: старт — открыта только миссия 1");
+
+        /* Мостик: [B] при пустом приказе — список миссий. */
+        e.g.progress.dailyQuestProgress = 0u;
+        e.g.progress.dailyQuestClaimed = 0u;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_menu_active == 1 && e.mission_cursor == 0,
+                "S: [B] на Мостике открыл список миссий");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0088_mission_list");
+        /* Закрытая миссия не стартует. */
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.mission_cursor == 1, "S: [C] — курсор на миссии 2");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_menu_active == 1 && e.loadout_active == 0 && e.map_active == 0,
+                "S: закрытая миссия 2 не запускается");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.mission_cursor == 0, "S: [A] — курсор на миссии 1");
+
+        /* Миссия 1 из меню: список -> СБОР -> карта tut3. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_menu_active == 0 && e.loadout_active == 1 &&
+                        e.loadout_def == emu_mission_map(1),
+                "S: миссия 1 из меню -> экран СБОР");
+        e.loadout_row = 4;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_active == 1 && e.walk.def == emu_mission_map(1) &&
+                        e.walk.def != NULL && strcmp(e.walk.def->id, "tut3") == 0 &&
+                        e.mission.mission_no == 1u &&
+                        e.mission.goal == WAH_GOAL_EXIT,
+                "S: миссия 1 на карте tut3 (цель — выход)");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0088_mission1_map");
+        ex = -1;
+        ey = -1;
+        for (i = 0; i < (int)e.walk.def->zone_count; i++) {
+            if (e.walk.def->zones[i].kind == WAH_MAP_ZONE_EXIT) {
+                ex = (int)e.walk.def->zones[i].x;
+                ey = (int)e.walk.def->zones[i].y;
+                break;
+            }
+        }
+        t_check(&t, ex >= 0 && ey >= 0, "S: на tut3 есть exit-зона");
+        selftest_place(&e.walk, ex, ey, 0);
+        t_frames(&t, 2, 0);
+        t_check(&t, e.mission.mission_done == 1u &&
+                        (e.g.progress.missionsDone & 0x01u) != 0u,
+                "S: миссия 1 пройдена — missionsDone бит 1");
+        t_shot(&t, "t0088_mission1_done");
+        t_tap(&t, SDLK_SPACE); /* плашка МИССИЯ ВЫПОЛНЕНА */
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* После миссии 1 открыта 2, 3..6 закрыты. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_menu_active == 1, "S: список миссий после миссии 1");
+        t_check(&t, emu_mission_unlocked(&e, 1) == 1 &&
+                        emu_mission_unlocked(&e, 2) == 1 &&
+                        emu_mission_unlocked(&e, 3) == 0 &&
+                        emu_mission_unlocked(&e, 6) == 0,
+                "S: после миссии 1 открыта миссия 2, остальные закрыты");
+        t_tap(&t, SDLK_RIGHT);
+        t_shot(&t, "t0088_mission_list_after1");
+        /* Миссия 2: cm1, улей ROOM + выход. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout_active == 1 && e.loadout_def == emu_mission_map(2),
+                "S: миссия 2 -> СБОР cm1");
+        e.loadout_row = 4;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_active == 1 && e.walk.def != NULL &&
+                        strcmp(e.walk.def->id, "cm1") == 0 &&
+                        e.mission.mission_no == 2u &&
+                        e.mission.goal == WAH_GOAL_SEAL_EXIT &&
+                        e.mission.seal_uses_rooms == 1u,
+                "S: миссия 2 на карте cm1 (улей + выход)");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0088_mission2_map");
+        ex = -1;
+        ey = -1;
+        for (i = 0; i < (int)e.walk.def->zone_count; i++) {
+            const wah_map_zone *z = &e.walk.def->zones[i];
+            if (z->kind == WAH_MAP_ZONE_ROOM && z->w > 0u && z->h > 0u) {
+                ex = (int)z->x;
+                ey = (int)z->y;
+                break;
+            }
+            if (z->kind == WAH_MAP_ZONE_EXIT) {
+                /* запомним на случай, если ROOM-зоны нет */
+            }
+        }
+        t_check(&t, ex >= 0 && ey >= 0, "S: на cm1 есть ROOM-зона (улей)");
+        selftest_place(&e.walk, ex, ey, 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission.sealed == 1u && e.map_pause == 1 &&
+                        e.map_pause_kind == EMU_PLAQUE_HIVE,
+                "S: миссия 2 — улей запечатан (плашка)");
+        t_shot(&t, "t0088_mission2_hive");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 0 && wah_mission_exit_open(&e.mission) == 1,
+                "S: миссия 2 — выход открыт после печати");
+        ex = -1;
+        ey = -1;
+        for (i = 0; i < (int)e.walk.def->zone_count; i++) {
+            if (e.walk.def->zones[i].kind == WAH_MAP_ZONE_EXIT) {
+                ex = (int)e.walk.def->zones[i].x;
+                ey = (int)e.walk.def->zones[i].y;
+                break;
+            }
+        }
+        selftest_place(&e.walk, ex, ey, 0);
+        t_frames(&t, 2, 0);
+        t_check(&t, e.mission.mission_done == 1u &&
+                        (e.g.progress.missionsDone & 0x02u) != 0u,
+                "S: миссия 2 пройдена — missionsDone бит 2");
+        t_shot(&t, "t0088_mission2_done");
+        t_tap(&t, SDLK_SPACE);
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* --map ID: прямая загрузка карты (СБОР) работает как раньше. */
+        md = emu_map_find("cm5");
+        t_check(&t, md != NULL && emu_loadout_open(&e, md) == 1 &&
+                        e.loadout_active == 1 && e.loadout_def == md,
+                "S: --map cm5 -> экран СБОР как раньше");
+        emu_loadout_close(&e);
+        t_check(&t, emu_loadout_open(&e, emu_mission_map(5)) == 1 &&
+                        e.loadout_def != NULL && strcmp(e.loadout_def->id, "cmp03") == 0,
+                "S: --map cmp03 (миссия 5) -> СБОР");
+        emu_loadout_close(&e);
+
+        /* missionsDone 1..6 -> все открыты (полная маска 0x3F). */
+        e.g.progress.missionsDone = 0x3Fu;
+        t_check(&t, emu_mission_unlocked(&e, 6) == 1 &&
+                        emu_mission_unlocked(&e, 5) == 1,
+                "S: полная кампания — все 6 миссий открыты");
+        e.g.progress.missionsDone = 0u;
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        WAH_PRINTF("selftest: S T-0088 campaign (6 maps/numbering/locks/menu/m1/m2/--map)=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();
@@ -3726,7 +3918,7 @@ static void print_help(const char *argv0)
     printf("  --selftest        автотест v3 через SDL-события клавиатуры\n");
     printf("  --shots DIR       папка для снимков BMP в самотесте\n");
     printf("  --benchmark SEC   замер FPS (скрытое окно 720x720)\n");
-    printf("  --map ID          экран СБОР перед миссией: tut1, cm1, cmp01 (T-0085)\n");
+    printf("  --map ID          экран СБОР перед миссией: tut3, cm1, orig4, cmp01, cmp03, cm5 (T-0088)\n");
     printf("  --help            эта справка\n");
     printf("Клавиши (три кнопки):\n");
     printf("  [A] VOL-  : Left / Up   (карусель назад, в списке влево/вверх, сброс тепла на радаре)\n");
@@ -3838,7 +4030,7 @@ int main(int argc, char **argv)
         if (map_id != NULL) {
             const wah_map_def *md = emu_map_find(map_id);
             if (md == NULL) {
-                fprintf(stderr, "Карта не найдена: %s (есть: tut1, cm1, cmp01)\n", map_id);
+                fprintf(stderr, "Карта не найдена: %s (есть: tut3, cm1, orig4, cmp01, cmp03, cm5)\n", map_id);
                 SDL_DestroyTexture(tex);
                 SDL_DestroyRenderer(ren);
                 SDL_DestroyWindow(win);

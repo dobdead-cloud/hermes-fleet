@@ -278,6 +278,8 @@ void emu_reset_progress(Emu *e)
     e->sortie_cursor = 0;
     e->ritual_cursor = 0;
     e->ritual_card = 0;
+    e->mission_menu_active = 0;
+    e->mission_cursor = 0;
     e->ritual_quick_kind = 0;
     e->ritual_quick_until_ms = 0.0;
     e->trial_active = 0;
@@ -777,6 +779,54 @@ void emu_loadout_close(Emu *e)
     e->dirty = 1;
 }
 
+/* T-0088: кампания — 6 карт по таблице maps/CAMPAIGN.md (TZ_V6 §T-0083). */
+static const char *const EMU_CAMPAIGN_IDS[WAH_MISSION_COUNT] = {
+    "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
+};
+
+int emu_mission_count(void)
+{
+    return WAH_MISSION_COUNT;
+}
+
+const wah_map_def *emu_mission_map(int mission_no)
+{
+    if (mission_no < 1 || mission_no > WAH_MISSION_COUNT) {
+        return NULL;
+    }
+    return emu_map_find(EMU_CAMPAIGN_IDS[mission_no - 1]);
+}
+
+int emu_mission_unlocked(const Emu *e, int mission_no)
+{
+    if (e == NULL) {
+        return 0;
+    }
+    return wah_mission_unlocked(e->g.progress.missionsDone, mission_no);
+}
+
+int emu_mission_menu_open(Emu *e)
+{
+    if (e == NULL || e->loadout_active || e->map_active) {
+        return 0;
+    }
+    e->mission_menu_active = 1;
+    if (e->mission_cursor < 0 || e->mission_cursor >= WAH_MISSION_COUNT) {
+        e->mission_cursor = 0;
+    }
+    e->dirty = 1;
+    return 1;
+}
+
+void emu_mission_menu_close(Emu *e)
+{
+    if (e == NULL) {
+        return;
+    }
+    e->mission_menu_active = 0;
+    e->dirty = 1;
+}
+
 /* T-0087: показать плашку взаимодействия и поставить карту на паузу (dt = 0). */
 static void map_plaque(Emu *e, int kind, const char *title, const char *sub,
                        const char *hint)
@@ -1116,6 +1166,11 @@ static void handle_short_ac(Emu *e, int button)
         e->dirty = 1;
         return;
     }
+    if (e->mission_menu_active) {
+        e->mission_cursor = iwrap(e->mission_cursor + delta, WAH_MISSION_COUNT);
+        e->dirty = 1;
+        return;
+    }
     if (e->map_active) {
         /* T-0087: на паузе плашки ввод ходьбы заблокирован (в т.ч. [A] ОХЛАДИТЬ). */
         if (e->map_pause) {
@@ -1236,6 +1291,28 @@ static void handle_short_b(Emu *e)
     }
     if (e->loadout_active) {
         loadout_press(e);
+        return;
+    }
+    if (e->mission_menu_active) {
+        int no = e->mission_cursor + 1;
+        if (!emu_mission_unlocked(e, no)) {
+            emu_toast(e, "МИССИЯ ЗАКРЫТА");
+            e->dirty = 1;
+            return;
+        }
+        {
+            const wah_map_def *md = emu_mission_map(no);
+            if (md == NULL) {
+                emu_toast(e, "КАРТА НЕ НАЙДЕНА");
+            } else {
+                e->mission_menu_active = 0;
+                if (!emu_loadout_open(e, md)) {
+                    e->mission_menu_active = 1;
+                    emu_toast(e, "КАРТА НЕ ОТКРЫЛАСЬ");
+                }
+            }
+        }
+        e->dirty = 1;
         return;
     }
     if (e->map_active) {
@@ -1387,11 +1464,12 @@ static void handle_short_b(Emu *e)
     case ST_MAIN:
         switch (e->page) {
         case EMU_PAGE_BRIDGE:
-            /* v3.3: короткое [B] на Мостике — карточка «Приказ дня» (если активен/готов). */
-            if (!e->g.progress.dailyQuestClaimed) {
+            /* T-0088: короткое [B] на Мостике — выбор миссии кампании (1..6);
+             * карточка «Приказ дня» — когда приказ активен/готов (есть прогресс). */
+            if (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u) {
                 fsm_open_order(&e->g);
             } else {
-                emu_toast(e, "ПРИКАЗ УЖЕ СДАН");
+                (void)emu_mission_menu_open(e);
             }
             break;
         case EMU_PAGE_SORTIE: {
@@ -1620,6 +1698,10 @@ static void handle_long_b(Emu *e)
         emu_loadout_close(e);
         return;
     }
+    if (e->mission_menu_active) {
+        emu_mission_menu_close(e);
+        return;
+    }
     if (e->map_active) {
         /* T-0087: долгое [B] — шаг назад (медленнее); на паузе плашки и в волне ходить нельзя. */
         if (e->map_pause) {
@@ -1840,6 +1922,16 @@ void emu_update(Emu *e, double dt_ms)
             e->now_ms - e->btn_down_ms[EMU_BTN_B] >= 1000.0) {
             e->btn_long_fired[EMU_BTN_B] = 1;
             emu_loadout_close(e);
+        }
+        return;
+    }
+    /* T-0088: экран выбора миссии кампании — игровое время стоит; долгое [B] — назад. */
+    if (e->mission_menu_active) {
+        if (e->btn_down[EMU_BTN_B] && !e->btn_long_fired[EMU_BTN_B] &&
+            !e->btn_suppress[EMU_BTN_B] &&
+            e->now_ms - e->btn_down_ms[EMU_BTN_B] >= 1000.0) {
+            e->btn_long_fired[EMU_BTN_B] = 1;
+            emu_mission_menu_close(e);
         }
         return;
     }

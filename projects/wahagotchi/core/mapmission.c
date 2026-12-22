@@ -27,31 +27,84 @@ static char map_tile_at(const wah_map_def *def, int x, int y)
     return def->rows[y * (int)def->width + x];
 }
 
+/* T-0088: кампания из 6 карт (TZ_V6 §T-0083, maps/CAMPAIGN.md):
+ * tut3(1) -> cm1(2) -> orig4(3) -> cmp01(4) -> cmp03(5) -> cm5(6). */
 int wah_mission_default_no(const char *map_id)
 {
+    static const char *const IDS[WAH_MISSION_COUNT] = {
+        "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
+    };
+    int i;
+
     if (map_id == NULL) {
         return 1;
     }
-    if (strcmp(map_id, "cm1") == 0) {
-        return 3;
-    }
-    if (strcmp(map_id, "cmp01") == 0) {
-        return 4;
+    for (i = 0; i < WAH_MISSION_COUNT; i++) {
+        if (strcmp(map_id, IDS[i]) == 0) {
+            return i + 1;
+        }
     }
     return 1;
 }
 
 int wah_mission_empty_pct(int mission_no)
 {
-    static const int PCT[5] = { 50, 35, 25, 15, 5 };
+    static const int PCT[WAH_MISSION_COUNT] = { 50, 35, 25, 15, 5, 0 };
 
     if (mission_no < 1) {
         mission_no = 1;
     }
-    if (mission_no > 5) {
-        mission_no = 5;
+    if (mission_no > WAH_MISSION_COUNT) {
+        mission_no = WAH_MISSION_COUNT;
     }
     return PCT[mission_no - 1];
+}
+
+/* T-0088: миссия N+1 закрыта, пока не пройдена N (бит N-1 в missionsDone). */
+int wah_mission_unlocked(uint8_t missions_done, int mission_no)
+{
+    if (mission_no <= 1) {
+        return 1;
+    }
+    if (mission_no > WAH_MISSION_COUNT) {
+        return 0;
+    }
+    return (missions_done & (uint8_t)(1u << (unsigned)(mission_no - 2))) ? 1 : 0;
+}
+
+static int map_has_tile(const wah_map_def *def, char tile)
+{
+    size_t i;
+    size_t n;
+
+    if (def == NULL || def->rows == NULL) {
+        return 0;
+    }
+    n = (size_t)def->width * (size_t)def->height;
+    for (i = 0; i < n; i++) {
+        if (def->rows[i] == tile) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* T-0088: цель по номеру миссии кампании (1..4 — как T-0083, 5 — улей
+ * сложнее, 6 — финал: реликвия + выход). */
+static wah_goal_kind goal_for_mission(int mission_no)
+{
+    switch (mission_no) {
+    case 2:
+    case 5:
+        return WAH_GOAL_SEAL_EXIT;
+    case 3:
+        return WAH_GOAL_MARKERS_EXIT;
+    case 4:
+    case 6:
+        return WAH_GOAL_OBJECT_EXIT;
+    default:
+        return WAH_GOAL_EXIT;
+    }
 }
 
 int wah_mission_exit_zone_hit(const wah_map_def *def, int x, int y)
@@ -88,8 +141,8 @@ int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
     if (mission_no < 1) {
         mission_no = 1;
     }
-    if (mission_no > 5) {
-        mission_no = 5;
+    if (mission_no > WAH_MISSION_COUNT) {
+        mission_no = WAH_MISSION_COUNT;
     }
     m->mission_no = (uint8_t)mission_no;
     m->rng = (seed != 0u) ? seed : 0x1u;
@@ -98,7 +151,11 @@ int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                             ? (double)def->wave_delay_s * 1000.0
                             : WAH_WAVE_TIMER_DEFAULT_MS;
     m->timer_ms = m->timer_total_ms;
-    m->goal = (wah_goal_kind)mission_no;
+    m->goal = goal_for_mission(mission_no);
+    /* T-0088: на карте без '!'-тайла (cm1) «запечатать улей» — кампанийная
+     * комната ROOM (cleanse из оригинальной миссии), иначе улей не взять. */
+    m->seal_uses_rooms =
+        (m->goal == WAH_GOAL_SEAL_EXIT && !map_has_tile(def, '!')) ? 1u : 0u;
     if (m->goal == WAH_GOAL_MARKERS_EXIT) {
         m->markers_need = (def->object_count >= WAH_MISSION_MARKERS)
                               ? WAH_MISSION_MARKERS
@@ -284,9 +341,26 @@ int wah_mission_interact(wah_mission *m, int x, int y)
         return 0;
     }
     if (m->goal == WAH_GOAL_SEAL_EXIT) {
-        if (!m->sealed && map_tile_at(m->def, x, y) == '!') {
+        if (m->sealed) {
+            return 0;
+        }
+        if (map_tile_at(m->def, x, y) == '!') {
             m->sealed = 1u;
             return 1;
+        }
+        if (m->seal_uses_rooms) {
+            int zi;
+            for (zi = 0; zi < (int)m->def->zone_count; zi++) {
+                const wah_map_zone *z = &m->def->zones[zi];
+                if (z->kind != WAH_MAP_ZONE_ROOM || z->w == 0u || z->h == 0u) {
+                    continue;
+                }
+                if (x >= (int)z->x && x < (int)z->x + (int)z->w &&
+                    y >= (int)z->y && y < (int)z->y + (int)z->h) {
+                    m->sealed = 1u;
+                    return 1;
+                }
+            }
         }
         return 0;
     }
