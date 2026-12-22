@@ -415,6 +415,27 @@ static int candles_zone_pixels(const Emu *e, int x0, int y0, int x1, int y1)
     return n;
 }
 
+/* T-0090: число пикселей заданного цвета в прямоугольнике (фокус рамки
+ * реликвии на СБОРе — яркая/тусклая). */
+static int zone_color_pixels(const Emu *e, int x0, int y0, int x1, int y1,
+                             uint16_t color)
+{
+    int n = 0;
+    int x;
+    int y;
+    for (y = y0; y <= y1; y++) {
+        for (x = x0; x <= x1; x++) {
+            if (x < 0 || x >= EMU_W || y < 0 || y >= EMU_H) {
+                continue;
+            }
+            if (e->fb[y * EMU_W + x] == color) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
 /* T-0059: цвета пламени из палитр ассетов свечей (уникальны относительно
  * 12 фонов T-0066 — маска пламени с учётом фона). */
 #define SELFTEST_CLUSTER_FLAME 0xF734u
@@ -3633,6 +3654,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "R: Рота Смерти — набор 1: болтер + цепной меч");
         t_frames(&t, 2, 0);
         t_shot(&t, "t0089_dc_kit1");
+        t_check(&t, candles_zone_pixels(&e, 4, 191, 235, 211) > 50,
+                "R90: бафф Роты Смерти — строкой под рамкой эффекта, до кнопки");
         t_tap(&t, SDLK_RIGHT);
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.loadout.kit == 1 &&
@@ -3664,6 +3687,64 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.battle.hp[0] == 392u && e.battle.heat == 4.0,
                 "R: Рота Смерти в бою — 2 крита по 54 (18x1.5x2), hp 500->392, нагрев 5->2 x2");
         emu_map_stop(&e);
+
+        /* T-0090 (§T-0085c): реликвия — справа под наборами, эффект — в
+         * рамку под характеристиками; фокус яркий, вне фокуса тусклый. */
+        emu_loadout_close(&e);
+        e.g.marine.rank = WAH_RANK_SCOUT;
+        e.g.marine.hp = wah_max_hp(&e.g.progress, &e.g.marine);
+        e.g.marine.armor = wah_max_armor(&e.g.progress, &e.g.marine);
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R90: СБОР открыт");
+        t_check(&t, e.loadout.relic == 39 && e.loadout_row == 0,
+                "R90: старт — набор 1, реликвия 39");
+        emu_render(&e);
+        t_check(&t, candles_zone_pixels(&e, 98, 90, 235, 91) == 0,
+                "R90: между наборами и зоной реликвии — зазор в 2 строки фона");
+        t_check(&t, e.fb[92 * EMU_W + 98] == EMU_COL_FG_DIM,
+                "R90: рамка зоны реликвии вне фокуса тусклая");
+        t_check(&t, candles_zone_pixels(&e, 102, 104, 234, 132) > 100,
+                "R90: в зоне реликвии справа — текст (заголовок + имя)");
+        t_check(&t, zone_color_pixels(&e, 102, 104, 234, 132,
+                                      EMU_COL_GOLD_BRIGHT) == 0,
+                "R90: имя реликвии вне фокуса не яркое");
+        t_check(&t, e.fb[176 * EMU_W + 4] == EMU_COL_FG_DIM &&
+                        candles_zone_pixels(&e, 6, 178, 233, 188) > 50,
+                "R90: рамка эффекта сразу под характеристиками, с текстом");
+        t_shot(&t, "t0090_kit0");
+
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.loadout_row == 2, "R90: [C]x2 — фокус на реликвии");
+        emu_render(&e);
+        t_check(&t, e.fb[92 * EMU_W + 98] == EMU_COL_GOLD_BRIGHT,
+                "R90: рамка зоны реликвии в фокусе яркая");
+        t_check(&t, zone_color_pixels(&e, 102, 104, 234, 132,
+                                      EMU_COL_GOLD_BRIGHT) > 100,
+                "R90: заголовок и имя реликвии в фокусе — яркие");
+        t_shot(&t, "t0090_relic_focus");
+
+        /* Цикл как был: 39 -> НЕТ -> 11 -> 31. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.relic == -1, "R90: цикл [B] — НЕТ");
+        emu_render(&e);
+        t_check(&t, e.fb[176 * EMU_W + 4] == EMU_COL_FG_DIM &&
+                        candles_zone_pixels(&e, 6, 178, 233, 188) > 20,
+                "R90: при «НЕТ» рамка эффекта на месте («РЕЛИКВИЯ: НЕТ»)");
+        t_shot(&t, "t0090_relic_none");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.relic == 11, "R90: цикл [B] — 11");
+        emu_render(&e);
+        t_check(&t, e.fb[176 * EMU_W + 4] == EMU_COL_FG_DIM &&
+                        e.fb[189 * EMU_W + 4] == EMU_COL_FG_DIM &&
+                        e.fb[190 * EMU_W + 4] == EMU_COL_BG,
+                "R90: эффект 11 — одна строка (рамка 176..189)");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.relic == 31, "R90: цикл [B] — 31 (Данте)");
+        emu_render(&e);
+        t_check(&t, e.fb[176 * EMU_W + 4] == EMU_COL_FG_DIM &&
+                        e.fb[198 * EMU_W + 4] == EMU_COL_FG_DIM,
+                "R90: эффект Данте — две строки (рамка 176..198)");
+        t_shot(&t, "t0090_relic_dante");
 
         /* Долгое [B] на СБОРе — назад, карта не стартует. */
         t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R: СБОР (отмена)");

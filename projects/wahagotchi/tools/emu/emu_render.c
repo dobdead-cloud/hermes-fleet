@@ -3762,17 +3762,110 @@ static void fb_text_ell(Emu *e, int x, int y, const char *s, uint16_t color,
     fb_text(e, x + (max_chars - 2) * 6, y, "..", color, 1);
 }
 
+/* T-0090 (§T-0085c): перенос строки эффекта реликвии в рамку под
+ * характеристиками. Первая строка начинается после префикса «РЕЛИКВИЯ:»,
+ * поэтому её ширина w_first меньше; следующие — w_rest. Режем по запятым:
+ * элемент эффекта («БРОНЯ +20%», «ПАРИР. БЕЗ ЖАЖДЫ») не разрывается. */
+static int wrap_effect_items(const char *src, int w_first, int w_rest,
+                             char out[][EMU_TEXT_MAX], int max_lines)
+{
+    const char *p = src;
+    int line = 0;
+    int bytes = 0;
+    int chars = 0;
+    int limit;
+
+    if (src == NULL || out == NULL || max_lines <= 0) {
+        return 0;
+    }
+    out[0][0] = '\0';
+    while (*p != '\0' && line < max_lines) {
+        const char *i0;
+        int ib;
+        int ic = 0;
+        int sep;
+
+        while (*p == ' ') {
+            p++;
+        }
+        if (*p == '\0') {
+            break;
+        }
+        i0 = p;
+        while (*p != '\0' && *p != ',') {
+            (void)utf8_next(&p);
+            ic++;
+        }
+        ib = (int)(p - i0);
+        sep = (*p == ',') ? 1 : 0;
+        limit = (line == 0) ? w_first : w_rest;
+        if (chars > 0 && chars + 2 + ic > limit) {
+            line++;
+            if (line >= max_lines) {
+                break;
+            }
+            bytes = 0;
+            chars = 0;
+            out[line][0] = '\0';
+            limit = w_rest;
+        }
+        if (ic > limit) {
+            /* элемент шире строки: обрезаем по границе символов + «..» */
+            int n = 0;
+            int tb;
+            const char *q = i0;
+            while (n < limit - 2 && q < i0 + ib) {
+                (void)utf8_next(&q);
+                n++;
+            }
+            tb = (int)(q - i0);
+            p = i0 + ib;
+            if (*p == ',') {
+                p++;
+            }
+            if (bytes + tb + 2 < EMU_TEXT_MAX) {
+                memcpy(out[line] + bytes, i0, (size_t)tb);
+                bytes += tb;
+                memcpy(out[line] + bytes, "..", 2);
+                bytes += 2;
+                out[line][bytes] = '\0';
+                chars += n + 2;
+            }
+            continue;
+        }
+        if (chars > 0 && bytes + 2 < EMU_TEXT_MAX) {
+            memcpy(out[line] + bytes, ", ", 2);
+            bytes += 2;
+            chars += 2;
+        }
+        if (bytes + ib < EMU_TEXT_MAX) {
+            memcpy(out[line] + bytes, i0, (size_t)ib);
+            bytes += ib;
+            out[line][bytes] = '\0';
+            chars += ic;
+        }
+        if (sep) {
+            p++;
+        }
+    }
+    return (chars > 0 || line > 0) ? line + 1 : 0;
+}
+
 /* T-0089 (§T-0085b): экран СБОР перед миссией — боец, «СНАРЯЖЕНИЕ» (два
  * готовых набора: выбранный в рамке и яркий, второй тусклый), внизу
  * характеристики выбранного набора (оружие 1: урон/очередь/дальность/нагрев;
- * оружие 2: урон/задержка), ниже РЕЛИКВИЯ с эффектом, бафф/дебафф Роты
- * Смерти/Дредноута — одной строкой под реликвией, только когда есть.
- * «ПРОГНОЗ БОЯ» убран. */
+ * оружие 2: урон/задержка), бафф/дебафф Роты Смерти/Дредноута — одной строкой
+ * под ними, только когда есть.
+ * T-0090 (§T-0085c): выбор РЕЛИКВИИ — справа в свободной зоне под наборами
+ * (x 98..236, y 92..136): заголовок «РЕЛИКВИЯ» + имя выбранной (яркое в
+ * фокусе, иначе обычное), [B] листает; эффект реликвии — отдельной рамкой
+ * «РЕЛИКВИЯ: ...» сразу под характеристиками (нет — «РЕЛИКВИЯ: НЕТ»);
+ * внизу строка эффекта не дублируется. «ПРОГНОЗ БОЯ» убран. */
 static void render_loadout(Emu *e)
 {
     const wah_marine *m = &e->g.marine;
     wah_relic_effect re;
-    char buf[96];
+    char buf[224];
     char eff[160];
     char lines[2][EMU_TEXT_MAX];
     int nl = 0;
@@ -3783,6 +3876,9 @@ static void render_loadout(Emu *e)
     int rank = (int)e->loadout.rank;
     int kc = wah_loadout_kit_count(rank);
     int sel_kit = (int)e->loadout.kit;
+    int relic_ok = (e->loadout.relic >= 0 &&
+                    (int)e->loadout.relic < (int)WCH_RELICS_COUNT);
+    int buff_y = 0;
     const char *buff_line = NULL;
 
     fb_clear(e, EMU_COL_BG);
@@ -3836,6 +3932,33 @@ static void render_loadout(Emu *e)
         }
     }
 
+    /* T-0090 (§T-0085c): выбор реликвии — вправо, в зону под наборами
+     * (x 98..236, y 92..136). Без рамки-подложки, только тонкая рамка
+     * фокуса: яркая на строке «реликвия», тусклая иначе. */
+    {
+        const int rx = 98;
+        const int ry = 92;
+        const int rw = 138;
+        const int rh = 44;
+        int sel = (e->loadout_row == 2);
+
+        fb_frame(e, rx, ry, rw, rh,
+                 sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM);
+        fb_text(e, rx + 4, ry + 4, "РЕЛИКВИЯ",
+                sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD, 1);
+        if (relic_ok) {
+            const wah_content_relic *r = &wch_relics[(int)e->loadout.relic];
+            emu_wrap_text(r->name, 21, lines, 2, &nl);
+            for (i = 0; i < nl; i++) {
+                fb_text(e, rx + 4, ry + 15 + i * 10, lines[i],
+                        sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
+            }
+        } else {
+            fb_text(e, rx + 4, ry + 15, "НЕТ (БЕЗ БАФФА)",
+                    sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
+        }
+    }
+
     /* Характеристики выбранного набора — на месте рамки БАФФ/ДЕБАФФ. */
     fb_rect(e, 4, 140, 232, 34, EMU_COL_DARK);
     fb_frame(e, 4, 140, 232, 34, EMU_COL_FG_DIM);
@@ -3877,30 +4000,35 @@ static void render_loadout(Emu *e)
         buff_line = "ДРЕДНОУТ: ПЛОТЬ НЕ ЛЕЧИТСЯ, TH/RG X0.5";
     }
 
-    /* РЕЛИКВИЯ: имя и эффект в миссии. */
+    /* T-0090 (§T-0085c): эффект реликвии — отдельной рамкой сразу под
+     * «ХАРАКТЕРИСТИКИ НАБОРА», с префиксом «РЕЛИКВИЯ:» (нет реликвии —
+     * «РЕЛИКВИЯ: НЕТ»); внизу строка эффекта больше не дублируется. */
     {
-        int y = 177;
-        int sel = (e->loadout_row == 2);
-        fb_text(e, 4, y, "РЕЛИКВИЯ", sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD, 1);
-        if (e->loadout.relic >= 0 &&
-            (int)e->loadout.relic < (int)WCH_RELICS_COUNT) {
-            const wah_content_relic *r = &wch_relics[(int)e->loadout.relic];
-            fb_text_ell(e, 4, y + 9, r->name, sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG,
-                        38);
+        const int ey = 176;
+        const char *pref = "РЕЛИКВИЯ:";
+        int pchars = emu_utf8_chars(pref);
+        int eh;
+
+        if (relic_ok) {
             wah_loadout_effect_text(&re, eff, sizeof(eff));
-            emu_wrap_text(eff, 38, lines, 2, &nl);
-            if (buff_line != NULL && nl > 1) {
-                nl = 1; /* под реликвией ещё строка баффа/дебаффа */
-            }
-            for (i = 0; i < nl; i++) {
-                fb_text(e, 4, y + 18 + i * 9, lines[i], EMU_COL_STEEL, 1);
-            }
         } else {
-            fb_text(e, 4, y + 9, "НЕТ (БЕЗ БАФФА)", EMU_COL_FG, 1);
+            snprintf(eff, sizeof(eff), "НЕТ");
         }
+        nl = wrap_effect_items(eff, 37 - pchars - 1, 37, lines, 2);
+        eh = nl * 9 + 5;
+        fb_rect(e, 4, ey, 232, eh, EMU_COL_DARK);
+        fb_frame(e, 4, ey, 232, eh, EMU_COL_FG_DIM);
+        fb_text(e, 8, ey + 3, pref, EMU_COL_GOLD, 1);
+        if (nl > 0) {
+            fb_text(e, 8 + (pchars + 1) * 6, ey + 3, lines[0], EMU_COL_STEEL, 1);
+        }
+        for (i = 1; i < nl; i++) {
+            fb_text(e, 8, ey + 3 + i * 9, lines[i], EMU_COL_STEEL, 1);
+        }
+        buff_y = ey + eh + 3;
     }
     if (buff_line != NULL) {
-        fb_text_max(e, 4, 204, buff_line, EMU_COL_GOLD, 1, 38);
+        fb_text_max(e, 4, buff_y, buff_line, EMU_COL_GOLD, 1, 38);
     }
 
     /* Кнопка «[B] В БОЙ» и подсказка. */
