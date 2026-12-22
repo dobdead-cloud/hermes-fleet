@@ -8,6 +8,7 @@
 #include "mapwalk.h"
 #include "mapmission.h"
 #include "mapbattle.h"
+#include "loadout.h"
 #include "model.h"
 #include "progression.h"
 #include "radar.h"
@@ -195,6 +196,16 @@ typedef struct Emu {
     int map_in_exit;           /* 1 — боец в exit-зоне (фронт для плашки входа) */
     uint32_t map_plaques;      /* счётчик показанных плашек (самотест) */
 
+    /* T-0085: экран СБОР перед миссией (оружие/реликвия/баффы/прогноз). */
+    int loadout_active;        /* 1 — открыт экран СБОР */
+    const wah_map_def *loadout_def; /* карта, в которую пойдём после [B] В БОЙ */
+    wah_loadout loadout;       /* текущий выбор слотов и реликвии */
+    int loadout_row;           /* 0..2 слоты, 3 реликвия, 4 «[B] В БОЙ» */
+    int loadout_ready;         /* 1 — применить сбор при emu_map_start */
+    int map_has_loadout;       /* 1 — карта запущена со СБОРа */
+    uint16_t map_buff_hp;      /* миссионная надбавка HP от реликвии */
+    uint16_t map_buff_ar;      /* миссионная надбавка AR от реликвии */
+
     char save_path[512];
     int no_save;
     int had_save;
@@ -304,6 +315,9 @@ void emu_advance_offline(Emu *e, uint32_t secs);
 /* T-0082: войти в режим ходьбы по карте / выйти; 1 — вошли. */
 int emu_map_start(Emu *e, const wah_map_def *def);
 void emu_map_stop(Emu *e);
+/* T-0085: экран СБОР перед миссией. 1 — открыт. */
+int emu_loadout_open(Emu *e, const wah_map_def *def);
+void emu_loadout_close(Emu *e);
 
 int emu_sortie_option_count(const Emu *e);
 /* T-0080: строка сводки TH/RG с честной атрибуцией (для selftest). */

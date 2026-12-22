@@ -127,6 +127,7 @@ void wah_battle_apply_loadout(wah_battle *b, const wah_loadout *lo,
             b->crit_ms = 1.0;
         }
     }
+    b->dc_dmg_x15 = (lo->rank == (uint8_t)WAH_RANK_DEATH_COMPANY) ? 1u : 0u;
     b->melee_cd_ms = 0.0;
     b->crit_seq = 0u;
 }
@@ -499,6 +500,9 @@ static int auto_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int px,
         }
         crit = (b->vis_ms[best] <= crit_ms) ? 1 : 0;
         dmg = base_dmg;
+        if (b->use_loadout && b->dc_dmg_x15) {
+            dmg = dmg * 3 / 2;
+        }
         if (crit) {
             dmg *= 2;
             b->crits++;
@@ -565,6 +569,9 @@ int wah_battle_press_b(wah_battle *b, wah_mission *m, struct wah_game *g)
     }
     dmg = b->use_loadout ? pct_apply(b->w_melee_damage, b->relic_damage_pct)
                          : weapon_damage(g);
+    if (b->use_loadout && b->dc_dmg_x15) {
+        dmg = dmg * 3 / 2;
+    }
     b->melee_hits++;
     hit_mob(b, m, t, dmg);
     if (b->use_loadout) {

@@ -3681,6 +3681,215 @@ static void map_draw_zone(Emu *e, const wah_map_zone *z, int cam_x, int cam_y, u
     fb_rect(e, x1, y1 - L + 1, 1, L, col);
 }
 
+/* T-0085: процентная надбавка для экрана СБОР (округление вверх при плюсе). */
+static int lo_pct(int base, int pct)
+{
+    long v;
+
+    if (pct < -90) {
+        pct = -90;
+    }
+    v = (long)base * (long)(100 + pct);
+    if (pct > 0) {
+        v = (v + 99) / 100;
+    } else {
+        v = v / 100;
+    }
+    if (v < 0) {
+        v = 0;
+    }
+    return (int)v;
+}
+
+/* T-0085: текст с многоточием, если не влезает в max_chars (для СБОРа). */
+static void fb_text_ell(Emu *e, int x, int y, const char *s, uint16_t color,
+                        int max_chars)
+{
+    int n = emu_utf8_chars(s);
+    if (n <= max_chars) {
+        fb_text(e, x, y, s, color, 1);
+        return;
+    }
+    fb_text_max(e, x, y, s, color, 1, max_chars - 2);
+    fb_text(e, x + (max_chars - 2) * 6, y, "..", color, 1);
+}
+
+/* T-0085: экран СБОР перед миссией (TZ_V6 §T-0085) — боец, три слота
+ * (основное / пистолет / ближний бой), реликвия, БАФФ/ДЕБАФФ (Рота Смерти,
+ * Дредноут — из кода), прогноз боя. */
+static void render_loadout(Emu *e)
+{
+    static const char *const LAB[3] = { "1 ОСНОВНОЕ", "2 ПИСТОЛЕТ", "3 БЛИЖНИЙ" };
+    const wah_marine *m = &e->g.marine;
+    wah_relic_effect re;
+    char buf[64];
+    char eff[160];
+    char lines[3][EMU_TEXT_MAX];
+    int nl = 0;
+    int row;
+    int i;
+    int blink = ((int)(e->now_ms / 450.0)) & 1;
+    int is_dc = (m->rank == WAH_RANK_DEATH_COMPANY);
+    int mid = (int)e->loadout.w[WAH_LSLOT_MELEE];
+    const wah_weapon_def *rw = NULL;
+    const wah_weapon_def *mw = NULL;
+
+    fb_clear(e, EMU_COL_BG);
+    fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
+    fb_text(e, 6, 4, "СБОР", EMU_COL_GOLD_BRIGHT, 2);
+    fb_text_right(e, 236, 6, wah_rank_name(m->rank), EMU_COL_FG, 1);
+    fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
+    draw_fighter_sprite(e, 2, 24, 1, 100);
+
+    wah_loadout_relic_effect(&e->g.progress, (int)e->loadout.relic, &re);
+
+    /* Три слота: имя + характеристики (эффективные: реликвия и Рота Смерти). */
+    for (row = 0; row < 3; row++) {
+        int y = 24 + row * 26;
+        int sel = (e->loadout_row == row);
+        int id = (int)e->loadout.w[row];
+        const wah_weapon_def *w = (id >= 0) ? wah_loadout_weapon_at(id) : NULL;
+
+        fb_text(e, 100, y, LAB[row], sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM, 1);
+        if (w == NULL) {
+            fb_text(e, 100, y + 10, "- ПУСТО -", color_shade(EMU_COL_STEEL, 60), 1);
+            continue;
+        }
+        fb_text_ell(e, 100, y + 10, w->name, sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG,
+                    22);
+        if (w->slot == WAH_LSLOT_MELEE) {
+            int d = lo_pct((int)w->damage, re.damage_pct);
+            if (is_dc) {
+                d = d * 3 / 2;
+            }
+            snprintf(buf, sizeof(buf), "УРОН %d ЗАДЕРЖ %uМС", d,
+                     (unsigned)w->melee_delay_ms);
+        } else {
+            int d = lo_pct((int)w->damage, re.damage_pct);
+            int h = lo_pct((int)w->heat, re.heat_pct);
+            if (is_dc) {
+                d = d * 3 / 2;
+            }
+            snprintf(buf, sizeof(buf), "У%d О%d Д%d Н%d", d, (int)w->burst,
+                     (int)w->range, h);
+        }
+        fb_text(e, 100, y + 19, buf, EMU_COL_STEEL, 1);
+    }
+
+    /* Реликвия: имя и эффект в миссии. */
+    {
+        int y = 106;
+        int sel = (e->loadout_row == 3);
+        fb_text(e, 100, y, "4 РЕЛИКВИЯ", sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM, 1);
+        if (e->loadout.relic >= 0 &&
+            (int)e->loadout.relic < (int)WCH_RELICS_COUNT) {
+            const wah_content_relic *r = &wch_relics[(int)e->loadout.relic];
+            fb_text_ell(e, 100, y + 9, r->name, sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG,
+                        22);
+            wah_loadout_effect_text(&re, eff, sizeof(eff));
+            emu_wrap_text(eff, 21, lines, 3, &nl);
+            for (i = 0; i < nl; i++) {
+                fb_text(e, 100, y + 18 + i * 9, lines[i], EMU_COL_STEEL, 1);
+            }
+        } else {
+            fb_text(e, 100, y + 9, "НЕТ (БЕЗ БАФФА)", EMU_COL_FG, 1);
+            fb_text(e, 100, y + 18, "ВЫБЕРИ РЕЛИКВИЮ", color_shade(EMU_COL_STEEL, 70), 1);
+        }
+    }
+
+    /* БАФФ / ДЕБАФФ: Рота Смерти и Дредноут — уже в коде (combat/curse/game). */
+    {
+        char bbuf[64];
+        char dbuf[128];
+        const char *buff = "НЕТ";
+        const char *debuff = "НЕТ";
+
+        if (m->rank == WAH_RANK_DEATH_COMPANY) {
+            buff = "РОТА СМЕРТИ: УРОН X1.5";
+            debuff = "ЛЕЧЕНИЕ +50% ЦЕНА, РИТУАЛ НЕТ";
+        } else if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO) {
+            snprintf(bbuf, sizeof(bbuf), "САРКОФАГ: HP %u AR %u", (unsigned)WAH_DREAD_FUR_HP,
+                     (unsigned)WAH_DREAD_FUR_AR);
+            buff = bbuf;
+            debuff = "ПЛОТЬ НЕ ЛЕЧИТСЯ, TH/RG X0.5";
+        } else if (m->rank == WAH_RANK_DREADNOUGHT_LIB) {
+            snprintf(bbuf, sizeof(bbuf), "САРКОФАГ: HP %u AR %u", (unsigned)WAH_DREAD_LIB_HP,
+                     (unsigned)WAH_DREAD_LIB_AR);
+            buff = bbuf;
+            debuff = "ПЛОТЬ НЕ ЛЕЧИТСЯ, TH/RG X0.5";
+        }
+        fb_rect(e, 4, 150, 232, 27, EMU_COL_DARK);
+        fb_frame(e, 4, 150, 232, 27, EMU_COL_FG_DIM);
+        snprintf(dbuf, sizeof(dbuf), "БАФФ: %s", buff);
+        fb_text_max(e, 8, 153, dbuf, EMU_COL_FG, 1, 37);
+        snprintf(dbuf, sizeof(dbuf), "ДЕБАФФ: %s", debuff);
+        fb_text_max(e, 8, 163, dbuf, EMU_COL_RED_BRIGHT, 1, 37);
+    }
+
+    /* Прогноз боя: урон/очередь/перегрев или ближний бой. */
+    {
+        int r = (e->loadout.w[WAH_LSLOT_MAIN] >= 0) ? (int)e->loadout.w[WAH_LSLOT_MAIN]
+                : (e->loadout.w[WAH_LSLOT_PISTOL] >= 0)
+                    ? (int)e->loadout.w[WAH_LSLOT_PISTOL]
+                    : -1;
+        int d;
+        int h;
+        int cool;
+        char l1[64];
+        char l2[64];
+
+        fb_text(e, 6, 180, "ПРОГНОЗ БОЯ:", EMU_COL_GOLD, 1);
+        if (r >= 0 && (rw = wah_loadout_weapon_at(r)) != NULL) {
+            d = lo_pct((int)rw->damage, re.damage_pct);
+            h = lo_pct((int)rw->heat, re.heat_pct);
+            if (is_dc) {
+                d = d * 3 / 2;
+            }
+            snprintf(l1, sizeof(l1), "УРОН %d X2 КРИТ · ОЧЕРЕДЬ %d", d,
+                     (int)rw->burst);
+            cool = lo_pct(8, re.cooling_pct);
+            {
+                double volley_h = (double)h * (double)rw->burst;
+                double net = volley_h / 0.6 - (double)cool;
+                if (net > 0.05) {
+                    snprintf(l2, sizeof(l2), "ГЕН: %d ВЫСТР · ПЕРЕГРЕВ ~%.1fС",
+                             (30 + d - 1) / d, 100.0 / net);
+                } else {
+                    snprintf(l2, sizeof(l2), "ГЕН: %d ВЫСТР · БЕЗ ПЕРЕГРЕВА",
+                             (30 + d - 1) / d);
+                }
+            }
+        } else if (mid >= 0 && (mw = wah_loadout_weapon_at(mid)) != NULL) {
+            d = lo_pct((int)mw->damage, re.damage_pct);
+            if (is_dc) {
+                d = d * 3 / 2;
+            }
+            snprintf(l1, sizeof(l1), "ТОЛЬКО БЛИЖНИЙ БОЙ");
+            snprintf(l2, sizeof(l2), "УРОН %d · ЗАДЕРЖКА %.2fС", d,
+                     (double)mw->melee_delay_ms / 1000.0);
+        } else {
+            snprintf(l1, sizeof(l1), "ПУСТО");
+            l2[0] = '\0';
+        }
+        fb_text_max(e, 6, 191, l1, EMU_COL_FG, 1, 37);
+        if (l2[0] != '\0') {
+            fb_text_max(e, 6, 200, l2, EMU_COL_FG, 1, 37);
+        }
+    }
+
+    /* Кнопка «[B] В БОЙ» и подсказка. */
+    fb_frame(e, 78, 212, 84, 14,
+             (e->loadout_row == 4) ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM);
+    fb_text_center(e, 215, "[B] В БОЙ",
+                   (e->loadout_row == 4)
+                       ? (blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD)
+                       : EMU_COL_FG,
+                   1);
+    fb_text_center(e, 229, "[A/C] СТРОКА [B] ВЫБОР ДОЛГО [B] НАЗАД",
+                   color_shade(EMU_COL_FG, 70), 1);
+    render_toast(e);
+}
+
 /* T-0087: плашка взаимодействия поверх замороженной карты — рамка/фон как у
  * окон «НОВЫЙ РАНГ»/карточки события, крупный заголовок по центру, внизу
  * [B] ПРОДОЛЖИТЬ (или [B] ОТКРЫТЬ у закрытой гермодвери). */
@@ -3928,6 +4137,12 @@ void emu_render(Emu *e)
     }
     if (e->g.state == ST_SLEEP) {
         fb_clear(e, EMU_RGB565(0, 0, 0));
+        return;
+    }
+    if (e->loadout_active) {
+        /* T-0085: экран СБОР перед миссией. */
+        render_loadout(e);
+        apply_brightness(e);
         return;
     }
     if (e->map_active) {

@@ -702,6 +702,81 @@ void emu_advance_offline(Emu *e, uint32_t secs)
     sync_after_core(e);
 }
 
+/* T-0085: реликвии для экрана СБОР. Позиция 0 — «НЕТ», далее найденные. */
+static int loadout_relic_count(const Emu *e)
+{
+    int n = 1;
+    int i;
+
+    for (i = 0; i < (int)WCH_RELICS_COUNT; i++) {
+        if (wah_relic_has(&e->g.progress, (uint8_t)i)) {
+            n++;
+        }
+    }
+    return n;
+}
+
+static int loadout_relic_at(const Emu *e, int pos)
+{
+    int k = 0;
+    int i;
+
+    if (pos <= 0) {
+        return -1;
+    }
+    for (i = 0; i < (int)WCH_RELICS_COUNT; i++) {
+        if (wah_relic_has(&e->g.progress, (uint8_t)i)) {
+            k++;
+            if (k == pos) {
+                return i;
+            }
+        }
+    }
+    return -1;
+}
+
+static int loadout_relic_pos(const Emu *e)
+{
+    int n = loadout_relic_count(e);
+    int i;
+
+    if (e->loadout.relic < 0) {
+        return 0;
+    }
+    for (i = 1; i < n; i++) {
+        if (loadout_relic_at(e, i) == (int)e->loadout.relic) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+int emu_loadout_open(Emu *e, const wah_map_def *def)
+{
+    if (e == NULL || def == NULL) {
+        return 0;
+    }
+    wah_loadout_default(&e->loadout, (int)e->g.marine.rank);
+    e->loadout.relic = (int16_t)wah_loadout_default_relic(&e->g.progress);
+    e->loadout_active = 1;
+    e->loadout_def = def;
+    e->loadout_row = 0;
+    e->loadout_ready = 0;
+    e->dirty = 1;
+    return 1;
+}
+
+void emu_loadout_close(Emu *e)
+{
+    if (e == NULL) {
+        return;
+    }
+    e->loadout_active = 0;
+    e->loadout_def = NULL;
+    e->loadout_ready = 0;
+    e->dirty = 1;
+}
+
 /* T-0087: показать плашку взаимодействия и поставить карту на паузу (dt = 0). */
 static void map_plaque(Emu *e, int kind, const char *title, const char *sub,
                        const char *hint)
@@ -738,6 +813,44 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     }
     (void)wah_mission_init(&e->mission, def, 0, (uint32_t)(e->seed ^ 0x9E3779B9u));
     wah_battle_init(&e->battle, def, (uint32_t)(e->seed ^ 0xA5A5A5A5u));
+    /* T-0085: сбор с экрана СБОР доходит до боя на карте. */
+    if (e->loadout_ready) {
+        wah_relic_effect re;
+        uint16_t base_hp = wah_max_hp(&e->g.progress, &e->g.marine);
+        uint16_t base_ar = wah_max_armor(&e->g.progress, &e->g.marine);
+        int bhp;
+        int bar;
+
+        e->loadout_ready = 0;
+        wah_loadout_relic_effect(&e->g.progress, (int)e->loadout.relic, &re);
+        wah_battle_apply_loadout(&e->battle, &e->loadout, &re);
+        bhp = re.hp_bonus + (int)((long)base_hp * (long)re.hp_pct / 100L);
+        bar = re.ar_bonus + (int)((long)base_ar * (long)re.ar_pct / 100L);
+        if (bhp < 0) {
+            bhp = 0;
+        }
+        if (bar < 0) {
+            bar = 0;
+        }
+        e->map_buff_hp = (uint16_t)bhp;
+        e->map_buff_ar = (uint16_t)bar;
+        if (bhp > 0) {
+            int nhp = (int)e->g.marine.hp + bhp;
+            if (nhp > (int)base_hp + bhp) {
+                nhp = (int)base_hp + bhp;
+            }
+            e->g.marine.hp = (uint16_t)nhp;
+        }
+        if (bar > 0) {
+            int nar = (int)e->g.marine.armor + bar;
+            if (nar > (int)base_ar + bar) {
+                nar = (int)base_ar + bar;
+            }
+            e->g.marine.armor = (uint16_t)nar;
+        }
+        e->map_has_loadout = 1;
+        e->loadout_def = NULL;
+    }
     e->map_active = 1;
     e->map_idx = 0;
     /* T-0087: новая карта — без паузы и счётчика прошлых плашек. */
@@ -767,7 +880,59 @@ void emu_map_stop(Emu *e)
     if (e->map_pause) {
         map_plaque_clear(e);
     }
+    if (e->map_has_loadout) {
+        uint16_t mhp = wah_max_hp(&e->g.progress, &e->g.marine);
+        uint16_t mar = wah_max_armor(&e->g.progress, &e->g.marine);
+        if (e->g.marine.hp > mhp) {
+            e->g.marine.hp = mhp;
+        }
+        if (e->g.marine.armor > mar) {
+            e->g.marine.armor = mar;
+        }
+        e->map_has_loadout = 0;
+        e->map_buff_hp = 0;
+        e->map_buff_ar = 0;
+    }
     e->dirty = 1;
+}
+
+static void loadout_press(Emu *e)
+{
+    if (e == NULL) {
+        return;
+    }
+    if (e->loadout_row >= 0 && e->loadout_row <= 2) {
+        if (!wah_loadout_cycle(&e->loadout, e->loadout_row, 1)) {
+            emu_toast(e, (e->loadout_row == WAH_LSLOT_MAIN ||
+                          e->loadout_row == WAH_LSLOT_MELEE) &&
+                             wah_loadout_rank_fixed((int)e->loadout.rank)
+                         ? "ДРЕДНОУТ: ФИКС"
+                         : "ВЫБОРА НЕТ");
+        }
+        e->dirty = 1;
+        return;
+    }
+    if (e->loadout_row == 3) {
+        int n = loadout_relic_count(e);
+        int pos = loadout_relic_pos(e);
+        pos = (pos + 1) % n;
+        e->loadout.relic = (int16_t)loadout_relic_at(e, pos);
+        e->dirty = 1;
+        return;
+    }
+    if (e->loadout_row == 4 && e->loadout_def != NULL) {
+        const wah_map_def *def = e->loadout_def;
+        e->loadout_active = 0;
+        e->loadout_def = NULL;
+        e->loadout_ready = 1;
+        if (!emu_map_start(e, def)) {
+            e->loadout_ready = 0;
+            e->loadout_active = 1;
+            e->loadout_def = def;
+            emu_toast(e, "КАРТА НЕ ОТКРЫЛАСЬ");
+        }
+        e->dirty = 1;
+    }
 }
 
 static void handle_short_ac(Emu *e, int button);
@@ -946,6 +1111,11 @@ static void handle_short_ac(Emu *e, int button)
     if (e == NULL) {
         return;
     }
+    if (e->loadout_active) {
+        e->loadout_row = iwrap(e->loadout_row + delta, 5);
+        e->dirty = 1;
+        return;
+    }
     if (e->map_active) {
         /* T-0087: на паузе плашки ввод ходьбы заблокирован (в т.ч. [A] ОХЛАДИТЬ). */
         if (e->map_pause) {
@@ -1062,6 +1232,10 @@ static void handle_short_ac(Emu *e, int button)
 static void handle_short_b(Emu *e)
 {
     if (e == NULL) {
+        return;
+    }
+    if (e->loadout_active) {
+        loadout_press(e);
         return;
     }
     if (e->map_active) {
@@ -1442,6 +1616,10 @@ static void handle_long_b(Emu *e)
     if (e == NULL) {
         return;
     }
+    if (e->loadout_active) {
+        emu_loadout_close(e);
+        return;
+    }
     if (e->map_active) {
         /* T-0087: долгое [B] — шаг назад (медленнее); на паузе плашки и в волне ходить нельзя. */
         if (e->map_pause) {
@@ -1653,6 +1831,18 @@ void emu_update(Emu *e, double dt_ms)
 
     ritual_quick_update(e);
     ritual_trial_update(e); /* T-0079d: 3 импульса испытания Чаши/Молитвы */
+
+    /* T-0085: экран СБОР до миссии — игровое время и ядро стоят; долгое [B] —
+     * назад (отмена СБОРа, карта не стартует). */
+    if (e->loadout_active) {
+        if (e->btn_down[EMU_BTN_B] && !e->btn_long_fired[EMU_BTN_B] &&
+            !e->btn_suppress[EMU_BTN_B] &&
+            e->now_ms - e->btn_down_ms[EMU_BTN_B] >= 1000.0) {
+            e->btn_long_fired[EMU_BTN_B] = 1;
+            emu_loadout_close(e);
+        }
+        return;
+    }
 
     if (e->g.state == ST_BOOT) {
         e->boot_ms += dt_ms;

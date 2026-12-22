@@ -3401,6 +3401,211 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: Q T-0087 map plaques/pause (door/relic/brother/markers/hive/exit/done)=ok\n");
     }
 
+    /* ==== R. T-0085: СБОР (оружие, реликвии, баффы) ==== */
+    {
+        static const char R_ROWS[] =
+            "############"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "############";
+        static const wah_map_def R_DEF = {
+            "r85", 12u, 5u, R_ROWS,
+            1u, { { 1u, 1u, 1u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u
+        };
+        int i;
+        uint32_t epoch0;
+        uint16_t hp0;
+        uint16_t base_hp;
+        uint16_t base_ar;
+
+        emu_map_stop(&e);
+        emu_loadout_close(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        memset(e.g.progress.relicsUnlocked, 0, sizeof(e.g.progress.relicsUnlocked));
+        t_check(&t, wah_relic_unlock(&e.g.progress, 11) == 1 &&
+                        wah_relic_unlock(&e.g.progress, 31) == 1 &&
+                        wah_relic_unlock(&e.g.progress, 39) == 1,
+                "R: реликвии 11/31/39 выданы");
+        e.g.marine.rank = WAH_RANK_SCOUT;
+        e.g.marine.hp = wah_max_hp(&e.g.progress, &e.g.marine);
+        e.g.marine.armor = wah_max_armor(&e.g.progress, &e.g.marine);
+
+        /* Скаут: пул, правило рук, экран стоит, реликвия по тиру. */
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R: СБОР открыт");
+        t_check(&t, e.loadout_active == 1 && e.loadout_def == &R_DEF,
+                "R: экран СБОР активен");
+        t_check(&t, e.loadout.w[WAH_LSLOT_MAIN] == WAH_W_SHOTGUN &&
+                        e.loadout.w[WAH_LSLOT_PISTOL] == WAH_W_BOLT_PISTOL &&
+                        e.loadout.w[WAH_LSLOT_MELEE] == WAH_W_KNIFE,
+                "R: Скаут — дробовик / болт-пистолет / нож");
+        t_check(&t, e.loadout.rank == WAH_RANK_SCOUT &&
+                        wah_loadout_hands_ok(&e.loadout) == 1,
+                "R: правило рук на дефолте");
+        t_check(&t, e.loadout.relic == 39, "R: активная реликвия — старший тир (39)");
+        epoch0 = e.epoch;
+        hp0 = e.g.marine.hp;
+        t_frames(&t, 30, 0);
+        t_check(&t, e.epoch == epoch0 && e.g.marine.hp == hp0,
+                "R: на СБОРе игровое время и ядро стоят");
+        t_shot(&t, "t0085_scout");
+
+        /* Курсор: [A/C] по строкам, [B] — выбор; цикл реликвий. */
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.loadout_row == 1, "R: [C] — курсор на пистолете");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.loadout_row == 3, "R: курсор на реликвии");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.relic == -1, "R: цикл реликвий — НЕТ");
+        t_shot(&t, "t0085_relic_none");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.relic == 11, "R: цикл реликвий — 11 (охладитель)");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.relic == 31, "R: цикл реликвий — 31 (Данте)");
+
+        /* Терминатор: двуручная штурм-пушка освобождает вторую руку. */
+        emu_loadout_close(&e);
+        e.g.marine.rank = WAH_RANK_TERMINATOR;
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R: СБОР терминатора");
+        t_check(&t, e.loadout.w[WAH_LSLOT_MAIN] == WAH_W_STORM_BOLTER &&
+                        e.loadout.w[WAH_LSLOT_MELEE] == WAH_W_POWER_FIST &&
+                        e.loadout.w[WAH_LSLOT_PISTOL] == WAH_LOADOUT_NONE,
+                "R: Терминатор — штурмболтер + силовой кулак");
+        t_check(&t, e.loadout_row == 0, "R: курсор на основном слоте");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.w[WAH_LSLOT_MAIN] == WAH_W_ASSAULT_CANNON &&
+                        e.loadout.w[WAH_LSLOT_MELEE] == WAH_LOADOUT_NONE &&
+                        e.loadout.w[WAH_LSLOT_PISTOL] == WAH_LOADOUT_NONE &&
+                        wah_loadout_hands_ok(&e.loadout) == 1,
+                "R: штурм-пушка (двуруч.) — второй слот пуст");
+        t_shot(&t, "t0085_terminator");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.loadout_row == 2, "R: курсор на ближнем бое");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.w[WAH_LSLOT_MELEE] == WAH_W_POWER_FIST &&
+                        e.loadout.w[WAH_LSLOT_MAIN] == WAH_LOADOUT_NONE &&
+                        wah_loadout_hands_ok(&e.loadout) == 1,
+                "R: одноручный кулак снял двуручную пушку");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.w[WAH_LSLOT_MELEE] == WAH_W_CHAINFIST,
+                "R: цепной кулак по циклу");
+        /* Дредноут: фикс штурм-пушка + кулак, выбор запрещён. */
+        emu_loadout_close(&e);
+        e.g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R: СБОР Дредноута");
+        t_check(&t, e.loadout.w[WAH_LSLOT_MAIN] == WAH_W_ASSAULT_CANNON &&
+                        e.loadout.w[WAH_LSLOT_MELEE] == WAH_W_POWER_FIST &&
+                        e.loadout.w[WAH_LSLOT_PISTOL] == WAH_LOADOUT_NONE,
+                "R: Дредноут — штурм-пушка + кулак (фикс)");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout.w[WAH_LSLOT_MAIN] == WAH_W_ASSAULT_CANNON,
+                "R: Дредноут — выбор не меняется");
+        t_shot(&t, "t0085_dreadnought");
+
+        /* Рота Смерти: блок БАФФ/ДЕБАФФ и урон x1.5 в бою на карте. */
+        emu_loadout_close(&e);
+        e.g.marine.rank = WAH_RANK_DEATH_COMPANY;
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1 &&
+                        e.loadout.rank == WAH_RANK_DEATH_COMPANY,
+                "R: СБОР Роты Смерти");
+        t_shot(&t, "t0085_dc");
+        for (i = 0; i < 4; i++) {
+            t_tap(&t, SDLK_RIGHT);
+        }
+        t_check(&t, e.loadout_row == 4, "R: курсор на [B] В БОЙ");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.loadout_active == 0 && e.map_active == 1,
+                "R: [B] В БОЙ запускает карту");
+        t_check(&t, e.battle.use_loadout == 1 && e.battle.dc_dmg_x15 == 1 &&
+                        e.battle.relic_heat_pct == -50,
+                "R: сбор Роты Смерти дошёл до боя (DC, реликвия 39)");
+        bt_put(&e, 0, 5, 1);
+        e.battle.hp[0] = 100u;
+        e.battle.mob_seen = 1u;
+        e.battle.beam_ms = 600.0;
+        t_frames(&t, 1, 0);
+        t_check(&t, e.battle.shots == 1 && e.battle.crits == 1u &&
+                        e.battle.hp[0] == 34u,
+                "R: Рота Смерти в бою — крит 22*1.5*2 = 66 (hp 100 -> 34)");
+        emu_map_stop(&e);
+
+        /* Реликвия 31 (Данте, +20% урон/HP/AR) меняет бой и HP на карте. */
+        e.g.marine.rank = WAH_RANK_SCOUT;
+        base_hp = wah_max_hp(&e.g.progress, &e.g.marine);
+        base_ar = wah_max_armor(&e.g.progress, &e.g.marine);
+        e.g.marine.hp = base_hp;
+        e.g.marine.armor = base_ar;
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R: СБОР Скаута (реликвия)");
+        for (i = 0; i < 3; i++) {
+            t_tap(&t, SDLK_RIGHT);
+        }
+        t_tap(&t, SDLK_SPACE); /* 39 -> none */
+        t_tap(&t, SDLK_SPACE); /* none -> 11 */
+        t_tap(&t, SDLK_SPACE); /* 11 -> 31 */
+        t_check(&t, e.loadout.relic == 31, "R: выбрана реликвия 31");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_active == 1 && e.battle.use_loadout == 1 &&
+                        e.battle.w_damage == 16 && e.battle.relic_damage_pct == 20,
+                "R: реликвия 31 дошла до боя (+20% урон)");
+        t_check(&t, e.map_buff_hp == (uint16_t)(base_hp * 20u / 100u) &&
+                        e.g.marine.hp == (uint16_t)(base_hp + e.map_buff_hp),
+                "R: реликвия 31 добавила +20% HP на карте");
+        t_check(&t, e.map_buff_ar == (uint16_t)(base_ar * 20u / 100u) &&
+                        e.g.marine.armor == (uint16_t)(base_ar + e.map_buff_ar),
+                "R: реликвия 31 добавила +20% AR на карте");
+        emu_map_stop(&e);
+        t_check(&t, e.g.marine.hp == base_hp && e.g.marine.armor == base_ar,
+                "R: после карты HP/AR возвращены к базе");
+
+        /* Выбор оружия меняет параметры боя на карте: болтер vs штурмболтер. */
+        e.g.marine.rank = WAH_RANK_TACTICAL;
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R: СБОР Тактика");
+        for (i = 0; i < 4; i++) {
+            t_tap(&t, SDLK_RIGHT);
+        }
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_active == 1 && e.battle.w_damage == 22 &&
+                        e.battle.w_burst == 1 && e.battle.w_range == 8 &&
+                        e.battle.w_heat == 9,
+                "R: Тактик — болтер 22/1/8/9 в бою");
+        emu_map_stop(&e);
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R: СБОР Тактика (2)");
+        t_tap(&t, SDLK_SPACE); /* болтер -> штурмболтер */
+        t_check(&t, e.loadout.w[WAH_LSLOT_MAIN] == WAH_W_STORM_BOLTER,
+                "R: выбран штурмболтер");
+        for (i = 0; i < 4; i++) {
+            t_tap(&t, SDLK_RIGHT);
+        }
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_active == 1 && e.battle.w_burst == 2 &&
+                        e.battle.w_damage == 18 && e.battle.w_heat == 5,
+                "R: штурмболтер — очередь 2 (18/2/5) в бою");
+        emu_map_stop(&e);
+
+        /* Долгое [B] на СБОРе — назад, карта не стартует. */
+        t_check(&t, emu_loadout_open(&e, &R_DEF) == 1, "R: СБОР (отмена)");
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.loadout_active == 0 && e.map_active == 0,
+                "R: долгое [B] на СБОРе — назад");
+
+        emu_loadout_close(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.marine.rank = WAH_RANK_SCOUT;
+        e.g.marine.hp = wah_max_hp(&e.g.progress, &e.g.marine);
+        e.g.marine.armor = wah_max_armor(&e.g.progress, &e.g.marine);
+        WAH_PRINTF("selftest: R T-0085 loadout (arms/pools/relics/buff/forecast)=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();
@@ -3521,7 +3726,7 @@ static void print_help(const char *argv0)
     printf("  --selftest        автотест v3 через SDL-события клавиатуры\n");
     printf("  --shots DIR       папка для снимков BMP в самотесте\n");
     printf("  --benchmark SEC   замер FPS (скрытое окно 720x720)\n");
-    printf("  --map ID          войти сразу в ходьбу по карте: tut1, cm1, cmp01 (T-0082)\n");
+    printf("  --map ID          экран СБОР перед миссией: tut1, cm1, cmp01 (T-0085)\n");
     printf("  --help            эта справка\n");
     printf("Клавиши (три кнопки):\n");
     printf("  [A] VOL-  : Left / Up   (карусель назад, в списке влево/вверх, сброс тепла на радаре)\n");
@@ -3643,7 +3848,8 @@ int main(int argc, char **argv)
             if (e.g.state == ST_BOOT) {
                 emu_finish_boot(&e);
             }
-            (void)emu_map_start(&e, md);
+            /* T-0085: перед миссией — экран СБОР (оружие, реликвия, баффы). */
+            (void)emu_loadout_open(&e, md);
         }
         last_wall = wall_ms();
         {
