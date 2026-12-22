@@ -731,7 +731,7 @@ Issue: #45 (T-0081)
 Доработка: зоны разобраны по спеке recomp (`mis_obj_type_name`: тип = `flags & 0x0F`, 1 reach, 2 deliver, 3 cleanse, 4 seal, 5 eliminate, 6 timer, 7 toggle, 8 defend, 9 retrieve; биты 31/30/23/22/21/20 — атрибуты), `kind` по смыслу: exit 58 / room 41 / waypoint 85 / rule 33, `other` = 0; в зоне добавлены `type`, `type_id`, `param1/2`, `spatial`, `campaign` (true 95/217 — пространственные reach/cleanse, остальные 122 помечены false для T-0082); INDEX пишет сам конвертер (`--dir`); `maps/` перегенерированы (не-зональные поля идентичны), `check_maps.py` 70/0; отчёт с п.5 «Артефакты»; статус review.
 Принято (vm, `891e361`): 217 зон, `other` = 0 (exit 58 / room 41 / waypoint 85 / rule 33), `campaign` true 95 / false 122, поля `type/type_id/param1/2/spatial/campaign/attrs` у всех зон; `check_maps.py` 70/0 и структура строк воспроизведены на VM; не-зональные поля `tut1` = `32f9e77`; превью те же; INDEX сходится с JSON; п.5 отчёта на месте; Issue #45 закрыт.
 
-### T-0082 | agent: vm | status: todo
+### T-0082 | agent: vm | status: doing
 
 Issue: #46 (T-0082)
 Спека: `projects/wahagotchi/TZ_V6.md` §T-0082 (ходьба по карте). Предыдущая: T-0081 принята (`891e361`).
