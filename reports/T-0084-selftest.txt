@@ -14,4 +14,6 @@ selftest: M T-0066 gen art (72 sprites/anim, 12 bg, 2-frame anim)=ok
 selftest: N T-0082 map walk (3 maps: turn/step/wall/door/camera)=ok
 selftest: O T-0083 waves/goals (timer/spawn/block/clear/breathe/goals 1-4)=ok
 selftest: P T-0084 map battle (autofire/heat/overheat/cooling/BFS/melee/crit)=ok
-selftest: PASS (fails=0, checks=534, frames=3693, screenshots=104)
+selftest: P2 T-0084 map battle on real maps (cm1/cmp01 autofire/heat/BFS/door/LOS)=ok
+selftest: Q T-0087 map plaques/pause (door/relic/brother/markers/hive/exit/done)=ok
+selftest: PASS (fails=0, checks=632, frames=4067, screenshots=116)
