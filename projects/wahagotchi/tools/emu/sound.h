@@ -78,8 +78,15 @@ int wah_snd_sample_len(int ev, int sample_rate);
 uint32_t wah_snd_sample_bytes(void); /* суммарный размер встроенных сэмплов, Б */
 int wah_snd_sample_count(void);       /* число встроенных сэмплов */
 double wah_snd_ping_interval_ms(int dist_tiles);
-int wah_snd_music_len(int sample_rate);
-int wah_snd_render_music(int16_t *out, int max_samples, int sample_rate, uint32_t *pos);
+/* T-0091: две фоновые дорожки — 0: TRACK03 (титул), 1: TRACK16 (вторая тема:
+ * высадка/итоги). wah_snd_music_track_for_state выбирает дорожку по состоянию
+ * игры (-1 — без музыки). */
+#define WAH_SND_MUSIC_TRACKS 2
+#define WAH_SND_MUSIC_TITLE 0
+#define WAH_SND_MUSIC_SECOND 1
+int wah_snd_music_track_for_state(uint8_t state);
+int wah_snd_music_len(int track, int sample_rate);
+int wah_snd_render_music(int track, int16_t *out, int max_samples, int sample_rate, uint32_t *pos);
 
 /* T-0086: трекер звуковых событий карты (WahSndMapPoll ниже). st живёт в Emu
  * (EmuSndState, emu.h). poll возвращает одно событие за кадр (или NONE) и

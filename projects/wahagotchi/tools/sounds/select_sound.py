@@ -118,7 +118,7 @@ def main():
         src = os.path.join(a.src, ev["src"])
         s, sr = read_wav(src)
         s = resample(s, sr, rate)
-        s = cut(s, rate, ev["ms"])
+        s = cut(s, rate, ev["ms"], ev.get("from_ms", 0))
         s = fade_tail(s, rate)
         s = normalize(s)
         name = ev["event"]
@@ -129,23 +129,26 @@ def main():
         print("%-10s %-17s %5d мс  %5d" % (name, ev["src"], ev["ms"],
                                            max(abs(v) for v in s)))
 
-    mu = sel.get("music")
-    if mu:
+    musics = sel.get("music", [])
+    if isinstance(musics, dict):
+        musics = [musics]
+    for mu in musics:
         s, sr = read_wav(os.path.join(a.src, mu["src"]))
         s = resample(s, sr, rate)
         s = cut(s, rate, mu["ms"], mu.get("from_ms", 0))
         s = normalize(s, 0.80)
-        write_wav(os.path.join(ASSETS, "music_title.wav"), s, rate)
+        mname = mu.get("name", "music")
+        write_wav(os.path.join(ASSETS, mname + ".wav"), s, rate)
         bits = int(mu.get("bits", 8))
         if bits == 8:
             q = [max(0, min(255, int(round(v / 256.0)) + 128)) for v in s]
-            arrays.append(("music_title", 8, q))
+            arrays.append((mname, 8, q))
             total_bytes += len(q)
         else:
-            arrays.append(("music_title", 16, s))
+            arrays.append((mname, 16, s))
             total_bytes += len(s) * 2
-        table.append(("music", len(arrays) - 1, len(s), bits, 1))
-        print("%-10s %-17s %5d мс  %d бит" % ("music", mu["src"], mu["ms"], bits))
+        table.append((mname, len(arrays) - 1, len(s), bits, 1))
+        print("%-12s %-17s %5d мс  %d бит" % (mname, mu["src"], mu["ms"], bits))
 
     max_bytes = int(sel["max_bytes"])
     print("итого встроено: %d Б (бюджет %d Б)" % (total_bytes, max_bytes))
@@ -154,7 +157,7 @@ def main():
 
     lines = []
     lines.append("/* Сгенерировано tools/sounds/select_sound.py из tools/sounds/selection.json.")
-    lines.append(" * T-0086: сэмплы Space Hulk 3DO (HULKFX.FRM, MUSIC.FF) 24 кГц, моно.")
+    lines.append(" * T-0086/T-0091: сэмплы Space Hulk 3DO (HULKFX.FRM, MUSIC.FF) 24 кГц, моно.")
     lines.append(" * Не править руками — менять selection.json и перегенерировать. */")
     lines.append("#ifndef WAH_SOUND_SAMPLES_H")
     lines.append("#define WAH_SOUND_SAMPLES_H")

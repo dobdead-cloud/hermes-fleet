@@ -3969,8 +3969,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         /* 1. Сэмплы: 9 событий — длина>0, рендер, не тишина; бюджет флэша. */
         t_check(&t, wah_snd_sample_bytes() > 150000u && wah_snd_sample_bytes() <= 409600u,
                 "T: сэмплы в бюджете до 400 КБ");
-        t_check(&t, wah_snd_sample_count() == 10,
-                "T: 10 сэмплов (9 событий + фоновая дорожка)");
+        t_check(&t, wah_snd_sample_count() == 11,
+                "T: 11 сэмплов (9 событий + 2 фоновые дорожки)");
         for (k = 0; k < 9; k++) {
             int ev = EVS[k];
             int mx = 0;
@@ -3998,7 +3998,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, ok == 1, "T: 9 сэмплов 3DO — длина, рендер, не тишина");
 
-        /* Частоты писка и клика по нулям сигнала (писк ~690 Гц, клик ~2790 Гц). */
+        /* Частоты писка и клика по нулям сигнала (T-0091: ping = hulkfx_11
+         * 1050 Гц-тон с низом, click = hulkfx_27 0.044 с ~900 Гц). */
         n = wah_snd_render(WAH_SND_PING, pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
         {
             int zc = 0;
@@ -4009,8 +4010,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 }
             }
             zc_prev = (double)zc / 2.0 / ((double)n / (double)WAH_SND_RATE);
-            t_check(&t, zc_prev > 550.0 && zc_prev < 820.0,
-                    "T: писк радара — тон ~690 Гц");
+            t_check(&t, zc_prev > 450.0 && zc_prev < 620.0,
+                    "T: писк радара — тон hulkfx_11 (доминанта 1050 Гц)");
         }
         n = wah_snd_render(WAH_SND_CLICK, pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
         {
@@ -4021,16 +4022,18 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     zc++;
                 }
             }
-            t_check(&t, (double)zc / 2.0 / ((double)n / (double)WAH_SND_RATE) > 2200.0,
-                    "T: клик кнопки — высокий бип ~2.8 кГц");
+            t_check(&t, (double)zc / 2.0 / ((double)n / (double)WAH_SND_RATE) > 800.0 &&
+                            (double)zc / 2.0 / ((double)n / (double)WAH_SND_RATE) < 1100.0,
+                    "T: клик кнопки — короткий бип hulkfx_27 (~900 Гц)");
         }
 
-        /* Фоновая дорожка: петля 4 с, курсор заворачивается. */
-        n = wah_snd_music_len(WAH_SND_RATE);
-        t_check(&t, n > WAH_SND_RATE, "T: дорожка длиннее секунды");
+        /* Фоновые дорожки T-0091: TRACK03 (титул) + TRACK16 (высадка/итоги),
+         * обе петлёй 4 с, курсор заворачивается, дорожки различаются. */
+        n = wah_snd_music_len(WAH_SND_MUSIC_TITLE, WAH_SND_RATE);
+        t_check(&t, n > WAH_SND_RATE, "T: дорожка 03 длиннее секунды");
         ok = 0;
         for (k = 0; k < 3 && !ok; k++) {
-            int got = wah_snd_render_music(pcm, 1000, WAH_SND_RATE, &pos);
+            int got = wah_snd_render_music(WAH_SND_MUSIC_TITLE, pcm, 1000, WAH_SND_RATE, &pos);
             if (got == 1000) {
                 int i;
                 for (i = 0; i < got; i++) {
@@ -4041,9 +4044,42 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 }
             }
         }
-        t_check(&t, ok == 1 && pos > 0u, "T: дорожка рендерится петлёй");
+        t_check(&t, ok == 1 && pos > 0u, "T: дорожка 03 рендерится петлёй");
         t_check(&t, n % 1000 != 0 || pos == 0u || pos < (uint32_t)n,
-                "T: курсор петли в пределах длины");
+                "T: курсор петли 03 в пределах длины");
+        {
+            int n2 = wah_snd_music_len(WAH_SND_MUSIC_SECOND, WAH_SND_RATE);
+            int16_t pcm2[1000];
+            uint32_t pos2 = 0;
+            int got2;
+            int diff = 0;
+            int i;
+            t_check(&t, n2 > WAH_SND_RATE, "T: дорожка 16 длиннее секунды");
+            got2 = wah_snd_render_music(WAH_SND_MUSIC_SECOND, pcm2, 1000, WAH_SND_RATE, &pos2);
+            ok = 0;
+            for (i = 0; i < got2; i++) {
+                if (pcm2[i] != 0) {
+                    ok = 1;
+                }
+                if (pcm2[i] != pcm[i]) {
+                    diff = 1;
+                }
+            }
+            t_check(&t, got2 == 1000 && ok == 1 && pos2 == 1000u,
+                    "T: дорожка 16 рендерится и крутит свой курсор");
+            t_check(&t, diff == 1, "T: дорожки 03 и 16 — разные сэмплы");
+            t_check(&t, wah_snd_music_len(WAH_SND_MUSIC_TRACKS, WAH_SND_RATE) == 0,
+                    "T: несуществующая дорожка — длины нет");
+        }
+        t_check(&t, wah_snd_music_track_for_state(ST_TITLE) == WAH_SND_MUSIC_TITLE,
+                "T: ST_TITLE — дорожка TRACK03");
+        t_check(&t, wah_snd_music_track_for_state(ST_SORTIE) == WAH_SND_MUSIC_SECOND &&
+                        wah_snd_music_track_for_state(ST_RESULT) == WAH_SND_MUSIC_SECOND &&
+                        wah_snd_music_track_for_state(ST_MEMORIAL) == WAH_SND_MUSIC_SECOND,
+                "T: высадка/итоги/мемориал — вторая тема TRACK16");
+        t_check(&t, wah_snd_music_track_for_state(ST_MAIN) == -1 &&
+                        wah_snd_music_track_for_state(ST_DEATH) == -1,
+                "T: в бою/смерти/прочих — фоновая музыка не выбирается");
 
         /* 2. Интервал писка: 1.2 с далеко -> 0.15 с вплотную. */
         t_check(&t, wah_snd_ping_interval_ms(1) == WAH_SND_PING_MS_NEAR,
@@ -4195,7 +4231,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
-        WAH_PRINTF("selftest: T T-0086 sounds (9 samples 24k/%u B, ping 1.2->0.15s, events log)=ok\n",
+        WAH_PRINTF("selftest: T T-0091 sounds (11 samples 24k/%u B, ping 1.2->0.15s, music 03/16, events log)=ok\n",
                    (unsigned)wah_snd_sample_bytes());
     }
 

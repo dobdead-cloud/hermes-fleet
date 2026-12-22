@@ -1,17 +1,20 @@
 {
   "rate": 24000,
   "max_bytes": 409600,
-  "note": "T-0086: карта событий -> клип HULKFX.FRM (номер 1..44). Выбор по спектрограмме/огибающей (см. reports/T-0086.md).",
+  "note": "T-0091: карта событий -> клип HULKFX.FRM по банку PC-версии (HULKW95.EXE, таблица 0x0045B630, 57 записей с алиасами; файл = chunk+1). Карта: reports/T-0091.md.",
   "events": [
-    {"event": "ping",     "src": "hulkfx_38.wav", "ms": 250},
-    {"event": "click",    "src": "hulkfx_35.wav", "ms": 180},
-    {"event": "shot",     "src": "hulkfx_23.wav", "ms": 450},
-    {"event": "hit",      "src": "hulkfx_19.wav", "ms": 90},
-    {"event": "scream",   "src": "hulkfx_09.wav", "ms": 800},
-    {"event": "siren",    "src": "hulkfx_29.wav", "ms": 1200},
-    {"event": "step",     "src": "hulkfx_43.wav", "ms": 150},
-    {"event": "door",     "src": "hulkfx_40.wav", "ms": 600},
-    {"event": "overheat", "src": "hulkfx_34.wav", "ms": 180}
+    {"event": "ping",     "src": "hulkfx_11.wav", "ms": 300,  "id": "0x0C", "why": "писк моцион-трекера (MotionTrackerTimerCb), hulkfx_11 = чистый тон 1050 Гц"},
+    {"event": "click",    "src": "hulkfx_27.wav", "ms": 50,   "id": "0x22", "why": "клик UI (Sfx_PlayUIBeepWithDelay / фронтенд), 0.044 с"},
+    {"event": "shot",     "src": "hulkfx_01.wav", "ms": 500,  "id": "0x00", "why": "WeaponTable[1].fire_sfx=0x00 (шторм-болтер), 4 низких пульсации"},
+    {"event": "hit",      "src": "hulkfx_06.wav", "ms": 350,  "id": "0x05", "why": "WeaponTable[1].impact_sfx=0x05 -> алиас записи 5 -> hulkfx_06"},
+    {"event": "scream",   "src": "hulkfx_09.wav", "ms": 800,  "id": "0x0A", "why": "Stealer_Kill: обычный генокрад -> SFX 0x0A (голосовой тон 200->735 Гц)"},
+    {"event": "siren",    "src": "hulkfx_29.wav", "ms": 1200, "id": "0x25", "why": "сирена волны (механика эмулятора): hulkfx_29 = двухтоновая пульсация 790/950 Гц; в игре id 0x25 не вызывается"},
+    {"event": "step",     "src": "hulkfx_10.wav", "ms": 200,  "id": "0x0D", "why": "Term_MoveStep SFX 0x0D -> алиас банка -> запись 0x0B (hulkfx_10)"},
+    {"event": "door",     "src": "hulkfx_10.wav", "ms": 600,  "id": "0x0B", "why": "Door_Open мотор двери SFX 0x0B -> hulkfx_10"},
+    {"event": "overheat", "src": "hulkfx_34.wav", "ms": 180,  "id": "0x2A", "why": "перегрев (механика эмулятора): высокий чирп 780->1440 Гц, id 0x2A переключатель; в игре отдельного перегрева нет"}
   ],
-  "music": {"event": "music", "src": "music/TRACK03.WAV", "from_ms": 5000, "ms": 4000, "bits": 8}
+  "music": [
+    {"name": "music",        "src": "music/TRACK03.WAV", "from_ms": 5000, "ms": 4000, "bits": 8, "role": "титул (ST_TITLE)"},
+    {"name": "music_second", "src": "music/TRACK16.WAV", "from_ms": 5000, "ms": 4000, "bits": 8, "role": "вторая тема: высадка/итоги (ST_SORTIE/ST_RESULT)"}
+  ]
 }

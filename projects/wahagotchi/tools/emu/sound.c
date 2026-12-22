@@ -283,14 +283,50 @@ double wah_snd_ping_interval_ms(int dist_tiles)
                (double)(WAH_SND_PING_DIST_FAR - WAH_SND_PING_DIST_NEAR);
 }
 
-int wah_snd_music_len(int sample_rate)
+static const WahSndSample *snd_music_find(int track)
 {
-    return wah_snd_sample_len(WAH_SND_MUSIC, sample_rate);
+    static const char *const NAMES[WAH_SND_MUSIC_TRACKS] = { "music", "music_second" };
+    int i;
+
+    if (track < 0 || track >= WAH_SND_MUSIC_TRACKS) {
+        return NULL;
+    }
+    for (i = 0; i < WAH_SND_SAMPLE_COUNT; i++) {
+        if (strcmp(WAH_SND_SAMPLES[i].name, NAMES[track]) == 0) {
+            return &WAH_SND_SAMPLES[i];
+        }
+    }
+    return NULL;
 }
 
-int wah_snd_render_music(int16_t *out, int max_samples, int sample_rate, uint32_t *pos)
+int wah_snd_music_track_for_state(uint8_t state)
 {
-    const WahSndSample *s = snd_sample_find(WAH_SND_MUSIC);
+    switch (state) {
+    case ST_TITLE:
+        return WAH_SND_MUSIC_TITLE;
+    case ST_SORTIE:
+    case ST_RESULT:
+    case ST_MEMORIAL:
+        return WAH_SND_MUSIC_SECOND;
+    default:
+        return -1;
+    }
+}
+
+int wah_snd_music_len(int track, int sample_rate)
+{
+    const WahSndSample *s = snd_music_find(track);
+
+    if (s == NULL || sample_rate <= 0) {
+        return 0;
+    }
+    return (int)((unsigned long long)s->len * (unsigned long long)sample_rate /
+                 (unsigned long long)WAH_SND_SAMPLE_RATE);
+}
+
+int wah_snd_render_music(int track, int16_t *out, int max_samples, int sample_rate, uint32_t *pos)
+{
+    const WahSndSample *s = snd_music_find(track);
     int loop_n;
     int n;
     int i;
