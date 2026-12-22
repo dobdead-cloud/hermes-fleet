@@ -14,6 +14,7 @@
 #include "save.h"
 #include "tick.h"
 #include "maps_embed.h"
+#include "sound.h"
 
 static void copy_str(char *dst, size_t cap, const char *src)
 {
@@ -911,6 +912,8 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     e->map_pause_hint = NULL;
     e->map_in_exit = 0;
     e->map_plaques = 0;
+    /* T-0086: звуковой трекер карты — старт с текущего состояния (без звука). */
+    wah_snd_map_init(&e->snd, e);
     for (i = 0; i < emu_map_count(); i++) {
         if (emu_map_get(i) == def) {
             e->map_idx = i;
@@ -1783,6 +1786,10 @@ void emu_button_down(Emu *e, int button)
     e->btn_long_fired[button] = 0;
     e->btn_down_ms[button] = e->now_ms;
     e->btn_next_repeat_ms[button] = e->now_ms + 400.0;
+    /* T-0086: клик кнопки (в карте и меню) — событие CLICK. */
+    if (e->map_active) {
+        wah_snd_event_note(&e->snd, WAH_SND_CLICK);
+    }
     if (button == EMU_BTN_C && e->g.state == ST_SORTIE &&
         e->g.radar.status == WAH_RADAR_ACTIVE) {
         wah_radar_press_c_hold_begin(&e->g);
@@ -1962,6 +1969,9 @@ void emu_update(Emu *e, double dt_ms)
         /* T-0084: бой на карте — автоогонь, heat, BFS-генокрады, ближний бой. */
         wah_battle_update(&e->battle, &e->mission, &e->walk, &e->g, dt_ms,
                           (int)e->walk.x, (int)e->walk.y);
+        /* T-0086: звуковые события карты (выстрел/попадание/вопль/сирена/дверь/
+         * шаг/писк радара) — счётчики и лог в e->snd; проигрывает звуковой слой. */
+        (void)wah_snd_map_poll(&e->snd, e, dt_ms);
         if (e->g.marine.hp == 0u) {
             emu_map_stop(e); /* боец погиб — дальше экран смерти/итогов ядра */
             sync_after_core(e);

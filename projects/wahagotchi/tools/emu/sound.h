@@ -20,11 +20,29 @@ enum {
     WAH_SND_DEATH = 6,   /* гибель */
     WAH_SND_RAGE = 7,    /* Чёрная Ярость / Рота Смерти */
     WAH_SND_LOW = 8,     /* мемориал / новый боец */
-    WAH_SND_COUNT = 9
+    /* T-0086: сэмпловые события игрового слоя из Space Hulk 3DO
+     * (HULKFX.FRM / MUSIC.FF, 24 кГц, ресемпл из 11 025 / 44 100). PING и CLICK
+     * тоже переведены на сэмплы; DOZOR..LOW остаются синтезными джинглами. */
+    WAH_SND_SHOT = 9,     /* выстрел (болтер) */
+    WAH_SND_HIT = 10,     /* попадание */
+    WAH_SND_SCREAM = 11,  /* вопль/смерть генокрада */
+    WAH_SND_SIREN = 12,   /* сирена волны */
+    WAH_SND_STEP = 13,    /* шаг по металлу */
+    WAH_SND_DOOR = 14,    /* гермодверь */
+    WAH_SND_OVERHEAT = 15,/* перегрев ствола */
+    WAH_SND_MUSIC = 16,   /* фоновая дорожка (хор/орган), петлёй */
+    WAH_SND_COUNT = 17
 };
 
 #define WAH_SND_RATE 24000
 #define WAH_SND_MAX_SAMPLES (WAH_SND_RATE * 3 / 2) /* максимум 1.5 с на событие */
+
+/* T-0086: писк радара в карте — интервал по дистанции до ближайшего
+ * генокрада (тайлы): 1.2 с далеко -> 0.15 с вплотную. */
+#define WAH_SND_PING_MS_NEAR 150.0
+#define WAH_SND_PING_MS_FAR 1200.0
+#define WAH_SND_PING_DIST_NEAR 1
+#define WAH_SND_PING_DIST_FAR 12
 
 typedef struct {
     uint8_t last_state;
@@ -52,6 +70,26 @@ const char *wah_snd_name(int ev);
 int wah_snd_render(int ev, int16_t *out, int max_samples, int sample_rate);
 int wah_snd_render_sfx(int idx, int16_t *out, int max_samples, int sample_rate);
 const char *wah_snd_score_name(int score);
+
+/* T-0086: сэмплы 3DO. Длина сэмпла события в сэмплах при sample_rate (0 — нет
+ * сэмпла, событие синтезное); интервал писка радара по дистанции (тайлы,
+ * 1 -> 150 мс, 12+ -> 1200 мс, -1 -> 0); фоновая дорожка петлёй (pos — курсор). */
+int wah_snd_sample_len(int ev, int sample_rate);
+uint32_t wah_snd_sample_bytes(void); /* суммарный размер встроенных сэмплов, Б */
+int wah_snd_sample_count(void);       /* число встроенных сэмплов */
+double wah_snd_ping_interval_ms(int dist_tiles);
+int wah_snd_music_len(int sample_rate);
+int wah_snd_render_music(int16_t *out, int max_samples, int sample_rate, uint32_t *pos);
+
+/* T-0086: трекер звуковых событий карты (WahSndMapPoll ниже). st живёт в Emu
+ * (EmuSndState, emu.h). poll возвращает одно событие за кадр (или NONE) и
+ * копит счётчики/лог в st; dt_ms — реальные мс кадра. */
+void wah_snd_map_init(EmuSndState *st, const Emu *e);
+int wah_snd_map_poll(EmuSndState *st, const Emu *e, double dt_ms);
+/* Записать событие в счётчики/лог трекера (напр. CLICK по нажатию кнопки). */
+void wah_snd_event_note(EmuSndState *st, int ev);
+/* Дистанция (Чебышёв, тайлы) до ближайшего живого генокрада, -1 — нет. */
+int wah_snd_nearest_stealer(const Emu *e);
 
 /* Запись WAV (S16 mono) — для самотеста и проверки «звук играет» без железа. */
 typedef struct {

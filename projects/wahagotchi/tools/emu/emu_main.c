@@ -24,6 +24,7 @@
 #include "maps_embed.h"
 #include "patrol.h"
 #include "save.h"
+#include "sound.h"
 #include "tick.h"
 
 #define WAH_PRINTF(...) printf(__VA_ARGS__)
@@ -3796,6 +3797,273 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         WAH_PRINTF("selftest: S T-0088 campaign (6 maps/numbering/locks/menu/m1/m2/--map)=ok\n");
+    }
+
+
+    /* ==== T. T-0086: звуки 3DO (сэмплы, писк радара, лог событий карты) ==== */
+    {
+        static const char T6_ROWS[] =
+            "##############"
+            "#....+.......#"
+            "#....#.......#"
+            "#....#.......#"
+            "#............#"
+            "#............#"
+            "##############";
+        static const wah_map_def T6_DEF = {
+            "t6", 14u, 7u, T6_ROWS,
+            1u, { { 1u, 1u, 1u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u, 0u, 0u } },
+            1u, { { 12u, 1u, 0u } },
+            0u
+        };
+        static int16_t pcm[WAH_SND_MAX_SAMPLES];
+        static const int EVS[9] = { WAH_SND_PING, WAH_SND_CLICK, WAH_SND_SHOT,
+                                    WAH_SND_HIT, WAH_SND_SCREAM, WAH_SND_SIREN,
+                                    WAH_SND_STEP, WAH_SND_DOOR, WAH_SND_OVERHEAT };
+        int k;
+        int n;
+        int ok = 1;
+        uint32_t pos = 0;
+        uint32_t pings0;
+        uint32_t base;
+        double iv_far;
+        double iv_near;
+        double zc_prev = -1.0;
+
+        /* 1. Сэмплы: 9 событий — длина>0, рендер, не тишина; бюджет флэша. */
+        t_check(&t, wah_snd_sample_bytes() > 150000u && wah_snd_sample_bytes() <= 409600u,
+                "T: сэмплы в бюджете до 400 КБ");
+        t_check(&t, wah_snd_sample_count() == 10,
+                "T: 10 сэмплов (9 событий + фоновая дорожка)");
+        for (k = 0; k < 9; k++) {
+            int ev = EVS[k];
+            int mx = 0;
+            int i;
+            n = wah_snd_sample_len(ev, WAH_SND_RATE);
+            if (n <= 0 || n > WAH_SND_MAX_SAMPLES) {
+                ok = 0;
+                continue;
+            }
+            if (wah_snd_render(ev, pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE) != n) {
+                ok = 0;
+            }
+            for (i = 0; i < n; i++) {
+                int v = pcm[i];
+                if (v < 0) {
+                    v = -v;
+                }
+                if (v > mx) {
+                    mx = v;
+                }
+            }
+            if (mx < 2000) {
+                ok = 0;
+            }
+        }
+        t_check(&t, ok == 1, "T: 9 сэмплов 3DO — длина, рендер, не тишина");
+
+        /* Частоты писка и клика по нулям сигнала (писк ~690 Гц, клик ~2790 Гц). */
+        n = wah_snd_render(WAH_SND_PING, pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
+        {
+            int zc = 0;
+            int i;
+            for (i = 1; i < n; i++) {
+                if ((pcm[i - 1] < 0) != (pcm[i] < 0)) {
+                    zc++;
+                }
+            }
+            zc_prev = (double)zc / 2.0 / ((double)n / (double)WAH_SND_RATE);
+            t_check(&t, zc_prev > 550.0 && zc_prev < 820.0,
+                    "T: писк радара — тон ~690 Гц");
+        }
+        n = wah_snd_render(WAH_SND_CLICK, pcm, WAH_SND_MAX_SAMPLES, WAH_SND_RATE);
+        {
+            int zc = 0;
+            int i;
+            for (i = 1; i < n; i++) {
+                if ((pcm[i - 1] < 0) != (pcm[i] < 0)) {
+                    zc++;
+                }
+            }
+            t_check(&t, (double)zc / 2.0 / ((double)n / (double)WAH_SND_RATE) > 2200.0,
+                    "T: клик кнопки — высокий бип ~2.8 кГц");
+        }
+
+        /* Фоновая дорожка: петля 4 с, курсор заворачивается. */
+        n = wah_snd_music_len(WAH_SND_RATE);
+        t_check(&t, n > WAH_SND_RATE, "T: дорожка длиннее секунды");
+        ok = 0;
+        for (k = 0; k < 3 && !ok; k++) {
+            int got = wah_snd_render_music(pcm, 1000, WAH_SND_RATE, &pos);
+            if (got == 1000) {
+                int i;
+                for (i = 0; i < got; i++) {
+                    if (pcm[i] != 0) {
+                        ok = 1;
+                        break;
+                    }
+                }
+            }
+        }
+        t_check(&t, ok == 1 && pos > 0u, "T: дорожка рендерится петлёй");
+        t_check(&t, n % 1000 != 0 || pos == 0u || pos < (uint32_t)n,
+                "T: курсор петли в пределах длины");
+
+        /* 2. Интервал писка: 1.2 с далеко -> 0.15 с вплотную. */
+        t_check(&t, wah_snd_ping_interval_ms(1) == WAH_SND_PING_MS_NEAR,
+                "T: писк вплотную — 0.15 с");
+        t_check(&t, wah_snd_ping_interval_ms(12) == WAH_SND_PING_MS_FAR &&
+                        wah_snd_ping_interval_ms(40) == WAH_SND_PING_MS_FAR,
+                "T: писк далеко — 1.2 с");
+        t_check(&t, wah_snd_ping_interval_ms(6) > WAH_SND_PING_MS_NEAR &&
+                        wah_snd_ping_interval_ms(6) < WAH_SND_PING_MS_FAR,
+                "T: середина дистанции — промежуточный интервал");
+        ok = 1;
+        for (k = 1; k < 12; k++) {
+            if (wah_snd_ping_interval_ms(k) > wah_snd_ping_interval_ms(k + 1)) {
+                ok = 0;
+            }
+        }
+        t_check(&t, ok == 1, "T: интервал монотонно растёт с дистанцией");
+        t_check(&t, wah_snd_ping_interval_ms(-1) == 0.0,
+                "T: нет генокрадов — писка нет");
+
+        /* 3. Карта: лог событий (шаг/клик/дверь/выстрел/попадание/вопль/перегрев). */
+        e.g.progress.missionsDone = 0u;
+        t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: вход в карту звуков");
+        t_check(&t, e.snd.events[WAH_SND_STEP] == 0u && e.snd.log_n == 0,
+                "T: трекер чист на старте карты");
+
+        t_tap(&t, SDLK_SPACE); /* шаг вперёд */
+        t_frames(&t, 2, 0);
+        t_check(&t, e.snd.events[WAH_SND_STEP] >= 1u &&
+                        e.snd.events[WAH_SND_CLICK] >= 1u,
+                "T: шаг и клик кнопки — события в логе");
+
+        base = e.snd.events[WAH_SND_DOOR];
+        e.walk.door_closed[0] = 1u;
+        t_frames(&t, 1, 0);
+        e.walk.door_closed[0] = 0u;
+        t_frames(&t, 1, 0);
+        t_check(&t, e.snd.events[WAH_SND_DOOR] == base + 2u,
+                "T: закрытие/открытие гермодвери — два события DOOR");
+
+        /* Выстрел -> попадание -> вопль. Генокрад в LOS, позицию держим. */
+        bt_put(&e, 0, 6, 1);
+        e.battle.hp[0] = 500u;
+        for (k = 0; k < 150 && e.battle.shot_hits == 0u; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 1u;
+        }
+        t_frames(&t, 2, 0); /* отложенные события кадра (маска) */
+        t_check(&t, e.battle.shots >= 1u && e.battle.shot_hits >= 1u,
+                "T: бой — выстрел и попадание прошли");
+        t_check(&t, e.snd.events[WAH_SND_SHOT] >= 1u &&
+                        e.snd.events[WAH_SND_HIT] >= 1u,
+                "T: выстрел и попадание — события в логе");
+
+        e.battle.hp[0] = 1u;
+        for (k = 0; k < 150 && e.battle.kills == 0u; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 1u;
+        }
+        t_frames(&t, 2, 0);
+        t_check(&t, e.battle.kills >= 1u && e.snd.events[WAH_SND_SCREAM] >= 1u,
+                "T: добой — вопль генокрада в логе");
+
+        /* Перегрев: heat 99 + выстрел -> ПЕРЕГРЕВ -> событие OVERHEAT. */
+        bt_put(&e, 1, 6, 1);
+        e.battle.hp[1] = 5000u;
+        e.battle.heat = 99.0;
+        for (k = 0; k < 150 && e.battle.overheats == 0u; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[1].x = 6u;
+            e.mission.mobs[1].y = 1u;
+        }
+        t_frames(&t, 2, 0);
+        t_check(&t, e.battle.overheats >= 1u &&
+                        e.snd.events[WAH_SND_OVERHEAT] >= 1u,
+                "T: перегрев ствола — событие OVERHEAT");
+
+        /* Лог событий боя: что именно услышал звуковой слой (для отчёта). */
+        WAH_PRINTF("selftest: T events log (%d):", e.snd.log_n);
+        for (k = 0; k < e.snd.log_n; k++) {
+            WAH_PRINTF(" %s", wah_snd_name((int)e.snd.log[k]));
+        }
+        WAH_PRINTF("\n");
+
+        /* 4. Писк радара в карте: далеко -> редко, вплотную -> часто. */
+        t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: перезаход (писк)");
+        e.walk.door_closed[0] = 1u; /* дверь закрыта: LOS режется, выстрелов нет */
+        bt_put(&e, 0, 11, 1);
+        e.battle.cooling = 1u; /* автоогонь выключен — только писк */
+        pings0 = e.snd.pings;
+        for (k = 0; k < 36; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 11u;
+            e.mission.mobs[0].y = 1u;
+        }
+        iv_far = e.snd.ping_interval_ms;
+        t_check(&t, e.snd.pings - pings0 >= 1u &&
+                        e.snd.events[WAH_SND_PING] >= 1u,
+                "T: писк радара идёт в карте (далеко)");
+        t_check(&t, iv_far > 900.0 && iv_far <= WAH_SND_PING_MS_FAR,
+                "T: далеко — интервал писка ~1.2 с");
+
+        e.mission.mobs[0].x = 2u;
+        e.mission.mobs[0].y = 2u; /* вплотную (дистанция 1 тайл) */
+        pings0 = e.snd.pings;
+        for (k = 0; k < 18; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            e.mission.mobs[0].x = 2u;
+            e.mission.mobs[0].y = 2u;
+        }
+        iv_near = e.snd.ping_interval_ms;
+        t_check(&t, iv_near == WAH_SND_PING_MS_NEAR,
+                "T: вплотную — интервал писка 0.15 с");
+        t_check(&t, e.snd.pings - pings0 >= 3u,
+                "T: вплотную писк частит (>=3 за 0.6 с)");
+        t_check(&t, iv_far > iv_near, "T: писк ускоряется с приближением");
+
+        /* 5. Сирена волны: таймер 1 мс, миссия 6 (0% пустых) — волна стартует. */
+        t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: перезаход (сирена)");
+        e.mission.mission_no = 6u;
+        e.mission.phase = WAH_WAVE_IDLE;
+        e.mission.timer_ms = 1.0;
+        t_frames(&t, 4, 0);
+        t_check(&t, e.mission.waves_started >= 1u &&
+                        e.snd.events[WAH_SND_SIREN] >= 1u,
+                "T: старт волны — сирена в логе");
+
+        /* Лог не пуст и все записи — известные события. */
+        ok = e.snd.log_n > 0 ? 1 : 0;
+        for (k = 0; k < e.snd.log_n; k++) {
+            if (e.snd.log[k] <= WAH_SND_NONE || e.snd.log[k] >= WAH_SND_COUNT) {
+                ok = 0;
+            }
+        }
+        t_check(&t, ok == 1, "T: лог событий заполнен известными кодами");
+
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        WAH_PRINTF("selftest: T T-0086 sounds (9 samples 24k/%u B, ping 1.2->0.15s, events log)=ok\n",
+                   (unsigned)wah_snd_sample_bytes());
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

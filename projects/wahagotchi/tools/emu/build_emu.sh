@@ -17,7 +17,7 @@ fi
 "$CC" -std=c99 -Wall -Wextra -Werror -pedantic -Icore -Itools/emu -Iassets/v3 \
     -I"$SDL2_DIR/include/SDL2" \
     tools/emu/emu_main.c tools/emu/emu_core.c tools/emu/emu_render.c tools/emu/maps_embed.c \
-    tools/emu/font6x8.c assets/v3/assets_v3_data.c assets/v3/assets_v3_extra_data.c \
+    tools/emu/font6x8.c tools/emu/sound.c assets/v3/assets_v3_data.c assets/v3/assets_v3_extra_data.c \
     assets/v3/assets_v3_gen_data.c \
     assets/v3/assets_v3_candles_data.c assets/v3/assets_v3_drop_pod_data.c core/*.c \
     -L"$SDL2_DIR/lib" -lSDL2 -lm -o "$OUT/wahagotchi_emu.exe"

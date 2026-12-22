@@ -1,0 +1,17 @@
+{
+  "rate": 24000,
+  "max_bytes": 409600,
+  "note": "T-0086: карта событий -> клип HULKFX.FRM (номер 1..44). Выбор по спектрограмме/огибающей (см. reports/T-0086.md).",
+  "events": [
+    {"event": "ping",     "src": "hulkfx_38.wav", "ms": 250},
+    {"event": "click",    "src": "hulkfx_35.wav", "ms": 180},
+    {"event": "shot",     "src": "hulkfx_23.wav", "ms": 450},
+    {"event": "hit",      "src": "hulkfx_19.wav", "ms": 90},
+    {"event": "scream",   "src": "hulkfx_09.wav", "ms": 800},
+    {"event": "siren",    "src": "hulkfx_29.wav", "ms": 1200},
+    {"event": "step",     "src": "hulkfx_43.wav", "ms": 150},
+    {"event": "door",     "src": "hulkfx_40.wav", "ms": 600},
+    {"event": "overheat", "src": "hulkfx_34.wav", "ms": 180}
+  ],
+  "music": {"event": "music", "src": "music/TRACK03.WAV", "from_ms": 5000, "ms": 4000, "bits": 8}
+}

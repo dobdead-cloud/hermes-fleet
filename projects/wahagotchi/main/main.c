@@ -101,6 +101,14 @@ void app_main(void)
         bsp_buttons_poll();
         emu_update(e, dt);
         ev = wah_snd_poll(&snd, e);
+        /* T-0086: карта кампании — свои события (выстрел/попадание/вопль/сирена/
+         * дверь/шаг/перегрев/писк радара 3DO-сэмплами); радар T-0079 — прежний poll. */
+        if (e->map_active) {
+            int mev = wah_snd_map_poll(&e->snd, e, dt);
+            if (mev != WAH_SND_NONE) {
+                ev = mev;
+            }
+        }
         if (ev != WAH_SND_NONE) {
             bsp_sound_play(ev);
         }

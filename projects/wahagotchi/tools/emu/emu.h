@@ -176,6 +176,30 @@ typedef struct {
     char label[48];
 } EmuSortieOpt;
 
+/* T-0086: звук карты — трекер событий (звуковой слой sound.c, сэмплы 3DO).
+ * Хранит счётчики прошлого кадра, таймер писка радара (интервал по дистанции
+ * до ближайшего генокрада) и лог событий для самотеста. */
+#define EMU_SND_EV_SLOTS 24
+#define EMU_SND_LOG 64
+typedef struct {
+    uint32_t prev_shots;
+    uint32_t prev_hits;
+    uint32_t prev_kills;
+    uint32_t prev_overheats;
+    uint32_t prev_doors;   /* число закрытых дверей */
+    uint32_t prev_waves;   /* waves_started */
+    uint8_t prev_stepping;
+    uint32_t pending;      /* отложенные события кадра — битовая маска WAH_SND_* */
+    uint32_t pings;        /* сколько раз пискнул радар */
+    double ping_ms;        /* накопитель до следующего писка */
+    double ping_interval_ms; /* текущий интервал писка (0 — цели нет) */
+    int ping_dist;         /* дистанция до ближайшего генокрада, -1 — нет */
+    uint32_t events[EMU_SND_EV_SLOTS]; /* счётчики по WAH_SND_* */
+    uint8_t log[EMU_SND_LOG];          /* кольцо последних событий */
+    int log_n;
+    int log_pos;
+} EmuSndState;
+
 typedef struct Emu {
     uint16_t fb[EMU_W * EMU_H];
     wah_game g;
@@ -248,6 +272,7 @@ typedef struct Emu {
     int cog_confirm;
     int brightness_idx;
     int sound_on;
+    EmuSndState snd; /* T-0086: звуковые события карты (сэмплы 3DO) */
     int memorial_cursor;
     int death_phrase_idx;       /* T-0071: выбранная фраза экрана смерти */
     unsigned death_phrase_seq[3];
