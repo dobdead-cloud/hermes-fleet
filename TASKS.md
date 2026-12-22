@@ -798,7 +798,7 @@ Issue: #51 (T-0088)
 Итог: 6 карт кампании `tut3→cm1→orig4→cmp01→cmp03→cm5` вшиты (`maps_embed`, `gen_map_embed.py`), номера 1..6 по `wah_mission_default_no`, пустота волн `50/35/25/15/5/0`, `wah_mission_unlocked` (бит N-2 в `missionsDone`), экран выбора миссии с Мостика (`emu_mission_menu_open`, `[B]` при пустом приказе, замки `IC_LOCK`, `[B]`→СБОР→карта), `--map ID` работает для 6 карт; `cm1` без `!` — улей по ROOM-зоне (`seal_uses_rooms`); `orig4` без объектов — маркеров 0; `WAH_MAP_MAX_MARINES` 16 (cmp03 10 морпехов); блок `S` самотеста +23 проверки/+7 скринов (`t0088_*`), `PASS (fails=0, checks=697, frames=4178, screenshots=128)`; `test_mapmission` 12127/0; отчёт `reports/T-0088.md`, лог `reports/T-0088-selftest.txt`, лист `visual/t0088/menu_missions_sheet.png` проверен глазами; коммит `33ef868`. Статус review.
 Принято (vm, `33ef868`): selftest воспроизведён из HEAD — PASS (fails=0, checks=697, frames=4178, screenshots=128), блок `S` ok; код сверен с TZ_V6 §T-0083 и `maps/CAMPAIGN.md` (6 карт и номера по таблице, пустота 50/35/25/15/5/0, `missionsDone` гейтит N+1, меню с Мостика и замки, `--map ID`), `maps/*.json` не тронуты; лист `menu_missions_sheet.png` проверен глазами. Замечания (не блокеры): `orig4` без `objects[]` — маркеров 0 (нужна разметка карты по слову владельца); `cm1` без `!` — улей по ROOM-зоне (`seal_uses_rooms`); комментарий «бит N-1» в `mapmission.c` при коде `mission_no - 2`. Issue #51 закрыт.
 
-### T-0089 | agent: vm | status: todo
+### T-0089 | agent: vm | status: doing
 
 Issue: #52 (T-0089)
 Спека: `projects/wahagotchi/TZ_V6.md` §T-0085b (переделка СБОРа: готовые наборы, по слову владельца 22.12).
