@@ -753,7 +753,7 @@ Issue: #47 (T-0083)
 Итог: `core/mapmission.c/.h` — таймер волны (30 с / `wave.delay` карты: tut1 30, cm1 7, cmp01 145 с), d100 на пустоту 50/35/25/15/5% (детерминированно от seed, доли на 2000 бросков в `test_mapmission`), волна 1..N, спавн по одному раз в 1.2 с из `spawns[]`; фазы `IDLE→SPAWN→HUNT→CLEAR→BREATHE 2.5 с→IDLE`, ходьба в волне закрыта; цели 1–4 (exit; `!`-улей→exit — синтетика, в картах `!` нет; 3 маркера `objects[0..2]`→exit на cm1; реликвия `objects[0]`→exit на cmp01); `missionsDone` — битовая маска в `wah_progress`, сейв v5; `mapwalk.h`/`gen_map_embed.py` — `spawns[]` и `wave_delay_s` (tut1 0/0, cm1 9/7, cmp01 13/145); HUD внизу (цель, таймер/счётчик, полоса), заспавненные точки и гаснущие маркеры; selftest блок `O` + 4 скрина, `visual/t0083/waves_sheet.png` проверен глазами; selftest PASS (fails=0, checks=489, frames=2527, screenshots=99), ядро 15/15 (`test_mapmission` checks=10094); отчёт `reports/T-0083.md`; коммит `45e95ba`. Бой (T-0084) не делался — в интерактиве волна ждёт зачистки; меню миссий нет (`--map`). Статус review.
 Принято (vm, `71dd289`): selftest PASS (fails=0, checks=489, frames=2527, screenshots=99) воспроизведён на VM сборкой из HEAD, блок `O` ok; `test_mapmission` PASS checks=10094; диффы `45e95ba`+`71dd289` — `mapmission.c/.h`, HUD, `maps_embed` (spawns/delay), `maps/*.json` не тронуты, блок `N` T-0082 цел; контактный лист (4 кадра: `МИССИЯ ВЫПОЛНЕНА`, `МАРКЕРЫ 1/3` + `7.0`, `ЦЕЛЬ: ВЫХОД`, `СПАВН 1/2` + `145.0`) проверен глазами; `reports/T-0083.md` — 5 пунктов; секретов/путей нет; Issue #47 закрыт.
 
-### T-0084 | agent: vm | status: todo
+### T-0084 | agent: vm | status: doing
 
 Issue: #48 (T-0084)
 Спека: `projects/wahagotchi/TZ_V6.md` §T-0084 (бой на карте). Предыдущая: T-0083 принята (`71dd289`).
