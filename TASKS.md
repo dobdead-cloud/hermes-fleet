@@ -1106,9 +1106,9 @@ Issue: #77
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0114 | agent: vm | status: review
+### T-0114 | agent: vm | status: done
 
-Итог: на ревью (vm, `615d2b1`): `wave_total = 5 + rand % (mission_no + 1)` (м1 5–6, м6 5–11), пустые волны d100 и засады не тронуты, блок Z10 + `test_t0114`, `--selftest` PASS (fails=0, checks=1581), скрины `visual/t0114/`.
+Итог: принято ревью vm (код `615d2b1`, отчёт `15f6c85`): `wave_total = 5 + rand % (mission_no + 1)` (м1 5–6, м6 5–11), пустые волны d100 и засады не тронуты, блок Z10 + `test_t0114`, `--selftest` PASS (fails=0, checks=1581) на чистом `15f6c85`, 17/17 юнит-тестов rc=0, скрины `visual/t0114/`; Issue #78 закрыт.
 
 Issue: #78
 
