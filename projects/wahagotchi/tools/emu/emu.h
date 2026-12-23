@@ -127,7 +127,9 @@ typedef enum {
     EMU_PLAQUE_EXIT_LOCKED, /* эвакуационная дверь, цель не выполнена */
     EMU_PLAQUE_MISSION_DONE, /* «МИССИЯ ВЫПОЛНЕНА» */
     EMU_PLAQUE_AMBUSH,      /* T-0100: «ЗАСАДА» — скрытая ловушка */
-    EMU_PLAQUE_TIME_UP      /* T-0100: «ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ» */
+    EMU_PLAQUE_TIME_UP,     /* T-0100: «ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ» */
+    EMU_PLAQUE_GOAL_POINT,  /* T-0105: «ОСМОТРЕНО 1/2» / «ТЕРМИНАЛ ВКЛЮЧЁН» */
+    EMU_PLAQUE_EXIT_OPEN    /* T-0105: «ВЫХОД ОТКРЫТ» (все цели выполнены) */
 } EmuPlaqueKind;
 
 /* T-0102: системные плашки миссии/боя снимаются ТОЛЬКО [C]; в бою [B] — рычаг 2. */
@@ -278,6 +280,8 @@ typedef struct Emu {
     /* T-0088: экран выбора миссии кампании из Мостика (список 1..6, замки). */
     int mission_menu_active;   /* 1 — открыт экран выбора миссии */
     int mission_cursor;        /* 0..5 — выбранная миссия 1..6 */
+    int mission_brief_active;  /* T-0105: 1 — экран брифинга миссии (до старта) */
+    int mission_brief_back;    /* T-0105: 0 — назад в меню миссий, 1 — в список КАМПАНИИ */
 
     char save_path[512];
     int no_save;

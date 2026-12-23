@@ -1932,6 +1932,91 @@ static void render_mission_menu(Emu *e)
     }
 }
 
+/* T-0105: брифинг миссии — после выбора (до СБОРа/старта): карта/миссия,
+ * список целей, лимит T=120+2*(W+H), [B] НАЧАТЬ, [C] НАЗАД. */
+static void render_mission_brief(Emu *e)
+{
+    static const char *const MID[WAH_MISSION_COUNT] = {
+        "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
+    };
+    static const char *const MNAME[WAH_MISSION_COUNT] = {
+        "НАЙТИ ВЫХОД",
+        "ЗАПЕЧАТАТЬ УЛЕЙ",
+        "ЭКСПЕДИЦИЯ: 3 МАРКЕРА",
+        "НАЙТИ РЕЛИКВИЮ",
+        "УЛЕЙ: ВТОРОЙ КРУГ",
+        "ФИНАЛ: РЕЛИКВИЯ"
+    };
+    const wah_map_def *md;
+    int no;
+    int ex = 0;
+    int on = 0;
+    int off = 0;
+    int gk;
+    int y = 48;
+    char buf[64];
+
+    draw_bg(e, WAH_V3_GEN_BG_BRIDGE);
+    fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
+    fb_text(e, 6, 4, "БРИФИНГ", EMU_COL_GOLD_BRIGHT, 2);
+    fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
+    no = e->mission_cursor + 1;
+    if (no < 1 || no > WAH_MISSION_COUNT) {
+        no = 1;
+    }
+    md = emu_mission_map(no);
+    snprintf(buf, sizeof(buf), "МИССИЯ %d: %s", no, MID[no - 1]);
+    fb_text(e, 8, 24, buf, EMU_COL_FG, 1);
+    fb_text(e, 8, 35, MNAME[no - 1], EMU_COL_GOLD, 1);
+    wah_mission_goal_plan(no, &ex, &on, &off);
+    gk = wah_mission_goal_kind(no);
+    fb_text(e, 8, y, "ЦЕЛИ:", EMU_COL_FG_DIM, 1);
+    y += 12;
+    if (ex > 0) {
+        snprintf(buf, sizeof(buf), " - ОСМОТРЕТЬ: %d %s", ex,
+                 (ex == 1) ? "ТОЧКА" : "ТОЧКИ");
+        fb_text(e, 12, y, buf, EMU_COL_WHITE, 1);
+        y += 12;
+    }
+    if (on > 0) {
+        snprintf(buf, sizeof(buf), " - ВКЛЮЧИТЬ: %d ТЕРМИНАЛ", on);
+        fb_text(e, 12, y, buf, EMU_COL_WHITE, 1);
+        y += 12;
+    }
+    if (off > 0) {
+        snprintf(buf, sizeof(buf), " - ОТКЛЮЧИТЬ: %d ТЕРМИНАЛ", off);
+        fb_text(e, 12, y, buf, EMU_COL_WHITE, 1);
+        y += 12;
+    }
+    if (gk == WAH_GOAL_SEAL_EXIT) {
+        fb_text(e, 12, y, " - ЗАПЕЧАТАТЬ УЛЕЙ", EMU_COL_WHITE, 1);
+        y += 12;
+    } else if (gk == WAH_GOAL_MARKERS_EXIT) {
+        int need = (md != NULL && md->object_count < WAH_MISSION_MARKERS)
+                       ? (int)md->object_count
+                       : WAH_MISSION_MARKERS;
+        snprintf(buf, sizeof(buf), " - МАРКЕРЫ: %d", need);
+        fb_text(e, 12, y, buf, EMU_COL_WHITE, 1);
+        y += 12;
+    } else if (gk == WAH_GOAL_OBJECT_EXIT) {
+        fb_text(e, 12, y, " - ВЗЯТЬ РЕЛИКВИЮ", EMU_COL_WHITE, 1);
+        y += 12;
+    }
+    fb_text(e, 12, y, " - ВЫХОД", EMU_COL_GOLD_BRIGHT, 1);
+    if (md != NULL) {
+        int tsec = (int)(WAH_MISSION_TIME_BASE_S +
+                         WAH_MISSION_TIME_PER_TILE_S *
+                             (double)((int)md->width + (int)md->height));
+        snprintf(buf, sizeof(buf), "ЛИМИТ: %d С (120+2*(%d+%d))", tsec,
+                 (int)md->width, (int)md->height);
+        fb_text(e, 8, 168, buf, EMU_COL_STEEL, 1);
+    }
+    fb_rect(e, 0, 209, EMU_W, 31, EMU_COL_BG);
+    fb_rect(e, 0, 209, EMU_W, 1, EMU_COL_FG_DIM);
+    fb_text_center(e, 216, "[B] НАЧАТЬ", EMU_COL_GOLD_BRIGHT, 1);
+    fb_text_center(e, 228, "[C] НАЗАД", EMU_COL_FG, 1);
+}
+
 /* ==== 3/7 РИТУАЛ ==== */
 
 /* T-0059: свечи-алтарь у «МОЛИТВА». 3 кадра, 6 fps (167 мс): только верхние
@@ -4557,18 +4642,46 @@ static void render_map(Emu *e)
                           : color_shade(EMU_COL_GOLD, 55);
         map_draw_zone(e, &def->zones[i], e->walk.cam_x, e->walk.cam_y, zc);
     }
-    /* Объекты/цели — маркеры-ромбы (T-0083: цели миссии ярко, взятые гаснут). */
+    /* Объекты/цели — маркеры-ромбы (T-0083: цели миссии ярко, взятые гаснут).
+     * T-0105: рисуются только цели (основные объекты) и цели-точки. */
     for (i = 0; i < (int)def->object_count; i++) {
         int target = (e->mission.goal == WAH_GOAL_MARKERS_EXIT &&
                       i < (int)e->mission.markers_need) ||
                      (e->mission.goal == WAH_GOAL_OBJECT_EXIT && i == 0);
-        int ox = (int)def->objects[i].x * T + T / 2 - e->walk.cam_x;
-        int oy = (int)def->objects[i].y * T + T / 2 - e->walk.cam_y;
-        if (target && wah_mission_object_taken(&e->mission, i)) {
+        int ox;
+        int oy;
+
+        if (!target) {
+            continue; /* T-0105/T-0107: декоративные объекты не рисуем */
+        }
+        ox = (int)def->objects[i].x * T + T / 2 - e->walk.cam_x;
+        oy = (int)def->objects[i].y * T + T / 2 - e->walk.cam_y;
+        if (wah_mission_object_taken(&e->mission, i)) {
             continue; /* взят */
         }
-        map_draw_diamond(e, ox, oy, target ? EMU_COL_GOLD_BRIGHT
-                                           : color_shade(EMU_COL_GOLD, 55));
+        map_draw_diamond(e, ox, oy, EMU_COL_GOLD_BRIGHT);
+    }
+    /* T-0105: цели-точки — ОСМОТРЕТЬ ромбом, терминал — рамка с лампой
+     * (ВКЛЮЧИТЬ — зелёная, ОТКЛЮЧИТЬ — серая); выполненные не рисуем. */
+    for (i = 0; i < (int)e->mission.goal_point_count; i++) {
+        int ox;
+        int oy;
+        uint8_t gt;
+
+        if (e->mission.goal_point_done[i]) {
+            continue;
+        }
+        ox = (int)e->mission.goal_point_x[i] * T + T / 2 - e->walk.cam_x;
+        oy = (int)e->mission.goal_point_y[i] * T + T / 2 - e->walk.cam_y;
+        gt = e->mission.goal_point_type[i];
+        if (gt == WAH_GOAL_POINT_EXAMINE) {
+            map_draw_diamond(e, ox, oy, EMU_COL_GOLD_BRIGHT);
+        } else {
+            uint16_t lamp = (gt == WAH_GOAL_POINT_SWITCH_ON) ? EMU_COL_FG
+                                                            : EMU_COL_STEEL;
+            fb_frame(e, ox - 5, oy - 4, 10, 8, EMU_COL_GOLD_BRIGHT);
+            fb_rect(e, ox - 2, oy - 1, 4, 3, lamp);
+        }
     }
     /* Генокрады — точки (стартовые + заспавненные волной T-0083). */
     for (i = 0; i < (int)def->alien_count; i++) {
@@ -4741,23 +4854,15 @@ static void render_map(Emu *e)
             frac = 1.0;
             bar_col = EMU_COL_GOLD_BRIGHT;
         } else {
-            if (e->mission.goal == WAH_GOAL_MARKERS_EXIT) {
-                snprintf(line, sizeof(line), "ЭВАК %d:%02d ЦЕЛЬ: МАРКЕРЫ %u/%u",
-                         secs / 60, secs % 60,
-                         (unsigned)e->mission.markers_taken,
-                         (unsigned)e->mission.markers_need);
+            if (wah_mission_exit_open(&e->mission)) {
+                snprintf(line, sizeof(line), "ЭВАК %d:%02d ВЫХОД ОТКРЫТ",
+                         secs / 60, secs % 60);
             } else {
-                const char *goal;
-                if (e->mission.goal == WAH_GOAL_EXIT) {
-                    goal = "ЦЕЛЬ: ВЫХОД";
-                } else if (e->mission.goal == WAH_GOAL_SEAL_EXIT) {
-                    goal = e->mission.sealed ? "ЦЕЛЬ: ВЫХОД" : "ЦЕЛЬ: УЛЕЙ [!]";
-                } else {
-                    goal = e->mission.object_taken ? "ЦЕЛЬ: ВЫХОД"
-                                                   : "ЦЕЛЬ: РЕЛИКВИЯ";
-                }
-                snprintf(line, sizeof(line), "ЭВАК %d:%02d %s", secs / 60,
-                         secs % 60, goal);
+                /* T-0105: HUD целей — ЦЕЛИ k/N (точки + основная цель). */
+                snprintf(line, sizeof(line), "ЭВАК %d:%02d ЦЕЛИ %u/%u",
+                         secs / 60, secs % 60,
+                         (unsigned)wah_mission_objectives_done(&e->mission),
+                         (unsigned)wah_mission_objectives_total(&e->mission));
             }
             if (e->mission.phase == WAH_WAVE_SPAWN ||
                 e->mission.phase == WAH_WAVE_HUNT) {
@@ -4822,6 +4927,12 @@ void emu_render(Emu *e)
     if (e->loadout_active) {
         /* T-0085: экран СБОР перед миссией. */
         render_loadout(e);
+        apply_brightness(e);
+        return;
+    }
+    if (e->mission_brief_active) {
+        /* T-0105: брифинг миссии (после выбора, до СБОРа/старта). */
+        render_mission_brief(e);
         apply_brightness(e);
         return;
     }

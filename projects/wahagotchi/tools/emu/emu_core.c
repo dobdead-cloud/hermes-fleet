@@ -869,6 +869,25 @@ void emu_mission_menu_close(Emu *e)
         return;
     }
     e->mission_menu_active = 0;
+    e->mission_brief_active = 0; /* T-0105 */
+    e->dirty = 1;
+}
+
+/* T-0105: брифинг миссии (после выбора, до старта): карта, цели, лимит,
+ * [B] НАЧАТЬ, [C] НАЗАД. back: 0 — вернуться в меню миссий, 1 — в список. */
+static void mission_brief_open(Emu *e, int back)
+{
+    e->mission_brief_active = 1;
+    e->mission_brief_back = back;
+    e->dirty = 1;
+}
+
+static void mission_brief_back_action(Emu *e)
+{
+    e->mission_brief_active = 0;
+    if (e->mission_brief_back == 0) {
+        e->mission_menu_active = 1;
+    }
     e->dirty = 1;
 }
 
@@ -943,6 +962,8 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     (void)wah_mission_init(&e->mission, def, 0, (uint32_t)(e->seed ^ 0x9E3779B9u));
     /* T-0100: скрытые одноразовые засады на проходимых тайлах (K=4+(W+H)/20). */
     wah_mission_setup_traps(&e->mission, (int)e->walk.x, (int)e->walk.y);
+    /* T-0105: цели-точки миссии (ОСМОТРЕТЬ/ВКЛЮЧИТЬ/ОТКЛЮЧИТЬ) + objects[] карты. */
+    wah_mission_setup_goals(&e->mission, (int)e->walk.x, (int)e->walk.y);
     wah_battle_init(&e->battle, def, (uint32_t)(e->seed ^ 0xA5A5A5A5u));
     /* T-0085: сбор с экрана СБОР доходит до боя на карте. */
     if (e->loadout_ready) {
@@ -1287,6 +1308,13 @@ static void handle_short_ac(Emu *e, int button)
         e->dirty = 1;
         return;
     }
+    if (e->mission_brief_active) {
+        /* T-0105: брифинг — [C] НАЗАД (в меню миссий или список КАМПАНИИ). */
+        if (button == EMU_BTN_C) {
+            mission_brief_back_action(e);
+        }
+        return;
+    }
     if (e->map_active) {
         if (e->map_results) {
             /* T-0101: экран итогов миссии — [C] ДАЛЬШЕ → «КАМПАНИЯ»; [A] не работает. */
@@ -1557,6 +1585,22 @@ static void handle_short_b(Emu *e)
         loadout_press(e);
         return;
     }
+    if (e->mission_brief_active) {
+        /* T-0105: [B] НАЧАТЬ — брифинг -> СБОР -> карта. */
+        int no = e->mission_cursor + 1;
+        const wah_map_def *md = emu_mission_map(no);
+
+        e->mission_brief_active = 0;
+        if (md == NULL) {
+            e->mission_brief_active = 1;
+            emu_toast(e, "КАРТА НЕ НАЙДЕНА");
+        } else if (!emu_loadout_open(e, md)) {
+            e->mission_brief_active = 1;
+            emu_toast(e, "КАРТА НЕ ОТКРЫЛАСЬ");
+        }
+        e->dirty = 1;
+        return;
+    }
     if (e->mission_menu_active) {
         int no = e->mission_cursor + 1;
         if (!emu_mission_unlocked(e, no)) {
@@ -1569,11 +1613,9 @@ static void handle_short_b(Emu *e)
             if (md == NULL) {
                 emu_toast(e, "КАРТА НЕ НАЙДЕНА");
             } else {
+                /* T-0105: после выбора миссии — брифинг, до старта. */
                 e->mission_menu_active = 0;
-                if (!emu_loadout_open(e, md)) {
-                    e->mission_menu_active = 1;
-                    emu_toast(e, "КАРТА НЕ ОТКРЫЛАСЬ");
-                }
+                mission_brief_open(e, 0);
             }
         }
         e->dirty = 1;
@@ -1615,34 +1657,84 @@ static void handle_short_b(Emu *e)
         }
         {
             uint16_t got0 = e->mission.objects_got;
+            int gp = wah_mission_goal_point_at(&e->mission, (int)e->walk.x,
+                                               (int)e->walk.y);
             if (wah_mission_interact(&e->mission, (int)e->walk.x, (int)e->walk.y)) {
-                /* T-0087: взаимодействие — плашка с паузой (TZ_V6 §T-0087). */
-                if (e->mission.goal == WAH_GOAL_SEAL_EXIT) {
-                    map_plaque(e, EMU_PLAQUE_HIVE, EMU_PLAQUE_T_HIVE, NULL, NULL);
-                } else if (e->mission.goal == WAH_GOAL_MARKERS_EXIT) {
-                    uint16_t fresh = (uint16_t)(e->mission.objects_got &
-                                                (uint16_t)~got0);
-                    int idx = -1;
-                    int bi;
-                    for (bi = 0; bi < 16; bi++) {
-                        if (fresh & (uint16_t)(1u << (unsigned)bi)) {
-                            idx = bi;
-                            break;
+                /* T-0087: взаимодействие — плашка с паузой (TZ_V6 §T-0087).
+                 * T-0105: цели-точки — «ОСМОТРЕНО 1/2» / «ТЕРМИНАЛ ВКЛЮЧЁН» /
+                 * «ТЕРМИНАЛ ОТКЛЮЧЁН»; после ВСЕХ целей — «ВЫХОД ОТКРЫТ». */
+                static char g_title[56];
+                static char g_sub[56];
+                int all = (e->mission.goal_point_count > 0u &&
+                           wah_mission_objectives_done(&e->mission) >=
+                               wah_mission_objectives_total(&e->mission));
+
+                if (gp >= 0) {
+                    const char *spec;
+                    char specbuf[32];
+
+                    if (e->mission.goal_point_type[gp] ==
+                        WAH_GOAL_POINT_EXAMINE) {
+                        snprintf(specbuf, sizeof(specbuf), "ОСМОТРЕНО %d/%d",
+                                 wah_mission_goal_examine_done(&e->mission),
+                                 wah_mission_goal_examine_total(&e->mission));
+                        spec = specbuf;
+                    } else if (e->mission.goal_point_type[gp] ==
+                               WAH_GOAL_POINT_SWITCH_ON) {
+                        spec = "ТЕРМИНАЛ ВКЛЮЧЁН";
+                    } else {
+                        spec = "ТЕРМИНАЛ ОТКЛЮЧЁН";
+                    }
+                    if (all) {
+                        snprintf(g_title, sizeof(g_title), "%s", "ВЫХОД ОТКРЫТ");
+                        snprintf(g_sub, sizeof(g_sub), "%s", spec);
+                        map_plaque(e, EMU_PLAQUE_EXIT_OPEN, g_title, g_sub, NULL);
+                    } else {
+                        snprintf(g_title, sizeof(g_title), "%s", spec);
+                        map_plaque(e, EMU_PLAQUE_GOAL_POINT, g_title, NULL, NULL);
+                    }
+                    return;
+                }
+                {
+                    int pkind = EMU_PLAQUE_RELIC;
+                    const char *ptitle = EMU_PLAQUE_T_RELIC;
+
+                    if (e->mission.goal == WAH_GOAL_SEAL_EXIT) {
+                        pkind = EMU_PLAQUE_HIVE;
+                        ptitle = EMU_PLAQUE_T_HIVE;
+                    } else if (e->mission.goal == WAH_GOAL_MARKERS_EXIT) {
+                        uint16_t fresh = (uint16_t)(e->mission.objects_got &
+                                                    (uint16_t)~got0);
+                        int idx = -1;
+                        int bi;
+
+                        for (bi = 0; bi < 16; bi++) {
+                            if (fresh & (uint16_t)(1u << (unsigned)bi)) {
+                                idx = bi;
+                                break;
+                            }
+                        }
+                        if (idx >= 0 && e->walk.def != NULL &&
+                            idx < (int)e->walk.def->object_count &&
+                            e->walk.def->objects[idx].subtype ==
+                                EMU_PLAQUE_SUBTYPE_BROTHER) {
+                            pkind = EMU_PLAQUE_BROTHER;
+                            ptitle = EMU_PLAQUE_T_BROTHER;
+                        } else {
+                            pkind = EMU_PLAQUE_MARKERS;
+                            ptitle = EMU_PLAQUE_T_MARKERS;
                         }
                     }
-                    if (idx >= 0 && e->walk.def != NULL &&
-                        idx < (int)e->walk.def->object_count &&
-                        e->walk.def->objects[idx].subtype == EMU_PLAQUE_SUBTYPE_BROTHER) {
-                        map_plaque(e, EMU_PLAQUE_BROTHER, EMU_PLAQUE_T_BROTHER, NULL,
-                                   NULL);
+                    if (all) {
+                        /* T-0105: последняя основная цель при живых точках —
+                         * «ВЫХОД ОТКРЫТ», в подстроке — что именно сделано. */
+                        snprintf(g_title, sizeof(g_title), "%s", "ВЫХОД ОТКРЫТ");
+                        map_plaque(e, EMU_PLAQUE_EXIT_OPEN, g_title, ptitle, NULL);
                     } else {
-                        map_plaque(e, EMU_PLAQUE_MARKERS, EMU_PLAQUE_T_MARKERS, NULL,
-                                   NULL);
+                        map_plaque(e, pkind, ptitle, NULL, NULL);
                     }
-                } else {
-                    map_plaque(e, EMU_PLAQUE_RELIC, EMU_PLAQUE_T_RELIC, NULL, NULL);
+                    return;
                 }
-                return;
             }
         }
         /* T-0095: [B] — обычный проход. Закрытая дверь впереди: открыть и
@@ -1764,7 +1856,8 @@ static void handle_short_b(Emu *e)
     case ST_LIST:
         switch (e->page) {
         case EMU_PAGE_CAMPAIGN: {
-            /* T-0094: [B] на открытой миссии → СБОР → бой; закрытая — плашка. */
+            /* T-0094: [B] на открытой миссии → СБОР → бой; закрытая — плашка.
+             * T-0105: сначала брифинг (до старта). */
             int no = e->mission_cursor + 1;
             if (!emu_mission_unlocked(e, no)) {
                 emu_toast(e, "МИССИЯ ЗАКРЫТА");
@@ -1774,8 +1867,8 @@ static void handle_short_b(Emu *e)
                 const wah_map_def *md = emu_mission_map(no);
                 if (md == NULL) {
                     emu_toast(e, "КАРТА НЕ НАЙДЕНА");
-                } else if (!emu_loadout_open(e, md)) {
-                    emu_toast(e, "КАРТА НЕ ОТКРЫЛАСЬ");
+                } else {
+                    mission_brief_open(e, 1);
                 }
             }
             break;
@@ -2193,6 +2286,16 @@ void emu_update(Emu *e, double dt_ms)
             e->now_ms - e->btn_down_ms[EMU_BTN_B] >= 1000.0) {
             e->btn_long_fired[EMU_BTN_B] = 1;
             emu_mission_menu_close(e);
+        }
+        return;
+    }
+    /* T-0105: экран брифинга миссии — время стоит; долгое [B] — назад. */
+    if (e->mission_brief_active) {
+        if (e->btn_down[EMU_BTN_B] && !e->btn_long_fired[EMU_BTN_B] &&
+            !e->btn_suppress[EMU_BTN_B] &&
+            e->now_ms - e->btn_down_ms[EMU_BTN_B] >= 1000.0) {
+            e->btn_long_fired[EMU_BTN_B] = 1;
+            mission_brief_back_action(e);
         }
         return;
     }

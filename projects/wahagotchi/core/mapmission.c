@@ -128,6 +128,53 @@ static wah_goal_kind goal_for_mission(int mission_no)
     }
 }
 
+int wah_mission_goal_kind(int mission_no)
+{
+    return (int)goal_for_mission(mission_no);
+}
+
+void wah_mission_goal_plan(int mission_no, int *examine, int *sw_on, int *sw_off)
+{
+    int ex = 0;
+    int on = 0;
+    int off = 0;
+
+    switch (mission_no) {
+    case 1:
+        ex = 1;
+        break;
+    case 2:
+        ex = 1;
+        on = 1;
+        break;
+    case 3:
+        ex = 1;
+        off = 1;
+        break;
+    case 5:
+        on = 1;
+        off = 1;
+        ex = 1;
+        break;
+    case 4:
+    case 6:
+    default:
+        ex = 1;
+        on = 1;
+        off = 1;
+        break;
+    }
+    if (examine != NULL) {
+        *examine = ex;
+    }
+    if (sw_on != NULL) {
+        *sw_on = on;
+    }
+    if (sw_off != NULL) {
+        *sw_off = off;
+    }
+}
+
 int wah_mission_exit_zone_hit(const wah_map_def *def, int x, int y)
 {
     int i;
@@ -215,21 +262,33 @@ int wah_mission_combat_active(const wah_mission *m)
 
 int wah_mission_exit_open(const wah_mission *m)
 {
+    int base = 0;
+
     if (m == NULL) {
         return 0;
     }
     switch (m->goal) {
     case WAH_GOAL_EXIT:
-        return 1;
+        base = 1;
+        break;
     case WAH_GOAL_SEAL_EXIT:
-        return m->sealed ? 1 : 0;
+        base = m->sealed ? 1 : 0;
+        break;
     case WAH_GOAL_MARKERS_EXIT:
-        return (m->markers_taken >= m->markers_need) ? 1 : 0;
+        base = (m->markers_taken >= m->markers_need) ? 1 : 0;
+        break;
     case WAH_GOAL_OBJECT_EXIT:
-        return m->object_taken ? 1 : 0;
+        base = m->object_taken ? 1 : 0;
+        break;
     default:
+        base = 0;
+        break;
+    }
+    /* T-0105: цели-точки тоже должны быть выполнены (0 точек — как раньше). */
+    if (!base) {
         return 0;
     }
+    return (m->goal_point_done_count >= m->goal_point_count) ? 1 : 0;
 }
 
 int wah_mission_object_taken(const wah_mission *m, int idx)
@@ -528,6 +587,307 @@ int wah_mission_trap_check(wah_mission *m, int x, int y)
     return 0;
 }
 
+/* T-0105: цели-точки. */
+int wah_mission_goal_points_total(const wah_mission *m)
+{
+    return (m != NULL) ? (int)m->goal_point_count : 0;
+}
+
+int wah_mission_goal_points_done(const wah_mission *m)
+{
+    return (m != NULL) ? (int)m->goal_point_done_count : 0;
+}
+
+int wah_mission_goal_examine_total(const wah_mission *m)
+{
+    int i;
+    int n = 0;
+
+    if (m == NULL) {
+        return 0;
+    }
+    for (i = 0; i < (int)m->goal_point_count; i++) {
+        if (m->goal_point_type[i] == WAH_GOAL_POINT_EXAMINE) {
+            n++;
+        }
+    }
+    return n;
+}
+
+int wah_mission_goal_examine_done(const wah_mission *m)
+{
+    int i;
+    int n = 0;
+
+    if (m == NULL) {
+        return 0;
+    }
+    for (i = 0; i < (int)m->goal_point_count; i++) {
+        if (m->goal_point_type[i] == WAH_GOAL_POINT_EXAMINE &&
+            m->goal_point_done[i]) {
+            n++;
+        }
+    }
+    return n;
+}
+
+int wah_mission_goal_point_at(const wah_mission *m, int x, int y)
+{
+    int i;
+
+    if (m == NULL) {
+        return -1;
+    }
+    for (i = 0; i < (int)m->goal_point_count; i++) {
+        if ((int)m->goal_point_x[i] == x && (int)m->goal_point_y[i] == y) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void wah_mission_clear_goals(wah_mission *m)
+{
+    if (m == NULL) {
+        return;
+    }
+    m->goal_point_count = 0u;
+    m->goal_point_done_count = 0u;
+    memset(m->goal_point_x, 0, sizeof(m->goal_point_x));
+    memset(m->goal_point_y, 0, sizeof(m->goal_point_y));
+    memset(m->goal_point_type, 0, sizeof(m->goal_point_type));
+    memset(m->goal_point_done, 0, sizeof(m->goal_point_done));
+}
+
+int wah_mission_objectives_total(const wah_mission *m)
+{
+    int n;
+
+    if (m == NULL) {
+        return 0;
+    }
+    n = (int)m->goal_point_count;
+    switch (m->goal) {
+    case WAH_GOAL_SEAL_EXIT:
+        n += 1;
+        break;
+    case WAH_GOAL_MARKERS_EXIT:
+        n += (int)m->markers_need;
+        break;
+    case WAH_GOAL_OBJECT_EXIT:
+        n += 1;
+        break;
+    default:
+        break;
+    }
+    return n;
+}
+
+int wah_mission_objectives_done(const wah_mission *m)
+{
+    int n;
+
+    if (m == NULL) {
+        return 0;
+    }
+    n = (int)m->goal_point_done_count;
+    switch (m->goal) {
+    case WAH_GOAL_SEAL_EXIT:
+        if (m->sealed) {
+            n += 1;
+        }
+        break;
+    case WAH_GOAL_MARKERS_EXIT:
+        n += (int)m->markers_taken;
+        break;
+    case WAH_GOAL_OBJECT_EXIT:
+        if (m->object_taken) {
+            n += 1;
+        }
+        break;
+    default:
+        break;
+    }
+    return n;
+}
+
+/* T-0105: тайл годится под цель-точку? Проходимый (не '#', '!', '^'), не
+ * start, манхэттен от старта >= 8, не exit-зона, не засада. */
+static int goal_point_tile_ok(const wah_mission *m, int x, int y, int sx, int sy)
+{
+    const wah_map_def *def = m->def;
+    int dx;
+    int dy;
+    int i;
+    char t;
+
+    if (def == NULL || def->rows == NULL) {
+        return 0;
+    }
+    if (x < 0 || y < 0 || x >= (int)def->width || y >= (int)def->height) {
+        return 0;
+    }
+    t = def->rows[y * (int)def->width + x];
+    if (t == '#' || t == '!' || t == '^') {
+        return 0;
+    }
+    dx = x - sx;
+    dy = y - sy;
+    if (dx < 0) {
+        dx = -dx;
+    }
+    if (dy < 0) {
+        dy = -dy;
+    }
+    if (dx + dy < WAH_MISSION_GOAL_MIN_DIST) {
+        return 0;
+    }
+    for (i = 0; i < (int)def->zone_count; i++) {
+        const wah_map_zone *z = &def->zones[i];
+        if (z->kind != WAH_MAP_ZONE_EXIT || z->w == 0u || z->h == 0u) {
+            continue;
+        }
+        if (x >= (int)z->x && x < (int)z->x + (int)z->w &&
+            y >= (int)z->y && y < (int)z->y + (int)z->h) {
+            return 0;
+        }
+    }
+    for (i = 0; i < (int)m->trap_count; i++) {
+        if (m->trap_armed[i] && (int)m->trap_x[i] == x &&
+            (int)m->trap_y[i] == y) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int goal_point_far_enough(const wah_mission *m, int x, int y)
+{
+    int i;
+
+    for (i = 0; i < (int)m->goal_point_count; i++) {
+        int dx = x - (int)m->goal_point_x[i];
+        int dy = y - (int)m->goal_point_y[i];
+
+        if (dx < 0) {
+            dx = -dx;
+        }
+        if (dy < 0) {
+            dy = -dy;
+        }
+        if (dx + dy < WAH_MISSION_GOAL_MIN_GAP) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int object_is_goal_target(const wah_mission *m, int idx)
+{
+    if (m->goal == WAH_GOAL_MARKERS_EXIT && idx < (int)m->markers_need) {
+        return 1;
+    }
+    if (m->goal == WAH_GOAL_OBJECT_EXIT && idx == 0) {
+        return 1;
+    }
+    return 0;
+}
+
+void wah_mission_setup_goals(wah_mission *m, int sx, int sy)
+{
+    static uint8_t cand_x[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+    static uint8_t cand_y[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+    const wah_map_def *def;
+    uint8_t types[WAH_MISSION_MAX_GOALS];
+    int ex;
+    int on;
+    int off;
+    int total = 0;
+    int i;
+    int n = 0;
+    int W;
+    int H;
+
+    if (m == NULL) {
+        return;
+    }
+    wah_mission_clear_goals(m);
+    def = m->def;
+    if (def == NULL || def->rows == NULL) {
+        return;
+    }
+    wah_mission_goal_plan((int)m->mission_no, &ex, &on, &off);
+    while (ex-- > 0 && total < WAH_MISSION_MAX_GOALS) {
+        types[total++] = WAH_GOAL_POINT_EXAMINE;
+    }
+    while (on-- > 0 && total < WAH_MISSION_MAX_GOALS) {
+        types[total++] = WAH_GOAL_POINT_SWITCH_ON;
+    }
+    while (off-- > 0 && total < WAH_MISSION_MAX_GOALS) {
+        types[total++] = WAH_GOAL_POINT_SWITCH_OFF;
+    }
+    if (total == 0) {
+        return;
+    }
+    /* objects[] карты — основа: занимаем под точки, если годятся. */
+    for (i = 0; i < (int)def->object_count && m->goal_point_count < total; i++) {
+        int ox = (int)def->objects[i].x;
+        int oy = (int)def->objects[i].y;
+
+        if (object_is_goal_target(m, i)) {
+            continue;
+        }
+        if (!goal_point_tile_ok(m, ox, oy, sx, sy)) {
+            continue;
+        }
+        if (!goal_point_far_enough(m, ox, oy)) {
+            continue;
+        }
+        m->goal_point_x[m->goal_point_count] = (uint8_t)ox;
+        m->goal_point_y[m->goal_point_count] = (uint8_t)oy;
+        m->goal_point_type[m->goal_point_count] = types[m->goal_point_count];
+        m->goal_point_done[m->goal_point_count] = 0u;
+        m->goal_point_count++;
+    }
+    if (m->goal_point_count >= total) {
+        return;
+    }
+    /* Не хватает — добираем с проходимых тайлов (случайно, без повторов). */
+    W = (int)def->width;
+    H = (int)def->height;
+    if (W * H > (int)sizeof(cand_x)) {
+        return;
+    }
+    for (i = 0; i < W * H; i++) {
+        int x = i % W;
+        int y = i / W;
+
+        if (!goal_point_tile_ok(m, x, y, sx, sy)) {
+            continue;
+        }
+        cand_x[n] = (uint8_t)x;
+        cand_y[n] = (uint8_t)y;
+        n++;
+    }
+    while (m->goal_point_count < total && n > 0) {
+        int j = (int)(ms_rand(m) % (uint32_t)n);
+        int gx = (int)cand_x[j];
+        int gy = (int)cand_y[j];
+
+        cand_x[j] = cand_x[n - 1];
+        cand_y[j] = cand_y[n - 1];
+        n--;
+        if (!goal_point_far_enough(m, gx, gy)) {
+            continue;
+        }
+        m->goal_point_x[m->goal_point_count] = (uint8_t)gx;
+        m->goal_point_y[m->goal_point_count] = (uint8_t)gy;
+        m->goal_point_type[m->goal_point_count] = types[m->goal_point_count];
+        m->goal_point_done[m->goal_point_count] = 0u;
+        m->goal_point_count++;
+    }
+}
+
 /* T-0100: спавн засадников вплотную к игроку (1; 2 при mission_no >= 4). */
 int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
 {
@@ -695,6 +1055,16 @@ int wah_mission_interact(wah_mission *m, int x, int y)
 
     if (m == NULL || m->def == NULL || m->mission_done) {
         return 0;
+    }
+    /* T-0105: цель-точка — [B] на тайле, одноразово. */
+    i = wah_mission_goal_point_at(m, x, y);
+    if (i >= 0) {
+        if (m->goal_point_done[i]) {
+            return 0;
+        }
+        m->goal_point_done[i] = 1u;
+        m->goal_point_done_count++;
+        return 1;
     }
     if (m->goal == WAH_GOAL_SEAL_EXIT) {
         if (m->sealed) {

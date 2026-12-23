@@ -479,6 +479,177 @@ static void test_t0100(void)
     CHECK(wah_mission_combat_active(&m) == 0);
 }
 
+/* T-0105: цели-точки миссий (ОСМОТРЕТЬ/ВКЛЮЧИТЬ/ОТКЛЮЧИТЬ). */
+static const char FAR_ROWS[] =
+    "####################"
+    "#..................#"
+    "#..................#"
+    "#..................#"
+    "#..................#"
+    "#..................#"
+    "#..................#"
+    "#..................#"
+    "#..................#"
+    "####################";
+
+static const wah_map_def FAR_MAP = {
+    "far", 20u, 10u, FAR_ROWS,
+    1u, { { 1u, 1u, 1u } },
+    0u, { { 0u, 0u, 0u } },
+    1u, { { 18u, 8u, 0u } },
+    1u, { { 16u, 1u, 2u, 2u, WAH_MAP_ZONE_EXIT } },
+    0u, { { 0u, 0u, 0u } },
+    0u
+};
+
+static void test_t0105(void)
+{
+    wah_mission m;
+    int ex;
+    int on;
+    int off;
+    int i;
+    int j;
+
+    wah_mission_goal_plan(1, &ex, &on, &off);
+    CHECK(ex == 1 && on == 0 && off == 0);
+    wah_mission_goal_plan(2, &ex, &on, &off);
+    CHECK(ex == 1 && on == 1 && off == 0);
+    wah_mission_goal_plan(3, &ex, &on, &off);
+    CHECK(ex == 1 && on == 0 && off == 1);
+    wah_mission_goal_plan(4, &ex, &on, &off);
+    CHECK(ex == 1 && on == 1 && off == 1);
+    wah_mission_goal_plan(5, &ex, &on, &off);
+    CHECK(ex + on + off == 3);
+    wah_mission_goal_plan(6, &ex, &on, &off);
+    CHECK(ex + on + off == 3);
+    CHECK(wah_mission_goal_kind(1) == WAH_GOAL_EXIT);
+    CHECK(wah_mission_goal_kind(2) == WAH_GOAL_SEAL_EXIT);
+    CHECK(wah_mission_goal_kind(3) == WAH_GOAL_MARKERS_EXIT);
+    CHECK(wah_mission_goal_kind(4) == WAH_GOAL_OBJECT_EXIT);
+    CHECK(wah_mission_goal_kind(6) == WAH_GOAL_OBJECT_EXIT);
+
+    /* Миссия 1 на большой карте: 1 точка ОСМОТРЕТЬ, выход закрыт до неё. */
+    CHECK(wah_mission_init(&m, &FAR_MAP, 1, 21u) == 1);
+    wah_mission_setup_goals(&m, 1, 1);
+    CHECK(wah_mission_goal_points_total(&m) == 1);
+    CHECK(wah_mission_goal_points_done(&m) == 0);
+    CHECK(m.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE);
+    CHECK(wah_mission_goal_examine_total(&m) == 1);
+    CHECK(wah_mission_exit_open(&m) == 0);
+    CHECK(wah_mission_objectives_total(&m) == 1);
+    CHECK(wah_mission_objectives_done(&m) == 0);
+    {
+        int gx = (int)m.goal_point_x[0];
+        int gy = (int)m.goal_point_y[0];
+        int dx = gx - 1;
+        int dy = gy - 1;
+
+        if (dx < 0) {
+            dx = -dx;
+        }
+        if (dy < 0) {
+            dy = -dy;
+        }
+        CHECK(dx + dy >= WAH_MISSION_GOAL_MIN_DIST);
+        CHECK(wah_mission_exit_zone_hit(&FAR_MAP, gx, gy) == 0);
+        CHECK(FAR_ROWS[gy * 20 + gx] == '.');
+        /* objects[] — основа: единственный объект карты взят под точку. */
+        CHECK(gx == 18 && gy == 8);
+        CHECK(wah_mission_interact(&m, gx, gy) == 1);
+        CHECK(wah_mission_goal_points_done(&m) == 1);
+        CHECK(wah_mission_objectives_done(&m) == 1);
+        CHECK(wah_mission_interact(&m, gx, gy) == 0); /* одноразово */
+        CHECK(wah_mission_exit_open(&m) == 1);
+        CHECK(wah_mission_goal_examine_done(&m) == 1);
+    }
+    /* clear_goals возвращает поведение без точек (старые блоки). */
+    wah_mission_clear_goals(&m);
+    CHECK(m.goal_point_count == 0u && m.goal_point_done_count == 0u);
+    CHECK(wah_mission_exit_open(&m) == 1);
+
+    /* Миссия 2: 2 точки (ОСМОТРЕТЬ + ВКЛЮЧИТЬ), точка 0 — объект карты. */
+    CHECK(wah_mission_init(&m, &FAR_MAP, 2, 22u) == 1);
+    wah_mission_setup_goals(&m, 1, 1);
+    CHECK(m.goal_point_count == 2u);
+    CHECK(m.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE);
+    CHECK(m.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON);
+    CHECK(m.goal_point_x[0] == 18u && m.goal_point_y[0] == 8u);
+    for (i = 0; i < 2; i++) {
+        int gx = (int)m.goal_point_x[i];
+        int gy = (int)m.goal_point_y[i];
+        int dx = gx - 1;
+        int dy = gy - 1;
+
+        if (dx < 0) {
+            dx = -dx;
+        }
+        if (dy < 0) {
+            dy = -dy;
+        }
+        CHECK(dx + dy >= WAH_MISSION_GOAL_MIN_DIST);
+        CHECK(FAR_ROWS[gy * 20 + gx] == '.');
+        CHECK(wah_mission_exit_zone_hit(&FAR_MAP, gx, gy) == 0);
+        for (j = 0; j < i; j++) {
+            int px = gx - (int)m.goal_point_x[j];
+            int py = gy - (int)m.goal_point_y[j];
+            if (px < 0) {
+                px = -px;
+            }
+            if (py < 0) {
+                py = -py;
+            }
+            CHECK(px + py >= WAH_MISSION_GOAL_MIN_GAP);
+        }
+    }
+
+    /* Миссия 3 на TEST_MAP: маркеры (3 объекта) + 2 точки. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 3, 23u) == 1);
+    wah_mission_setup_goals(&m, 1, 2);
+    CHECK(wah_mission_goal_points_total(&m) == 2);
+    CHECK(wah_mission_objectives_total(&m) == 5);
+    for (i = 0; i < 2; i++) {
+        /* цели-точки не садятся на цель-объекты (маркеры 0..2) */
+        for (j = 0; j < 3; j++) {
+            CHECK(!((int)m.goal_point_x[i] == (int)TEST_MAP.objects[j].x &&
+                    (int)m.goal_point_y[i] == (int)TEST_MAP.objects[j].y));
+        }
+    }
+    CHECK(wah_mission_exit_open(&m) == 0);
+    CHECK(wah_mission_interact(&m, 2, 2) == 1);
+    CHECK(wah_mission_interact(&m, 3, 2) == 1);
+    CHECK(wah_mission_interact(&m, 4, 2) == 1);
+    CHECK(m.markers_taken == 3u);
+    CHECK(wah_mission_objectives_done(&m) == 3);
+    CHECK(wah_mission_exit_open(&m) == 0); /* точки ещё не выполнены */
+    for (i = 0; i < 2; i++) {
+        CHECK(wah_mission_interact(&m, (int)m.goal_point_x[i],
+                                   (int)m.goal_point_y[i]) == 1);
+    }
+    CHECK(wah_mission_exit_open(&m) == 1);
+
+    /* Миссия 4 на FAR: 3 точки, object[0] — реликвия (не точка). */
+    CHECK(wah_mission_init(&m, &FAR_MAP, 4, 24u) == 1);
+    wah_mission_setup_goals(&m, 1, 1);
+    CHECK(m.goal_point_count == 3u);
+    for (i = 0; i < 3; i++) {
+        CHECK(!((int)m.goal_point_x[i] == 18 && (int)m.goal_point_y[i] == 8));
+    }
+    CHECK(wah_mission_exit_open(&m) == 0);
+    CHECK(wah_mission_interact(&m, 18, 8) == 1); /* реликвия */
+    CHECK(m.object_taken == 1u);
+    CHECK(wah_mission_exit_open(&m) == 0); /* точки ещё нет */
+    for (i = 0; i < 3; i++) {
+        CHECK(wah_mission_interact(&m, (int)m.goal_point_x[i],
+                                   (int)m.goal_point_y[i]) == 1);
+    }
+    CHECK(wah_mission_exit_open(&m) == 1);
+
+    /* Маленькая карта: точек нет (нет места >=8 от старта) — как раньше. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 2, 25u) == 1);
+    CHECK(wah_mission_exit_open(&m) == 0);
+}
+
 int main(void)
 {
     test_table();
@@ -487,6 +658,7 @@ int main(void)
     test_t0100();
     test_goals();
     test_progress_save();
+    test_t0105();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

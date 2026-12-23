@@ -849,8 +849,49 @@ static int st_map_start(Emu *e, const wah_map_def *def)
     int ok = emu_map_start(e, def);
     if (ok) {
         e->mission.trap_count = 0u;
+        wah_mission_clear_goals(&e->mission); /* T-0105: старые блоки — без точек */
     }
     return ok;
+}
+
+/* T-0105: пройти все цели-точки миссии напрямую (самотест). */
+static void st_goals_complete(Emu *e)
+{
+    int i;
+
+    for (i = 0; i < (int)e->mission.goal_point_count; i++) {
+        if (!e->mission.goal_point_done[i]) {
+            (void)wah_mission_interact(&e->mission,
+                                       (int)e->mission.goal_point_x[i],
+                                       (int)e->mission.goal_point_y[i]);
+        }
+    }
+}
+
+/* T-0105: встать на проходимый тайл рядом с целью-точкой (для скрина цели). */
+static void st_place_near_goal(Emu *e, int idx)
+{
+    static const int odx[8] = { -2, 2, -3, 3, -1, 1, 0, 0 };
+    static const int ody[8] = { 0, 0, 0, 0, -2, 2, -3, 3 };
+    const wah_map_def *def = e->walk.def;
+    int gx = (int)e->mission.goal_point_x[idx];
+    int gy = (int)e->mission.goal_point_y[idx];
+    int k;
+
+    for (k = 0; k < 8; k++) {
+        int nx = gx + odx[k];
+        int ny = gy + ody[k];
+
+        if (def == NULL || nx <= 0 || ny <= 0 ||
+            nx >= (int)def->width - 1 || ny >= (int)def->height - 1) {
+            continue;
+        }
+        if (def->rows[ny * (int)def->width + nx] == '.') {
+            selftest_place(&e->walk, nx, ny, 0);
+            return;
+        }
+    }
+    selftest_place(&e->walk, gx, gy, 0);
 }
 
 static int run_selftest(const char *shots_dir, uint64_t seed)
@@ -3946,11 +3987,17 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.mission_cursor == 0, "S: [A] — курсор на миссии 1");
 
-        /* Миссия 1 из меню: список -> СБОР -> карта tut3. */
+        /* Миссия 1 из меню: список -> БРИФИНГ (T-0105) -> СБОР -> карта tut3. */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.mission_menu_active == 0 && e.loadout_active == 1 &&
+        t_check(&t, e.mission_menu_active == 0 && e.mission_brief_active == 1 &&
+                        e.loadout_active == 0 && e.mission_cursor == 0,
+                "S: миссия 1 из меню -> брифинг (T-0105)");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0105_briefing");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 0 && e.loadout_active == 1 &&
                         e.loadout_def == emu_mission_map(1),
-                "S: миссия 1 из меню -> экран СБОР");
+                "S: миссия 1 из брифинга -> экран СБОР");
         e.loadout_row = 3;
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_active == 1 && e.walk.def == emu_mission_map(1) &&
@@ -3958,6 +4005,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.mission.mission_no == 1u &&
                         e.mission.goal == WAH_GOAL_EXIT,
                 "S: миссия 1 на карте tut3 (цель — выход)");
+        t_check(&t, e.mission.goal_point_count == 1u &&
+                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE,
+                "S: T-0105 tut3 — 1 цель-точка ОСМОТРЕТЬ");
+        t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                "S: T-0105 tut3 — выход закрыт до осмотра");
         t_frames(&t, 2, 0);
         t_shot(&t, "t0088_mission1_map");
         ex = -1;
@@ -3970,6 +4022,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             }
         }
         t_check(&t, ex >= 0 && ey >= 0, "S: на tut3 есть exit-зона");
+        st_goals_complete(&e);
+        t_check(&t, wah_mission_exit_open(&e.mission) == 1,
+                "S: T-0105 tut3 — осмотр сделан, выход открыт");
         selftest_place(&e.walk, ex, ey, 0);
         t_frames(&t, 2, 0);
         t_check(&t, e.mission.mission_done == 1u &&
@@ -3991,7 +4046,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "S: после миссии 1 открыта миссия 2, остальные закрыты");
         t_tap(&t, SDLK_RIGHT);
         t_shot(&t, "t0088_mission_list_after1");
-        /* Миссия 2: cm1, улей ROOM + выход. */
+        /* Миссия 2: cm1, улей ROOM + выход; брифинг -> СБОР. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 1 && e.mission_brief_back == 0,
+                "S: T-0105 миссия 2 -> брифинг");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.loadout_active == 1 && e.loadout_def == emu_mission_map(2),
                 "S: миссия 2 -> СБОР cm1");
@@ -4003,6 +4061,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.mission.goal == WAH_GOAL_SEAL_EXIT &&
                         e.mission.seal_uses_rooms == 1u,
                 "S: миссия 2 на карте cm1 (улей + выход)");
+        t_check(&t, e.mission.goal_point_count == 2u &&
+                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE &&
+                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON,
+                "S: T-0105 cm1 — 2 цели-точки (ОСМОТРЕТЬ + ВКЛЮЧИТЬ)");
         t_frames(&t, 2, 0);
         t_shot(&t, "t0088_mission2_map");
         ex = -1;
@@ -4026,8 +4088,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "S: миссия 2 — улей запечатан (плашка)");
         t_shot(&t, "t0088_mission2_hive");
         t_plaque_c(&t); /* T-0101: 300 мс анти-спама [B] + [B] ПРОДОЛЖИТЬ */
-        t_check(&t, e.map_pause == 0 && wah_mission_exit_open(&e.mission) == 1,
-                "S: миссия 2 — выход открыт после печати");
+        t_check(&t, e.map_pause == 0 && wah_mission_exit_open(&e.mission) == 0,
+                "S: T-0105 миссия 2 — улей запечатан, но цели-точки ещё нет");
+        st_goals_complete(&e);
+        t_check(&t, wah_mission_exit_open(&e.mission) == 1,
+                "S: миссия 2 — выход открыт после печати и точек");
         ex = -1;
         ey = -1;
         for (i = 0; i < (int)e.walk.def->zone_count; i++) {
@@ -4535,15 +4600,28 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.mission_cursor == 0, "U: [A] — курсор на миссии 1");
         t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 1 && e.loadout_active == 0 &&
+                        e.mission_brief_back == 1,
+                "U: T-0105 [B] на открытой миссии 1 -> брифинг");
+        t_shot(&t, "t0094_campaign_brief");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.mission_brief_active == 0 && e.g.state == ST_LIST &&
+                        e.page == EMU_PAGE_CAMPAIGN,
+                "U: брифинг [C] НАЗАД -> список КАМПАНИИ");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 1, "U: снова брифинг миссии 1");
+        t_tap(&t, SDLK_SPACE);
         t_check(&t, e.loadout_active == 1 && e.loadout_def == emu_mission_map(1),
-                "U: [B] на открытой миссии 1 -> экран СБОР");
+                "U: брифинг [B] НАЧАТЬ -> экран СБОР");
         t_shot(&t, "t0094_campaign_loadout");
         /* Долгое [B] — отмена СБОРа -> назад в список КАМПАНИИ. */
         t_hold(&t, SDLK_SPACE, 1100.0);
         t_check(&t, e.loadout_active == 0 && e.g.state == ST_LIST &&
                         e.page == EMU_PAGE_CAMPAIGN,
                 "U: долгое [B] в СБОРе — назад в список миссий");
-        /* Снова [B] -> СБОР -> В БОЙ: карта tut3, миссия 1. */
+        /* Снова [B] -> брифинг -> СБОР -> В БОЙ: карта tut3, миссия 1. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 1, "U: повторно брифинг миссии 1");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.loadout_active == 1, "U: повторно СБОР миссии 1");
         e.loadout_row = 3;
@@ -5162,6 +5240,267 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         WAH_PRINTF("selftest: Y T-0100 missions (no doors, ambush, HP/AR HUD, timer/fail)=ok\n");
+    }
+
+    /* ==== A5. T-0105: цели миссий (ОСМОТРЕТЬ/ВКЛЮЧИТЬ/ОТКЛЮЧИТЬ) + брифинг ==== */
+    {
+        int mi;
+        int i;
+        int j;
+        int ex;
+        int on;
+        int off;
+
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0x3Fu;
+        e.g.progress.dailyQuestProgress = 0u;
+        e.g.progress.dailyQuestClaimed = 0u;
+        e.g.marine.level = 35u;
+        e.mission_menu_active = 0;
+        e.mission_brief_active = 0;
+        e.mission_cursor = 0;
+
+        /* План целей-точек по миссиям (TZ_V8 §T-0105). */
+        wah_mission_goal_plan(1, &ex, &on, &off);
+        t_check(&t, ex == 1 && on == 0 && off == 0,
+                "A5: план миссии 1 — 1 точка ОСМОТРЕТЬ");
+        wah_mission_goal_plan(2, &ex, &on, &off);
+        t_check(&t, ex == 1 && on == 1 && off == 0,
+                "A5: план миссии 2 — ОСМОТРЕТЬ + ВКЛЮЧИТЬ");
+        wah_mission_goal_plan(3, &ex, &on, &off);
+        t_check(&t, ex == 1 && on == 0 && off == 1,
+                "A5: план миссии 3 — ОСМОТРЕТЬ + ОТКЛЮЧИТЬ");
+        wah_mission_goal_plan(4, &ex, &on, &off);
+        t_check(&t, ex == 1 && on == 1 && off == 1, "A5: план миссии 4 — 3 точки");
+        wah_mission_goal_plan(5, &ex, &on, &off);
+        t_check(&t, ex + on + off == 3, "A5: план миссии 5 — 3 точки");
+        wah_mission_goal_plan(6, &ex, &on, &off);
+        t_check(&t, ex + on + off == 3, "A5: план миссии 6 — 3 точки");
+        t_check(&t, wah_mission_goal_kind(2) == WAH_GOAL_SEAL_EXIT &&
+                        wah_mission_goal_kind(4) == WAH_GOAL_OBJECT_EXIT,
+                "A5: основные цели миссий как были (улей/реликвия)");
+
+        /* Брифинг: меню -> брифинг -> [C] НАЗАД -> меню -> [B] -> [B] НАЧАТЬ -> СБОР. */
+        t_tap(&t, SDLK_SPACE); /* Мостик -> меню миссий */
+        t_check(&t, e.mission_menu_active == 1, "A5: Мостик -> меню миссий");
+        t_tap(&t, SDLK_SPACE); /* миссия 1 -> брифинг */
+        t_check(&t, e.mission_brief_active == 1 && e.mission_menu_active == 0 &&
+                        e.mission_brief_back == 0 && e.loadout_active == 0 &&
+                        e.map_active == 0,
+                "A5: выбор миссии -> брифинг (до старта)");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0105_briefing");
+        t_tap(&t, SDLK_RIGHT); /* [C] НАЗАД */
+        t_check(&t, e.mission_brief_active == 0 && e.mission_menu_active == 1,
+                "A5: брифинг [C] НАЗАД -> меню миссий");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 1, "A5: снова брифинг");
+        t_tap(&t, SDLK_SPACE); /* [B] НАЧАТЬ */
+        t_check(&t, e.mission_brief_active == 0 && e.loadout_active == 1 &&
+                        e.loadout_def == emu_mission_map(1),
+                "A5: брифинг [B] НАЧАТЬ -> СБОР");
+        e.loadout_row = 3;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_active == 1 && e.walk.def != NULL &&
+                        strcmp(e.walk.def->id, "tut3") == 0,
+                "A5: В БОЙ -> карта tut3");
+
+        /* Миссия 1 (tut3): 1 цель-точка ОСМОТРЕТЬ, выход закрыт до неё. */
+        t_check(&t, e.mission.goal_point_count == 1u &&
+                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE,
+                "A5: tut3 — 1 цель-точка ОСМОТРЕТЬ");
+        t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                "A5: tut3 — выход закрыт до осмотра");
+        t_check(&t, wah_mission_objectives_total(&e.mission) == 1 &&
+                        wah_mission_objectives_done(&e.mission) == 0,
+                "A5: tut3 — HUD ЦЕЛИ 0/1");
+        t_frames(&t, 1, 0);
+        t_shot(&t, "t0105_hud_goals");
+
+        /* Вход в exit до цели — «ЭВАКДВЕРЬ ЗАКРЫТ», миссия не зачтена. */
+        {
+            int exx = -1;
+            int eyy = -1;
+
+            for (i = 0; i < (int)e.walk.def->zone_count; i++) {
+                if (e.walk.def->zones[i].kind == WAH_MAP_ZONE_EXIT) {
+                    exx = (int)e.walk.def->zones[i].x;
+                    eyy = (int)e.walk.def->zones[i].y;
+                    break;
+                }
+            }
+            t_check(&t, exx >= 0 && eyy >= 0, "A5: на tut3 есть exit-зона");
+            selftest_place(&e.walk, exx, eyy, 0);
+            t_frames(&t, 1, 0);
+            t_check(&t, e.mission.mission_done == 0u && e.map_pause == 1 &&
+                            e.map_pause_kind == EMU_PLAQUE_EXIT_LOCKED,
+                    "A5: tut3 — exit до цели закрыт (плашка ЭВАКДВЕРЬ)");
+            t_plaque_c(&t);
+            t_check(&t, e.map_pause == 0, "A5: плашка снята [C]");
+        }
+
+        /* [B] на цели-точке — «ОСМОТРЕНО 1/1»... и сразу «ВЫХОД ОТКРЫТ» (цель 1
+         * — только выход, основная уже выполнена). */
+        st_place_near_goal(&e, 0);
+        t_shot(&t, "t0105_goal_point");
+        selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
+                       (int)e.mission.goal_point_y[0], 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission.goal_point_done_count == 1u &&
+                        e.mission.goal_point_done[0] == 1u,
+                "A5: tut3 — [B] на точке: осмотрено");
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_EXIT_OPEN &&
+                        e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
+                        e.map_pause_sub != NULL &&
+                        strcmp(e.map_pause_sub, "ОСМОТРЕНО 1/1") == 0,
+                "A5: tut3 — плашка ВЫХОД ОТКРЫТ / ОСМОТРЕНО 1/1");
+        t_shot(&t, "t0105_goal_done");
+        t_plaque_c(&t);
+        t_check(&t, wah_mission_exit_open(&e.mission) == 1,
+                "A5: tut3 — после осмотра выход открыт");
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 223, 239, 235, EMU_COL_WHITE) > 0,
+                "A5: HUD строка ЭВАК/ВЫХОД ОТКРЫТ внизу");
+        t_shot(&t, "t0105_hud_exit_open");
+        {
+            int exx = -1;
+            int eyy = -1;
+
+            for (i = 0; i < (int)e.walk.def->zone_count; i++) {
+                if (e.walk.def->zones[i].kind == WAH_MAP_ZONE_EXIT) {
+                    exx = (int)e.walk.def->zones[i].x;
+                    eyy = (int)e.walk.def->zones[i].y;
+                    break;
+                }
+            }
+            selftest_place(&e.walk, exx, eyy, 0);
+            t_frames(&t, 2, 0);
+            t_check(&t, e.mission.mission_done == 1u,
+                    "A5: tut3 — вход в exit после осмотра завершает миссию");
+        }
+        t_tap(&t, SDLK_RIGHT); /* плашка done -> итоги */
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* Миссия 3 (orig4): 2 точки, 3 маркера не требуются (objects 0);
+         * плашка терминала ОТКЛЮЧЁН, затем ВЫХОД ОТКРЫТ. */
+        t_check(&t, emu_map_start(&e, emu_mission_map(3)) == 1,
+                "A5: вход в миссию 3 (orig4)");
+        t_check(&t, e.mission.goal_point_count == 2u &&
+                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE &&
+                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_OFF,
+                "A5: orig4 — 2 точки: ОСМОТРЕТЬ + ОТКЛЮЧИТЬ");
+        t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                "A5: orig4 — выход закрыт до целей");
+        selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
+                       (int)e.mission.goal_point_y[0], 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_GOAL_POINT &&
+                        strcmp(e.map_pause_title, "ОСМОТРЕНО 1/1") == 0,
+                "A5: orig4 — плашка ОСМОТРЕНО 1/1");
+        t_shot(&t, "t0105_plaque_osmotreno");
+        t_plaque_c(&t);
+        t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                "A5: orig4 — после первой точки выход ещё закрыт");
+        t_check(&t, wah_mission_objectives_done(&e.mission) == 1 &&
+                        wah_mission_objectives_total(&e.mission) == 2,
+                "A5: orig4 — HUD ЦЕЛИ 1/2");
+        st_place_near_goal(&e, 1);
+        t_shot(&t, "t0105_goal_terminal");
+        selftest_place(&e.walk, (int)e.mission.goal_point_x[1],
+                       (int)e.mission.goal_point_y[1], 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_EXIT_OPEN &&
+                        strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
+                        strcmp(e.map_pause_sub, "ТЕРМИНАЛ ОТКЛЮЧЁН") == 0,
+                "A5: orig4 — ТЕРМИНАЛ ОТКЛЮЧЁН и ВЫХОД ОТКРЫТ");
+        t_shot(&t, "t0105_plaque_terminal");
+        t_plaque_c(&t);
+        t_check(&t, wah_mission_exit_open(&e.mission) == 1,
+                "A5: orig4 — все цели выполнены, выход открыт");
+        emu_map_stop(&e);
+
+        /* Миссия 2 (cm1): улей + 2 точки; улей без точек выход не открывает. */
+        t_check(&t, emu_map_start(&e, emu_mission_map(2)) == 1, "A5: вход в cm1");
+        t_check(&t, e.mission.goal_point_count == 2u,
+                "A5: cm1 — 2 цели-точки");
+        t_check(&t, e.mission.goal_point_x[0] == 9u &&
+                        e.mission.goal_point_y[0] == 18u,
+                "A5: cm1 — точка 0 на objects[0] карты (основа objects[])");
+        t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                "A5: cm1 — выход закрыт до печати и точек");
+        emu_map_stop(&e);
+
+        /* Все 6 карт кампании: точки по числу плана, на проходимых тайлах,
+         * не старт/выход/цель-объект, >=8 от старта, >=2 друг от друга. */
+        for (mi = 0; mi < WAH_MISSION_COUNT; mi++) {
+            const wah_map_def *def = emu_mission_map(mi + 1);
+            int want;
+
+            if (def == NULL) {
+                t_check(&t, 0, "A5: карта кампании найдена");
+                continue;
+            }
+            e.g.state = ST_MAIN;
+            e.page = EMU_PAGE_BRIDGE;
+            t_check(&t, emu_map_start(&e, def) == 1, "A5: вход в карту кампании");
+            wah_mission_goal_plan(mi + 1, &ex, &on, &off);
+            want = ex + on + off;
+            t_check(&t, (int)e.mission.goal_point_count == want,
+                    "A5: карта — число целей-точек по плану");
+            {
+                int ce = 0;
+                int cn = 0;
+                int cf = 0;
+
+                for (i = 0; i < (int)e.mission.goal_point_count; i++) {
+                    if (e.mission.goal_point_type[i] == WAH_GOAL_POINT_EXAMINE) ce++;
+                    if (e.mission.goal_point_type[i] == WAH_GOAL_POINT_SWITCH_ON) cn++;
+                    if (e.mission.goal_point_type[i] == WAH_GOAL_POINT_SWITCH_OFF) cf++;
+                }
+                t_check(&t, ce == ex && cn == on && cf == off,
+                        "A5: карта — типы целей-точек по плану");
+            }
+            for (i = 0; i < (int)e.mission.goal_point_count; i++) {
+                int gx = (int)e.mission.goal_point_x[i];
+                int gy = (int)e.mission.goal_point_y[i];
+                int dx = gx - (int)e.walk.x;
+                int dy = gy - (int)e.walk.y;
+                char tile;
+
+                if (dx < 0) dx = -dx;
+                if (dy < 0) dy = -dy;
+                tile = def->rows[gy * (int)def->width + gx];
+                t_check(&t, tile != '#' && tile != '!' && tile != '^',
+                        "A5: цель-точка на проходимом тайле");
+                t_check(&t, wah_mission_exit_zone_hit(def, gx, gy) == 0,
+                        "A5: цель-точка не в exit-зоне");
+                t_check(&t, dx + dy >= WAH_MISSION_GOAL_MIN_DIST,
+                        "A5: цель-точка >=8 тайлов от старта");
+                t_check(&t, gx != (int)e.walk.x || gy != (int)e.walk.y,
+                        "A5: цель-точка не на старте");
+                for (j = 0; j < i; j++) {
+                    int px = gx - (int)e.mission.goal_point_x[j];
+                    int py = gy - (int)e.mission.goal_point_y[j];
+                    if (px < 0) px = -px;
+                    if (py < 0) py = -py;
+                    t_check(&t, px + py >= WAH_MISSION_GOAL_MIN_GAP,
+                            "A5: цели-точки >=2 тайлов друг от друга");
+                }
+            }
+            t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                    "A5: карта — выход закрыт до целей");
+            emu_map_stop(&e);
+        }
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.level = 1u;
+        WAH_PRINTF("selftest: A5 T-0105 missions goals (points/briefing/exit-open/HUD)=ok\n");
     }
 
     /* ==== Z. T-0102: волны — первая через 12 с и не пустая, баннер/счётчик ==== */

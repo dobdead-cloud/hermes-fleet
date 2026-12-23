@@ -38,6 +38,19 @@ typedef enum {
     WAH_WAVE_BREATHE = 4 /* выдох 2.5 с, потом таймер заново */
 } wah_wave_phase;
 
+#define WAH_MISSION_MAX_GOALS 3
+#define WAH_MISSION_GOAL_MIN_DIST 8 /* T-0105: манхэттен от старта до цели */
+#define WAH_MISSION_GOAL_MIN_GAP 2  /* T-0105: между целями-точками */
+
+/* T-0105: типы целей-точек (основные цели миссии — УЛЕЙ/МАРКЕРЫ/РЕЛИКВИЯ —
+ * остаются как есть, точки добавляются к ним). */
+typedef enum {
+    WAH_GOAL_POINT_NONE = 0,
+    WAH_GOAL_POINT_EXAMINE = 1,    /* ОСМОТРЕТЬ */
+    WAH_GOAL_POINT_SWITCH_ON = 2,  /* ВКЛЮЧИТЬ терминал */
+    WAH_GOAL_POINT_SWITCH_OFF = 3  /* ОТКЛЮЧИТЬ терминал */
+} wah_goal_point_kind;
+
 typedef enum {
     WAH_GOAL_EXIT = 1,        /* 1: найти выход (exit-зона) */
     WAH_GOAL_SEAL_EXIT = 2,   /* 2: запечатать улей в '!'-тайле, потом выход */
@@ -88,6 +101,14 @@ typedef struct {
     uint8_t mission_done;
     uint8_t seal_uses_rooms; /* T-0088: на карте нет '!', улей = ROOM-зона */
 
+    /* T-0105: цели-точки (ОСМОТРЕТЬ/ВКЛЮЧИТЬ/ОТКЛЮЧИТЬ) на карте. */
+    uint8_t goal_point_count;
+    uint8_t goal_point_done_count;
+    uint8_t goal_point_x[WAH_MISSION_MAX_GOALS];
+    uint8_t goal_point_y[WAH_MISSION_MAX_GOALS];
+    uint8_t goal_point_type[WAH_MISSION_MAX_GOALS];
+    uint8_t goal_point_done[WAH_MISSION_MAX_GOALS];
+
     /* T-0100: общий таймер миссии (тикает всегда; на плашке-паузе эмулятор
      * не зовёт update — таймер стоит). failed — провал «ВРЕМЯ ВЫШЛО». */
     double time_total_ms;
@@ -118,6 +139,28 @@ int wah_mission_interact(wah_mission *m, int x, int y);
 int wah_mission_kill_mob_at(wah_mission *m, int x, int y);
 int wah_mission_exit_zone_hit(const wah_map_def *def, int x, int y);
 int wah_mission_object_taken(const wah_mission *m, int idx);
+
+/* T-0105: план целей-точек по номеру миссии (1-2: 1-2 точки; 3-6: 2-3):
+ * 1 — ОСМОТРЕТЬ; 2 — ОСМОТРЕТЬ+ВКЛЮЧИТЬ; 3 — ОСМОТРЕТЬ+ОТКЛЮЧИТЬ;
+ * 4, 5, 6 — ОСМОТРЕТЬ+ВКЛЮЧИТЬ+ОТКЛЮЧИТЬ. */
+void wah_mission_goal_plan(int mission_no, int *examine, int *sw_on, int *sw_off);
+/* Основная цель миссии (УЛЕЙ/МАРКЕРЫ/РЕЛИКВИЯ/ВЫХОД) по номеру. */
+int wah_mission_goal_kind(int mission_no);
+/* Расставить цели-точки: objects[] карты — основа, добирать с проходимых
+ * тайлов; не старт, не exit-зона, не цель-объект, не засада; манхэттен от
+ * старта >= 8, между точками >= 2. Нет места — точек меньше/ноль. */
+void wah_mission_setup_goals(wah_mission *m, int sx, int sy);
+/* T-0105: для самотеста старых блоков — убрать цели-точки. */
+void wah_mission_clear_goals(wah_mission *m);
+int wah_mission_goal_points_total(const wah_mission *m);
+int wah_mission_goal_points_done(const wah_mission *m);
+int wah_mission_goal_examine_total(const wah_mission *m);
+int wah_mission_goal_examine_done(const wah_mission *m);
+/* Индекс цели-точки в тайле (x,y) или -1. */
+int wah_mission_goal_point_at(const wah_mission *m, int x, int y);
+/* T-0105: все цели миссии (точки + основная): макеры считаются поштучно. */
+int wah_mission_objectives_total(const wah_mission *m);
+int wah_mission_objectives_done(const wah_mission *m);
 
 /* T-0100: засады. K = 4 + (W+H)/20 (не больше WAH_MISSION_MAX_TRAPS). */
 int wah_mission_trap_count_calc(int w, int h);
