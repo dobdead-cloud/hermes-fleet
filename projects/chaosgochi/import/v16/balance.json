@@ -1,0 +1,442 @@
+{
+ "version": "V13-playtest-1",
+ "stats_order": [
+  "hp",
+  "shield",
+  "chaos",
+  "rage",
+  "will",
+  "xp"
+ ],
+ "start": [
+  100,
+  70,
+  55,
+  10,
+  70,
+  0
+ ],
+ "xp_thresholds": {
+  "renegade": 0,
+  "legionary": 200,
+  "raptor": 500,
+  "havoc": 700,
+  "juggernaut": 900,
+  "chosen": 1450,
+  "champion": 2150,
+  "lord": 3000,
+  "ascended": null
+ },
+ "daily_xp_cap": 120,
+ "loot_order": [
+  "energy",
+  "soul",
+  "essence",
+  "heart",
+  "crystal",
+  "relic"
+ ],
+ "effects": [
+  [
+   0,
+   0,
+   10,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   20,
+   5,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   35,
+   0,
+   -10,
+   0
+  ],
+  [
+   25,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   30,
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ ],
+ "start_items": [
+  3,
+  1,
+  0,
+  1,
+  1,
+  0
+ ],
+ "paths": [
+  "blood",
+  "plague",
+  "abyss",
+  "pride",
+  "undivided"
+ ],
+ "games": [
+  {
+   "id": "duel",
+   "title": "Дуэль",
+   "seconds": 30,
+   "xp_win": 30,
+   "xp_loss": 8,
+   "loss_damage": 6,
+   "chaos_cost": 2,
+   "win_rage": 2,
+   "win_will": 0,
+   "drop_pct": [
+    44,
+    24,
+    7,
+    10,
+    14,
+    1
+   ],
+   "objective": "За 10 выпадов провести 6 успешных контратак",
+   "min_rank": 1,
+   "rules": {
+    "attacks": 10,
+    "required": 6,
+    "parry_ms": 400,
+    "counter_ms": 700
+   }
+  },
+  {
+   "id": "invasion",
+   "title": "Отражение вторжения",
+   "seconds": 45,
+   "xp_win": 40,
+   "xp_loss": 10,
+   "loss_damage": 8,
+   "chaos_cost": 3,
+   "win_rage": 3,
+   "win_will": 0,
+   "drop_pct": [
+    39,
+    25,
+    7,
+    8,
+    20,
+    1
+   ],
+   "objective": "Уничтожить 20 целей до третьего прорыва",
+   "min_rank": 2,
+   "rules": {
+    "targets": 22,
+    "required": 20,
+    "interval_ms": 2000,
+    "lanes": 3,
+    "breach_loss": 3
+   }
+  },
+  {
+   "id": "ritual",
+   "title": "Ритуал Хаоса",
+   "seconds": 35,
+   "xp_win": 25,
+   "xp_loss": 6,
+   "loss_damage": 4,
+   "chaos_cost": 1,
+   "win_rage": 0,
+   "win_will": 4,
+   "drop_pct": [
+    29,
+    33,
+    20,
+    5,
+    12,
+    1
+   ],
+   "objective": "Повторить три цепочки длиной 3, 4 и 5, допустима одна ошибка",
+   "min_rank": 1,
+   "rules": {
+    "lengths": [
+     3,
+     4,
+     5
+    ],
+    "show_ms": 600,
+    "response_ms": 2000,
+    "allowed_errors": 1
+   }
+  },
+  {
+   "id": "forge",
+   "title": "Кузница",
+   "seconds": 20,
+   "xp_win": 20,
+   "xp_loss": 5,
+   "loss_damage": 0,
+   "chaos_cost": 0,
+   "win_rage": 0,
+   "win_will": 1,
+   "drop_pct": [
+    32,
+    10,
+    5,
+    5,
+    47,
+    1
+   ],
+   "objective": "Попасть в зону 3 раза из 5",
+   "min_rank": 1,
+   "win_shield": 25,
+   "rules": {
+    "attempts": 5,
+    "hits": 3,
+    "scale": [
+     0,
+     99
+    ],
+    "zone": 20,
+    "speed": 60
+   }
+  },
+  {
+   "id": "arena",
+   "title": "Арена",
+   "seconds": 60,
+   "xp_win": 50,
+   "xp_loss": 12,
+   "loss_damage": 12,
+   "chaos_cost": 4,
+   "win_rage": 5,
+   "win_will": 1,
+   "drop_pct": [
+    20,
+    29,
+    16,
+    17,
+    15,
+    3
+   ],
+   "objective": "Пройти 5 волн по 12 секунд, пятая волна — босс",
+   "min_rank": 3,
+   "rules": {
+    "waves": 5,
+    "wave_ms": 12000,
+    "answers": 3,
+    "required": [
+     2,
+     2,
+     2,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "control",
+   "title": "Подавление одержимости",
+   "seconds": 25,
+   "xp_win": 25,
+   "xp_loss": 6,
+   "loss_damage": 0,
+   "chaos_cost": 2,
+   "win_rage": 0,
+   "win_will": 5,
+   "drop_pct": [
+    39,
+    20,
+    8,
+    12,
+    20,
+    1
+   ],
+   "objective": "Удерживать сферу в круге суммарно 18 секунд",
+   "min_rank": 1,
+   "rules": {
+    "inside_ms": 18000,
+    "radius_px": 32,
+    "impulse_interval_ms": 2000,
+    "impulse": 12,
+    "v_max": 36,
+    "accel": 48
+   }
+  }
+ ],
+ "ascension": {
+  "min_days": 40,
+  "bosses": 30,
+  "favor": 90,
+  "chaos": 95,
+  "will": 80,
+  "essence": 100,
+  "glory": 60,
+  "corruption_max": 70,
+  "relic": 3,
+  "percent": 5,
+  "cooldown_hours": 24,
+  "chaos_max": 99,
+  "hold_ms": 3000,
+  "signs": 5,
+  "show_ms": 600,
+  "input_ms": 15000,
+  "fail_chaos": 85,
+  "consume_relic_on_success": 3
+ },
+ "hidden_deltas": {
+  "order": [
+   "favor",
+   "corruption",
+   "glory",
+   "essence"
+  ],
+  "start": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "ritual_win": [
+   3,
+   -2,
+   0,
+   2
+  ],
+  "boss_win": [
+   2,
+   0,
+   2,
+   2
+  ],
+  "control_win": [
+   1,
+   -6,
+   0,
+   0
+  ],
+  "emergency_loss": [
+   -2,
+   5,
+   0,
+   0
+  ],
+  "perfect_duel": [
+   0,
+   0,
+   1,
+   0
+  ],
+  "use_essence": [
+   0,
+   4,
+   0,
+   0
+  ],
+  "use_soul": [
+   0,
+   0,
+   0,
+   1
+  ],
+  "hour_chaos_ge_90": [
+   0,
+   1,
+   0,
+   0
+  ],
+  "fate_roll": [
+   0,
+   99
+  ],
+  "vision_mod": 4
+ },
+ "path_rules": {
+  "min_xp": 500,
+  "change_soul": 5,
+  "change_hours": 168,
+  "blood": {
+   "duel_plus_arena_wins": 10,
+   "bonus_rage": 3
+  },
+  "plague": {
+   "actual_heart_healing": 75,
+   "heart_hp": 35
+  },
+  "abyss": {
+   "ritual_wins": 8,
+   "bonus_favor": 1
+  },
+  "pride": {
+   "perfect_duels": 5,
+   "perfect_bonus_xp": 5
+  },
+  "undivided": {
+   "each_game_wins": 1,
+   "first_daily_win_will": 1
+  }
+ },
+ "hourly": {
+  "sleep_hours": [
+   1,
+   7
+  ],
+  "chaos": -2,
+  "rage": -3,
+  "low_threshold": 15,
+  "hp_if_low": -2,
+  "will_range": [
+   36,
+   70
+  ],
+  "will_bonus": 1,
+  "max_offline_hours": 24,
+  "offline_hp_floor": 1
+ },
+ "relic_floor_at_boss": {
+  "10": 1,
+  "20": 2,
+  "30": 3
+ },
+ "emergency": {
+  "trigger": 100,
+  "win_chaos": 75,
+  "loss_chaos": 85,
+  "loss_damage": 10
+ },
+ "rage_save": {
+  "games": [
+   "duel",
+   "arena"
+  ],
+  "min": 80,
+  "cost": 20,
+  "max_per_run": 1
+ },
+ "rescue": {
+  "cooldown_hours": 6,
+  "chaos_under": 15,
+  "chaos_to": 20,
+  "hp_under": 25,
+  "hp_to": 25
+ }
+}
