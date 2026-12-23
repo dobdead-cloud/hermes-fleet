@@ -1088,7 +1088,9 @@ Issue: #76
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0113 | agent: vm | status: review
+### T-0113 | agent: vm | status: done
+
+Итог: принято (vm, `794b8cb`): лорные цели/результаты (`GOAL_LORE`, плашка, бриф, HUD), засада окно 0.8 с / укус 1.4 с (первый через 1.4 с от спавна), XP миссий 25/50/80/120/170/250, реликвия 15% (d100) кроме миссий с целью-реликвией (OBJECT_EXIT: cmp01 и cm5), «РЕЛИКВИИ НЕТ» в итогах; `--selftest` PASS (fails=0, checks=1242). Issue #77 закрыт.
 
 Issue: #77
 
