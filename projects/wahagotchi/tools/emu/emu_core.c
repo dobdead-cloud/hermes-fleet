@@ -359,28 +359,26 @@ void emu_finish_boot(Emu *e)
     e->last_state = e->g.state;
 }
 
+/* T-0097: зачистка одна — 2 мин, без ограничений; три поисковых патруля. */
 int emu_sortie_choice_count(void)
 {
-    return 6;
+    return 4;
 }
 
 int emu_sortie_choice_get(const Emu *e, int idx, EmuSortieOpt *out)
 {
-    static const int mins[3] = { 2, 3, 5 };
     int i;
 
-    if (e == NULL || out == NULL || idx < 0 || idx >= 6) {
+    if (e == NULL || out == NULL || idx < 0 || idx >= 4) {
         return 0;
     }
-    if (idx < 3) {
+    if (idx == 0) {
         out->is_patrol = 0;
-        out->val = mins[idx];
-        out->available = ((game_active_mask(&e->g) & (uint8_t)(1u << idx)) != 0u) ? 1 : 0;
-        if (mins[idx] == 2) copy_str(out->label, sizeof(out->label), "ЗАТОПЛЕННЫЕ ТРЮМЫ");
-        else if (mins[idx] == 3) copy_str(out->label, sizeof(out->label), "КСЕНО-УЛЕЙ");
-        else copy_str(out->label, sizeof(out->label), "МОСТИК МЁРТВ. КАПИТАНА");
+        out->val = 2;
+        out->available = ((game_active_mask(&e->g) & 1u) != 0u) ? 1 : 0;
+        copy_str(out->label, sizeof(out->label), "ЗАТОПЛЕННЫЕ ТРЮМЫ");
     } else {
-        i = idx - 3;
+        i = idx - 1;
         out->is_patrol = 1;
         out->val = i + 1;
         out->available = ((game_patrol_mask(&e->g) & (uint8_t)(1u << i)) != 0u) ? 1 : 0;
@@ -390,6 +388,9 @@ int emu_sortie_choice_get(const Emu *e, int idx, EmuSortieOpt *out)
     }
     return 1;
 }
+
+static int sortie_mode_base(int mode) { return (mode == 0) ? 0 : 1; }
+static int sortie_mode_n(int mode) { return (mode == 0) ? 1 : 3; }
 
 int emu_sortie_next_available(const Emu *e, int cur, int delta)
 {
@@ -423,12 +424,16 @@ int emu_sortie_mode_available(const Emu *e, int mode)
 {
     int i;
     EmuSortieOpt opt;
+    int base;
+    int n;
 
     if (e == NULL || mode < 0 || mode > 1) {
         return 0;
     }
-    for (i = 0; i < 3; i++) {
-        if (emu_sortie_choice_get(e, mode * 3 + i, &opt) && opt.available) {
+    base = sortie_mode_base(mode);
+    n = sortie_mode_n(mode);
+    for (i = 0; i < n; i++) {
+        if (emu_sortie_choice_get(e, base + i, &opt) && opt.available) {
             return 1;
         }
     }
@@ -438,6 +443,7 @@ int emu_sortie_mode_available(const Emu *e, int mode)
 int emu_sortie_next_in_mode(const Emu *e, int mode, int cur, int delta)
 {
     int base;
+    int n;
     int k;
     int idx;
     EmuSortieOpt opt;
@@ -445,22 +451,23 @@ int emu_sortie_next_in_mode(const Emu *e, int mode, int cur, int delta)
     if (e == NULL || mode < 0 || mode > 1) {
         return cur;
     }
-    base = mode * 3;
+    base = sortie_mode_base(mode);
+    n = sortie_mode_n(mode);
     if (delta == 0) {
         delta = 1;
     }
-    if (cur < base || cur >= base + 3) {
-        idx = (delta >= 0) ? (base - 1) : (base + 3);
+    if (cur < base || cur >= base + n) {
+        idx = (delta >= 0) ? (base - 1) : (base + n);
     } else {
         idx = cur;
     }
-    for (k = 0; k < 3; k++) {
-        idx = base + iwrap(idx - base + delta, 3);
+    for (k = 0; k < n; k++) {
+        idx = base + iwrap(idx - base + delta, n);
         if (emu_sortie_choice_get(e, idx, &opt) && opt.available) {
             return idx;
         }
     }
-    return (cur >= base && cur < base + 3) ? cur : base;
+    return (cur >= base && cur < base + n) ? cur : base;
 }
 
 int emu_sortie_option_count(const Emu *e)
@@ -636,7 +643,7 @@ static void ritual_trial_resolve(Emu *e)
 
     e->trial_active = 0;
     if (kind == 3) {
-        rc = game_ritual_chalice_trial(&e->g, hits);
+        rc = game_ritual_chalice_trial(&e->g, e->epoch, hits);
         if (rc == 0) {
             snprintf(buf, sizeof(buf), "КРАСНАЯ ЧАША: %d/3", hits);
             emu_toast(e, buf);
@@ -803,7 +810,7 @@ int emu_mission_unlocked(const Emu *e, int mission_no)
     if (e == NULL) {
         return 0;
     }
-    return wah_mission_unlocked(e->g.progress.missionsDone, mission_no);
+    return wah_mission_unlocked(e->g.progress.missionsDone, e->g.marine.level, mission_no);
 }
 
 int emu_mission_menu_open(Emu *e)
@@ -1004,6 +1011,12 @@ static void toast_ritual_rc(Emu *e, int rc)
         emu_toast(e, "УЖЕ ЗАПОЛНЕНО");
     } else if (rc == -4) {
         emu_toast(e, "БОЕЦ ЗАНЯТ");
+    } else if (rc == -6) {
+        uint32_t left = game_ritual_cooldown_left(&e->g, e->ritual_cursor, e->epoch);
+        char buf[32];
+        snprintf(buf, sizeof(buf), "ОТКАТ: %u:%02u", (unsigned)(left / 60u),
+                 (unsigned)(left % 60u));
+        emu_toast(e, buf);
     }
 }
 
@@ -1022,17 +1035,17 @@ static void ritual_quick_update(Emu *e)
     kind = e->ritual_quick_kind;
     e->ritual_quick_kind = 0;
     if (kind == 1) {
-        rc = game_ritual_repair(&e->g);
+        rc = game_ritual_repair(&e->g, e->epoch);
         if (rc == 0) {
             emu_toast(e, "БРОНЯ ОТРЕМОНТИРОВАНА");
         }
     } else if (kind == 2) {
-        rc = game_ritual_apothecary(&e->g);
+        rc = game_ritual_apothecary(&e->g, e->epoch);
         if (rc == 0) {
             emu_toast(e, "РАНЫ ЗАЛЕЧЕНЫ");
         }
     } else if (kind == 3) {
-        rc = game_ritual_chalice(&e->g);
+        rc = game_ritual_chalice(&e->g, e->epoch);
         if (rc == 0) {
             emu_toast(e, "КРАСНАЯ ЧАША ОСУШЕНА");
         }
@@ -1053,6 +1066,9 @@ static int quick_ritual_precheck(Emu *e, int idx)
         e->g.marine.activeActionType == WAH_ACTION_RITUAL_ART ||
         emu_ritual_active_kind(e) != 0 || e->trial_active) {
         return -4;
+    }
+    if (game_ritual_cooldown_left(&e->g, idx, e->epoch) > 0u) {
+        return -6; /* T-0097: откат лечения */
     }
     if (idx == 0) {
         uint16_t maxar = wah_max_armor(&e->g.progress, &e->g.marine);
@@ -1537,7 +1553,7 @@ static void handle_short_b(Emu *e)
                 }
                 e->sortie_screen = 1;
                 e->sortie_cursor = emu_sortie_next_in_mode(e, e->sortie_mode,
-                                                           e->sortie_mode * 3 - 1, 1);
+                                                           sortie_mode_base(e->sortie_mode) - 1, 1);
                 e->dirty = 1;
                 break;
             }

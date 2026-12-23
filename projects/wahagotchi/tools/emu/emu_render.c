@@ -1744,7 +1744,7 @@ static void render_sortie_modes(Emu *e)
 {
     static const char *const MODES[2] = { "ЗАЧИСТКА СКИТАЛЬЦА", "ПОИСКОВАЯ МИССИЯ" };
     static const char *const MDESC[2] = {
-        "2-5 МИН: РАДАР, ФРАГИ, XP",
+        "2 МИН: РАДАР, ФРАГИ, XP",
         "1-3 Ч: ФРАГИ, XP, РЕЛИКВИИ"
     };
     const int px = 102;
@@ -1780,32 +1780,55 @@ static void render_sortie_modes(Emu *e)
 static void render_sortie_missions(Emu *e)
 {
     static const char *const MTITLE[2] = { "ЗАЧИСТКА СКИТАЛЬЦА", "ПОИСКОВАЯ МИССИЯ" };
-    static const char *const MDESC[6] = {
-        "2 МИН: 3 КОЛЬЦА, НИЖНИЕ ПАЛУБЫ",
-        "3 МИН: 3 КОЛЬЦА, ПЛОТНЫЙ КОНТАКТ",
-        "5 МИН: 4 КОЛЬЦА, ПАТРИАРХ 04:30",
+    static const char *const MDESC[3] = {
         "1 Ч: СИГНАЛ SOS, ПОИСК БРАТА",
         "2 Ч: РАЗВЕДКА, СЛЕДЫ КСЕНО",
         "3 Ч: РЕЛИКВИИ, ГЛАВНЫЙ ГРИНД"
     };
+    static const char *const ZDESC[5] = {
+        "2 МИН · 3 КОЛЬЦА",
+        "СТРЕЛЯЙ [B] ПО БЛИПАМ",
+        "КЛИН ПРОЧИЩАЙ [A]",
+        "ПЕРЕГРЕВ — ОСТЫВАНИЕ",
+        "НАГРАДА: ФРАГИ×2+40"
+    };
     const int px = 102;
     const int pw = 136;
     int i;
-    int base = e->sortie_mode * 3;
     int cur = e->sortie_cursor;
     EmuSortieOpt opt;
 
-    if (cur < 0 || cur >= 6) {
-        cur = base;
+    if (cur < 0 || cur >= 4) {
+        cur = (e->sortie_mode == 0) ? 0 : 1;
     }
     draw_bg(e, WAH_V3_GEN_BG_DROP_BAY);
     render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
     draw_fighter_anim(e, 4, 53, 1, 100, 0);
-    panel_text_center(e, px, pw, 46, MTITLE[e->sortie_mode], EMU_COL_GOLD_BRIGHT, 1);
 
+    if (e->sortie_mode == 0) {
+        /* T-0097: одна зачистка 2 мин — экран-описание и [B] НАЧАТЬ. */
+        int blink = ((int)(e->now_ms / 450.0)) & 1;
+        panel_text_center(e, px, pw, 40, MTITLE[0], EMU_COL_GOLD_BRIGHT, 1);
+        fb_rect(e, px, 52, pw, 86, EMU_COL_DARK);
+        fb_frame(e, px, 52, pw, 86, EMU_COL_FG_DIM);
+        for (i = 0; i < 5; i++) {
+            uint16_t col = (i == 0) ? EMU_COL_GOLD : ((i == 4) ? EMU_COL_GOLD : EMU_COL_FG);
+            panel_text_center(e, px, pw, 58 + i * 14, ZDESC[i], col, 1);
+        }
+        if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
+            fb_text_center(e, 148, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
+        } else {
+            fb_text_center(e, 148, "[B] НАЧАТЬ",
+                           blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 2);
+        }
+        render_footer(e, "ДОЛГО [B] НАЗАД");
+        return;
+    }
+
+    panel_text_center(e, px, pw, 46, MTITLE[e->sortie_mode], EMU_COL_GOLD_BRIGHT, 1);
     for (i = 0; i < 3; i++) {
-        int idx = base + i;
+        int idx = 1 + i;
         int y = 60 + i * 26;
         int selected = (idx == e->sortie_cursor);
         uint16_t fg;
@@ -1824,13 +1847,7 @@ static void render_sortie_missions(Emu *e)
     if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
         fb_text_center(e, 182, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
     } else if (emu_sortie_choice_get(e, cur, &opt) && opt.available) {
-        uint16_t dc = EMU_COL_STEEL;
-        if (opt.is_patrol) {
-            dc = EMU_COL_GOLD_BRIGHT;
-        } else if (opt.val == 5) {
-            dc = EMU_COL_RED_BRIGHT;
-        }
-        fb_text_center(e, 182, MDESC[cur], dc, 1);
+        fb_text_center(e, 182, MDESC[(cur >= 1) ? (cur - 1) : 0], EMU_COL_STEEL, 1);
     }
     render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");
 }
@@ -1890,7 +1907,16 @@ static void render_mission_menu(Emu *e)
         snprintf(buf, sizeof(buf), "%d  %s  %s", i + 1, MID[i], MNAME[i]);
         fb_text(e, 12, y + 8, buf, fg, 1);
         if (!unlocked) {
-            draw_icon(e, IC_LOCK, 212, y + 2, 80);
+            int prev_done = (i == 0) ? 1 : ((e->g.progress.missionsDone &
+                             (uint8_t)(1u << (unsigned)(i - 1))) != 0u);
+            uint8_t gate = wah_mission_level_gate(i + 1);
+            if (i > 0 && prev_done && e->g.marine.level < gate) {
+                /* T-0097: миссия закрыта уровнем — сказать, каким. */
+                snprintf(buf, sizeof(buf), "УР.%u", (unsigned)gate);
+                fb_text_right(e, 208, y + 8, buf, color_shade(EMU_COL_GOLD, 80), 1);
+            } else {
+                draw_icon(e, IC_LOCK, 212, y + 2, 80);
+            }
         }
         if (selected) {
             int phase = ((int)(e->now_ms / 450.0)) & 1;
@@ -2091,11 +2117,25 @@ static void render_ritual(Emu *e)
             uint16_t col = (i < 4) ? EMU_COL_WHITE : EMU_COL_GOLD;
             fb_text(e, 22, 56 + i * 15, CARD_LINES[idx][i], col, 1);
         }
+        {
+            /* T-0097: откат лечения — на карточке и на кнопке. */
+            uint32_t cd = game_ritual_cooldown_sec(idx);
+            uint32_t left = game_ritual_cooldown_left(&e->g, idx, e->epoch);
+            snprintf(buf, sizeof(buf), "ОТКАТ: %u МИН", (unsigned)(cd / 60u));
+            fb_text(e, 22, 146, buf, EMU_COL_STEEL, 1);
+            if (left > 0u) {
+                snprintf(buf, sizeof(buf), "ОТКАТ: %u:%02u", (unsigned)(left / 60u),
+                         (unsigned)(left % 60u));
+                fb_text_right(e, 224, 146, buf, EMU_COL_GOLD_BRIGHT, 1);
+            }
+        }
         if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && idx >= 2) {
             fb_text_center(e, 164, "ЗАПРЕЩЕНО В РОТЕ СМЕРТИ", EMU_COL_RED_BRIGHT, 1);
         } else if (e->g.marine.activeActionType == WAH_ACTION_SORTIE ||
                    e->g.marine.activeActionType == WAH_ACTION_PATROL) {
             fb_text_center(e, 164, "БОЕЦ ЗАНЯТ", EMU_COL_RED_BRIGHT, 1);
+        } else if (game_ritual_cooldown_left(&e->g, idx, e->epoch) > 0u) {
+            fb_text_center(e, 164, "ОТКАТ", EMU_COL_GOLD_BRIGHT, 1);
         }
         fb_text_center(e, 178, "[B] ПРИМЕНИТЬ",
                        blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
@@ -2138,7 +2178,19 @@ static void render_ritual(Emu *e)
                                 : (sel ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG);
         fb_rect(e, tx, ty, 114, 16, sel ? EMU_COL_PANEL : EMU_COL_DARK);
         fb_frame(e, tx, ty, 114, 16, frame);
-        fb_text_center_x(e, tx + 57, ty + 4, TABS[i], col);
+        {
+            /* T-0097: остаток отката — прямо на кнопке. */
+            uint32_t left = game_ritual_cooldown_left(&e->g, i, e->epoch);
+            if (left > 0u) {
+                char tb[16];
+                snprintf(tb, sizeof(tb), "%u:%02u", (unsigned)(left / 60u),
+                         (unsigned)(left % 60u));
+                fb_text_center_x(e, tx + 57, ty + 2, TABS[i], color_shade(col, 60));
+                fb_text_center_x(e, tx + 57, ty + 9, tb, EMU_COL_GOLD_BRIGHT);
+            } else {
+                fb_text_center_x(e, tx + 57, ty + 4, TABS[i], col);
+            }
+        }
     }
     if (in_list) {
         /* T-0079a: краткое описание выбранного ритуала внизу списка. */
@@ -2188,8 +2240,8 @@ static void render_dossier(Emu *e)
     if (m->rank == WAH_RANK_DEATH_COMPANY) {
         /* T-0079 аудит: Рота Смерти — своё досье, без «золотого доспеха/перьев»
          * Сангвинарной гвардии (base_rank по уровню их подставлял). */
-        snprintf(buf, sizeof(buf), "РАНГ: %s   УР. %u/20", wah_rank_name(m->rank),
-                 (unsigned)m->level);
+        snprintf(buf, sizeof(buf), "РАНГ: %s   УР. %u/%u", wah_rank_name(m->rank),
+                 (unsigned)m->level, (unsigned)WAH_LEVEL_MAX);
         put_line(e, &y, buf, EMU_COL_RED_BRIGHT);
         snprintf(buf, sizeof(buf), "МАКС HP: %u   МАКС AR: %u", (unsigned)maxhp,
                  (unsigned)maxar);
@@ -2238,8 +2290,8 @@ static void render_dossier(Emu *e)
         return;
     }
 
-    snprintf(buf, sizeof(buf), "РАНГ: %s   УР. %u/20", wah_rank_name(m->rank),
-             (unsigned)m->level);
+    snprintf(buf, sizeof(buf), "РАНГ: %s   УР. %u/%u", wah_rank_name(m->rank),
+             (unsigned)m->level, (unsigned)WAH_LEVEL_MAX);
     put_line(e, &y, buf, EMU_COL_GOLD_BRIGHT);
     snprintf(buf, sizeof(buf), "УРОН: %u X%u   НАГРЕВ: %u", (unsigned)w->damage,
              (unsigned)w->shots, (unsigned)w->heat);

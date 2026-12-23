@@ -1,0 +1,5 @@
+OK test_events
+PASS: checks=557 fails=0
+PASS: checks=179 fails=0
+PASS: checks=12157 fails=0
+test_mapwalk OK

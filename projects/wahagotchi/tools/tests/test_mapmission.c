@@ -296,6 +296,28 @@ static void test_goals(void)
     }
 }
 
+static void test_reward_t097(void)
+{
+    static const int exp_xp[6] = { 250, 400, 550, 700, 850, 1000 };
+    int n;
+    for (n = 1; n <= 6; n++) {
+        wah_game g;
+        wah_mission m;
+        wah_mission_reward rw;
+        game_init(&g, 100u + (uint64_t)n, 0u);
+        memset(&m, 0, sizeof(m));
+        m.mission_no = (uint8_t)n;
+        m.mission_done = 1u;
+        rw.req = -1;
+        rw.xp = -1;
+        rw.relic = -2;
+        CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
+        CHECK(rw.xp == exp_xp[n - 1]);          /* T-0097: 250..1000 */
+        CHECK(rw.req == 20 + 12 * (n - 1));     /* 20..80 */
+        CHECK(wah_mission_grant_reward(&m, &g, &rw) == 0); /* второй раз — 0 */
+    }
+}
+
 static void test_progress_save(void)
 {
     wah_game g;
@@ -314,6 +336,7 @@ static void test_progress_save(void)
 int main(void)
 {
     test_table();
+    test_reward_t097();
     test_wave_phases();
     test_goals();
     test_progress_save();

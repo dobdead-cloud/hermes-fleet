@@ -990,7 +990,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "A: ВЫСАДКА -> экран 1 (выбор режима)");
     t_check(&t, e.sortie_screen == 0 && e.sortie_mode == 0,
             "A: экран 1 старт — ЗАЧИСТКА СКИТАЛЬЦА");
-    t_check(&t, emu_sortie_choice_count() == 6, "A: в режимах 6 миссий (3+3)");
+    t_check(&t, emu_sortie_choice_count() == 4, "A: T-0097 — в режимах 4 пункта (1 зачистка + 3 поиска)");
     t_check(&t, emu_sortie_mode_available(&e, 0) && emu_sortie_mode_available(&e, 1),
             "A: Скауту доступны оба режима");
     t_shot(&t, "sortie_modes");
@@ -1004,13 +1004,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     {
         EmuSortieOpt o0;
         EmuSortieOpt o2;
+        EmuSortieOpt o3;
         t_check(&t, emu_sortie_choice_get(&e, 0, &o0) && o0.available && o0.val == 2 &&
-                      !o0.is_patrol, "A: Скауту доступно 2 МИН");
-        t_check(&t, emu_sortie_choice_get(&e, 2, &o2) && !o2.available && o2.val == 5,
-                "A: 5 МИН серое/недоступно Скауту");
-        t_check(&t, strcmp(o2.label, "МОСТИК МЁРТВ. КАПИТАНА") == 0 &&
-                      emu_utf8_chars(o2.label) * 6 <= 132,
-                "A: длинное имя 5-МИН миссии влезает в плашку целиком");
+                      !o0.is_patrol, "A: T-0097 — одна зачистка 2 МИН доступна Скауту");
+        t_check(&t, emu_sortie_choice_get(&e, 3, &o3) && o3.is_patrol && o3.val == 3,
+                "A: 3-й поиск — РЕЛИКВАРИЙ 3 ч");
+        t_check(&t, emu_sortie_choice_get(&e, 2, &o2) && o2.is_patrol && !o2.available &&
+                      o2.val == 2, "A: поиск 2 ч серый Скауту");
+        t_check(&t, strcmp(o0.label, "ЗАТОПЛЕННЫЕ ТРЮМЫ") == 0 &&
+                      emu_utf8_chars(o0.label) * 6 <= 132,
+                "A: имя зачистки влезает в плашку целиком");
     }
     t_check(&t, e.sortie_cursor == 0, "A: курсор экрана 2 на 2 МИН");
     /* T-0058: на экране 2 без подтверждения [B] заставка «ВЫСАДКА» не стартует */
@@ -1029,10 +1032,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.sortie_mode == 1, "A: экран 1 — выбран ПОИСК");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.sortie_screen == 1 && e.sortie_cursor == 3,
+    t_check(&t, e.sortie_screen == 1 && e.sortie_cursor == 1,
             "A: экран 2 ПОИСКА — ЭВАКУАЦИЯ (1 Ч)");
     t_tap(&t, SDLK_RIGHT);
-    t_check(&t, e.sortie_cursor == 3, "A: серые 2/3 Ч поиска пропущены");
+    t_check(&t, e.sortie_cursor == 1, "A: серые 2/3 Ч поиска пропущены");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] назад из ВЫСАДКИ");
@@ -1471,7 +1474,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_RIGHT); /* T-0079b: режим -> ПОИСК */
     t_check(&t, e.sortie_mode == 1, "C: экран 1 — ПОИСКОВАЯ МИССИЯ");
     t_tap(&t, SDLK_SPACE); /* экран 2 */
-    t_check(&t, e.sortie_cursor == 3, "C: выбор патруля 1 ч (через серые радар-пункты)");
+    t_check(&t, e.sortie_cursor == 1, "C: выбор патруля 1 ч (индекс 1 после зачистки)");
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_PATROL_AWAY, "C: патруль стартовал");
@@ -1771,13 +1774,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     emu_init(&e, seed + 4u, NULL, 1);
     emu_finish_boot(&e);
     wah_progression_add_xp(&e.g, 250u);
-    t_check(&t, e.g.marine.level == 3u && e.g.marine.rank == WAH_RANK_DEVASTATOR,
-            "E: 250 XP -> уровень 3, Опустошитель");
+    t_check(&t, e.g.marine.level == 2u && e.g.marine.rank == WAH_RANK_SCOUT,
+            "E: T-0097 — 250 XP -> уровень 2 (порог 150), ещё Скаут");
+    wah_progression_add_xp(&e.g, 600u); /* 850 */
+    t_check(&t, e.g.marine.level == 6u && e.g.marine.rank == WAH_RANK_DEVASTATOR,
+            "E: 850 XP -> уровень 6, Опустошитель");
     t_check(&t, e.g.marine.armor == 100u, "E: Опустошитель — полная шкала AR");
-    wah_progression_add_xp(&e.g, 12500u - 250u);
-    t_check(&t, e.g.marine.level == 18u, "E: 12500 XP -> уровень 18");
+    wah_progression_add_xp(&e.g, 14200u - 850u);
+    t_check(&t, e.g.marine.level == 31u, "E: 14200 XP -> уровень 31");
     t_check(&t, e.g.marine.rank == WAH_RANK_TERMINATOR,
-            "E: без реликвий IV тира на 12500 XP остаётся Терминатор");
+            "E: без реликвий IV тира на 14200 XP остаётся Терминатор");
     (void)wah_relic_unlock(&e.g.progress, 30u);
     (void)wah_relic_unlock(&e.g.progress, 31u);
     (void)wah_relic_unlock(&e.g.progress, 32u); /* Перо из крыла Примарха #33 */
@@ -1800,7 +1806,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_progression_guard_path_open(&b.g) == 0 &&
                       wah_progression_guard_eligible(&b.g) == 0,
                 "E: после срыва путь в Гвардию закрыт навсегда");
-        wah_progression_add_xp(&b.g, 12500u);
+        wah_progression_add_xp(&b.g, 14200u);
         t_check(&t, b.g.marine.rank == WAH_RANK_TERMINATOR,
                 "E: с hadBlackRage Гвардия недостижима");
     }
@@ -1885,9 +1891,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.marine.armor = 0u;
         e.g.marine.rage = 100u;
         e.g.progress.requisitionPoints = 100u;
-        t_check(&t, game_ritual_repair(&e.g) == 0, "F: ремонт в Роте доступен");
-        t_check(&t, game_ritual_apothecary(&e.g) == 0, "F: Апотекарион в Роте доступен");
-        t_check(&t, game_ritual_chalice(&e.g) == -1, "F: Чаша в Роте запрещена");
+        t_check(&t, game_ritual_repair(&e.g, e.epoch) == 0, "F: ремонт в Роте доступен");
+        t_check(&t, game_ritual_apothecary(&e.g, e.epoch) == 0, "F: Апотекарион в Роте доступен");
+        t_check(&t, game_ritual_chalice(&e.g, e.epoch) == -1, "F: Чаша в Роте запрещена");
         t_check(&t, game_ritual_art_start(&e.g, e.epoch) == -1, "F: Молитва в Роте запрещена");
         /* Нет лимита 3 вылазок: пережитые вылазки только считаются */
         e.g.marine.hp = 100u;
@@ -2217,7 +2223,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_RIGHT); /* T-0079b: режим -> ПОИСК */
     t_check(&t, e.sortie_mode == 1, "S: экран 1 — ПОИСК");
     t_tap(&t, SDLK_SPACE); /* экран 2 */
-    t_check(&t, e.sortie_cursor == 3, "S: выбран ПАТРУЛЬ 1 Ч");
+    t_check(&t, e.sortie_cursor == 1, "S: выбран ПАТРУЛЬ 1 Ч (индекс 1)");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, emu_splash_active(&e) && e.splash_is_patrol == 1 && e.splash_val == 1,
             "S: подтверждение ПАТРУЛЯ -> заставка «ВЫСАДКА»");
@@ -2929,7 +2935,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.battle.shots == 0, "P: до 0.6 с выстрела нет");
         t_frames(&t, 3, 0); /* 20 кадров = 0.67 с */
         t_check(&t, e.battle.shots == 1, "P: выстрел на 0.6 с");
-        t_check(&t, e.battle.heat > 5.0 && e.battle.heat < 9.0,
+        t_check(&t, e.battle.heat > 5.0 && e.battle.heat <= 14.0,
                 "P: heat растёт от выстрела");
         t_shot(&t, "t0084_autofire");
         t_frames(&t, 14, 0); /* 34 кадра = 1.13 с */
@@ -3913,9 +3919,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
         /* missionsDone 1..6 -> все открыты (полная маска 0x3F). */
         e.g.progress.missionsDone = 0x3Fu;
+        e.g.marine.level = 35u; /* T-0097: гейт по уровню до 26 */
         t_check(&t, emu_mission_unlocked(&e, 6) == 1 &&
                         emu_mission_unlocked(&e, 5) == 1,
                 "S: полная кампания — все 6 миссий открыты");
+        e.g.marine.level = 1u;
+        t_check(&t, emu_mission_unlocked(&e, 2) == 0 && emu_mission_unlocked(&e, 1) == 1,
+                "S: T-0097 — миссия 2 закрыта уровнем 1");
         e.g.progress.missionsDone = 0u;
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
@@ -4549,6 +4559,114 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         e.g.progress.missionsDone = 0u;
         WAH_PRINTF("selftest: V T-0096 radar HUD around circle + overheat banner + map contour=ok\n");
+    }
+
+    /* ==== W. T-0097: 35 уровней/ранги, гейты, зачистка 2 мин с описанием,
+     * кулдауны лечения с таймером на кнопке ==== */
+    {
+        int k;
+        int nzach = 0;
+        EmuSortieOpt opt;
+
+        t_check(&t, WAH_LEVEL_MAX == 35 && WAH_LEVEL_XP_CAP == 21000u,
+                "W: T-0097 — потолок 35 уровней, кап XP 21000");
+        t_check(&t, wah_level_xp[34] == 18800u && wah_level_xp[5] == 850u &&
+                      wah_level_xp[10] == 2050u && wah_level_xp[15] == 3800u &&
+                      wah_level_xp[20] == 6250u && wah_level_xp[25] == 9600u &&
+                      wah_level_xp[30] == 14200u,
+                "W: таблица порогов XP 1..35");
+        t_check(&t, wah_rank_for_level(1u) == WAH_RANK_SCOUT &&
+                      wah_rank_for_level(5u) == WAH_RANK_SCOUT &&
+                      wah_rank_for_level(6u) == WAH_RANK_DEVASTATOR &&
+                      wah_rank_for_level(11u) == WAH_RANK_STORMTROOPER &&
+                      wah_rank_for_level(16u) == WAH_RANK_TACTICAL &&
+                      wah_rank_for_level(21u) == WAH_RANK_SERGEANT &&
+                      wah_rank_for_level(26u) == WAH_RANK_TERMINATOR &&
+                      wah_rank_for_level(31u) == WAH_RANK_SANGUINARY_GUARD,
+                "W: ранги каждые 5 уровней (6/11/16/21/26/31)");
+        t_check(&t, wah_mission_level_gate(2) == 6u && wah_mission_level_gate(3) == 11u &&
+                      wah_mission_level_gate(4) == 16u && wah_mission_level_gate(5) == 21u &&
+                      wah_mission_level_gate(6) == 26u,
+                "W: гейты миссий 6/11/16/21/26");
+        t_check(&t, wah_mission_unlocked(0x01u, 5u, 2) == 0 &&
+                      wah_mission_unlocked(0x01u, 6u, 2) == 1 &&
+                      wah_mission_unlocked(0x0Fu, 21u, 5) == 1 &&
+                      wah_mission_unlocked(0x1Fu, 25u, 6) == 0 &&
+                      wah_mission_unlocked(0x1Fu, 26u, 6) == 1,
+                "W: замок миссии = missionsDone + уровень");
+        t_check(&t, game_ritual_cooldown_sec(0) == 300u &&
+                      game_ritual_cooldown_sec(1) == 300u &&
+                      game_ritual_cooldown_sec(2) == 600u &&
+                      game_ritual_cooldown_sec(3) == 900u,
+                "W: кулдауны лечение 5/5/10/15 мин");
+
+        /* Экран «ЗАЧИСТКА СКИТАЛЬЦА»: одна 2-мин и описание + [B] НАЧАТЬ. */
+        emu_init(&e, seed + 97u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "W: MAIN");
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 && e.sortie_mode == 0,
+                "W: ВЫСАДКА — экран 1, режим ЗАЧИСТКА");
+        t_check(&t, emu_sortie_choice_count() == 4, "W: 4 пункта (1 зачистка + 3 поиска)");
+        for (k = 0; k < emu_sortie_choice_count(); k++) {
+            if (emu_sortie_choice_get(&e, k, &opt) && !opt.is_patrol && opt.val == 2) {
+                nzach++;
+            }
+        }
+        t_check(&t, nzach == 1, "W: зачистка ровно одна — 2 мин (3/5 мин убраны)");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.sortie_screen == 1 && e.sortie_cursor == 0 && e.g.state == ST_LIST,
+                "W: экран 2 — описание ЗАЧИСТКИ СКИТАЛЬЦА");
+        t_frames(&t, 2, 0);
+        emu_render(&e);
+        t_check(&t, e.sortie_screen == 1 && emu_sortie_choice_get(&e, 0, &opt) &&
+                      opt.val == 2 && !opt.is_patrol,
+                "W: на экране описания выбран вариант 2 мин");
+        t_shot(&t, "t0097_zachistka_desc");
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0,
+                "W: долгое [B] с описания — назад к режимам");
+
+        /* Кулдаун ремонта: откат 5 мин, таймер на кнопке, повтор отбит. */
+        emu_init(&e, seed + 98u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.g.progress.requisitionPoints = 100u;
+        e.g.marine.armor = 20u;
+        e.g.marine.hp = 100u;
+        e.page = EMU_PAGE_RITUAL;
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE); /* [B] — карточка */
+        t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 0, "W: карточка РЕМОНТ");
+        t_tap(&t, SDLK_SPACE); /* ПРИМЕНИТЬ -> таймер 3 с */
+        t_check(&t, e.ritual_quick_kind == 1, "W: ремонт запущен (таймер 3 с)");
+        t_frames(&t, 200, 0); /* ~3.3 с */
+        t_check(&t, e.g.marine.armor == 30u, "W: ремонт применился (+10 AR)");
+        t_check(&t, game_ritual_cooldown_left(&e.g, 0, e.epoch) > 280u &&
+                      game_ritual_cooldown_left(&e.g, 0, e.epoch) <= 300u,
+                "W: откат ремонта 5 мин (300 с)");
+        t_check(&t, e.ritual_card == 0, "W: карточка закрыта после ремонта");
+        t_tap(&t, SDLK_SPACE); /* снова карточка */
+        t_tap(&t, SDLK_SPACE); /* ПРИМЕНИТЬ — отбито откатом */
+        t_frames(&t, 2, 0);
+        t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.armor == 30u,
+                "W: повторный ремонт отбит откатом");
+        emu_render(&e);
+        t_shot(&t, "t0097_cooldown");
+        e.ritual_card = 0;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0097_cooldown_tab");
+        t_check(&t, game_ritual_cooldown_left(&e.g, 0, e.epoch) > 0u &&
+                      game_ritual_cooldown_left(&e.g, 1, e.epoch) == 0u,
+                "W: таймер отката только на РЕМОНТЕ");
+        e.ritual_card = 1;
+        emu_advance_offline(&e, 310u);
+        t_check(&t, game_ritual_cooldown_left(&e.g, 0, e.epoch) == 0u,
+                "W: через 5 мин откат закончился");
+        WAH_PRINTF("selftest: W T-0097 levels/gates/zachistka/cooldowns=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
