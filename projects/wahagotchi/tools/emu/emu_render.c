@@ -2186,7 +2186,7 @@ static void render_ritual(Emu *e)
                     fb_text_right(e, 224, 146, buf, EMU_COL_GOLD_BRIGHT, 1);
                 }
             } else {
-                fb_text(e, 22, 146, "ОТКАТА НЕТ: ВРЕМЯ", EMU_COL_STEEL, 1);
+                fb_text(e, 22, 146, "БЕЗ ОТКАТА: ТОЛЬКО ВРЕМЯ", EMU_COL_STEEL, 1);
             }
         }
         if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && idx >= 2) {
