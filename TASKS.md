@@ -984,7 +984,7 @@ Issue: #68 (T-0104)
 Ограничения: `maps/*.map.json` не переписывать; T-0082..T-0103 не ломать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
-### T-0105 | agent: vm | status: review
+### T-0105 | agent: vm | status: done
 
 Issue: #69 (T-0105)
 Спека: `projects/wahagotchi/TZ_V8.md` §T-0105 (отзыв владельца 23.12).
