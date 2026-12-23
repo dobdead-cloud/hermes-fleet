@@ -844,6 +844,10 @@ static void map_plaque(Emu *e, int kind, const char *title, const char *sub,
     e->map_pause_title = title;
     e->map_pause_sub = sub;
     e->map_pause_hint = (hint != NULL) ? hint : EMU_PLAQUE_HINT_CONTINUE;
+    /* T-0101: анти-спам — [B], который уже удерживается/спамят в бою, плашку
+     * не снимает: нужно новое нажатие после отпускания, не раньше 300 мс. */
+    e->map_plaque_ms = e->now_ms;
+    e->map_plaque_armed = 0;
     e->map_plaques++;
     e->dirty = 1;
 }
@@ -855,7 +859,35 @@ static void map_plaque_clear(Emu *e)
     e->map_pause_title = NULL;
     e->map_pause_sub = NULL;
     e->map_pause_hint = NULL;
+    e->map_plaque_armed = 0;
     e->dirty = 1;
+}
+
+/* T-0101: снимок итогов миссии для экрана итогов (плашка done / ВРЕМЯ ВЫШЛО).
+ * ok — 1 выполнена, 0 провал; rw — выданная награда (NULL при провале). */
+static void map_results_capture(Emu *e, int ok, const wah_mission_reward *rw)
+{
+    const wah_mission *m = &e->mission;
+
+    e->map_res_ok = ok;
+    e->map_res_mission = (int)m->mission_no;
+    e->map_res_map[0] = '\0';
+    if (m->def != NULL && m->def->id != NULL) {
+        snprintf(e->map_res_map, sizeof(e->map_res_map), "%s", m->def->id);
+    }
+    e->map_res_time_s = (m->time_total_ms - m->time_left_ms) / 1000.0;
+    if (e->map_res_time_s < 0.0) {
+        e->map_res_time_s = 0.0;
+    }
+    e->map_res_waves = m->waves_started;
+    e->map_res_cleared = m->waves_cleared;
+    e->map_res_kills = m->kills;
+    e->map_res_dmg = e->battle.dmg_taken;
+    e->map_res_hp = e->g.marine.hp;
+    e->map_res_ar = e->g.marine.armor;
+    e->map_res_req = (rw != NULL) ? rw->req : 0;
+    e->map_res_xp = (rw != NULL) ? rw->xp : 0;
+    e->map_res_relic = (rw != NULL) ? rw->relic : -1;
 }
 
 /* T-0082: вход/выход режима ходьбы по карте (TZ_V6 §T-0082). */
@@ -923,6 +955,10 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     e->map_pause_hint = NULL;
     e->map_in_exit = 0;
     e->map_plaques = 0;
+    /* T-0101: новая карта — без экрана итогов и без старого анти-спама. */
+    e->map_results = 0;
+    e->map_plaque_ms = 0.0;
+    e->map_plaque_armed = 0;
     /* T-0086: звуковой трекер карты — старт с текущего состояния (без звука). */
     wah_snd_map_init(&e->snd, e);
     for (i = 0; i < emu_map_count(); i++) {
@@ -944,6 +980,7 @@ void emu_map_stop(Emu *e)
     if (e->map_pause) {
         map_plaque_clear(e);
     }
+    e->map_results = 0; /* T-0101: экран итогов живёт только внутри карты */
     if (e->map_has_loadout) {
         uint16_t mhp = wah_max_hp(&e->g.progress, &e->g.marine);
         uint16_t mar = wah_max_armor(&e->g.progress, &e->g.marine);
@@ -1183,6 +1220,17 @@ static void handle_short_ac(Emu *e, int button)
     if (e == NULL) {
         return;
     }
+    if (e->rankup_active) {
+        /* T-0101: окно «НОВЫЙ РАНГ» над финальным экраном — только [C] ПРИНЯТЬ СЛУЖБУ,
+         * [B] там не работает (защита от спама [B] в бою). */
+        if (button == EMU_BTN_C) {
+            e->rankup_active = 0;
+            e->mission_tracked = 0;
+            fsm_result_ack(&e->g);
+            e->dirty = 1;
+        }
+        return;
+    }
     if (e->loadout_active) {
         e->loadout_row = iwrap(e->loadout_row + delta, 4);
         e->dirty = 1;
@@ -1194,6 +1242,21 @@ static void handle_short_ac(Emu *e, int button)
         return;
     }
     if (e->map_active) {
+        if (e->map_results) {
+            /* T-0101: экран итогов миссии — [C] ДАЛЬШЕ → «КАМПАНИЯ»; [A] не работает. */
+            if (button == EMU_BTN_C) {
+                int no = e->map_res_mission;
+                emu_map_stop(e);
+                e->g.state = ST_MAIN;
+                e->page = EMU_PAGE_CAMPAIGN;
+                if (no >= 1 && no <= WAH_MISSION_COUNT) {
+                    e->mission_cursor = no - 1;
+                }
+                (void)emu_save(e);
+                e->dirty = 1;
+            }
+            return;
+        }
         /* T-0087: на паузе плашки ввод ходьбы заблокирован (в т.ч. [A] ОХЛАДИТЬ). */
         if (e->map_pause) {
             return;
@@ -1286,6 +1349,56 @@ static void handle_short_ac(Emu *e, int button)
             break;
         }
         break;
+    case ST_RESULT:
+        /* T-0101: финальные экраны — только [C] (подписи «[C] ПРОДОЛЖИТЬ»/«[C] ДАЛЬШЕ»),
+         * [B] не работает: спам [B] в бою не должен пролетать итоги. */
+        if (button == EMU_BTN_C) {
+            if (e->mission_tracked && e->g.report.valid &&
+                e->g.marine.rank != (uint8_t)e->mission_rank0 &&
+                e->g.marine.rank <= WAH_RANK_SANGUINARY_GUARD &&
+                e->g.marine.level > (uint8_t)e->mission_level0) {
+                /* T-0079b: переход на следующий ранг — окно «НОВЫЙ РАНГ» поверх сводки. */
+                e->rankup_active = 1;
+                e->rankup_rank = (int)e->g.marine.rank;
+                e->rankup_phrase = (int)wah_rng_bounded(&e->g.rng, 2u);
+            } else {
+                e->mission_tracked = 0;
+                fsm_result_ack(&e->g);
+            }
+            e->dirty = 1;
+        }
+        break;
+    case ST_DEATH:
+        if (button == EMU_BTN_C) {
+            fsm_death_ack(&e->g);
+            if (e->g.state == ST_MEMORIAL) {
+                if (e->g.memorialCount > 0u) {
+                    e->memorial_cursor = (int)e->g.memorialCount - 1;
+                } else {
+                    e->memorial_cursor = 0;
+                }
+            }
+            e->dirty = 1;
+        }
+        break;
+    case ST_BURIAL:
+        if (button == EMU_BTN_C) {
+            fsm_burial_ack(&e->g);
+            if (e->g.state == ST_MAIN) {
+                e->page = 0;
+            }
+            e->dirty = 1;
+        }
+        break;
+    case ST_DEATH_COMPANY:
+        if (button == EMU_BTN_C) {
+            fsm_dc_screen_ack(&e->g);
+            if (e->g.state == ST_MAIN) {
+                e->page = 0;
+            }
+            e->dirty = 1;
+        }
+        break;
     case ST_MEMORIAL: {
         int n = (int)e->g.memorialCount;
         if (n > 0) {
@@ -1343,8 +1456,15 @@ static void handle_short_b(Emu *e)
         return;
     }
     if (e->map_active) {
+        if (e->map_results) {
+            return; /* T-0101: на экране итогов миссии [B] не работает — только [C] */
+        }
         /* T-0087: [B] на плашке — ПРОДОЛЖИТЬ (или ОТКРЫТЬ дверь перед бойцом). */
         if (e->map_pause) {
+            if (!e->map_plaque_armed) {
+                return; /* T-0101: удержание/спам [B] плашку не снимает */
+            }
+            e->map_plaque_armed = 0;
             if (e->map_pause_kind == EMU_PLAQUE_DOOR_LOCKED) {
                 int ax = wah_walk_ahead_x(&e->walk, 0);
                 int ay = wah_walk_ahead_y(&e->walk, 0);
@@ -1366,9 +1486,15 @@ static void handle_short_b(Emu *e)
                 return;
             }
             if (e->map_pause_kind == EMU_PLAQUE_TIME_UP) {
-                /* T-0100: провал по таймеру — миссия не засчитана, выход. */
+                /* T-0100/T-0101: провал по таймеру — плашка, затем экран итогов. */
                 map_plaque_clear(e);
-                emu_map_stop(e);
+                e->map_results = 1;
+                return;
+            }
+            if (e->map_pause_kind == EMU_PLAQUE_MISSION_DONE) {
+                /* T-0101: done → [B] ПРОДОЛЖИТЬ → экран итогов миссии, не тупик. */
+                map_plaque_clear(e);
+                e->map_results = 1;
                 return;
             }
             map_plaque_clear(e);
@@ -1376,7 +1502,7 @@ static void handle_short_b(Emu *e)
         }
         /* T-0083: [B] на тайле цели — взаимодействие (улей/маркер/реликвия). */
         if (e->mission.mission_done) {
-            return; /* миссия пройдена — ходьба закрыта, долгое [A] на выход */
+            return; /* T-0101: ходьба закрыта; экран итогов уже открыт (map_results) */
         }
         if (e->mission.failed) {
             return; /* T-0100: провал по таймеру — плашка ВРЕМЯ ВЫШЛО */
@@ -1480,11 +1606,8 @@ static void handle_short_b(Emu *e)
         return;
     }
     if (e->rankup_active) {
-        /* T-0079b: [B] на окне «НОВЫЙ РАНГ» — ПРИНЯТЬ СЛУЖБУ, закрыть сводку. */
-        e->rankup_active = 0;
-        e->mission_tracked = 0;
-        fsm_result_ack(&e->g);
-        e->dirty = 1;
+        /* T-0101: окно «НОВЫЙ РАНГ» над финальным экраном — [B] не работает,
+         * закрывается только [C] (см. handle_short_ac). */
         return;
     }
     switch (e->g.state) {
@@ -1690,46 +1813,10 @@ static void handle_short_b(Emu *e)
         break;
     }
     case ST_RESULT:
-        if (e->mission_tracked && e->g.report.valid &&
-            e->g.marine.rank != (uint8_t)e->mission_rank0 &&
-            e->g.marine.rank <= WAH_RANK_SANGUINARY_GUARD &&
-            e->g.marine.level > (uint8_t)e->mission_level0) {
-            /* T-0079b: переход на следующий ранг — окно «НОВЫЙ РАНГ» поверх сводки. */
-            e->rankup_active = 1;
-            e->rankup_rank = (int)e->g.marine.rank;
-            e->rankup_phrase = (int)wah_rng_bounded(&e->g.rng, 2u);
-            e->dirty = 1;
-            break;
-        }
-        e->mission_tracked = 0;
-        fsm_result_ack(&e->g);
-        e->dirty = 1;
-        break;
     case ST_DEATH:
-        fsm_death_ack(&e->g);
-        if (e->g.state == ST_MEMORIAL) {
-            if (e->g.memorialCount > 0u) {
-                e->memorial_cursor = (int)e->g.memorialCount - 1;
-            } else {
-                e->memorial_cursor = 0;
-            }
-        }
-        e->dirty = 1;
-        break;
     case ST_BURIAL:
-        fsm_burial_ack(&e->g);
-        if (e->g.state == ST_MAIN) {
-            e->page = 0;
-        }
-        e->dirty = 1;
-        break;
     case ST_DEATH_COMPANY:
-        fsm_dc_screen_ack(&e->g);
-        if (e->g.state == ST_MAIN) {
-            e->page = 0;
-        }
-        e->dirty = 1;
-        break;
+        break; /* T-0101: финальные экраны — только [C], [B] здесь не работает */
     case ST_MEMORIAL:
         fsm_memorial_successor(&e->g);
         e->dirty = 1;
@@ -1812,10 +1899,7 @@ static void handle_long_b(Emu *e)
         e->dirty = 1;
         break;
     case ST_RESULT:
-        e->mission_tracked = 0;
-        fsm_result_ack(&e->g);
-        e->dirty = 1;
-        break;
+        break; /* T-0101: итоги закрываются только [C] ДАЛЬШЕ, долгое [B] не работает */
     case ST_SLEEP:
         fsm_wake(&e->g, e->epoch);
         e->dirty = 1;
@@ -1848,6 +1932,12 @@ void emu_button_down(Emu *e, int button)
     e->btn_long_fired[button] = 0;
     e->btn_down_ms[button] = e->now_ms;
     e->btn_next_repeat_ms[button] = e->now_ms + 400.0;
+    /* T-0101: анти-спам [B] на плашке — засчитывается только новое нажатие
+     * (кнопка была отпущена) не раньше 300 мс после появления плашки. */
+    if (button == EMU_BTN_B && e->map_active && e->map_pause &&
+        !e->map_results && e->now_ms - e->map_plaque_ms >= 300.0) {
+        e->map_plaque_armed = 1;
+    }
     /* T-0086: клик кнопки (в карте и меню) — событие CLICK. */
     if (e->map_active) {
         wah_snd_event_note(&e->snd, WAH_SND_CLICK);
@@ -2024,6 +2114,10 @@ void emu_update(Emu *e, double dt_ms)
         if (e->map_pause) {
             return;
         }
+        /* T-0101: экран итогов миссии — карта стоит, пока игрок не нажмёт [C]. */
+        if (e->map_results) {
+            return;
+        }
         was_done = e->mission.mission_done;
         prev_in_exit = e->map_in_exit;
         wah_walk_update(&e->walk, dt_ms);
@@ -2047,6 +2141,7 @@ void emu_update(Emu *e, double dt_ms)
                     hp = 1;
                 }
                 e->g.marine.hp = (uint16_t)hp;
+                map_results_capture(e, 0, NULL); /* T-0101: итоги провала */
                 map_plaque(e, EMU_PLAQUE_TIME_UP, EMU_PLAQUE_T_TIME_UP,
                            EMU_PLAQUE_T_TIME_UP_SUB, NULL);
                 return;
@@ -2089,6 +2184,7 @@ void emu_update(Emu *e, double dt_ms)
                 rsub[0] = '\0';
             }
             /* T-0087: плашка «МИССИЯ ВЫПОЛНЕНА» и пауза до [B]. */
+            map_results_capture(e, 1, &rw); /* T-0101: снимок для экрана итогов */
             map_plaque(e, EMU_PLAQUE_MISSION_DONE, EMU_PLAQUE_T_DONE,
                        (rsub[0] != '\0') ? rsub : NULL, NULL);
             (void)emu_save(e);

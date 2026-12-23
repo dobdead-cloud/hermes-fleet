@@ -3215,7 +3215,7 @@ static void render_rankup(Emu *e)
     for (i = 0; i < nl; i++) {
         fb_text_center(e, 94 + i * 17, lines[i], EMU_COL_GOLD_BRIGHT, 2);
     }
-    fb_text_center(e, 209, "[B] ПРИНЯТЬ СЛУЖБУ",
+    fb_text_center(e, 209, "[C] ПРИНЯТЬ СЛУЖБУ",
                    phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
 }
 
@@ -3375,9 +3375,79 @@ static void render_result(Emu *e)
     }
     {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
-        fb_text_center(e, 215, "[B] ПРОДОЛЖИТЬ",
+        /* T-0101: финальный экран — [C], [B] не работает (спам [B] в бою). */
+        fb_text_center(e, 215, "[C] ПРОДОЛЖИТЬ",
                        phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
     }
+}
+
+/* T-0101: экран итогов миссии (образец — ИТОГИ ЗАЧИСТКИ): статус
+ * ВЫПОЛНЕНА/ПРОВАЛ, миссия/карта, время, волны/фраги, урон/HP/AR, награды,
+ * XP, реликвия. Закрывается только [C] ДАЛЬШЕ → «КАМПАНИЯ». */
+static void render_map_results(Emu *e)
+{
+    static const char *const MNAME[WAH_MISSION_COUNT] = {
+        "НАЙТИ ВЫХОД", "ЗАПЕЧАТАТЬ УЛЕЙ", "ЭКСПЕДИЦИЯ: 3 МАРКЕРА",
+        "НАЙТИ РЕЛИКВИЮ", "УЛЕЙ: ВТОРОЙ КРУГ", "ФИНАЛ: РЕЛИКВИЯ"
+    };
+    char buf[96];
+    int secs = (int)(e->map_res_time_s + 0.5);
+    int y = 50;
+    int no = e->map_res_mission;
+    int phase = ((int)(e->now_ms / 500.0)) & 1;
+
+    draw_bg(e, WAH_V3_GEN_BG_RESULTS);
+    fb_frame(e, 4, 4, 232, 232, EMU_COL_GOLD);
+    fb_text_center(e, 7, "ИТОГИ МИССИИ", EMU_COL_GOLD_BRIGHT, 2);
+    fb_rect(e, 16, 26, 208, 1, EMU_COL_FG_DIM);
+    fb_text_center(e, 30, e->map_res_ok ? "ВЫПОЛНЕНА" : "ПРОВАЛ",
+                   e->map_res_ok ? EMU_COL_GOLD_BRIGHT : EMU_COL_RED_BRIGHT, 2);
+
+    draw_icon(e, IC_MARK, 8, y, 100);
+    if (no >= 1 && no <= WAH_MISSION_COUNT) {
+        snprintf(buf, sizeof(buf), "МИССИЯ %d/6: %s", no, MNAME[no - 1]);
+    } else {
+        snprintf(buf, sizeof(buf), "МИССИЯ: %s", e->map_res_map);
+    }
+    fb_text_max(e, 28, y + 4, buf, EMU_COL_WHITE, 1, 34);
+    y += 21;
+    draw_icon(e, IC_SKULL, 8, y, 100);
+    snprintf(buf, sizeof(buf), "ФРАГИ: %u · ВОЛНЫ: %u/%u",
+             (unsigned)e->map_res_kills, (unsigned)e->map_res_cleared,
+             (unsigned)e->map_res_waves);
+    fb_text(e, 28, y + 4, buf, EMU_COL_FG, 1);
+    y += 21;
+    draw_icon(e, IC_DAMAGE, 8, y, 100);
+    snprintf(buf, sizeof(buf), "УРОН: %u · HP: %u · AR: %u",
+             (unsigned)e->map_res_dmg, (unsigned)e->map_res_hp,
+             (unsigned)e->map_res_ar);
+    fb_text(e, 28, y + 4, buf, EMU_COL_RED_BRIGHT, 1);
+    y += 21;
+    draw_icon(e, IC_CLOCK, 8, y, 100);
+    snprintf(buf, sizeof(buf), "ВРЕМЯ: %d:%02d (КАРТА %s)", secs / 60, secs % 60,
+             e->map_res_map);
+    fb_text(e, 28, y + 4, buf, EMU_COL_GOLD, 1);
+    y += 21;
+    draw_icon(e, IC_COIN, 8, y, 100);
+    snprintf(buf, sizeof(buf), "РЕКВИЗИЦИЯ: %d", e->map_res_req);
+    fb_text(e, 28, y + 4, buf, EMU_COL_FG, 1);
+    y += 21;
+    draw_icon(e, IC_STAR, 8, y, 100);
+    snprintf(buf, sizeof(buf), "ОПЫТ (XP): %d", e->map_res_xp);
+    fb_text(e, 28, y + 4, buf, EMU_COL_GOLD_BRIGHT, 1);
+    y += 21;
+    draw_icon(e, IC_RELIC, 8, y, 100);
+    if (e->map_res_relic >= 0 && e->map_res_relic < (int16_t)WCH_RELICS_COUNT) {
+        snprintf(buf, sizeof(buf), "РЕЛИКВИЯ: %s", wch_relics[e->map_res_relic].name);
+    } else {
+        snprintf(buf, sizeof(buf), "РЕЛИКВИЯ: -");
+    }
+    fb_text_max(e, 28, y + 4, buf, EMU_COL_GOLD, 1, 34);
+    if (!e->map_res_ok) {
+        fb_text_center(e, 200, "МИССИЯ НЕ ЗАСЧИТАНА, НАГРАД НЕТ", EMU_COL_STEEL, 1);
+    }
+    fb_text_center(e, 215, "[C] ДАЛЬШЕ",
+                   phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
 }
 
 /* ==== Гибель, мемориал, новичок, патруль ==== */
@@ -3462,7 +3532,7 @@ static void render_death(Emu *e)
     fb_text_center(e, 188, "ПАМЯТЬ О НЁМ ЖИВА В ХРОНИКЕ", EMU_COL_STEEL, 1);
     {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
-        fb_text_center(e, 214, "[B] ДАЛЬШЕ",
+        fb_text_center(e, 214, "[C] ДАЛЬШЕ",
                        phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
     }
 }
@@ -3487,7 +3557,7 @@ static void render_burial(Emu *e)
     fb_text_center(e, 188, "ПЛОТЬ МЕРТВА. МАШИННЫЙ ДУХ ПРОБУЖДЁН.", EMU_COL_STEEL, 1);
     {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
-        fb_text_center(e, 214, "[B] К СВОДКЕ",
+        fb_text_center(e, 214, "[C] К СВОДКЕ",
                        phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
     }
 }
@@ -3516,7 +3586,7 @@ static void render_death_company(Emu *e)
     fb_text_center(e, 190, "СЛУЖИ, ПОКА ЖИВ", EMU_COL_STEEL, 1);
     {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
-        fb_text_center(e, 214, "[B] ПОНЯТНО",
+        fb_text_center(e, 214, "[C] ПОНЯТНО",
                        phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
     }
 }
@@ -4537,6 +4607,12 @@ void emu_render(Emu *e)
         return;
     }
     if (e->map_active) {
+        if (e->map_results) {
+            /* T-0101: экран итогов миссии поверх замороженной карты. */
+            render_map_results(e);
+            apply_brightness(e);
+            return;
+        }
         /* T-0082: слой ходьбы по карте поверх fsm. */
         render_map(e);
         apply_brightness(e);
