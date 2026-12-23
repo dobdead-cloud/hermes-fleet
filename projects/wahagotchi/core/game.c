@@ -269,11 +269,14 @@ int game_ritual_repair_cost(const wah_game *g, int choice)
     int cost;
     int cost_pct;
 
-    if (g == NULL) {
+    if (g == NULL || choice <= 0) {
         return 0;
     }
+    /* T-0116: цена — 10 рекв. + 1 рекв. за каждые 10 единиц объёма (округление
+     * вверх), а не 1 рекв./AR. Цена за выбранный объём. */
+    cost = 10 + (choice + 9) / 10;
     cost_pct = wah_relic_param_sum(&g->progress, WCH_RP_REPAIR_COST_PCT);
-    cost = game_ritual_repair_heal(g, choice) * (100 + cost_pct) / 100;
+    cost = cost * (100 + cost_pct) / 100;
     if (cost < 1) {
         cost = 1;
     }
@@ -284,9 +287,6 @@ int game_ritual_repair_max_choice(const wah_game *g)
 {
     uint16_t maxar;
     int avail;
-    int req;
-    int choice;
-    int best = 0;
 
     if (g == NULL) {
         return 0;
@@ -296,20 +296,9 @@ int game_ritual_repair_max_choice(const wah_game *g)
     if (avail < 1) {
         return 0;
     }
-    req = (int)g->progress.requisitionPoints;
-    for (choice = 10; ; choice += 10) {
-        int step = (choice > avail) ? avail : choice;
-
-        if (game_ritual_repair_cost(g, step) <= req) {
-            best = step;
-        } else {
-            break;
-        }
-        if (step >= avail) {
-            break;
-        }
-    }
-    return best;
+    /* T-0116: потолок выбора — недостающее AR, шаг 10, округление вверх.
+     * Цена выбор не режет (нехватку реквизиции ловит запуск, код -2). */
+    return ((avail + 9) / 10) * 10;
 }
 
 uint32_t game_ritual_repair_sec(int choice)
@@ -413,10 +402,12 @@ int game_ritual_apothecary_cost(const wah_game *g, int choice)
 {
     int cost;
 
-    if (g == NULL) {
+    if (g == NULL || choice <= 0) {
         return 0;
     }
-    cost = game_ritual_apothecary_heal(g, choice) * 2;
+    /* T-0116: цена — 10 рекв. + 1 рекв. за каждые 10 HP (90 HP = 19 рекв.),
+     * за выбранный объём, а не 2 рекв./HP. */
+    cost = 10 + (choice + 9) / 10;
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         cost = cost + cost / 2; /* T-0072: лечение берсерка +50% реквизиции */
     }
@@ -427,9 +418,6 @@ int game_ritual_apothecary_max_choice(const wah_game *g)
 {
     uint16_t maxhp;
     int avail;
-    int req;
-    int choice;
-    int best = 0;
 
     if (g == NULL) {
         return 0;
@@ -443,20 +431,9 @@ int game_ritual_apothecary_max_choice(const wah_game *g)
     if (avail < 1) {
         return 0;
     }
-    req = (int)g->progress.requisitionPoints;
-    for (choice = 10; ; choice += 10) {
-        int step = (choice > avail) ? avail : choice;
-
-        if (game_ritual_apothecary_cost(g, step) <= req) {
-            best = step;
-        } else {
-            break;
-        }
-        if (step >= avail) {
-            break;
-        }
-    }
-    return best;
+    /* T-0116: потолок выбора — недостающее HP, шаг 10, округление вверх
+     * (22/110 → 90). Цена выбор не режет (нехватку реквизиции ловит запуск). */
+    return ((avail + 9) / 10) * 10;
 }
 
 uint32_t game_ritual_apothecary_sec(int choice)

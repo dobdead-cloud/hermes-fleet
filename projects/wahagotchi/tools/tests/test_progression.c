@@ -102,10 +102,10 @@ int main(void)
     g.progress.requisitionPoints = 100u;
     CHECK(game_ritual_repair(&g, 0u) == 0);
     CHECK(g.marine.armor > 0u);
-    CHECK(g.progress.requisitionPoints == 90u);
+    CHECK(g.progress.requisitionPoints == 89u); /* T-0116: 10 AR = 11 рекв. */
     CHECK(game_ritual_apothecary(&g, 0u) == 0);
     CHECK(g.marine.hp == 60u);
-    CHECK(g.progress.requisitionPoints == 60u); /* 10 HP × 2 × 1.5 = 30 */
+    CHECK(g.progress.requisitionPoints == 73u); /* T-0116: 11 × 1.5 = 16 */
     CHECK(game_ritual_chalice(&g, 0u) == -1);
     CHECK(game_ritual_art_start(&g, 0u) == -1);
     wah_progression_add_xp(&g, 5005u);
@@ -113,7 +113,7 @@ int main(void)
     CHECK(g.marine.rank == WAH_RANK_DEATH_COMPANY);
     CHECK(g.marine.xp == 300u);
     CHECK(g.marine.dcXpRemainder == 5u);
-    CHECK(g.progress.requisitionPoints == 560u); /* 500 + 60; 5 XP в остаток */
+    CHECK(g.progress.requisitionPoints == 573u); /* 500 + 73; 5 XP в остаток */
 
     /* T-0072: в Роте Смерти нет лимита 3 выхода — только HP<=0 */
     game_init(&g, 7u, 0u);
@@ -154,9 +154,9 @@ int main(void)
     CHECK(game_ritual_apothecary_choice(&g, 0u, 10) == -5);
     CHECK(g.marine.hp == 100u && g.progress.requisitionPoints == 100u);
     CHECK(game_ritual_apothecary_max_choice(&g) == 0);
-    CHECK(game_ritual_repair_max_choice(&g) == 100);
+    CHECK(game_ritual_repair_max_choice(&g) == 140); /* T-0116: недостающее AR 140 */
     CHECK(game_ritual_repair_choice(&g, 0u, 10) == 0);
-    CHECK(g.marine.armor == 10u && g.progress.requisitionPoints == 90u);
+    CHECK(g.marine.armor == 10u && g.progress.requisitionPoints == 89u);
     CHECK(g.newRecruit == 0u);
     CHECK(wah_achievement_has(&g.progress, 8u)); /* Даже после смерти… */
     /* Второго спасения нет */

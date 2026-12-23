@@ -18,18 +18,18 @@ int main(void)
 {
     wah_game g;
 
-    /* Ремонт: AR +1 за 1 рекв., шаг 10 AR, до макс. AR */
+    /* T-0116: Ремонт: цена 10 рекв. + 1 за каждые 10 AR (10 AR = 11 рекв.) */
     game_init(&g, 1u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.armor = 20u;
     CHECK(game_ritual_repair(&g, 1000u) == 0);
     CHECK(g.marine.armor == 30u);
-    CHECK(g.progress.requisitionPoints == 90u);
+    CHECK(g.progress.requisitionPoints == 89u);
     /* T-0103: кулдаун отменён — второй ремонт можно сразу. */
     CHECK(game_ritual_cooldown_left(&g, 0, 1000u) == 0u);
     CHECK(game_ritual_repair(&g, 1000u) == 0);
     CHECK(g.marine.armor == 40u);
-    CHECK(g.progress.requisitionPoints == 80u);
+    CHECK(g.progress.requisitionPoints == 78u);
     CHECK(game_ritual_repair(&g, 1300u) == -3); /* уже полна */
     g.marine.armor = 10u;
     g.progress.requisitionPoints = 3u;
@@ -43,20 +43,20 @@ int main(void)
     g.marine.armor = 20u;
     CHECK(game_ritual_repair(&g, 1000u) == 0);
     CHECK(g.marine.armor == 30u);
-    CHECK(g.progress.requisitionPoints == 91u); /* 10 − 5% = 9 */
+    CHECK(g.progress.requisitionPoints == 90u); /* T-0116: 11 − 5% = 10 */
 
-    /* Апотекарион: HP +1 за 2 рекв., шаг 10 HP */
+    /* T-0116: Апотекарион: 10 рекв. + 1 за каждые 10 HP (10 HP = 11 рекв.) */
     game_init(&g, 3u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 40u;
     CHECK(game_ritual_apothecary(&g, 1000u) == 0);
     CHECK(g.marine.hp == 50u);
-    CHECK(g.progress.requisitionPoints == 80u);
+    CHECK(g.progress.requisitionPoints == 89u);
     /* T-0103: кулдаун отменён — лечение можно начинать сразу. */
     CHECK(game_ritual_cooldown_left(&g, 1, 1000u) == 0u);
     CHECK(game_ritual_apothecary(&g, 1000u) == 0);
     CHECK(g.marine.hp == 60u);
-    CHECK(g.progress.requisitionPoints == 60u);
+    CHECK(g.progress.requisitionPoints == 78u);
     g.marine.hp = 100u;
     CHECK(game_ritual_apothecary(&g, 1000u) == -3);
     g.marine.hp = 40u;
@@ -70,28 +70,28 @@ int main(void)
     g.marine.hp = 40u;
     CHECK(game_ritual_apothecary(&g, 1000u) == 0);
     CHECK(g.marine.hp == 51u); /* 11 HP */
-    CHECK(g.progress.requisitionPoints == 78u); /* 2 × 11 */
+    CHECK(g.progress.requisitionPoints == 89u); /* T-0116: 10 HP = 11 рекв. */
 
     /* T-0102/T-0103: Апотекарион — выбор HP шагом 10, время 60 с × (HP/10),
      * потолок 3600 с, кулдауна после нет. */
     game_init(&g, 6u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 40u; /* недостаёт 60 */
-    CHECK(game_ritual_apothecary_max_choice(&g) == 50); /* 60 HP = 120 > 100 */
+    CHECK(game_ritual_apothecary_max_choice(&g) == 60); /* T-0116: до недостающего HP */
     CHECK(game_ritual_apothecary_sec(10) == 60u);
     CHECK(game_ritual_apothecary_sec(30) == 180u);
     CHECK(game_ritual_apothecary_sec(50) == 300u);
     CHECK(game_ritual_apothecary_sec(600) == 3600u);
     CHECK(game_ritual_apothecary_sec(1000) == 3600u); /* потолок 1 час */
     CHECK(game_ritual_apothecary_heal(&g, 30) == 30);
-    CHECK(game_ritual_apothecary_cost(&g, 30) == 60);
+    CHECK(game_ritual_apothecary_cost(&g, 30) == 13); /* 10 + 3 */
     CHECK(game_ritual_apothecary_choice(&g, 1000u, 30) == 0);
     CHECK(g.marine.hp == 70u);
-    CHECK(g.progress.requisitionPoints == 40u);
+    CHECK(g.progress.requisitionPoints == 87u);
     CHECK(game_ritual_cooldown_left(&g, 1, 1000u) == 0u);
     CHECK(game_ritual_apothecary_choice(&g, 1000u, 20) == 0); /* сразу ещё 20 */
     CHECK(g.marine.hp == 90u);
-    CHECK(g.progress.requisitionPoints == 0u);
+    CHECK(g.progress.requisitionPoints == 75u); /* 87 − 12 */
 
     /* T-0103: Ремонт — выбор объёма AR шагом 10, 60 с за 10 AR, потолок 3600. */
     game_init(&g, 9u, 1000u);
@@ -103,14 +103,14 @@ int main(void)
     CHECK(game_ritual_repair_sec(600) == 3600u);
     CHECK(game_ritual_repair_sec(1000) == 3600u); /* потолок 1 час */
     CHECK(game_ritual_repair_heal(&g, 20) == 20);
-    CHECK(game_ritual_repair_cost(&g, 20) == 20);
+    CHECK(game_ritual_repair_cost(&g, 20) == 12); /* 10 + 2 */
     CHECK(game_ritual_repair_choice(&g, 1000u, 10) == 0);
     CHECK(g.marine.armor == 20u);
-    CHECK(g.progress.requisitionPoints == 90u);
+    CHECK(g.progress.requisitionPoints == 89u);
     CHECK(game_ritual_cooldown_left(&g, 0, 1000u) == 0u);
     CHECK(game_ritual_repair_choice(&g, 1000u, 20) == 0); /* сразу ещё 20 */
     CHECK(g.marine.armor == 40u);
-    CHECK(g.progress.requisitionPoints == 70u);
+    CHECK(g.progress.requisitionPoints == 77u);
     CHECK(game_ritual_repair_choice(&g, 1000u, 10) == -3); /* уже полна */
     CHECK(game_ritual_repair_max_choice(&g) == 0);
     game_init(&g, 7u, 1000u);
@@ -118,15 +118,15 @@ int main(void)
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 40u;
     CHECK(game_ritual_apothecary_heal(&g, 30) == 33);
-    CHECK(game_ritual_apothecary_cost(&g, 30) == 66);
-    /* Недостаёт 5 HP — выбор режется по недостающему. */
+    CHECK(game_ritual_apothecary_cost(&g, 30) == 13); /* T-0116: за выбор 30, не за 33 */
+    /* Недостаёт 5 HP — потолок выбора 10 (шаг 10, округление вверх). */
     game_init(&g, 8u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 95u;
-    CHECK(game_ritual_apothecary_max_choice(&g) == 5);
+    CHECK(game_ritual_apothecary_max_choice(&g) == 10);
     CHECK(game_ritual_apothecary_choice(&g, 1000u, 30) == 0);
     CHECK(g.marine.hp == 100u);
-    CHECK(g.progress.requisitionPoints == 90u); /* 5 HP × 2 */
+    CHECK(g.progress.requisitionPoints == 89u); /* 5 HP → 10 рекв. + 1 = 11 */
     CHECK(game_ritual_apothecary_choice(&g, 1000u, 10) == -3); /* уже полон */
 
     /* Красная чаша: 20 рекв., TH −40, RG −2 (не ниже пола) */

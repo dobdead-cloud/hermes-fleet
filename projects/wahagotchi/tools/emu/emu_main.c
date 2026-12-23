@@ -1789,8 +1789,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "D: пока идёт таймер — остальные 3 серые/недоступны");
     t_frames(&t, 100, 0); /* 3.33 с */
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.armor == 30u &&
-                  e.g.progress.requisitionPoints == 90u,
-            "D: Ремонт завершён: +10 AR за 10 рекв.");
+                  e.g.progress.requisitionPoints == 89u,
+            "D: Ремонт завершён: +10 AR за 11 рекв. (T-0116)");
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.ritual_cursor == 1, "D: после таймера выбор снова доступен");
     t_tap(&t, SDLK_SPACE);
@@ -1816,8 +1816,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_frames(&t, 170, 0); /* 5.67 с при 60x = 340 с игры */
     game_set_time_scale(&e.g, 1u, e.epoch);
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.hp == 60u &&
-                  e.g.progress.requisitionPoints == 70u,
-            "D: Апотекарион +10 HP за 20 рекв.");
+                  e.g.progress.requisitionPoints == 78u,
+            "D: Апотекарион +10 HP за 11 рекв. (T-0116)");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
@@ -1850,7 +1850,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     trial_hit_frame(&t);
     trial_hit_frame(&t);
     t_check(&t, !emu_ritual_trial_active(&e) && e.g.marine.thirst == 20u &&
-                  e.g.progress.requisitionPoints == 50u && e.g.marine.rage == 3u,
+                  e.g.progress.requisitionPoints == 58u && e.g.marine.rage == 3u,
             "D: Красная чаша 3/3 — TH-40, RG-2, 20 рекв. (T-0078)");
     e.g.marine.thirst = 60u; e.g.marine.rage = 50u;
     t_tap(&t, SDLK_RIGHT);
@@ -5772,8 +5772,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, game_ritual_repair_max_choice(&e.g) > 0 &&
                         game_ritual_repair_choice(&e.g, e.epoch, 10) == 0 &&
                         e.g.marine.armor == 10u &&
-                        e.g.progress.requisitionPoints == req0 - 10u,
-                "A7: T-0108 Ремонт брони Дредноуту — +10 AR за 10 рекв.");
+                        e.g.progress.requisitionPoints == req0 - 11u,
+                "A7: T-0108 Ремонт брони Дредноуту — +10 AR за 11 рекв.");
         /* Библиарий-дредноут — те же правила. */
         e.g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
         e.g.marine.hp = 150u;
@@ -5783,7 +5783,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.g.marine.hp == 150u &&
                         game_ritual_repair_choice(&e.g, e.epoch, 10) == 0 &&
                         e.g.marine.armor == 10u &&
-                        e.g.progress.requisitionPoints == req0 - 10u,
+                        e.g.progress.requisitionPoints == req0 - 11u,
                 "A7: T-0108 Библиарий-дредноут: Апотекарион −5, ремонт работает");
 
         /* 4) UI: карточка Апотекариона у Дредноута, [B] — отказ без таймера. */
@@ -5978,9 +5978,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z2: T-0103 Апотекарион 20 HP — ОСТАЛОСЬ 2:00 (120 с)");
         t_frames(&t, 320, 0); /* 10.67 с при 60x = 640 с игры */
         game_set_time_scale(&e.g, 1u, e.epoch);
-        t_check(&t, e.g.marine.hp == 60u && e.g.progress.requisitionPoints == 60u &&
+        t_check(&t, e.g.marine.hp == 60u && e.g.progress.requisitionPoints == 88u &&
                         e.ritual_quick_kind == 0,
-                "Z2: T-0103 Апотекарион +20 HP за 40 рекв. по таймеру 2 мин");
+                "Z2: T-0116 Апотекарион +20 HP за 12 рекв. по таймеру 2 мин");
         t_check(&t, game_ritual_cooldown_left(&e.g, 1, e.epoch) == 0u,
                 "Z2: T-0103 — кулдауна Апотекариона нет (вместо него время)");
         /* Ограничение: недостаёт 55 HP, есть 100 рекв. → максимум 50 HP (100 рекв). */
@@ -5995,8 +5995,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         for (k = 0; k < 8; k++) {
             t_tap(&t, SDLK_RIGHT);
         }
-        t_check(&t, e.ritual_apoth_hp == 50,
-                "Z2: T-0102 — выбор упирается в 50 HP (60 HP не по карману)");
+        t_check(&t, e.ritual_apoth_hp == 60u,
+                "Z2: T-0116 — выбор упирается в недостающее HP: 55 → 60 (шаг 10 вверх)");
         e.ritual_card = 0;
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
@@ -6354,9 +6354,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_frames(&t, 80, 0); /* ~2.7 с при 60x = 160 с игры */
         game_set_time_scale(&e.g, 1u, e.epoch);
         t_check(&t, e.g.marine.armor == 30u &&
-                        e.g.progress.requisitionPoints == 180u &&
+                        e.g.progress.requisitionPoints == 188u &&
                         e.ritual_quick_kind == 0,
-                "Z4: T-0103 — ремонт +20 AR за 20 рекв. по таймеру 2 мин");
+                "Z4: T-0116 — ремонт +20 AR за 12 рекв. по таймеру 2 мин");
         t_check(&t, game_ritual_cooldown_left(&e.g, 0, e.epoch) == 0u &&
                         game_ritual_repair_choice(&e.g, e.epoch, 10) == 0 &&
                         e.g.marine.armor == 40u,
@@ -7697,6 +7697,83 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         (void)emu_save(&e);
         WAH_PRINTF("selftest: Z11 T-0115 circles/mission-timers/range3/heavy-bolter/lag=ok\n");
+    }
+
+    /* ==== Z12. T-0116: Апотекарион/Ремонт — потолок выбора по недостающему
+     * HP/AR (шаг 10, вверх), цена 10 рекв. + 1 за каждые 10, время 60 с × (HP/10) ==== */
+    {
+        int k;
+
+        emu_init(&e, seed + 207u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE); /* ST_MAIN → ST_LIST */
+        e.g.marine.level = 6u;  /* max HP 110 = 100 + 2·(6−1) */
+        e.g.progress.requisitionPoints = 100u;
+        e.g.marine.hp = 22u;
+        t_check(&t, wah_max_hp(&e.g.progress, &e.g.marine) == 110u,
+                "Z12: T-0116 max HP = 110 (уровень 6)");
+        t_check(&t, game_ritual_apothecary_max_choice(&e.g) == 90,
+                "Z12: T-0116 22/110 → потолок выбора 90 HP (шаг 10 вверх)");
+        t_check(&t, game_ritual_apothecary_cost(&e.g, 90) == 19,
+                "Z12: T-0116 цена 90 HP = 19 рекв. (10 + 90/10)");
+        t_check(&t, game_ritual_apothecary_cost(&e.g, 10) == 11,
+                "Z12: T-0116 цена 10 HP = 11 рекв.");
+        t_check(&t, game_ritual_apothecary_sec(90) == 540u,
+                "Z12: T-0116 время 90 HP = 540 с (9 мин)");
+        e.page = EMU_PAGE_RITUAL;
+        t_tap(&t, SDLK_SPACE); /* в список ритуалов */
+        t_tap(&t, SDLK_RIGHT); /* cursor 1 — АПОТЕКАРИОН */
+        t_tap(&t, SDLK_SPACE); /* карточка */
+        t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 1 &&
+                        e.ritual_apoth_hp == 10,
+                "Z12: карточка Апотекариона — по умолчанию 10 HP");
+        for (k = 0; k < 12; k++) {
+            t_tap(&t, SDLK_RIGHT); /* +10, упирается в потолок 90 */
+        }
+        t_check(&t, e.ritual_apoth_hp == 90,
+                "Z12: T-0116 [C] ×12 — выбор упирается в 90 HP (недостающее 88 → 90)");
+        emu_render(&e);
+        t_shot(&t, "t0116_apoth_choice");
+        game_set_time_scale(&e.g, 60u, e.epoch);
+        t_tap(&t, SDLK_SPACE); /* НАЧАТЬ: 90 HP → 9 мин игры */
+        t_check(&t, e.ritual_quick_kind == 2 &&
+                        emu_ritual_remaining_ms(&e) > 539000.0 &&
+                        emu_ritual_remaining_ms(&e) <= 540000.0,
+                "Z12: T-0116 Апотекарион 90 HP — таймер 9:00 пошёл, HP пока 22");
+        t_check(&t, emu_busy_line(&e, (char[48]){0}, 48) == 1,
+                "Z12: T-0116 — на время процедуры боец занят");
+        t_frames(&t, 560, 0); /* ~9.3 с при 60x = 558 с игры */
+        game_set_time_scale(&e.g, 1u, e.epoch);
+        t_check(&t, e.g.marine.hp == 110u && e.g.progress.requisitionPoints == 81u &&
+                        e.ritual_quick_kind == 0,
+                "Z12: T-0116 Апотекарион 90 HP — +88 до 110 за 19 рекв. по таймеру 9 мин");
+
+        /* Ремонт — та же арифметика по AR: 97/110 → потолок 20, цена 12, 2 мин. */
+        emu_init(&e, seed + 208u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.g.marine.level = 6u;
+        e.g.progress.requisitionPoints = 100u;
+        e.g.marine.armor = (uint16_t)(wah_max_armor(&e.g.progress, &e.g.marine) - 13u);
+        t_check(&t, game_ritual_repair_max_choice(&e.g) == 20,
+                "Z12: T-0116 Ремонт: недостаёт 13 AR → потолок 20 AR");
+        t_check(&t, game_ritual_repair_cost(&e.g, 20) == 12,
+                "Z12: T-0116 Ремонт: цена 20 AR = 12 рекв. (10 + 2)");
+        t_check(&t, game_ritual_repair_sec(20) == 120u,
+                "Z12: T-0116 Ремонт: время 20 AR = 120 с (2 мин)");
+        e.page = EMU_PAGE_RITUAL;
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE); /* карточка РЕМОНТА (cursor 0) */
+        t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 0 &&
+                        e.ritual_repair_ar == 10,
+                "Z12: карточка Ремонта — по умолчанию 10 AR");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.ritual_repair_ar == 20,
+                "Z12: T-0116 [C] — выбор упирается в 20 AR (недостающее 13 → 20)");
+        emu_render(&e);
+        t_shot(&t, "t0116_repair_choice");
+        WAH_PRINTF("selftest: Z12 T-0116 apothecary/repair choice cap/cost/time=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
