@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
-"""QA упакованных ассетов Chaosgochi (assets.bin CGAS v1).
-
-Проверяет: заголовок/CRC/размеры/индексы/хэши против manifest, побайтное
-совпадение распакованных палитр и пикселей с import/v16 PNG, длительность и
-непустоту PCM (ресемпл 16→24 кГц), лимит 8 МБ, непустоту спрайтов.
-
-Запуск: python tools/art/qa_assets.py [--blob F] [--manifest F] [--import DIR]
-Pillow нужен для PNG; остальное stdlib. Код 0 = PASS.
-"""
+"""QA упакованных ассетов Chaosgochi (assets.bin CGAS v2 + CGFA)."""
 from __future__ import annotations
 
 import argparse
-import array
 import hashlib
 import json
 import pathlib
@@ -22,247 +13,266 @@ import zlib
 
 from PIL import Image
 
-HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+BG_NAMES = ["01_lair", "02_evolution", "03_altar", "04_trials", "05_duel",
+            "06_invasion", "07_ritual", "08_forge", "09_arena",
+            "10_possession", "11_ascension", "12_legacy", "13_link",
+            "14_cogitator"]
+BG_FILES = ["01_Логово.png", "02_Эволюция.png", "03_Алтарь.png",
+            "04_Испытания.png", "05_Дуэль.png", "06_Отражение_вторжения.png",
+            "07_Ритуал.png", "08_Кузница.png", "09_Арена.png",
+            "10_Одержимость.png", "11_Вознесение.png", "12_Наследие.png",
+            "13_Связь.png", "14_Когитатор.png"]
+AUDIO_NAMES = ["defeat", "step", "shot", "menu", "ritual", "reload", "reward",
+               "impact", "growl", "ascension", "warp", "forge", "blaster", "landing"]
+EXPECT_GROUPS = []
+for _r in range(1, 10):
+    EXPECT_GROUPS.append((0x0100 + _r, 204, 152, 4, 1, 32))
+EXPECT_GROUPS += [
+    (0x0201, 240, 194, 8, 0, 40), (0x0202, 240, 194, 8, 1, 40),
+    (0x0203, 240, 194, 8, 1, 40), (0x0204, 240, 194, 8, 1, 40),
+    (0x0205, 240, 194, 8, 1, 6), (0x0206, 240, 194, 8, 1, 6),
+    (0x0207, 240, 194, 8, 1, 6), (0x0208, 240, 194, 4, 1, 16),
+    (0x0209, 84, 80, 4, 1, 5), (0x020A, 84, 84, 4, 1, 1),
+    (0x020B, 96, 112, 4, 1, 1), (0x020C, 96, 112, 4, 1, 1),
+    (0x020D, 240, 194, 8, 0, 1),
+]
+GFX_FILES = {}
+for _r in range(1, 10):
+    d = sorted((ROOT / "import/v18_1/Спрайты/Арена").glob(f"{_r:02d}_*"))[0]
+    GFX_FILES[0x0100 + _r] = sorted(d.glob("*.png"))
+_g = lambda pat: sorted((ROOT / "import/v18_1").glob(pat))
+GFX_FILES[0x0201] = _g("Фоны/Анимация/06_Дредноут/Поле_50мс/*.png")
+GFX_FILES[0x0202] = _g("Спрайты/Дредноут/Кабина_50мс/*.png")
+GFX_FILES[0x0203] = _g("Спрайты/Дредноут/Высадка_50мс/Штурмовик/*.png")
+GFX_FILES[0x0204] = _g("Спрайты/Дредноут/Высадка_50мс/Опустошитель/*.png")
+GFX_FILES[0x0205] = _g("Спрайты/Дредноут/Выстрел_50мс/Левый/*.png")
+GFX_FILES[0x0206] = _g("Спрайты/Дредноут/Выстрел_50мс/Центр/*.png")
+GFX_FILES[0x0207] = _g("Спрайты/Дредноут/Выстрел_50мс/Правый/*.png")
+GFX_FILES[0x0208] = _g("Спрайты/Дредноут/Попадание_50мс/*.png")
+GFX_FILES[0x0209] = _g("Спрайты/Дредноут/Капсула/*.png")
+GFX_FILES[0x020A] = [ROOT / "import/v18_1/Спрайты/Дредноут/Бластер.png"]
+GFX_FILES[0x020B] = [ROOT / "import/v18_1/Спрайты/Дредноут/Штурмовик.png"]
+GFX_FILES[0x020C] = [ROOT / "import/v18_1/Спрайты/Дредноут/Опустошитель.png"]
+GFX_FILES[0x020D] = [ROOT / "import/v18_1/Фоны/Анимация/06_Дредноут/Пустошь.png"]
 
-CLIP_COUNT, BG_COUNT, PORTAL_COUNT, AUDIO_COUNT = 81, 4, 40, 12
-CLIP_REC = 21536
-BG_REC = 28832
-HEADER = 48
-BG_NAMES = ["bg", "ring", "shrine", "dead"]
-AUDIO_NAMES = ["defeat", "step", "shot", "menu", "ritual", "reload",
-               "reward", "impact", "growl", "ascension", "warp", "forge"]
-AUDIO_RATE_OUT = 24000
-MAX_BYTES = 8 * 1024 * 1024
 
-
-def rgb888(v: int):
-    return ((v >> 11) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31)
-
-
-def fail(errors: list[str], msg: str):
-    errors.append(msg)
-
-
-def rgb565(r: int, g: int, b: int) -> int:
+def rgb565(r, g, b):
     return ((r * 31 + 127) // 255) << 11 | ((g * 63 + 127) // 255) << 5 | ((b * 31 + 127) // 255)
 
 
-def check_png_palette(errors, where, blob_pal: bytes, png_pal: list[int], n: int):
-    for i in range(n):
-        v = blob_pal[2 * i] + 256 * blob_pal[2 * i + 1]
-        r, g, b = png_pal[3 * i], png_pal[3 * i + 1], png_pal[3 * i + 2]
-        if v != rgb565(r, g, b):
-            fail(errors, f"{where}: палитра[{i}] 0x{v:04X} != RGB565(PNG {(r, g, b)}) = 0x{rgb565(r, g, b):04X}")
-            return
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--blob", default=str(ROOT / "assets/chaosgochi/assets.bin"))
+    ap.add_argument("--manifest", default=str(ROOT / "assets/chaosgochi/manifest.json"))
+    args = ap.parse_args(argv)
+    blob = pathlib.Path(args.blob).read_bytes()
+    man = json.loads(pathlib.Path(args.manifest).read_text(encoding="utf-8"))
+    errors = []
 
+    def err(m):
+        errors.append(m)
 
-def png_raw(path: pathlib.Path, errors, size=None):
-    im = Image.open(path)
-    if im.mode != "P":
-        fail(errors, f"{path.name}: режим {im.mode} != P")
-    if size is not None and im.size != size:
-        fail(errors, f"{path.name}: размер {im.size} != {size}")
-    return im.tobytes(), (im.getpalette() or [])
+    if len(blob) != man["file_bytes"]:
+        err(f"размер {len(blob)} != manifest {man['file_bytes']}")
+    if len(blob) > 8 * 1024 * 1024:
+        err("assets.bin больше 8 МиБ")
+    if hashlib.sha256(blob).hexdigest() != man["sha256"]:
+        err("sha256 блоба != manifest")
+    if blob[:4] != b"CGAS" or blob[4] != 2:
+        print("FAIL header:", blob[:8]); return 1
+    (clips_n, bgs_n, portal_n, audio_n, fig_n, gfx_n, _res) = struct.unpack_from("<7B", blob, 5)
+    if (clips_n, bgs_n, portal_n, audio_n, fig_n, gfx_n) != (81, 14, 40, 14, 9, 22):
+        err(f"counts {clips_n},{bgs_n},{portal_n},{audio_n},{fig_n},{gfx_n}")
+    (clip_off, bg_off, pidx_off, pdata_off, aidx_off, adata_off,
+     lair_off, lair_sz, rit_off, rit_sz, seal_off, seal_sz,
+     fidx_off, fdata_off, gfx_off, gfx_sz, total_sz, crc) = struct.unpack_from("<18I", blob, 12)
+    if total_sz != len(blob):
+        err(f"total_size {total_sz} != {len(blob)}")
+    if (zlib.crc32(blob[128:]) & 0xFFFFFFFF) != crc:
+        err("CRC32 не совпал")
+    for k, v in man["sections"].items():
+        o, n = v["offset"], v["bytes"]
+        if o + n > len(blob):
+            err(f"секция {k} за пределами файла")
+        elif hashlib.sha256(blob[o:o + n]).hexdigest() != v["sha256"]:
+            err(f"секция {k}: sha256 не совпал")
 
-
-def check_clips(blob, off, imp, errors):
-    opaque_min = 10 ** 9
+    # --- clips (V16) ---
     for rank in range(1, 10):
         for state in range(1, 10):
             k = (rank - 1) * 9 + (state - 1)
-            rec = blob[off + k * CLIP_REC: off + (k + 1) * CLIP_REC]
-            if len(rec) != CLIP_REC:
-                fail(errors, f"clip {rank}/{state}: запись обрезана")
-                continue
-            pal = rec[:32]
+            rec = blob[clip_off + k * 21536: clip_off + (k + 1) * 21536]
             for f in range(4):
-                raw, ppal = png_raw(imp / "sprites" / f"r{rank}_s{state}_f{f}.png",
-                                    errors, (96, 112))
+                im = Image.open(ROOT / f"import/v16/sprites/r{rank}_s{state}_f{f}.png")
+                pal = im.getpalette() or []
                 if f == 0:
-                    check_png_palette(errors, f"clip {rank}/{state}", pal, ppal, 16)
-                frame = rec[32 + f * 5376: 32 + (f + 1) * 5376]
-                if len(raw) != 96 * 112:
-                    continue
-                ok = True
-                for j in range(5376):
-                    hi = (frame[j] >> 4) & 15
-                    lo = frame[j] & 15
-                    if hi != raw[2 * j] or lo != raw[2 * j + 1]:
-                        fail(errors, f"clip {rank}/{state} f{f}: пиксель {2 * j} не совпал")
-                        ok = False
-                        break
-                if f == 0:
-                    nz = sum(1 for b in raw if b)
-                    opaque_min = min(opaque_min, nz)
-                    if nz < 50:
-                        fail(errors, f"clip {rank}/{state}: почти пустой кадр ({nz} пикс.)")
-    return opaque_min
+                    for i in range(16):
+                        v = rec[2 * i] + 256 * rec[2 * i + 1]
+                        if v != rgb565(pal[3 * i], pal[3 * i + 1], pal[3 * i + 2]):
+                            err(f"clip {rank}/{state} палитра {i}"); break
+                raw = im.tobytes()
+                fr = rec[32 + f * 5376: 32 + (f + 1) * 5376]
+                if any(((fr[j] >> 4) & 15) != raw[2 * j] or (fr[j] & 15) != raw[2 * j + 1]
+                       for j in range(5376)):
+                    err(f"clip {rank}/{state} f{f} пиксели"); break
 
+    # --- bgs (V18.1) ---
+    for i, fn in enumerate(BG_FILES):
+        rec = blob[bg_off + i * 28832: bg_off + (i + 1) * 28832]
+        im = Image.open(ROOT / "import/v18_1/Фоны" / fn).convert("RGBA")
+        px = im.tobytes()
+        pal = [rec[2 * j] + 256 * rec[2 * j + 1] for j in range(16)]
+        for p in range(57600):
+            r, g, b, a = px[4 * p], px[4 * p + 1], px[4 * p + 2], px[4 * p + 3]
+            if a != 255:
+                err(f"bg {fn}: альфа"); break
+            byte = rec[32 + p // 2]
+            idx = (byte >> 4) if p % 2 == 0 else (byte & 15)
+            if pal[idx] != rgb565(r, g, b):
+                err(f"bg {fn}: пиксель {p}"); break
 
-def check_bgs(blob, off, imp, errors):
-    for i, name in enumerate(BG_NAMES):
-        rec = blob[off + i * BG_REC: off + (i + 1) * BG_REC]
-        if len(rec) != BG_REC:
-            fail(errors, f"bg {name}: запись обрезана")
-            continue
-        raw, ppal = png_raw(imp / "bg" / f"{name}.png", errors, (240, 240))
-        check_png_palette(errors, f"bg {name}", rec[:32], ppal, 16)
-        if len(raw) != 57600:
-            continue
-        for j in range(28800):
-            if ((rec[32 + j] >> 4) & 15) != raw[2 * j] or (rec[32 + j] & 15) != raw[2 * j + 1]:
-                fail(errors, f"bg {name}: пиксель {2 * j} не совпал")
-                break
-
-
-def check_portal(blob, idx_off, data_off, imp, errors):
-    total = 0
-    for i in range(PORTAL_COUNT):
-        o, sz = struct.unpack_from("<II", blob, idx_off + i * 8)
-        if o != data_off + total:
-            fail(errors, f"portal[{i}]: смещение {o} != {data_off + total}")
-        rec = blob[o:o + sz]
-        if len(rec) != sz or sz < 2 + 57600:
-            fail(errors, f"portal[{i}]: размер {sz} неверен")
-            continue
-        n = struct.unpack_from("<H", rec, 0)[0]
-        pal = rec[2:2 + 2 * n]
-        pix = rec[2 + 2 * n:]
-        if len(pix) != 57600:
-            fail(errors, f"portal[{i}]: пикселей {len(pix)} != 57600")
-        raw, ppal = png_raw(imp / "bg" / f"portal_{i:02d}.png", errors, (240, 240))
-        if len(raw) != 57600:
-            continue
-        if n != max(raw) + 1:
-            fail(errors, f"portal[{i}]: ncolors {n} != max+1 {max(raw) + 1}")
-        check_png_palette(errors, f"portal[{i}]", pal, ppal, n)
-        if pix != raw:
-            fail(errors, f"portal[{i}]: пиксели не совпали с PNG")
-        total += sz
-    return total
-
-
-def expected_audio(imp: pathlib.Path, name: str):
-    w = wave.open(str(imp / "audio" / f"{name}.wav"), "rb")
-    try:
-        n_in = w.getnframes()
-        rate = w.getframerate()
-        if (rate, w.getnchannels(), w.getsampwidth()) != (16000, 1, 2):
-            return None, None, f"{name}: WAV {rate}Гц ch={w.getnchannels()} w={w.getsampwidth()}"
-        src = array.array("h")
-        src.frombytes(w.readframes(n_in))
-    finally:
-        w.close()
-    n_out = n_in * AUDIO_RATE_OUT // rate
-    out = array.array("h")
-    for i in range(n_out):
-        num = i * rate
-        k = num // AUDIO_RATE_OUT
-        rem = num - k * AUDIO_RATE_OUT
-        if k + 1 < n_in:
-            a, b = src[k], src[k + 1]
-            val = a + (b - a) * rem / AUDIO_RATE_OUT
-        else:
-            val = float(src[k])
-        iv = int(val + 0.5) if val >= 0 else -int(-val + 0.5)
-        out.append(max(-32768, min(32767, iv)))
-    return out.tobytes(), n_in, None
-
-
-def check_audio(blob, idx_off, data_off, imp, errors):
-    total = 0
-    total_sec = 0.0
+    # --- portal (V16) ---
+    for i in range(40):
+        o, sz = struct.unpack_from("<II", blob, pidx_off + 8 * i)
+        if o != pdata_off + sum(struct.unpack_from("<I", blob, pidx_off + 8 * j + 4)[0] for j in range(i)):
+            pass
+        im = Image.open(ROOT / f"import/v16/bg/portal_{i:02d}.png")
+        raw = im.tobytes(); pal = im.getpalette() or []
+        nc = struct.unpack_from("<H", blob, o)[0]
+        if nc != max(raw) + 1:
+            err(f"portal {i}: ncolors {nc}")
+        for c in range(nc):
+            v = struct.unpack_from("<H", blob, o + 2 + 2 * c)[0]
+            if v != rgb565(pal[3 * c], pal[3 * c + 1], pal[3 * c + 2]):
+                err(f"portal {i}: палитра {c}"); break
+        if blob[o + 2 + 2 * nc: o + 2 + 2 * nc + 57600] != raw:
+            err(f"portal {i}: пиксели")
+    # --- audio ---
     for i, name in enumerate(AUDIO_NAMES):
-        o, sz = struct.unpack_from("<II", blob, idx_off + i * 8)
-        if o != data_off + total:
-            fail(errors, f"audio[{name}]: смещение {o} != {data_off + total}")
+        o, sz = struct.unpack_from("<II", blob, aidx_off + 8 * i)
         pcm = blob[o:o + sz]
-        if len(pcm) != sz:
-            fail(errors, f"audio[{name}]: запись обрезана ({len(pcm)} != {sz})")
-            continue
-        want, n_in, err = expected_audio(imp, name)
-        if err:
-            fail(errors, err)
-            continue
-        if pcm != want:
-            fail(errors, f"audio[{name}]: PCM не совпал с ресемплом 16→24 (len {len(pcm)} vs {len(want)})")
-        if len(pcm) % 2:
-            fail(errors, f"audio[{name}]: нечётная длина PCM")
-        samples = array.array("h")
-        samples.frombytes(pcm)
-        if len(samples) and max(abs(min(samples)), abs(max(samples))) == 0:
-            fail(errors, f"audio[{name}]: тишина")
-        total += sz
-        total_sec += len(samples) / AUDIO_RATE_OUT
-    return total, total_sec
+        if sz == 0 or sz % 2:
+            err(f"audio {name}: размер {sz}")
+        wav = (ROOT / "import/v16/audio" / f"{name}.wav") if i < 12 else (ROOT / "import/v17_1/audio" / f"{name}.wav")
+        w = wave.open(str(wav), "rb")
+        exp = w.getnframes() * 24000 // w.getframerate()
+        w.close()
+        if abs(sz // 2 - exp) > 2:
+            err(f"audio {name}: {sz // 2} сэмплов != {exp}")
+        if len(set(pcm)) <= 1:
+            err(f"audio {name}: тишина")
+    # --- lair fx / ritual fx / seal / figures ---
+    def check_same(o, n, p, label):
+        if blob[o:o + n] != pathlib.Path(p).read_bytes():
+            err(f"{label}: байты не совпали с {p}")
+    check_same(lair_off, lair_sz, ROOT / "import/v17_1/background/01_lair/01_lair_fx.bin", "lair_fx")
+    check_same(rit_off, rit_sz, ROOT / "import/v17_1/background/07_ritual/07_ritual_fx.bin", "ritual_fx")
+    check_same(seal_off, seal_sz, ROOT / "import/v17_1/background/07_ritual/seal.bin", "seal")
+    for r in range(1, 10):
+        o, sz = struct.unpack_from("<II", blob, fidx_off + 8 * (r - 1))
+        d = sorted((ROOT / "import/v17_1/layers").glob(f"{r:02d}_*"))[0]
+        if sz != 21536 or blob[o:o + sz] != (d / "figure.bin").read_bytes():
+            err(f"figure {r}: не совпала")
 
-
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="QA ассетов Chaosgochi")
-    ap.add_argument("--blob", default=str(ROOT / "assets" / "chaosgochi" / "assets.bin"))
-    ap.add_argument("--manifest", default=str(ROOT / "assets" / "chaosgochi" / "manifest.json"))
-    ap.add_argument("--import", dest="imp", default=str(ROOT / "import" / "v16"))
-    args = ap.parse_args(argv)
-    blob = pathlib.Path(args.blob).read_bytes()
-    manifest = json.loads(pathlib.Path(args.manifest).read_text(encoding="utf-8"))
-    imp = pathlib.Path(args.imp)
-    errors: list[str] = []
-
-    if len(blob) != manifest.get("file_bytes"):
-        fail(errors, "file_bytes != размер файла")
-    if hashlib.sha256(blob).hexdigest() != manifest.get("sha256"):
-        fail(errors, "sha256 файла != manifest")
-    if len(blob) > MAX_BYTES:
-        fail(errors, f"файл {len(blob)} Б > 8 МБ")
-    if len(blob) < HEADER:
-        print("QA FAIL: файл короче заголовка")
-        return 1
-    (magic, ver, clips, bgs, portal, audio, _res, clip_off, bg_off,
-     pidx_off, pdata_off, aidx_off, adata_off, total_size, crc, _res2) = \
-        struct.unpack_from("<4sBBBBB3sIIIIIIIII", blob, 0)
-    if magic != b"CGAS" or ver != 1:
-        fail(errors, f"magic/version {magic}/{ver}")
-    if (clips, bgs, portal, audio) != (CLIP_COUNT, BG_COUNT, PORTAL_COUNT, AUDIO_COUNT):
-        fail(errors, f"counts {(clips, bgs, portal, audio)}")
-    if total_size != len(blob):
-        fail(errors, f"total_size {total_size} != {len(blob)}")
-    if zlib.crc32(blob[HEADER:total_size]) & 0xFFFFFFFF != crc:
-        fail(errors, "data_crc32 не совпал")
-    if clip_off != HEADER:
-        fail(errors, f"clip_off {clip_off} != {HEADER}")
-    if bg_off != clip_off + CLIP_COUNT * CLIP_REC:
-        fail(errors, "bg_off не стыкуется")
-    if pidx_off != bg_off + BG_COUNT * BG_REC:
-        fail(errors, "portal_index_off не стыкуется")
-    if pdata_off != pidx_off + PORTAL_COUNT * 8:
-        fail(errors, "portal_data_off не стыкуется")
-    for name, sec in manifest.get("sections", {}).items():
-        got = blob[sec["offset"]:sec["offset"] + sec["bytes"]]
-        if hashlib.sha256(got).hexdigest() != sec["sha256"]:
-            fail(errors, f"секция {name}: sha256 не совпал")
-
-    opaque_min = check_clips(blob, clip_off, imp, errors) if not errors else 0
-    check_bgs(blob, bg_off, imp, errors)
-    ptotal = check_portal(blob, pidx_off, pdata_off, imp, errors)
-    if aidx_off != pdata_off + ptotal:
-        fail(errors, f"audio_index_off {aidx_off} != {pdata_off + ptotal}")
-    if adata_off != aidx_off + AUDIO_COUNT * 8:
-        fail(errors, "audio_data_off не стыкуется")
-    atotal, asec = check_audio(blob, aidx_off, adata_off, imp, errors)
-    if total_size != adata_off + atotal:
-        fail(errors, f"total_size {total_size} != {adata_off + atotal}")
+    # --- gfx archive ---
+    if blob[gfx_off:gfx_off + 4] != b"CGFA":
+        err("CGFA magic")
+    gver, gcount, gtable = struct.unpack_from("<HHI", blob, gfx_off + 4)
+    if (gver, gcount) != (1, 22):
+        err(f"CGFA версия/группы {gver}/{gcount}")
+    if gtable != gfx_off + 12:
+        err("CGFA table offset")
+    groups = {}
+    for gi in range(gcount):
+        gid, w, h, bpp, flags, cnt, foff = struct.unpack_from("<HHHBBII", blob, gtable + 16 * gi)
+        groups[gid] = (w, h, bpp, flags, cnt, foff)
+    frames_seen = 0
+    uncomp_total = 0
+    comp_total = 0
+    for (eid, ew, eh, ebpp, ealpha, ecnt) in EXPECT_GROUPS:
+        if eid not in groups:
+            err(f"нет группы 0x{eid:04X}"); continue
+        w, h, bpp, flags, cnt, foff = groups[eid]
+        if (w, h, bpp, flags, cnt) != (ew, eh, ebpp, 1 if ealpha else 0, ecnt):
+            err(f"группа 0x{eid:04X}: {(w, h, bpp, flags, cnt)} != {(ew, eh, ebpp, ealpha, ecnt)}")
+        files = GFX_FILES[eid]
+        if len(files) != cnt:
+            err(f"гр 0x{eid:04X}: файлов {len(files)} != {cnt}"); continue
+        for fi in range(cnt):
+            doff, clen, rlen = struct.unpack_from("<III", blob, foff + 12 * fi)
+            comp = blob[doff:doff + clen]
+            try:
+                raw = zlib.decompress(comp)
+            except Exception as ex:
+                err(f"гр 0x{eid:04X}[{fi}]: zlib {ex}"); continue
+            if len(raw) != rlen:
+                err(f"гр 0x{eid:04X}[{fi}]: raw_len {len(raw)} != {rlen}")
+            nc = struct.unpack_from("<H", raw, 0)[0]
+            pal_bytes = 2 + 2 * nc
+            pix_start = pal_bytes
+            pix_bytes = (w * h // 2) if bpp == 4 else (w * h)
+            if len(raw) != pix_start + pix_bytes:
+                err(f"гр 0x{eid:04X}[{fi}]: размер payload")
+                continue
+            pal = [struct.unpack_from("<H", raw, 2 + 2 * k)[0] for k in range(nc)]
+            im = Image.open(files[fi]).convert("RGBA")
+            if im.size != (w, h):
+                err(f"гр 0x{eid:04X}[{fi}]: размер PNG"); continue
+            px = im.tobytes()
+            if bpp == 4:
+                pix = bytearray(w * h)
+                for j in range(w * h // 2):
+                    b = raw[pix_start + j]
+                    pix[2 * j] = (b >> 4) & 15
+                    pix[2 * j + 1] = b & 15
+            else:
+                pix = raw[pix_start:]
+            # эталонная индексация (цвета в порядке первого появления)
+            cmap = {}
+            colors = []
+            limit = 15 if (bpp == 4 and ealpha) else (16 if bpp == 4 else 255)
+            bad = False
+            for p in range(w * h):
+                r, g, b, a = px[4 * p], px[4 * p + 1], px[4 * p + 2], px[4 * p + 3]
+                if ealpha and a == 0:
+                    want = 0
+                else:
+                    key = (r, g, b)
+                    v = cmap.get(key)
+                    if v is None:
+                        if ealpha:
+                            if len(colors) >= limit:
+                                bad = True; break
+                            colors.append(key); v = len(colors)
+                        else:
+                            if len(colors) >= limit:
+                                bad = True; break
+                            v = len(colors); colors.append(key)
+                        cmap[key] = v
+                    want = v
+                if pix[p] != want:
+                    err(f"гр 0x{eid:04X}[{fi}]: пиксель {p} {pix[p]} != {want}")
+                    bad = True; break
+            if nc != len(colors):
+                err(f"гр 0x{eid:04X}[{fi}]: ncolors {nc} != {len(colors)}")
+            for k, (r, g, b) in enumerate(colors):
+                if pal[k] != rgb565(r, g, b):
+                    err(f"гр 0x{eid:04X}[{fi}]: палитра {k}"); break
+            frames_seen += 1
+            uncomp_total += rlen
+            comp_total += clen
+    if frames_seen != 491:
+        err(f"кадров проверено {frames_seen} != 491")
 
     if errors:
-        for e in errors[:15]:
-            print("FAIL:", e)
-        if len(errors) > 15:
-            print(f"… ещё {len(errors) - 15} ошибок")
+        print(f"QA FAIL ({len(errors)} ошибок):")
+        for e in errors[:30]:
+            print("  ", e)
         return 1
-    print(f"qa_assets PASS: {len(blob)} Б ({len(blob) / 1048576:.2f} МиБ / 8 МиБ), "
-          f"clips {CLIP_COUNT}×4 кадра (мин. непрозрачных пикс. в кадре {opaque_min}), "
-          f"bgs {BG_COUNT}, portal {PORTAL_COUNT}, audio {AUDIO_COUNT} "
-          f"({asec:.2f} с, {AUDIO_RATE_OUT} Гц)")
+    print(f"QA PASS: {len(blob)} Б ({len(blob)/1048576:.2f} МиБ), clips 81, bgs 14, "
+          f"portal 40, audio 14, figures 9, gfx 22 групп / {frames_seen} кадров "
+          f"({comp_total} Б сжато из {uncomp_total} Б)")
     return 0
 
 

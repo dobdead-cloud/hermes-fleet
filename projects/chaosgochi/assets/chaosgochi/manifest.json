@@ -1,53 +1,85 @@
 {
  "format": "CGAS",
- "version": 1,
+ "version": 2,
  "file": "assets.bin",
- "file_bytes": 4655626,
- "sha256": "e40211bb26a9239fc1d75effd143c920ded7de773b1f6bb429917b31a093f606",
- "header_bytes": 48,
- "data_crc32": "0xF52220EF",
+ "file_bytes": 6909649,
+ "sha256": "cd2fd9389909d8feec2984a34c4ee3639b6f71920eafa5e52929e646ccdd9356",
+ "header_bytes": 128,
+ "data_crc32": "0xE9E09C21",
  "counts": {
   "clips": 81,
-  "bgs": 4,
+  "bgs": 14,
   "portal": 40,
-  "audio": 12
+  "audio": 14,
+  "figures": 9,
+  "gfx_groups": 22,
+  "gfx_frames": 491
  },
  "sections": {
   "clips": {
-   "offset": 48,
+   "offset": 128,
    "bytes": 1744416,
    "sha256": "d6b1eaadf2a79b23f3d8c4abb1d87408cc12fdec6b60e1a2122dbaff0149e2bf"
   },
   "bgs": {
-   "offset": 1744464,
-   "bytes": 115328,
-   "sha256": "38abf7a690b2d7cfd704a292095653f473521666038b69978473d97811408723"
+   "offset": 1744544,
+   "bytes": 403648,
+   "sha256": "821fcbc00970c66954b356b485fd56cc130976dcb9da68226a04568299adf6d0"
   },
   "portal_index": {
-   "offset": 1859792,
+   "offset": 2148192,
    "bytes": 320,
-   "sha256": "4fe667a44093f27a1c6450dae8379d7b3e91edfa30fae909baf0b6a12067ec00"
+   "sha256": "d1337024a0d12ff316d2361149f7739ccd18248b8cbca4dab096e33d1b8cb45f"
   },
   "portal_data": {
-   "offset": 1860112,
+   "offset": 2148512,
    "bytes": 2306298,
    "sha256": "314df024d90c7431ae214198dbd2e1462c16f913aad04334429bf08a8c9d029e"
   },
   "audio_index": {
-   "offset": 4166410,
-   "bytes": 96,
-   "sha256": "2051a91379971290e8686d648643e8a66f55a86d521b580b1ffc03287d753d7a"
+   "offset": 4454810,
+   "bytes": 112,
+   "sha256": "8b835933263ec128b4cf8be50c79b20bcd4fd08a0c2cc56c9e1d10e15999c07e"
   },
   "audio_data": {
-   "offset": 4166506,
-   "bytes": 489120,
-   "sha256": "010cc493cc5100034ca897e09900a78720c0759b6c9fc754ab453d9645e09afa"
+   "offset": 4454922,
+   "bytes": 531360,
+   "sha256": "b61e9f23e4d4210a9ddb2cd6684776e087d18d50ca1f88ce6377da45c8c54ec5"
+  },
+  "lair_fx": {
+   "offset": 4986282,
+   "bytes": 75532,
+   "sha256": "5308c20c76efe03d18b75330dce93f5a64b30202a60f18e0288a024ef0dc18cb"
+  },
+  "ritual_fx": {
+   "offset": 5061814,
+   "bytes": 354223,
+   "sha256": "e2510fb6c74db340d943b8bf5beb055cdea3313541337a705c110e76c04a01c8"
+  },
+  "seal": {
+   "offset": 5416037,
+   "bytes": 21536,
+   "sha256": "2dcc2b8e505ba404946e4e27b5355461e13525c13bd9393743cdb0c529bd7816"
+  },
+  "figure_index": {
+   "offset": 5437573,
+   "bytes": 72,
+   "sha256": "b21757e225b38d1db76713d0be91834fdce2a8a87c4ce6d72a24cef1e847069f"
+  },
+  "figure_data": {
+   "offset": 5437645,
+   "bytes": 193824,
+   "sha256": "50af75e36224d03aabfb624f0fbc631cf475a3c5741f08814fef8dd5d501ce8e"
+  },
+  "gfx_archive": {
+   "offset": 5631469,
+   "bytes": 1278180,
+   "sha256": "0272712c493dd68a4ac9ea50e90c138e2fef914f6273a1c00cf84195a20904a6"
   }
  },
  "clips": {
   "record_bytes": 21536,
   "palette_colors": 16,
-  "colors": 16,
   "width": 96,
   "height": 112,
   "frames": 4,
@@ -62,10 +94,36 @@
   "height": 240,
   "bits": 4,
   "order": [
-   "bg",
-   "ring",
-   "shrine",
-   "dead"
+   "01_lair",
+   "02_evolution",
+   "03_altar",
+   "04_trials",
+   "05_duel",
+   "06_invasion",
+   "07_ritual",
+   "08_forge",
+   "09_arena",
+   "10_possession",
+   "11_ascension",
+   "12_legacy",
+   "13_link",
+   "14_cogitator"
+  ],
+  "files": [
+   "01_Логово.png",
+   "02_Эволюция.png",
+   "03_Алтарь.png",
+   "04_Испытания.png",
+   "05_Дуэль.png",
+   "06_Отражение_вторжения.png",
+   "07_Ритуал.png",
+   "08_Кузница.png",
+   "09_Арена.png",
+   "10_Одержимость.png",
+   "11_Вознесение.png",
+   "12_Наследие.png",
+   "13_Связь.png",
+   "14_Когитатор.png"
   ]
  },
  "portal": {
@@ -132,7 +190,9 @@
    "growl",
    "ascension",
    "warp",
-   "forge"
+   "forge",
+   "blaster",
+   "landing"
   ],
   "frame_bytes": [
    57600,
@@ -146,10 +206,300 @@
    60000,
    105600,
    48000,
-   31200
+   31200,
+   23040,
+   19200
+  ]
+ },
+ "figures": {
+  "record_bytes": 21536,
+  "count": 9,
+  "sizes": [
+   21536,
+   21536,
+   21536,
+   21536,
+   21536,
+   21536,
+   21536,
+   21536,
+   21536
+  ]
+ },
+ "gfx": {
+  "format": "CGFA",
+  "version": 1,
+  "compression": "zlib",
+  "groups": [
+   {
+    "id": "0x0101",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 12,
+    "compressed_bytes": 38677,
+    "raw_bytes": 496960
+   },
+   {
+    "id": "0x0102",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 12,
+    "compressed_bytes": 51198,
+    "raw_bytes": 496960
+   },
+   {
+    "id": "0x0103",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 12,
+    "compressed_bytes": 52633,
+    "raw_bytes": 496960
+   },
+   {
+    "id": "0x0104",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 13,
+    "compressed_bytes": 53759,
+    "raw_bytes": 497024
+   },
+   {
+    "id": "0x0105",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 13,
+    "compressed_bytes": 48872,
+    "raw_bytes": 497018
+   },
+   {
+    "id": "0x0106",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 15,
+    "compressed_bytes": 55059,
+    "raw_bytes": 497152
+   },
+   {
+    "id": "0x0107",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 15,
+    "compressed_bytes": 62930,
+    "raw_bytes": 497152
+   },
+   {
+    "id": "0x0108",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 15,
+    "compressed_bytes": 79018,
+    "raw_bytes": 497152
+   },
+   {
+    "id": "0x0109",
+    "kind": "arena",
+    "width": 204,
+    "height": 152,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 32,
+    "palette_max": 15,
+    "compressed_bytes": 87896,
+    "raw_bytes": 497152
+   },
+   {
+    "id": "0x0201",
+    "kind": "dread_field",
+    "width": 240,
+    "height": 194,
+    "bpp": 8,
+    "alpha": false,
+    "frames": 40,
+    "palette_max": 31,
+    "compressed_bytes": 409708,
+    "raw_bytes": 1864862
+   },
+   {
+    "id": "0x0202",
+    "kind": "dread_cabin",
+    "width": 240,
+    "height": 194,
+    "bpp": 8,
+    "alpha": true,
+    "frames": 40,
+    "palette_max": 26,
+    "compressed_bytes": 133761,
+    "raw_bytes": 1864560
+   },
+   {
+    "id": "0x0203",
+    "kind": "land_assault",
+    "width": 240,
+    "height": 194,
+    "bpp": 8,
+    "alpha": true,
+    "frames": 40,
+    "palette_max": 36,
+    "compressed_bytes": 57473,
+    "raw_bytes": 1864644
+   },
+   {
+    "id": "0x0204",
+    "kind": "land_heavy",
+    "width": 240,
+    "height": 194,
+    "bpp": 8,
+    "alpha": true,
+    "frames": 40,
+    "palette_max": 35,
+    "compressed_bytes": 55291,
+    "raw_bytes": 1864614
+   },
+   {
+    "id": "0x0205",
+    "kind": "shot_left",
+    "width": 240,
+    "height": 194,
+    "bpp": 8,
+    "alpha": true,
+    "frames": 6,
+    "palette_max": 31,
+    "compressed_bytes": 19451,
+    "raw_bytes": 279716
+   },
+   {
+    "id": "0x0206",
+    "kind": "shot_center",
+    "width": 240,
+    "height": 194,
+    "bpp": 8,
+    "alpha": true,
+    "frames": 6,
+    "palette_max": 31,
+    "compressed_bytes": 18472,
+    "raw_bytes": 279716
+   },
+   {
+    "id": "0x0207",
+    "kind": "shot_right",
+    "width": 240,
+    "height": 194,
+    "bpp": 8,
+    "alpha": true,
+    "frames": 6,
+    "palette_max": 31,
+    "compressed_bytes": 19491,
+    "raw_bytes": 279716
+   },
+   {
+    "id": "0x0208",
+    "kind": "hit",
+    "width": 240,
+    "height": 194,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 16,
+    "palette_max": 6,
+    "compressed_bytes": 3239,
+    "raw_bytes": 372614
+   },
+   {
+    "id": "0x0209",
+    "kind": "pod",
+    "width": 84,
+    "height": 80,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 5,
+    "palette_max": 14,
+    "compressed_bytes": 3868,
+    "raw_bytes": 16948
+   },
+   {
+    "id": "0x020A",
+    "kind": "spr_blaster",
+    "width": 84,
+    "height": 84,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 1,
+    "palette_max": 15,
+    "compressed_bytes": 1716,
+    "raw_bytes": 3560
+   },
+   {
+    "id": "0x020B",
+    "kind": "spr_assault",
+    "width": 96,
+    "height": 112,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 1,
+    "palette_max": 12,
+    "compressed_bytes": 1332,
+    "raw_bytes": 5402
+   },
+   {
+    "id": "0x020C",
+    "kind": "spr_heavy",
+    "width": 96,
+    "height": 112,
+    "bpp": 4,
+    "alpha": true,
+    "frames": 1,
+    "palette_max": 11,
+    "compressed_bytes": 1183,
+    "raw_bytes": 5400
+   },
+   {
+    "id": "0x020D",
+    "kind": "wastes",
+    "width": 240,
+    "height": 194,
+    "bpp": 8,
+    "alpha": false,
+    "frames": 1,
+    "palette_max": 16,
+    "compressed_bytes": 10297,
+    "raw_bytes": 46594
+   }
   ]
  },
  "sources": {
-  "import": "C:/Users/dobde/projects/chaosgochi/import/v16"
+  "import16": "C:\\Users\\dobde\\projects\\chaosgochi\\import\\v16",
+  "import17": "C:\\Users\\dobde\\projects\\chaosgochi\\import\\v17_1",
+  "import18": "C:\\Users\\dobde\\projects\\chaosgochi\\import\\v18_1"
  }
 }

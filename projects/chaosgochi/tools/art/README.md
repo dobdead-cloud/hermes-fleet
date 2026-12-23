@@ -1,8 +1,11 @@
-# tools/art — сборка и QA ассетов Chaosgochi
+# tools/art — сборка и QA ассетов Chaosgochi (CGAS v2)
 
-Источник: `import/v16/` (распакованный V16: `sprites/`, `bg/`, `audio/`).
-Выход: `assets/chaosgochi/assets.bin` + `manifest.json`. Требуется Pillow
-(для PNG); остальное — stdlib.
+Источники (локально, в репо — только README-описания):
+`import/v16/` (спрайты/фоны/звук V16), `import/v17_1/` (компактные фоны,
+LFX1 Логова, вихрь Молитвы, печать, фигуры, `blaster.wav`, `landing.wav`),
+`import/v18_1/` (14 фонов, 288 кадров Арены, слои Дредноута).
+Выход: `assets/chaosgochi/assets.bin` + `manifest.json`. Нужна Pillow; остальное
+stdlib.
 
 ## Команды
 
@@ -11,36 +14,63 @@ python tools/art/build_assets.py
 python tools/art/qa_assets.py
 ```
 
-Сборка: `assets.bin` **4 655 626 Б (4,44 МиБ)** — влезает в 8-МБ раздел
-`assets` (0x410000), портал не режется (решение владельца 2026-12-23).
-sha256 `e40211bb26a9239fc1d75effd143c920ded7de773b1f6bb429917b31a093f606`,
-`data_crc32 = 0xF52220EF`.
+Сборка: `assets.bin` **6 909 649 Б (6,59 МиБ)** — влезает в 8-МБ раздел
+`assets` (0x410000); sha256 `cd2fd9389909d8feec2984a34c4ee3639b6f71920eafa5e52929e646ccdd9356`,
+`data_crc32 = 0xE9E09C21`. Состав: clips 81, bgs 14, portal 40, audio 14,
+figures 9, gfx 22 группы / 491 кадр.
 
-## Формат CGAS v1 (little-endian)
+## CGAS v2 (little-endian)
 
-Заголовок 48 Б: `magic "CGAS"`, `u8 version=1`, `u8 clip_count=81`,
-`u8 bg_count=4`, `u8 portal_count=40`, `u8 audio_count=12`, 3 Б reserved,
-`u32 clip_off`, `u32 bg_off`, `u32 portal_index_off`, `u32 portal_data_off`,
-`u32 audio_index_off`, `u32 audio_data_off`, `u32 total_size`,
-`u32 data_crc32` (CRC32 zlib по `[48, total_size)`), `u32 reserved2`.
+Заголовок 128 Б: `magic "CGAS"`, `u8 version=2`, `u8 clips=81`, `u8 bgs=14`,
+`u8 portal=40`, `u8 audio=14`, `u8 figures=9`, `u8 gfx_groups=22`, `u8 0`, затем
+18 × u32: `clip_off, bg_off, portal_index_off, portal_data_off, audio_index_off,
+audio_data_off, lair_fx_off, lair_fx_size, ritual_fx_off, ritual_fx_size,
+seal_off, seal_size, figure_index_off, figure_data_off, gfx_archive_off,
+gfx_archive_size, total_size, data_crc32` (CRC32 zlib по `[128, total_size)`),
+далее 44 Б нулей.
 
 | Секция | Смещение | Размер | Формат |
 |---|---|---|---|
-| clips | 48 | 1 744 416 | 81 запись × 21 536 Б: 32 Б палитра (16×RGB565) + 4 кадра 96×112 4bpp (5376 Б/кадр, чётный пиксель — старший ниббл, индекс 0 прозрачный); порядок `rank 1..9 × state 1..9` |
-| bgs | 1 744 464 | 115 328 | 4 записи × 28 832 Б: 32 Б палитра + 240×240 4bpp (28 800 Б); порядок `bg, ring, shrine, dead` |
-| portal_index | 1 859 792 | 320 | 40 × `{u32 off, u32 size}` (абсолютные смещения) |
-| portal_data | 1 860 112 | 2 306 298 | 40 кадров: `u16 ncolors`, `ncolors×RGB565`, 240×240 8bpp (57 600 Б) |
-| audio_index | 4 166 410 | 96 | 12 × `{u32 off, u32 bytes}` |
-| audio_data | 4 166 506 | 489 120 | PCM S16 LE mono 24 кГц; порядок: `defeat, step, shot, menu, ritual, reload, reward, impact, growl, ascension, warp, forge`; 16→24 кГц линейный ресемпл, длительность ×1,5 |
+| clips | 128 | 1 744 416 | 81 × 21 536 Б: 32 Б палитра (16×RGB565) + 4 кадра 96×112 4bpp (5376 Б/кадр, чётный пиксель — старший ниббл, индекс 0 прозрачный); `rank 1..9 × state 1..9` |
+| bgs | 1 744 544 | 403 648 | 14 × 28 832 Б: 32 Б палитра + 240×240 4bpp; порядок `BG_NAMES`: 01_lair, 02_evolution, 03_altar, 04_trials, 05_duel, 06_invasion, 07_ritual, 08_forge, 09_arena, 10_possession, 11_ascension, 12_legacy, 13_link, 14_cogitator |
+| portal_index | 2 148 192 | 320 | 40 × `{u32 off, u32 size}` |
+| portal_data | 2 148 512 | 2 306 298 | 40 кадров: `u16 ncolors`, `ncolors×RGB565`, 240×240 8bpp |
+| audio_index | 4 454 810 | 112 | 14 × `{u32 off, u32 bytes}` |
+| audio_data | 4 454 922 | 531 360 | PCM S16 LE mono 24 кГц; порядок `defeat, step, shot, menu, ritual, reload, reward, impact, growl, ascension, warp, forge, blaster, landing`; ресемпл линейный из 16 или 22,05 кГц |
+| lair_fx | 4 986 282 | 75 532 | LFX1 (слой/цикл Логова, как в V17.1) |
+| ritual_fx | 5 061 814 | 354 223 | вихрь Молитвы (bin V17.1) |
+| seal | 5 416 037 | 21 536 | печать Молитвы (bin V17.1) |
+| figure_index | 5 437 573 | 72 | 9 × `{u32 off, u32 size}` |
+| figure_data | 5 437 645 | 193 824 | 9 фигур Молитвы по 21 536 Б (bin V17.1) |
+| gfx_archive | 5 631 469 | 1 278 180 | CGFA v1, 22 группы / 491 кадр (см. ниже) |
 
-Палитры: RGB565 из RGB-палитр PNG (округление до ближайшего).
+## CGFA v1 — сжатые кадры V18.1
+
+Внутри `gfx_archive` (смещения абсолютные в `assets.bin`):
+- заголовок 12 Б: `"CGFA"`, `u16 version=1`, `u16 group_count=22`,
+  `u32 group_table_off`;
+- группа 16 Б: `u16 id, u16 w, u16 h, u8 bpp (4|8), u8 flags (бит 0 — alpha),
+  u32 frame_count, u32 frames_off`;
+- кадр 12 Б: `u32 data_off, u32 comp_len, u32 raw_len`;
+- данные: `zlib.compress(payload)`; `payload = u16 ncolors + ncolors×RGB565 +
+  пиксели` (4bpp: старший ниббл — чётный пиксель; 8bpp: байт на пиксель).
+  Если флаг alpha: индекс 0 — прозрачный, палитра соответствует индексам
+  1..n; иначе индексы 0..n-1 и палитра — сами цвета.
+
+Группы: `0x0101..0x0109` — Арена (9 форм, по 32 кадра 204×152, 4bpp, alpha);
+`0x0201` поле Дредноута (40×240×194, 8bpp, opaque); `0x0202` кабина
+(40×240×194, 8bpp, alpha); `0x0203/0204` высадка Штурмовик/Опустошитель
+(по 40×240×194, 8bpp, alpha); `0x0205..0207` выстрелы Лево/Центр/Право
+(по 6×240×194, 8bpp, alpha); `0x0208` попадание (16×240×194, 4bpp, alpha);
+`0x0209` капсула (5×84×80, 4bpp, alpha); `0x020A` бластер (84×84, 4bpp);
+`0x020B/020C` Штурмовик/Опустошитель (96×112, 4bpp, alpha); `0x020D` Пустошь
+(240×194, 8bpp, opaque).
 
 ## QA (`qa_assets.py`)
 
-Проверяет: magic/version/counts, `total_size`, `data_crc32`, sha256 файла и
-всех секций против `manifest.json`, стыковку смещений и индексов, лимит 8 МБ;
-для всех 81 клипа × 4 кадра и 4 фонов — побайтное совпадение индексов пикселей
-и палитр RGB565 с PNG из `import/v16`; для всех 40 кадров портала — палитру,
-число цветов и пиксели; для 12 WAV — точное совпадение PCM с ресемплом 16→24
-кГц и непустоту сигнала; непустоту каждого спрайта (порог ≥ 50 непрозрачных
-пикселей в кадре 0). Код 0 = PASS.
+Проверяет magic/version/counts, total_size, CRC32, sha256 файла и всех секций
+против манифеста; clips 81×4 и bgs 14 побайтно против PNG (палитры RGB565 и
+индексы); portal 40 кадров; audio 14 (длина по частоте, не тишина); lair_fx/
+ritual_fx/seal/9 фигур — побайтно против `import/v17_1`; CGFA — 22 группы,
+491 кадр, каждый распаковывается zlib, длина payload, палитра RGB565 и каждый
+пиксель совпадают с PNG V18.1; лимит 8 МиБ. Код 0 = PASS.
