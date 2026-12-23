@@ -5639,6 +5639,137 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: A6 T-0106 hp/ar growth + level-up refill=ok\n");
     }
 
+    /* ==== A7. T-0108: перерождение в Дредноута — полные HP/AR; Апотекарион
+     * недоступен (−5 «плоть не лечится»), Ремонт брони (AR) доступен ==== */
+    {
+        uint32_t req0;
+        static Emu e0; /* вернуть состояние A6: Z продолжает на том же e */
+
+        e0 = e;
+
+        /* 1) Перерождение: HP 0 → Дредноут Фуриозо с полными барами. */
+        emu_init(&e, seed + 214u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        (void)wah_relic_unlock(&e.g.progress, 36u); /* Саркофаг Фуриозо — 100% */
+        e.g.marine.rank = WAH_RANK_TERMINATOR;
+        e.g.marine.level = 16u;
+        e.g.marine.hp = 1u;
+        e.g.marine.armor = 0u;
+        e.g.marine.rage = 60u;
+        e.g.state = ST_SORTIE;
+        e.page = EMU_PAGE_SORTIE;
+        wah_radar_start(&e.g, 2u, e.epoch);
+        e.g.marine.activeActionType = WAH_ACTION_SORTIE;
+        wah_combat_damage_apply(&e.g, 200u);
+        t_check(&t, e.g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO,
+                "A7: T-0108 перерождение — Дредноут Фуриозо");
+        t_check(&t, e.g.marine.hp == 220u &&
+                        e.g.marine.hp == wah_max_hp(&e.g.progress, &e.g.marine),
+                "A7: T-0108 перерождение — HP полный максимум (220)");
+        t_check(&t, e.g.marine.armor == 140u &&
+                        e.g.marine.armor == wah_max_armor(&e.g.progress, &e.g.marine),
+                "A7: T-0108 перерождение — AR полный максимум (140)");
+        emu_update(&e, 16.0);
+        t_check(&t, e.g.state == ST_DEATH, "A7: T-0108 сначала экран ГИБЕЛЬ");
+        t_shot(&t, "t0108_rebirth_death");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.g.state == ST_BURIAL && e.g.marine.hp == 220u &&
+                        e.g.marine.armor == 140u,
+                "A7: T-0108 экран погребения — HP 220 / AR 140");
+        t_shot(&t, "t0108_burial_full");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.g.state == ST_MAIN && e.g.pendingBurial == 0u &&
+                        e.g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO &&
+                        e.g.marine.hp == 220u && e.g.marine.armor == 140u,
+                "A7: T-0108 после сводки — Мостик, Дредноут 220/140");
+        t_frames(&t, 1, 0);
+        /* Досье Дредноута: «САРКОФАГ: HP 220 / 220  AR 140 / 140». */
+        e.g.state = ST_LIST;
+        e.page = EMU_PAGE_DOSSIER;
+        t_frames(&t, 1, 0);
+        t_shot(&t, "t0108_dossier_dread_full");
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* 2) Ядро: Апотекарион Дредноуту — −5, HP и реквизиция не тронуты. */
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 0u;
+        e.g.progress.requisitionPoints = 200u;
+        t_check(&t, game_ritual_apothecary_choice(&e.g, e.epoch, 10) == -5 &&
+                        e.g.marine.hp == 100u &&
+                        e.g.progress.requisitionPoints == 200u,
+                "A7: T-0108 Апотекарион Дредноуту — −5, HP не вылечен");
+        t_check(&t, game_ritual_apothecary_max_choice(&e.g) == 0,
+                "A7: T-0108 Апотекарион — выбор объёма 0");
+        /* 3) Ремонт брони Дредноуту доступен: +10 AR за 10 рекв. */
+        req0 = e.g.progress.requisitionPoints;
+        t_check(&t, game_ritual_repair_max_choice(&e.g) > 0 &&
+                        game_ritual_repair_choice(&e.g, e.epoch, 10) == 0 &&
+                        e.g.marine.armor == 10u &&
+                        e.g.progress.requisitionPoints == req0 - 10u,
+                "A7: T-0108 Ремонт брони Дредноуту — +10 AR за 10 рекв.");
+        /* Библиарий-дредноут — те же правила. */
+        e.g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
+        e.g.marine.hp = 150u;
+        e.g.marine.armor = 0u;
+        req0 = e.g.progress.requisitionPoints;
+        t_check(&t, game_ritual_apothecary_choice(&e.g, e.epoch, 10) == -5 &&
+                        e.g.marine.hp == 150u &&
+                        game_ritual_repair_choice(&e.g, e.epoch, 10) == 0 &&
+                        e.g.marine.armor == 10u &&
+                        e.g.progress.requisitionPoints == req0 - 10u,
+                "A7: T-0108 Библиарий-дредноут: Апотекарион −5, ремонт работает");
+
+        /* 4) UI: карточка Апотекариона у Дредноута, [B] — отказ без таймера. */
+        e.g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        e.g.marine.hp = 120u;
+        e.g.marine.armor = 0u;
+        e.g.marine.activeActionType = WAH_ACTION_NONE;
+        e.g.progress.requisitionPoints = 200u;
+        e.g.state = ST_LIST;
+        e.page = EMU_PAGE_RITUAL;
+        e.ritual_card = 0;
+        e.ritual_cursor = 1;
+        t_frames(&t, 1, 0);
+        t_shot(&t, "t0108_ritual_apoth_hint");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 1,
+                "A7: T-0108 карточка Апотекариона открыта");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 22, 56, 224, 165, EMU_COL_WHITE) > 0,
+                "A7: T-0108 на карточке строка «АПОТЕКАРИОН: НЕДОСТУПЕН»");
+        t_shot(&t, "t0108_apoth_card_dread");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.toast[0] != '\0' &&
+                        strstr(e.toast, "ПЛОТЬ ДРЕДНОУТА НЕ ЛЕЧИТСЯ") != NULL &&
+                        e.ritual_quick_kind == 0 && e.g.marine.hp == 120u &&
+                        e.g.progress.requisitionPoints == 200u,
+                "A7: T-0108 [B] Апотекарион у Дредноута — тост «ПЛОТЬ ДРЕДНОУТА НЕ ЛЕЧИТСЯ», таймер не пошёл");
+        t_shot_toast(&t, "t0108_apoth_toast_dread");
+        /* Ремонт у Дредноута из той же карточки — стартует. */
+        e.ritual_card = 0;
+        e.ritual_cursor = 0;
+        e.toast[0] = '\0';
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 0 &&
+                        e.ritual_repair_ar == 10,
+                "A7: T-0108 карточка Ремонта у Дредноута (10 AR)");
+        t_shot(&t, "t0108_repair_card_dread");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.ritual_quick_kind == 1,
+                "A7: T-0108 [B] на Ремонте у Дредноута — процедура пошла");
+        e.ritual_quick_kind = 0;
+        e.ritual_card = 0;
+        e = e0; /* состояние эмулятора — как после A6 (Z идёт на том же e) */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.toast[0] = '\0';
+        e.toast_until_ms = 0.0;
+        WAH_PRINTF("selftest: A7 T-0108 dread rebirth full HP/AR, apothecary -5, repair ok=ok\n");
+    }
+
     /* ==== Z. T-0102: волны — первая через 12 с и не пустая, баннер/счётчик ==== */
     {
         uint32_t banners0;

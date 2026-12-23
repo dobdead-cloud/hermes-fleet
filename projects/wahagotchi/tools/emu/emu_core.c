@@ -1175,7 +1175,7 @@ static void toast_ritual_rc(Emu *e, int rc)
                  (unsigned)(left % 60u));
         emu_toast(e, buf);
     } else if (rc == -5) {
-        emu_toast(e, "ДРЕДНОУТ: НЕЛЬЗЯ");
+        emu_toast(e, "ПЛОТЬ ДРЕДНОУТА НЕ ЛЕЧИТСЯ"); /* T-0108 */
     }
 }
 
@@ -1247,6 +1247,10 @@ static int quick_ritual_precheck(Emu *e, int idx)
         uint16_t maxhp = wah_max_hp(&e->g.progress, &e->g.marine);
         int hp = e->ritual_apoth_hp;
 
+        if (e->g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+            e->g.marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+            return -5; /* T-0108: плоть Дредноута не лечится */
+        }
         if (e->g.marine.hp >= maxhp) {
             return -3;
         }

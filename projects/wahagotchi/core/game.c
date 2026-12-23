@@ -338,10 +338,7 @@ int game_ritual_repair_choice(wah_game *g, uint32_t nowEpoch, int choice)
     if (rc != 0) {
         return rc;
     }
-    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
-        g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
-        return -5; /* T-0079: плоть Дредноута не лечится */
-    }
+    /* T-0108: Дредноуту ремонт брони (AR) доступен: плоть мертва, а доспех — нет. */
     maxar = wah_max_armor(&g->progress, &g->marine);
     if (g->marine.armor >= maxar) {
         return -3;
@@ -437,6 +434,10 @@ int game_ritual_apothecary_max_choice(const wah_game *g)
     if (g == NULL) {
         return 0;
     }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+        g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+        return 0; /* T-0108: Апотекарион Дредноуту недоступен */
+    }
     maxhp = wah_max_hp(&g->progress, &g->marine);
     avail = (int)maxhp - (int)g->marine.hp;
     if (avail < 1) {
@@ -483,6 +484,10 @@ int game_ritual_apothecary_choice(wah_game *g, uint32_t nowEpoch, int choice)
     rc = ritual_check(g);
     if (rc != 0) {
         return rc;
+    }
+    if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+        g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+        return -5; /* T-0108: плоть Дредноута не лечится — только ремонт брони */
     }
     maxhp = wah_max_hp(&g->progress, &g->marine);
     if (g->marine.hp >= maxhp) {

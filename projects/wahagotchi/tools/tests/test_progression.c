@@ -147,6 +147,16 @@ int main(void)
     CHECK(g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO);
     CHECK(g.marine.hp == 220u);
     CHECK(g.marine.armor == 140u);
+    /* T-0108: Апотекарион Дредноуту недоступен (−5), ремонт брони — доступен. */
+    g.marine.hp = 100u;
+    g.marine.armor = 0u;
+    g.progress.requisitionPoints = 100u;
+    CHECK(game_ritual_apothecary_choice(&g, 0u, 10) == -5);
+    CHECK(g.marine.hp == 100u && g.progress.requisitionPoints == 100u);
+    CHECK(game_ritual_apothecary_max_choice(&g) == 0);
+    CHECK(game_ritual_repair_max_choice(&g) == 100);
+    CHECK(game_ritual_repair_choice(&g, 0u, 10) == 0);
+    CHECK(g.marine.armor == 10u && g.progress.requisitionPoints == 90u);
     CHECK(g.newRecruit == 0u);
     CHECK(wah_achievement_has(&g.progress, 8u)); /* Даже после смерти… */
     /* Второго спасения нет */

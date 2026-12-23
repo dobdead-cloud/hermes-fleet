@@ -2277,22 +2277,35 @@ static void render_ritual(Emu *e)
             int cost;
             uint32_t sec;
 
-            if (hp < 10) {
-                hp = 10;
+            if (e->g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+                e->g.marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
+                /* T-0108: плоть Дредноута не лечится — Апотекарион недоступен. */
+                snprintf(ap[0], sizeof(ap[0]), "АПОТЕКАРИОН: НЕДОСТУПЕН");
+                snprintf(ap[1], sizeof(ap[1]), "ПЛОТЬ ДРЕДНОУТА НЕ ЛЕЧИТСЯ");
+                snprintf(ap[4], sizeof(ap[4]), "ВРЕМЯ: НЕТ");
+                snprintf(ap[5], sizeof(ap[5]), "ЦЕНА: НЕТ");
+                lines[0] = ap[0];
+                lines[1] = ap[1];
+                lines[4] = ap[4];
+                lines[5] = ap[5];
+            } else {
+                if (hp < 10) {
+                    hp = 10;
+                }
+                healed = game_ritual_apothecary_heal(&e->g, hp);
+                cost = game_ritual_apothecary_cost(&e->g, hp);
+                sec = game_ritual_apothecary_sec(hp);
+                snprintf(ap[0], sizeof(ap[0]), "ЛЕЧИТЬ: %d HP (%u МИН)", hp,
+                         (unsigned)(sec / 60u));
+                snprintf(ap[1], sizeof(ap[1]), "ЗДОР: +%d (ДО МАКС.)", healed);
+                snprintf(ap[4], sizeof(ap[4]), "ВРЕМЯ: %u:%02u",
+                         (unsigned)(sec / 60u), (unsigned)(sec % 60u));
+                snprintf(ap[5], sizeof(ap[5]), "ЦЕНА: %d РЕКВ.", cost);
+                lines[0] = ap[0];
+                lines[1] = ap[1];
+                lines[4] = ap[4];
+                lines[5] = ap[5];
             }
-            healed = game_ritual_apothecary_heal(&e->g, hp);
-            cost = game_ritual_apothecary_cost(&e->g, hp);
-            sec = game_ritual_apothecary_sec(hp);
-            snprintf(ap[0], sizeof(ap[0]), "ЛЕЧИТЬ: %d HP (%u МИН)", hp,
-                     (unsigned)(sec / 60u));
-            snprintf(ap[1], sizeof(ap[1]), "ЗДОР: +%d (ДО МАКС.)", healed);
-            snprintf(ap[4], sizeof(ap[4]), "ВРЕМЯ: %u:%02u",
-                     (unsigned)(sec / 60u), (unsigned)(sec % 60u));
-            snprintf(ap[5], sizeof(ap[5]), "ЦЕНА: %d РЕКВ.", cost);
-            lines[0] = ap[0];
-            lines[1] = ap[1];
-            lines[4] = ap[4];
-            lines[5] = ap[5];
         }
         fb_frame(e, 8, 22, 224, 176, EMU_COL_GOLD);
         fb_frame(e, 11, 25, 218, 170, EMU_COL_FG_DIM);
@@ -2322,6 +2335,9 @@ static void render_ritual(Emu *e)
         }
         if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && idx >= 2) {
             fb_text_center(e, 164, "ЗАПРЕЩЕНО В РОТЕ СМЕРТИ", EMU_COL_RED_BRIGHT, 1);
+        } else if ((e->g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+                    e->g.marine.rank == WAH_RANK_DREADNOUGHT_LIB) && idx == 1) {
+            fb_text_center(e, 164, "ДРЕДНОУТ: ПЛОТЬ НЕ ЛЕЧИТСЯ", EMU_COL_RED_BRIGHT, 1);
         } else if (e->g.marine.activeActionType == WAH_ACTION_SORTIE ||
                    e->g.marine.activeActionType == WAH_ACTION_PATROL) {
             fb_text_center(e, 164, "БОЕЦ ЗАНЯТ", EMU_COL_RED_BRIGHT, 1);
@@ -2348,6 +2364,12 @@ static void render_ritual(Emu *e)
         char tbuf[32];
         format_remaining(tbuf, sizeof(tbuf), emu_ritual_remaining_ms(e));
         fb_text_center(e, 154, tbuf, EMU_COL_WHITE, 1);
+    } else if ((e->g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+                e->g.marine.rank == WAH_RANK_DREADNOUGHT_LIB) && preview_kind == 2) {
+        fb_text_center(e, 155, "ДРЕДНОУТ: ПЛОТЬ НЕ ЛЕЧИТСЯ", EMU_COL_RED_BRIGHT, 1);
+    } else if ((e->g.marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
+                e->g.marine.rank == WAH_RANK_DREADNOUGHT_LIB) && preview_kind == 1) {
+        fb_text_center(e, 155, "ДРЕДНОУТ: РЕМОНТ БРОНИ ДОСТУПЕН", EMU_COL_GOLD_BRIGHT, 1);
     }
 
     /* T-0059: свечи-алтарь — только у «МОЛИТВА» (cursor 3 или активный
@@ -4506,7 +4528,7 @@ static void render_loadout(Emu *e)
         buff_line = "РОТА СМЕРТИ: ЛЕЧЕНИЕ +50%, РИТУАЛ НЕТ";
     } else if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
                m->rank == WAH_RANK_DREADNOUGHT_LIB) {
-        buff_line = "ДРЕДНОУТ: ПЛОТЬ НЕ ЛЕЧИТСЯ, TH/RG X0.5";
+        buff_line = "ДРЕДНОУТ: РЕМОНТ AR, ПЛОТЬ НЕ ЛЕЧИТСЯ";
     }
 
     /* T-0090 (§T-0085c): эффект реликвии — отдельной рамкой сразу под

@@ -182,9 +182,10 @@ int wah_progression_try_dread(wah_game *g)
     }
     subtype = WAH_RANK_DREADNOUGHT_FURIOSO; /* T-0079: только Фуриозо; Библиарий — через XP */
     m->rank = subtype;
-    /* T-0079: саркофаг задаёт свои бары, а не наследует смертные. */
-    m->hp = WAH_DREAD_FUR_HP;
-    m->armor = WAH_DREAD_FUR_AR;
+    /* T-0079: саркофаг задаёт свои бары, а не наследует смертные.
+     * T-0108: перерождение — сразу полные HP и AR новой формы. */
+    m->hp = wah_max_hp(&g->progress, m);
+    m->armor = wah_max_armor(&g->progress, m);
     m->thirst = 0u;
     m->thirstFrac = 0u;
     m->xp = 0u; /* T-0079: XP Фуриозо копит заново до 1500 */
