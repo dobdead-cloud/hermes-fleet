@@ -1018,7 +1018,7 @@ Issue: #71 (T-0107)
 Ограничения: `maps/*.map.json` не переписывать; T-0082..T-0106 не ломать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
-### T-0108 | agent: vm | status: todo
+### T-0108 | agent: vm | status: doing
 
 Issue: #72 (T-0108)
 Спека: `projects/wahagotchi/TZ_V7.md` §T-0108 (отзыв владельца 23.12).
