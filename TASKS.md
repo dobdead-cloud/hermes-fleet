@@ -891,7 +891,7 @@ Issue: #60 (T-0096)
 Ограничения: `maps/*.map.json` не переписывать; логику T-0082..T-0095 не менять; звуки и радар T-0079 не ломать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue + скриншоты.
 
-### T-0097 | agent: vm | status: todo
+### T-0097 | agent: vm | status: doing
 
 Issue: #61 (T-0097)
 Спека: `projects/wahagotchi/TZ_V7.md` §T-0097 (согласовано 22.12).
