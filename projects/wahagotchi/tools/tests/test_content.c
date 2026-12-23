@@ -79,12 +79,13 @@ int main(void)
         const wah_content_rank *r = &wch_ranks[i];
         CHECK(r->id != NULL && r->name != NULL && r->equipment != NULL && r->summary != NULL);
         CHECK(r->rank == (uint8_t)i);
-        CHECK(r->level_min >= 1u && r->level_max <= 20u && r->level_min <= r->level_max);
-        CHECK(r->xp_min <= r->xp_max && r->xp_max <= 20000u);
+        CHECK(r->level_min >= 1u && r->level_max <= 35u && r->level_min <= r->level_max);
+        CHECK(r->xp_min <= r->xp_max && r->xp_max <= 21000u);
         CHECK(r->active_mask != 0u && (r->active_mask & ~7u) == 0u);
         CHECK(r->patrol_mask != 0u && (r->patrol_mask & ~7u) == 0u);
     }
-    CHECK(wch_ranks[0].level_min == 1u && wch_ranks[6].level_max == 20u);
+    CHECK(wch_ranks[0].level_min == 1u && wch_ranks[6].level_max == 35u);
+    CHECK(wch_ranks[1].level_min == 6u && wch_ranks[5].level_max == 30u);
     CHECK((wch_ranks[2].active_mask & 1u) != 0u); /* штурмовик 2 мин */
     CHECK((wch_ranks[4].patrol_mask & 4u) != 0u); /* сержант: патруль 3 ч */
 

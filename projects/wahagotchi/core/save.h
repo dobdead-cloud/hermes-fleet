@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #ifndef WAH_SAVE_VERSION
-#define WAH_SAVE_VERSION 5u /* T-0083: missionsDone в прогрессе */
+#define WAH_SAVE_VERSION 6u /* T-0097: ritualReadyEpoch[4] в marine */
 #endif
 
 struct wah_game;

@@ -81,7 +81,8 @@ typedef struct {
 
 int wah_mission_default_no(const char *map_id); /* T-0088: tut3→1, cm1→2, orig4→3, cmp01→4, cmp03→5, cm5→6 */
 int wah_mission_empty_pct(int mission_no);      /* 50/35/25/15/5/0 */
-int wah_mission_unlocked(uint8_t missions_done, int mission_no); /* 1 или 2: N открыта после N-1 */
+int wah_mission_unlocked(uint8_t missions_done, uint8_t level, int mission_no); /* T-0097: N открыта после N-1 и по уровню */
+uint8_t wah_mission_level_gate(int mission_no); /* T-0097: 1/6/11/16/21/26 */
 int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                      uint32_t seed);
 void wah_mission_update(wah_mission *m, double dt_ms, int px, int py);
@@ -93,7 +94,8 @@ int wah_mission_exit_zone_hit(const wah_map_def *def, int x, int y);
 int wah_mission_object_taken(const wah_mission *m, int idx);
 
 /* T-0095: награда за выполненную миссию (один раз, после mission_done).
- * Реквизиция 20 + 12*(N-1) = 20..80 за миссию, XP 40 + 10*N базово
+ * Реквизиция 20 + 12*(N-1) = 20..80 за миссию, XP 250/400/550/700/850/1000
+ * (T-0097, через wah_progression_award_xp — с множителями/бонусом реликвии),
  * (через wah_progression_award_xp — с множителями/бонусом реликвии),
  * реликвия — из тира по номеру миссии (1-2 -> тир 1, 3-4 -> тир 2, 5 -> тир 3,
  * 6 -> тир 4; нет свободной — -1). TH: +0.1 за фраг (как в бою); RG: -4

@@ -22,31 +22,31 @@ int main(void)
     int saved_yes = 0;
     int saved_no = 0;
 
-    /* Пороги уровней и смена рангов */
+    /* Пороги уровней и смена рангов (T-0097: 35 уровней, ранги каждые 5) */
     game_init(&g, 1234u, 1000u);
     CHECK(g.marine.level == 1u && g.marine.rank == WAH_RANK_SCOUT);
-    wah_progression_add_xp(&g, 124u);
+    wah_progression_add_xp(&g, 149u);
     CHECK(g.marine.level == 1u && g.marine.rank == WAH_RANK_SCOUT);
-    wah_progression_add_xp(&g, 1u); /* 125 */
+    wah_progression_add_xp(&g, 1u); /* 150 */
     CHECK(g.marine.level == 2u && g.marine.rank == WAH_RANK_SCOUT);
-    wah_progression_add_xp(&g, 125u); /* 250 */
-    CHECK(g.marine.level == 3u);
+    wah_progression_add_xp(&g, 700u); /* 850 → ур. 6 */
+    CHECK(g.marine.level == 6u);
     CHECK(g.marine.rank == WAH_RANK_DEVASTATOR);
     CHECK(g.marine.armor == 100u);
-    CHECK(g.marine.xp == 250u);
-    wah_progression_add_xp(&g, 850u); /* 1100 */
-    CHECK(g.marine.level == 6u && g.marine.rank == WAH_RANK_STORMTROOPER);
-    wah_progression_add_xp(&g, 1500u); /* 2600 */
-    CHECK(g.marine.level == 9u && g.marine.rank == WAH_RANK_TACTICAL);
-    wah_progression_add_xp(&g, 5400u); /* 8000 */
-    CHECK(g.marine.level == 15u && g.marine.rank == WAH_RANK_TERMINATOR);
+    CHECK(g.marine.xp == 850u);
+    wah_progression_add_xp(&g, 1200u); /* 2050 → ур. 11 */
+    CHECK(g.marine.level == 11u && g.marine.rank == WAH_RANK_STORMTROOPER);
+    wah_progression_add_xp(&g, 1750u); /* 3800 → ур. 16 */
+    CHECK(g.marine.level == 16u && g.marine.rank == WAH_RANK_TACTICAL);
+    wah_progression_add_xp(&g, 5800u); /* 9600 → ур. 26 */
+    CHECK(g.marine.level == 26u && g.marine.rank == WAH_RANK_TERMINATOR);
     CHECK(!wah_progression_guard_eligible(&g));
 
-    /* 12500 XP без условий: остаётся Терминатором, 18–20 */
+    /* 14200 XP (ур. 31) без условий: остаётся Терминатором, 31–35 */
     (void)g;
     game_init(&g, 1234u, 1000u);
-    wah_progression_add_xp(&g, 12500u);
-    CHECK(g.marine.level == 18u);
+    wah_progression_add_xp(&g, 14200u);
+    CHECK(g.marine.level == 31u);
     CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
     CHECK(!wah_progression_guard_eligible(&g));
     CHECK(wah_progression_guard_path_open(&g) == 1);
@@ -61,12 +61,12 @@ int main(void)
     CHECK(wah_relic_has(&g.progress, 32u));
     CHECK(wah_progression_guard_eligible(&g));
     CHECK(g.marine.rank == WAH_RANK_SANGUINARY_GUARD);
-    CHECK(g.marine.level == 18u);
+    CHECK(g.marine.level == 31u);
 
     /* Срыв (hadBlackRage) закрывает путь навсегда */
     game_init(&g, 99u, 0u);
     g.marine.hadBlackRage = 1u;
-    wah_progression_add_xp(&g, 12600u);
+    wah_progression_add_xp(&g, 14400u);
     CHECK(wah_progression_guard_path_open(&g) == 0);
     CHECK(!wah_progression_guard_eligible(&g));
     (void)wah_relic_unlock(&g.progress, 30u);
@@ -74,7 +74,7 @@ int main(void)
     (void)wah_relic_unlock(&g.progress, 32u);
     wah_progression_update_rank(&g);
     CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
-    CHECK(g.marine.level == 18u);
+    CHECK(g.marine.level == 31u);
 
     /* XP: timeScale 60 → ×5; бонус реликвий */
     game_init(&g, 5u, 0u);
@@ -98,13 +98,13 @@ int main(void)
     g.marine.hp = 50u;
     g.marine.armor = 0u;
     g.progress.requisitionPoints = 100u;
-    CHECK(game_ritual_repair(&g) == 0);
+    CHECK(game_ritual_repair(&g, 0u) == 0);
     CHECK(g.marine.armor > 0u);
     CHECK(g.progress.requisitionPoints == 90u);
-    CHECK(game_ritual_apothecary(&g) == 0);
+    CHECK(game_ritual_apothecary(&g, 0u) == 0);
     CHECK(g.marine.hp == 60u);
     CHECK(g.progress.requisitionPoints == 60u); /* 10 HP × 2 × 1.5 = 30 */
-    CHECK(game_ritual_chalice(&g) == -1);
+    CHECK(game_ritual_chalice(&g, 0u) == -1);
     CHECK(game_ritual_art_start(&g, 0u) == -1);
     wah_progression_add_xp(&g, 5005u);
     CHECK(g.marine.level == 5u);

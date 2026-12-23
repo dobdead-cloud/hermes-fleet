@@ -80,24 +80,27 @@ int main(void)
     CHECK(g.marine.thirst == 100u);
     CHECK(g.marine.rage == 8u && g.marine.rageFrac == 25u); /* T-0078: 2200×0.75/2=825 */
 
-    /* Матрица длительностей по рангу */
+    /* Матрица: зачистка одна 2 мин (T-0097), патрули по рангу (6/11/16/21/26/31) */
     game_init(&g, 7u, 0u);
     CHECK(game_active_mask(&g) == 1u); /* 2 мин */
     CHECK(game_patrol_mask(&g) == 1u); /* 1 ч */
     CHECK(wah_patrol_hours_allowed(&g, 1u) == 1);
     CHECK(wah_patrol_hours_allowed(&g, 2u) == 0);
     CHECK(wah_patrol_hours_allowed(&g, 3u) == 0);
-    wah_progression_add_xp(&g, 250u); /* Опустошитель */
-    CHECK(game_active_mask(&g) == 3u);
+    wah_progression_add_xp(&g, 850u); /* ур. 6 → Опустошитель */
+    CHECK(g.marine.rank == WAH_RANK_DEVASTATOR);
+    CHECK(game_active_mask(&g) == 1u);
     CHECK(game_patrol_mask(&g) == 3u);
     CHECK(wah_patrol_hours_allowed(&g, 2u) == 1);
     CHECK(wah_patrol_hours_allowed(&g, 3u) == 0);
-    wah_progression_add_xp(&g, 2350u); /* 2600 → Тактик */
+    wah_progression_add_xp(&g, 2950u); /* 3800 → Тактик (ур. 16) */
+    CHECK(g.marine.rank == WAH_RANK_TACTICAL);
     CHECK(game_patrol_mask(&g) == 7u);
     CHECK(wah_patrol_hours_allowed(&g, 3u) == 1);
-    CHECK(game_active_mask(&g) == 3u);
-    wah_progression_add_xp(&g, 2200u); /* 4800 → Сержант */
-    CHECK(game_active_mask(&g) == 7u);
+    CHECK(game_active_mask(&g) == 1u);
+    wah_progression_add_xp(&g, 2450u); /* 6250 → Сержант (ур. 21) */
+    CHECK(g.marine.rank == WAH_RANK_SERGEANT);
+    CHECK(game_active_mask(&g) == 1u);
 
     /* Патруль 1 ч: старт, отчёт, оффлайн-завершение */
     game_init(&g, 8u, 0u);
@@ -117,7 +120,7 @@ int main(void)
     CHECK(g.report.evac == 0u);
     CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
     CHECK(g.report.kills >= 1u && g.report.kills <= 2u);
-    CHECK(g.report.xp == (uint32_t)g.report.kills * 6u + 20u);
+    CHECK(g.report.xp == (uint32_t)g.report.kills * 6u + 40u); /* T-0097: 40 XP/ч */
     CHECK(g.report.req == (uint32_t)g.report.kills + 10u);
     /* T-0071: к случайному износу добавлен фикс +12 AR; нагрузка +8 TH / +3 RG */
     CHECK(g.report.ar_dmg >= 19u && g.report.ar_dmg <= 28u);
@@ -137,7 +140,7 @@ int main(void)
     wah_tick_advance_ex(&g, 61u, 1u, &res);
     CHECK(res.patrol_done == 1u);
     CHECK(g.report.valid == 1u);
-    CHECK(g.report.xp == ((uint32_t)g.report.kills * 6u + 20u) * 5u);
+    CHECK(g.report.xp == ((uint32_t)g.report.kills * 6u + 40u) * 5u);
 
     /* Искусство/Молитва: таймер 15–30 мин, чисто снижает TH и RG */
     game_init(&g, 10u, 0u);

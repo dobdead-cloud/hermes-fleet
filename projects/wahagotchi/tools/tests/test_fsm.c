@@ -97,20 +97,23 @@ int main(void)
     CHECK(g.state == ST_TITLE);
 
     /* Ограничения длительностей по рангу */
+    /* T-0097: зачистка одна — 2 мин, без ограничений; 3/5 мин больше нет. */
     game_init(&g, 4u, 1000u);
-    CHECK(fsm_start_sortie(&g, 5u, 1000u) == -1); /* Скауту 5 мин нельзя */
+    CHECK(fsm_start_sortie(&g, 5u, 1000u) == -1);
     CHECK(fsm_start_sortie(&g, 3u, 1000u) == -1);
     CHECK(fsm_start_sortie(&g, 2u, 1000u) == 0);
     game_init(&g, 5u, 1000u);
     g.marine.rank = WAH_RANK_DEVASTATOR;
-    g.marine.level = 3u;
-    CHECK(fsm_start_sortie(&g, 3u, 1000u) == 0);
+    g.marine.level = 6u;
+    CHECK(fsm_start_sortie(&g, 3u, 1000u) == -1);
+    CHECK(fsm_start_sortie(&g, 2u, 1000u) == 0);
     game_init(&g, 6u, 1000u);
     g.marine.rank = WAH_RANK_SERGEANT;
-    g.marine.level = 12u;
-    CHECK(fsm_start_sortie(&g, 5u, 1000u) == 0);
-    CHECK(g.radar.rings == 4u);
-    CHECK(g.radar.duration_ms == 300000u);
+    g.marine.level = 21u;
+    CHECK(fsm_start_sortie(&g, 5u, 1000u) == -1);
+    CHECK(fsm_start_sortie(&g, 2u, 1000u) == 0);
+    CHECK(g.radar.rings == 3u);
+    CHECK(g.radar.duration_ms == 120000u);
 
     /* Цепочка смерти: MEMORIAL → NEW_RECRUIT → MAIN */
     fsm_death_ack(&g);

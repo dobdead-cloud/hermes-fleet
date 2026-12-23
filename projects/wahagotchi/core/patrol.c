@@ -97,8 +97,8 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
         ar_dmg = (ar_dmg * 130u + 50u) / 100u; /* T-0072: износ AR ×1.3 в Роте */
     }
 
-    /* XP: floor(фраги × (12 + 3 × ранг) × 0.5 + 20 × h) */
-    base_xp = kills * (24u + 6u * (uint32_t)r) / 4u + 20u * (uint32_t)h;
+    /* T-0097: XP: floor(фраги × (12 + 3 × ранг) × 0.5 + 40 × h) */
+    base_xp = kills * (24u + 6u * (uint32_t)r) / 4u + 40u * (uint32_t)h;
     xp_awarded = wah_progression_award_xp(g, base_xp);
     req = kills + 10u * (uint32_t)h;
     g->progress.requisitionPoints += req;

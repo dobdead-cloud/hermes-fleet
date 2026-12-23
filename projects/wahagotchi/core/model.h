@@ -11,8 +11,8 @@
 #define WAH_RELICS_MAX 40
 #define WAH_RELIC_BYTES 5
 #define WAH_ACHIEVEMENTS_MAX 12
-#define WAH_LEVEL_MAX 20
-#define WAH_LEVEL_XP_CAP 20000u
+#define WAH_LEVEL_MAX 35
+#define WAH_LEVEL_XP_CAP 21000u
 #define WAH_DREAD_FUR_HP 220u
 #define WAH_DREAD_FUR_AR 140u
 #define WAH_DREAD_LIB_HP 280u
@@ -22,7 +22,7 @@
 #define WAH_NAME_COUNT 24
 #define WAH_MEMORIAL_MAX 12
 #define WAH_CHRONICLE_MAX 24
-#define WAH_SAVE_VERSION 5u /* T-0083: missionsDone в прогрессе */
+#define WAH_SAVE_VERSION 6u /* T-0097: ritualReadyEpoch[4] в marine */
 
 typedef enum {
     WAH_RANK_SCOUT = 0,
@@ -58,8 +58,8 @@ typedef enum {
 typedef struct {
     char name[WAH_NAME_MAX];
     uint8_t rank;              /* 0..6 ступени, 7 Рота Смерти, 8/9 Дредноут */
-    uint8_t level;             /* 1..20 */
-    uint32_t xp;               /* 0..20000 */
+    uint8_t level;             /* 1..35 */
+    uint32_t xp;               /* 0..21000 */
     uint16_t hp;
     uint16_t armor;
     uint8_t thirst;            /* TH 0..100 */
@@ -77,6 +77,7 @@ typedef struct {
     uint8_t actionParam;       /* часы патруля (1..3); T-0079d: hits испытания Молитвы + 1 (0 — без испытания) */
     uint8_t thirstFrac;        /* дробная часть TH, сотые */
     uint8_t rageFrac;          /* дробная часть RG, сотые */
+    uint32_t ritualReadyEpoch[4]; /* T-0097: откат ритуалов 0 ремонт/1 апотек./2 чаша/3 молитва (epoch, 0 — готов) */
 } wah_marine;
 
 typedef struct {

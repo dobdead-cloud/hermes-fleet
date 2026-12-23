@@ -14,9 +14,11 @@
 
 int main(void)
 {
-    static const uint32_t expect_xp[20] = {
-        0u, 125u, 250u, 533u, 817u, 1100u, 1600u, 2100u, 2600u, 3333u,
-        4067u, 4800u, 5867u, 6933u, 8000u, 9500u, 11000u, 12500u, 15000u, 17500u
+    static const uint32_t expect_xp[35] = {
+        0u, 150u, 300u, 450u, 650u, 850u, 1050u, 1250u, 1500u, 1750u,
+        2050u, 2350u, 2650u, 3000u, 3400u, 3800u, 4250u, 4700u, 5200u, 5700u,
+        6250u, 6850u, 7500u, 8200u, 8900u, 9600u, 10400u, 11300u, 12200u, 13200u,
+        14200u, 15300u, 16400u, 17600u, 18800u
     };
     wah_progress p;
     wah_marine m;
@@ -24,7 +26,7 @@ int main(void)
     int i;
 
     /* LEVEL_XP и level = по xp */
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < 35; i++) {
         CHECK(wah_level_xp[i] == expect_xp[i]);
         CHECK(wah_level_xp_for((uint8_t)(i + 1)) == expect_xp[i]);
         CHECK(wah_level_for_xp(expect_xp[i]) == (uint8_t)(i + 1));
@@ -32,25 +34,25 @@ int main(void)
             CHECK(wah_level_for_xp(expect_xp[i] - 1u) == (uint8_t)i);
         }
     }
-    CHECK(wah_level_for_xp(20000u) == 20u);
-    CHECK(wah_level_for_xp(999999u) == 20u);
+    CHECK(wah_level_for_xp(20000u) == 35u);
+    CHECK(wah_level_for_xp(999999u) == 35u);
     CHECK(wah_level_for_xp(0u) == 1u);
 
-    /* 7 ступеней */
+    /* 7 ступеней: ранги каждые 5 уровней (T-0097) */
     CHECK(wah_rank_for_level(1u) == WAH_RANK_SCOUT);
-    CHECK(wah_rank_for_level(2u) == WAH_RANK_SCOUT);
-    CHECK(wah_rank_for_level(3u) == WAH_RANK_DEVASTATOR);
-    CHECK(wah_rank_for_level(5u) == WAH_RANK_DEVASTATOR);
-    CHECK(wah_rank_for_level(6u) == WAH_RANK_STORMTROOPER);
-    CHECK(wah_rank_for_level(8u) == WAH_RANK_STORMTROOPER);
-    CHECK(wah_rank_for_level(9u) == WAH_RANK_TACTICAL);
-    CHECK(wah_rank_for_level(11u) == WAH_RANK_TACTICAL);
-    CHECK(wah_rank_for_level(12u) == WAH_RANK_SERGEANT);
-    CHECK(wah_rank_for_level(14u) == WAH_RANK_SERGEANT);
-    CHECK(wah_rank_for_level(15u) == WAH_RANK_TERMINATOR);
-    CHECK(wah_rank_for_level(17u) == WAH_RANK_TERMINATOR);
-    CHECK(wah_rank_for_level(18u) == WAH_RANK_SANGUINARY_GUARD);
-    CHECK(wah_rank_for_level(20u) == WAH_RANK_SANGUINARY_GUARD);
+    CHECK(wah_rank_for_level(5u) == WAH_RANK_SCOUT);
+    CHECK(wah_rank_for_level(6u) == WAH_RANK_DEVASTATOR);
+    CHECK(wah_rank_for_level(10u) == WAH_RANK_DEVASTATOR);
+    CHECK(wah_rank_for_level(11u) == WAH_RANK_STORMTROOPER);
+    CHECK(wah_rank_for_level(15u) == WAH_RANK_STORMTROOPER);
+    CHECK(wah_rank_for_level(16u) == WAH_RANK_TACTICAL);
+    CHECK(wah_rank_for_level(20u) == WAH_RANK_TACTICAL);
+    CHECK(wah_rank_for_level(21u) == WAH_RANK_SERGEANT);
+    CHECK(wah_rank_for_level(25u) == WAH_RANK_SERGEANT);
+    CHECK(wah_rank_for_level(26u) == WAH_RANK_TERMINATOR);
+    CHECK(wah_rank_for_level(30u) == WAH_RANK_TERMINATOR);
+    CHECK(wah_rank_for_level(31u) == WAH_RANK_SANGUINARY_GUARD);
+    CHECK(wah_rank_for_level(35u) == WAH_RANK_SANGUINARY_GUARD);
     CHECK(strcmp(wah_rank_name(WAH_RANK_SCOUT), "Скаут") == 0);
     CHECK(strcmp(wah_rank_name(WAH_RANK_SANGUINARY_GUARD), "Сангвинарная гвардия") == 0);
     CHECK(strcmp(wah_rank_name(WAH_RANK_DEATH_COMPANY), "Рота Смерти") == 0);
@@ -63,10 +65,11 @@ int main(void)
     CHECK(wah_min_rage(3u) == 4u);
     CHECK(wah_min_rage(10u) == 18u);
     CHECK(wah_min_rage(20u) == 38u);
+    CHECK(wah_min_rage(35u) == 68u);
 
     /* Прогресс по умолчанию */
     wah_progress_init(&p);
-    CHECK(p.saveVersion == 5u);
+    CHECK(p.saveVersion == 6u);
     CHECK(p.timeScale == 1u);
     CHECK(p.lastNameIndex == 0xFFu);
     CHECK(wah_relic_count(&p) == 0u);
@@ -143,7 +146,7 @@ int main(void)
     /* base_rank для Роты Смерти и Дредноута */
     m.rank = WAH_RANK_DEATH_COMPANY;
     m.level = 10u;
-    CHECK(wah_marine_base_rank(&m) == WAH_RANK_TACTICAL);
+    CHECK(wah_marine_base_rank(&m) == WAH_RANK_DEVASTATOR); /* T-0097: ур.10 → Опустошитель */
     m.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
     CHECK(wah_marine_base_rank(&m) == WAH_RANK_SANGUINARY_GUARD);
 

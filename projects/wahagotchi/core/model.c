@@ -6,8 +6,10 @@
 #include "content.h"
 
 const uint32_t wah_level_xp[WAH_LEVEL_MAX] = {
-    0u,     125u,   250u,   533u,   817u,   1100u,  1600u,  2100u,  2600u,  3333u,
-    4067u,  4800u,  5867u,  6933u,  8000u,  9500u,  11000u, 12500u, 15000u, 17500u
+    0u,     150u,   300u,   450u,   650u,   850u,   1050u,  1250u,  1500u,  1750u,
+    2050u,  2350u,  2650u,  3000u,  3400u,  3800u,  4250u,  4700u,  5200u,  5700u,
+    6250u,  6850u,  7500u,  8200u,  8900u,  9600u,  10400u, 11300u, 12200u, 13200u,
+    14200u, 15300u, 16400u, 17600u, 18800u
 };
 
 static uint8_t clamp_u8(int v, int lo, int hi)
@@ -89,22 +91,23 @@ uint8_t wah_level_for_xp(uint32_t xp)
 
 uint8_t wah_rank_for_level(uint8_t level)
 {
-    if (level <= 2u) {
+    /* T-0097: ранги каждые 5 уровней (1..35). */
+    if (level <= 5u) {
         return WAH_RANK_SCOUT;
     }
-    if (level <= 5u) {
+    if (level <= 10u) {
         return WAH_RANK_DEVASTATOR;
     }
-    if (level <= 8u) {
+    if (level <= 15u) {
         return WAH_RANK_STORMTROOPER;
     }
-    if (level <= 11u) {
+    if (level <= 20u) {
         return WAH_RANK_TACTICAL;
     }
-    if (level <= 14u) {
+    if (level <= 25u) {
         return WAH_RANK_SERGEANT;
     }
-    if (level <= 17u) {
+    if (level <= 30u) {
         return WAH_RANK_TERMINATOR;
     }
     return WAH_RANK_SANGUINARY_GUARD;
@@ -138,8 +141,8 @@ uint32_t wah_min_rage(uint8_t level)
         return 0u;
     }
     v = (uint32_t)(level - 1u) * 2u;
-    if (v > 38u) {
-        v = 38u;
+    if (v > 68u) {
+        v = 68u; /* T-0097: 35 уровней → floor 68 */
     }
     return v;
 }

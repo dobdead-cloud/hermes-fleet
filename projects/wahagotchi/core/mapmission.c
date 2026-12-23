@@ -65,12 +65,29 @@ int wah_mission_empty_pct(int mission_no)
 }
 
 /* T-0088: миссия N+1 закрыта, пока не пройдена N (бит N-1 в missionsDone). */
-int wah_mission_unlocked(uint8_t missions_done, int mission_no)
+uint8_t wah_mission_level_gate(int mission_no)
+{
+    /* T-0097: 2-я — ур. 6, 3-я — 11, 4-я — 16, 5-я — 21, 6-я — 26. */
+    static const uint8_t gates[WAH_MISSION_COUNT] = { 1u, 6u, 11u, 16u, 21u, 26u };
+
+    if (mission_no < 1) {
+        mission_no = 1;
+    }
+    if (mission_no > WAH_MISSION_COUNT) {
+        return 255u;
+    }
+    return gates[mission_no - 1];
+}
+
+int wah_mission_unlocked(uint8_t missions_done, uint8_t level, int mission_no)
 {
     if (mission_no <= 1) {
         return 1;
     }
     if (mission_no > WAH_MISSION_COUNT) {
+        return 0;
+    }
+    if (level < wah_mission_level_gate(mission_no)) {
         return 0;
     }
     return (missions_done & (uint8_t)(1u << (unsigned)(mission_no - 2))) ? 1 : 0;
@@ -538,8 +555,13 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
     /* T-0095: реквизиция 20..80 за миссию, по номеру. */
     req = 20 + 12 * (no - 1);
     g->progress.requisitionPoints += (uint32_t)req;
-    /* XP: база 40 + 10*N через штатную выдачу (множители/бонус реликвии). */
-    xp = (int)wah_progression_award_xp(g, (uint32_t)(40 + 10 * no));
+    /* T-0097: XP миссии 250/400/550/700/850/1000 через штатную выдачу. */
+    {
+        static const uint16_t mission_xp[WAH_MISSION_COUNT] = {
+            250u, 400u, 550u, 700u, 850u, 1000u
+        };
+        xp = (int)wah_progression_award_xp(g, (uint32_t)mission_xp[no - 1]);
+    }
     /* Реликвия из тира по номеру миссии; нет свободной — -1. */
     if (no <= 2) {
         tier = 1u;

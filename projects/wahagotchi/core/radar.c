@@ -194,7 +194,7 @@ static void radar_complete_normal(wah_game *g)
     uint16_t hp_dmg = r->hp_dmg;
 
     r->status = WAH_RADAR_DONE;
-    bonus = (60u + 15u * (uint32_t)br) * mult;
+    bonus = (50u + 10u * (uint32_t)br) * mult; /* T-0097: было 60 + 15×ранг */
     if (pct > 0u) {
         bonus = (bonus * (100u + pct) + 99u) / 100u;
     } else {
@@ -676,7 +676,7 @@ static void kill_all_blips(wah_game *g)
         }
         {
             uint8_t br = rank_base(g);
-            uint32_t base_xp = 12u + 3u * (uint32_t)br;
+            uint32_t base_xp = 8u + 2u * (uint32_t)br; /* T-0097: было 12 + 3×ранг */
             uint32_t mult = game_xp_mult(g);
             uint32_t pct = wah_progression_xp_bonus_pct(g);
             uint32_t v = base_xp * mult;

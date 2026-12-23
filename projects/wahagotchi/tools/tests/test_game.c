@@ -22,16 +22,18 @@ int main(void)
     game_init(&g, 1u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.armor = 20u;
-    CHECK(game_ritual_repair(&g) == 0);
+    CHECK(game_ritual_repair(&g, 1000u) == 0);
     CHECK(g.marine.armor == 30u);
     CHECK(g.progress.requisitionPoints == 90u);
-    CHECK(game_ritual_repair(&g) == 0);
+    CHECK(game_ritual_repair(&g, 1000u) == -6); /* T-0097: откат 5 мин */
+    CHECK(game_ritual_cooldown_left(&g, 0, 1000u) == 300u);
+    CHECK(game_ritual_repair(&g, 1300u) == 0);
     CHECK(g.marine.armor == 40u);
     CHECK(g.progress.requisitionPoints == 80u);
-    CHECK(game_ritual_repair(&g) == -3); /* уже полна */
+    CHECK(game_ritual_repair(&g, 1300u) == -3); /* уже полна */
     g.marine.armor = 10u;
     g.progress.requisitionPoints = 3u;
-    CHECK(game_ritual_repair(&g) == -2); /* не хватает реквизиции */
+    CHECK(game_ritual_repair(&g, 1300u) == -2); /* не хватает реквизиции */
     CHECK(g.marine.armor == 10u);
 
     /* Инфопланшет техножреца (#4 index 3): −5% к цене ремонта */
@@ -39,7 +41,7 @@ int main(void)
     (void)wah_relic_unlock(&g.progress, 3u);
     g.progress.requisitionPoints = 100u;
     g.marine.armor = 20u;
-    CHECK(game_ritual_repair(&g) == 0);
+    CHECK(game_ritual_repair(&g, 1000u) == 0);
     CHECK(g.marine.armor == 30u);
     CHECK(g.progress.requisitionPoints == 91u); /* 10 − 5% = 9 */
 
@@ -47,21 +49,22 @@ int main(void)
     game_init(&g, 3u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 40u;
-    CHECK(game_ritual_apothecary(&g) == 0);
+    CHECK(game_ritual_apothecary(&g, 1000u) == 0);
     CHECK(g.marine.hp == 50u);
     CHECK(g.progress.requisitionPoints == 80u);
+    CHECK(game_ritual_apothecary(&g, 1200u) == -6); /* откат 5 мин */
     g.marine.hp = 100u;
-    CHECK(game_ritual_apothecary(&g) == -3);
+    CHECK(game_ritual_apothecary(&g, 1000u) == -3);
     g.marine.hp = 40u;
     g.progress.requisitionPoints = 5u;
-    CHECK(game_ritual_apothecary(&g) == -2);
+    CHECK(game_ritual_apothecary(&g, 1000u) == -2);
 
     /* Медальон Апотекария (#17 index 16): +10% к восстановлению */
     game_init(&g, 4u, 1000u);
     (void)wah_relic_unlock(&g.progress, 16u);
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 40u;
-    CHECK(game_ritual_apothecary(&g) == 0);
+    CHECK(game_ritual_apothecary(&g, 1000u) == 0);
     CHECK(g.marine.hp == 51u); /* 11 HP */
     CHECK(g.progress.requisitionPoints == 78u); /* 2 × 11 */
 
@@ -70,13 +73,17 @@ int main(void)
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 50u;
     g.marine.rage = 10u;
-    CHECK(game_ritual_chalice(&g) == 0);
+    CHECK(game_ritual_chalice(&g, 1000u) == 0);
     CHECK(g.progress.requisitionPoints == 80u);
     CHECK(g.marine.thirst == 10u);
     CHECK(g.marine.rage == 8u);
+    CHECK(game_ritual_cooldown_left(&g, 2, 1000u) == 600u);
+    CHECK(game_ritual_chalice(&g, 1100u) == -6); /* T-0097: откат 10 мин */
+    CHECK(game_ritual_chalice(&g, 1600u) == 0); /* 10 мин прошли */
+    CHECK(g.progress.requisitionPoints == 60u);
     game_init(&g, 6u, 1000u);
     g.progress.requisitionPoints = 19u;
-    CHECK(game_ritual_chalice(&g) == -2);
+    CHECK(game_ritual_chalice(&g, 1000u) == -2);
     CHECK(g.marine.thirst == 15u);
 
     /* Чаша Сангвинарного жреца (#24 index 23): T-0076 — чаша всё равно снижает RG */
@@ -85,7 +92,7 @@ int main(void)
     g.progress.requisitionPoints = 50u;
     g.marine.thirst = 50u;
     g.marine.rage = 30u;
-    CHECK(game_ritual_chalice(&g) == 0);
+    CHECK(game_ritual_chalice(&g, 1000u) == 0);
     CHECK(g.marine.thirst == 10u);
     CHECK(g.marine.rage == 28u);
 
@@ -94,7 +101,7 @@ int main(void)
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 50u;
     g.marine.rage = 99u;
-    CHECK(game_ritual_chalice(&g) == 0);
+    CHECK(game_ritual_chalice(&g, 1000u) == 0);
     CHECK(g.marine.rage == 97u); /* T-0078: −2 RG */
     CHECK(g.marine.rank == WAH_RANK_SCOUT);
 
@@ -106,7 +113,11 @@ int main(void)
     CHECK(g.progress.requisitionPoints == 0u);
     CHECK(g.marine.actionEndEpoch - 1000u >= 900u);
     CHECK(g.marine.actionEndEpoch - 1000u <= 1800u);
+    CHECK(game_ritual_cooldown_left(&g, 3, 1000u) == 900u);
     CHECK(game_ritual_art_start(&g, 1000u) == -4); /* уже идёт */
+    g.marine.activeActionType = WAH_ACTION_NONE;
+    CHECK(game_ritual_art_start(&g, 1800u) == -6); /* откат 15 мин ещё идёт */
+    CHECK(game_ritual_art_start(&g, 1900u) == 0); /* откат прошёл */
 
     /* Хроника Девятого легиона (#39 index 38): +25% к Ритуалу */
     game_init(&g, 9u, 0u);
@@ -125,32 +136,32 @@ int main(void)
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 60u;
     g.marine.rage = 10u;
-    CHECK(game_ritual_chalice_trial(&g, 0) == 0);
+    CHECK(game_ritual_chalice_trial(&g, 1000u, 0) == 0);
     CHECK(g.marine.thirst == 40u); /* 40 × 3/6 = 20 */
     CHECK(g.marine.rage == 11u);   /* −2 + 3 промаха = +1 */
     game_init(&g, 21u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 60u;
     g.marine.rage = 10u;
-    CHECK(game_ritual_chalice_trial(&g, 1) == 0);
+    CHECK(game_ritual_chalice_trial(&g, 1000u, 1) == 0);
     CHECK(g.marine.thirst == 34u); /* 40 × 4/6 = 26 */
     CHECK(g.marine.rage == 10u);   /* −2 + 2 промаха = 0 */
     game_init(&g, 21u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 60u;
     g.marine.rage = 10u;
-    CHECK(game_ritual_chalice_trial(&g, 2) == 0);
+    CHECK(game_ritual_chalice_trial(&g, 1000u, 2) == 0);
     CHECK(g.marine.thirst == 27u); /* 40 × 5/6 = 33 */
     CHECK(g.marine.rage == 9u);    /* −2 + 1 промах = −1 */
     game_init(&g, 21u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 60u;
     g.marine.rage = 10u;
-    CHECK(game_ritual_chalice_trial(&g, 3) == 0);
+    CHECK(game_ritual_chalice_trial(&g, 1000u, 3) == 0);
     CHECK(g.marine.thirst == 20u); /* полный эффект: TH −40 */
     CHECK(g.marine.rage == 8u);    /* полный эффект: RG −2 */
     g.progress.requisitionPoints = 10u;
-    CHECK(game_ritual_chalice_trial(&g, 0) == -2); /* реквизиция уже потрачена (10 < 20) */
+    CHECK(game_ritual_chalice_trial(&g, 1000u, 0) == -2); /* реквизиция уже потрачена (10 < 20) */
 
     /* T-0079d: Молитва — результат испытания в actionParam (hits + 1) */
     game_init(&g, 22u, 1000u);

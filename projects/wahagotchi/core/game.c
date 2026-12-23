@@ -180,7 +180,53 @@ static int ritual_check(wah_game *g)
     return 0;
 }
 
-int game_ritual_repair(wah_game *g)
+uint32_t game_ritual_cooldown_sec(int kind)
+{
+    switch (kind) {
+    case 0:
+        return WAH_RITUAL_COOLDOWN_REPAIR_SEC;
+    case 1:
+        return WAH_RITUAL_COOLDOWN_APOTHECARY_SEC;
+    case 2:
+        return WAH_RITUAL_COOLDOWN_CHALICE_SEC;
+    case 3:
+        return WAH_RITUAL_COOLDOWN_PRAYER_SEC;
+    default:
+        return 0u;
+    }
+}
+
+uint32_t game_ritual_cooldown_left(const wah_game *g, int kind, uint32_t nowEpoch)
+{
+    uint32_t ready;
+
+    if (g == NULL || kind < 0 || kind > 3) {
+        return 0u;
+    }
+    ready = g->marine.ritualReadyEpoch[kind];
+    if (ready <= nowEpoch) {
+        return 0u;
+    }
+    return ready - nowEpoch;
+}
+
+static int ritual_cooldown_check(wah_game *g, int kind, uint32_t nowEpoch)
+{
+    if (game_ritual_cooldown_left(g, kind, nowEpoch) > 0u) {
+        return -6; /* T-0097: идёт откат */
+    }
+    return 0;
+}
+
+static void ritual_cooldown_set(wah_game *g, int kind, uint32_t nowEpoch)
+{
+    if (g == NULL || kind < 0 || kind > 3) {
+        return;
+    }
+    g->marine.ritualReadyEpoch[kind] = nowEpoch + game_ritual_cooldown_sec(kind);
+}
+
+int game_ritual_repair(wah_game *g, uint32_t nowEpoch)
 {
     int rc;
     int all_bonus;
@@ -222,16 +268,21 @@ int game_ritual_repair(wah_game *g)
     if ((int)g->progress.requisitionPoints < cost) {
         return -2;
     }
+    rc = ritual_cooldown_check(g, 0, nowEpoch);
+    if (rc != 0) {
+        return rc;
+    }
     g->progress.requisitionPoints -= (uint32_t)cost;
     g->marine.armor = (uint16_t)(g->marine.armor + (uint16_t)amount);
     if (g->marine.armor > maxar) {
         g->marine.armor = maxar;
     }
     game_chronicle_add(g, WAH_CHRON_RITUAL, 1, (int16_t)amount);
+    ritual_cooldown_set(g, 0, nowEpoch);
     return 0;
 }
 
-int game_ritual_apothecary(wah_game *g)
+int game_ritual_apothecary(wah_game *g, uint32_t nowEpoch)
 {
     int rc;
     int heal_bonus;
@@ -272,19 +323,24 @@ int game_ritual_apothecary(wah_game *g)
     if ((int)g->progress.requisitionPoints < cost) {
         return -2;
     }
+    rc = ritual_cooldown_check(g, 1, nowEpoch);
+    if (rc != 0) {
+        return rc;
+    }
     g->progress.requisitionPoints -= (uint32_t)cost;
     g->marine.hp = (uint16_t)(g->marine.hp + (uint16_t)amount);
     if (g->marine.hp > maxhp) {
         g->marine.hp = maxhp;
     }
     game_chronicle_add(g, WAH_CHRON_RITUAL, 2, (int16_t)amount);
+    ritual_cooldown_set(g, 1, nowEpoch);
     return 0;
 }
 
 /* T-0079d: ритуал-испытание Красной чаши — hits из 3 импульсов.
  * 3/3 — полный эффект T-0078 (−40 TH, −2 RG); промах слабее сбрасывает Жажду
  * (× (3+hits)/6) и добавляет +1 Ярости за каждый промах. Не смертельно. */
-int game_ritual_chalice_trial(wah_game *g, int hits)
+int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits)
 {
     int rc;
     int all_bonus;
@@ -300,6 +356,10 @@ int game_ritual_chalice_trial(wah_game *g, int hits)
     }
     if (g->progress.requisitionPoints < cost) {
         return -2;
+    }
+    rc = ritual_cooldown_check(g, 2, nowEpoch);
+    if (rc != 0) {
+        return rc;
     }
     if (hits < 0) {
         hits = 0;
@@ -323,12 +383,13 @@ int game_ritual_chalice_trial(wah_game *g, int hits)
      * T-0079d: каждый промах добавляет +1 Ярости (0/3 -> +1). */
     wah_curse_add_rage_src(g, (3 - hits) - 2, WAH_CURSE_SRC_RITUAL);
     game_chronicle_add(g, WAH_CHRON_RITUAL, 3, (int16_t)drop);
+    ritual_cooldown_set(g, 2, nowEpoch);
     return 0;
 }
 
-int game_ritual_chalice(wah_game *g)
+int game_ritual_chalice(wah_game *g, uint32_t nowEpoch)
 {
-    return game_ritual_chalice_trial(g, 3);
+    return game_ritual_chalice_trial(g, nowEpoch, 3);
 }
 
 int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
@@ -344,6 +405,10 @@ int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
     }
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         return -1; /* T-0072: Молитва/Искусство недоступны в Роте Смерти */
+    }
+    rc = ritual_cooldown_check(g, 3, nowEpoch);
+    if (rc != 0) {
+        return rc;
     }
     if (hits < 0) {
         hits = 0;
@@ -365,6 +430,7 @@ int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
     g->marine.lastUpdateEpoch = nowEpoch;
     g->marine.actionEndEpoch = nowEpoch + dur;
     game_chronicle_add(g, WAH_CHRON_RITUAL, 4, (int16_t)dur);
+    ritual_cooldown_set(g, 3, nowEpoch);
     return 0;
 }
 

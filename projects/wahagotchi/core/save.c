@@ -197,6 +197,12 @@ static void write_marine(wr_t *w, const wah_marine *m)
     w_u8(w, m->actionParam);
     w_u8(w, m->thirstFrac);
     w_u8(w, m->rageFrac);
+    {
+        int i;
+        for (i = 0; i < 4; i++) {
+            w_u32(w, m->ritualReadyEpoch[i]);
+        }
+    }
 }
 
 static void read_marine(rd_t *r, wah_marine *m)
@@ -223,6 +229,12 @@ static void read_marine(rd_t *r, wah_marine *m)
     m->actionParam = r_u8(r);
     m->thirstFrac = r_u8(r);
     m->rageFrac = r_u8(r);
+    {
+        int i;
+        for (i = 0; i < 4; i++) {
+            m->ritualReadyEpoch[i] = r_u32(r);
+        }
+    }
 }
 
 static void write_progress(wr_t *w, const wah_progress *p)

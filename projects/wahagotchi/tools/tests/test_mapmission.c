@@ -79,17 +79,25 @@ static void test_table(void)
     CHECK(wah_mission_empty_pct(5) == 5);
     CHECK(wah_mission_empty_pct(6) == 0);
     CHECK(wah_mission_empty_pct(9) == 0);
-    /* T-0088: замки миссий (бит N-2 в missionsDone). */
-    CHECK(wah_mission_unlocked(0u, 1) == 1);
-    CHECK(wah_mission_unlocked(0u, 2) == 0);
-    CHECK(wah_mission_unlocked(0x01u, 2) == 1);
-    CHECK(wah_mission_unlocked(0x01u, 3) == 0);
-    CHECK(wah_mission_unlocked(0x03u, 3) == 1);
-    CHECK(wah_mission_unlocked(0x03u, 4) == 0);
-    CHECK(wah_mission_unlocked(0x1Fu, 6) == 1);
-    CHECK(wah_mission_unlocked(0x0Fu, 6) == 0);
-    CHECK(wah_mission_unlocked(0xFFu, 7) == 0);
-    CHECK(wah_mission_unlocked(0xFFu, 0) == 1);
+    /* T-0088/T-0097: замки миссий — бит N-2 в missionsDone + гейт по уровню. */
+    CHECK(wah_mission_level_gate(1) == 1u && wah_mission_level_gate(2) == 6u &&
+          wah_mission_level_gate(3) == 11u && wah_mission_level_gate(4) == 16u &&
+          wah_mission_level_gate(5) == 21u && wah_mission_level_gate(6) == 26u);
+    CHECK(wah_mission_unlocked(0u, 1u, 1) == 1);
+    CHECK(wah_mission_unlocked(0u, 1u, 2) == 0);
+    CHECK(wah_mission_unlocked(0x01u, 5u, 2) == 0); /* уровень < 6 */
+    CHECK(wah_mission_unlocked(0x01u, 6u, 2) == 1);
+    CHECK(wah_mission_unlocked(0x01u, 6u, 3) == 0);
+    CHECK(wah_mission_unlocked(0x03u, 10u, 3) == 0); /* уровень < 11 */
+    CHECK(wah_mission_unlocked(0x03u, 11u, 3) == 1);
+    CHECK(wah_mission_unlocked(0x03u, 11u, 4) == 0);
+    CHECK(wah_mission_unlocked(0x0Fu, 20u, 5) == 0); /* уровень < 21 */
+    CHECK(wah_mission_unlocked(0x0Fu, 21u, 5) == 1);
+    CHECK(wah_mission_unlocked(0x1Fu, 25u, 6) == 0); /* уровень < 26 */
+    CHECK(wah_mission_unlocked(0x1Fu, 26u, 6) == 1);
+    CHECK(wah_mission_unlocked(0x0Fu, 35u, 6) == 0);
+    CHECK(wah_mission_unlocked(0xFFu, 35u, 7) == 0);
+    CHECK(wah_mission_unlocked(0xFFu, 1u, 0) == 1);
     /* Детерминированный d100: одинаковый seed -> одинаковый бросок. */
     {
         wah_mission a;

@@ -170,11 +170,11 @@ int main(void)
     g.marine.hp = 50u;
     g.marine.armor = 0u;
     g.progress.requisitionPoints = 100u;
-    CHECK(game_ritual_repair(&g) == 0);
+    CHECK(game_ritual_repair(&g, 0u) == 0);
     CHECK(g.marine.armor > 0u);
-    CHECK(game_ritual_apothecary(&g) == 0);
+    CHECK(game_ritual_apothecary(&g, 0u) == 0);
     CHECK(g.marine.hp > 50u);
-    CHECK(game_ritual_chalice(&g) == -1);
+    CHECK(game_ritual_chalice(&g, 0u) == -1);
     CHECK(game_ritual_art_start(&g, 0u) == -1);
     {
         uint32_t req_before = g.progress.requisitionPoints;

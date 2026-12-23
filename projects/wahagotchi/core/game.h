@@ -107,11 +107,19 @@ uint32_t game_sortie_duration_ms(const wah_game *g, uint8_t duration_min);
 uint32_t game_patrol_duration_sec(const wah_game *g, uint8_t hours);
 uint8_t game_pick_sector(wah_game *g);
 
-int game_ritual_repair(wah_game *g);
-int game_ritual_apothecary(wah_game *g);
-int game_ritual_chalice(wah_game *g);
+/* T-0097: кулдауны лечения (сек): ремонт 5 мин, апотекарион 5 мин,
+ * красная чаша 10 мин, молитва 15 мин. kind: 0..3. Возврат -6 — откат. */
+#define WAH_RITUAL_COOLDOWN_REPAIR_SEC 300u
+#define WAH_RITUAL_COOLDOWN_APOTHECARY_SEC 300u
+#define WAH_RITUAL_COOLDOWN_CHALICE_SEC 600u
+#define WAH_RITUAL_COOLDOWN_PRAYER_SEC 900u
+uint32_t game_ritual_cooldown_sec(int kind);
+uint32_t game_ritual_cooldown_left(const wah_game *g, int kind, uint32_t nowEpoch);
+int game_ritual_repair(wah_game *g, uint32_t nowEpoch);
+int game_ritual_apothecary(wah_game *g, uint32_t nowEpoch);
+int game_ritual_chalice(wah_game *g, uint32_t nowEpoch);
 /* T-0079d: ритуал-испытание — hits из 3 импульсов (3/3 = полный эффект). */
-int game_ritual_chalice_trial(wah_game *g, int hits);
+int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits);
 int game_ritual_art_start(wah_game *g, uint32_t nowEpoch);
 int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits);
 void game_art_complete(wah_game *g);

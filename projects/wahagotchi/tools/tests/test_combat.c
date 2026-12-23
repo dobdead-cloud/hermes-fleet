@@ -164,7 +164,7 @@ int main(void)
     CHECK(g.radar.kills == 1u);
     CHECK(g.radar.blips[0].active == 0u);
     CHECK(g.radar.heat == 8u);
-    CHECK(g.radar.xp_frag == 12u);
+    CHECK(g.radar.xp_frag == 8u); /* T-0097: 8 + 2×ранг */
     CHECK(g.radar.req_frag == 1u);
     CHECK(g.marine.killsTotal == 1u);
     CHECK(g.marine.thirst == 15u); /* T-0071: фраг TH не даёт */
@@ -211,11 +211,11 @@ int main(void)
     /* Рота Смерти: урон ×1.5 */
     game_init(&g, 10u, 1000u);
     g.marine.rank = WAH_RANK_DEATH_COMPANY;
-    g.marine.level = 10u; /* базовый ранг Тактик, урон 22 */
+    g.marine.level = 16u; /* T-0097: ур.16 — базовый ранг Тактик, урон 22 */
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SWARM, 0u, 50u, 500u);
     CHECK(wah_radar_press_b(&g) == 2);
-    CHECK(g.radar.blips[0].hp == 17u); /* 50 − 33 */
+    CHECK(g.radar.blips[0].hp == 17u); /* 50 − 33 (22 ×1.5 Рота) */
 
     /* Урон по центру: AR → HP, протечка при AR<50%, AR=0 весь в HP */
     game_init(&g, 11u, 0u);
@@ -267,7 +267,7 @@ int main(void)
     CHECK(g.marine.hp == 100u);
     CHECK(g.marine.thirst == 25u); /* 15 + 10 */
     CHECK(g.radar.kills == 1u);
-    CHECK(g.radar.xp_frag == 18u); /* 12 + 3×2 */
+    CHECK(g.radar.xp_frag == 12u); /* T-0097: 8 + 2×2 */
 
     /* Парирование: истекло окно — удар по центру */
     game_init(&g, 14u, 1000u);
@@ -375,7 +375,7 @@ int main(void)
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 0u);
     CHECK(wah_radar_press_b(&g) == 1);
-    CHECK(g.radar.xp_frag == 12u);
+    CHECK(g.radar.xp_frag == 8u);
     wah_radar_press_c_hold_begin(&g);
     wah_radar_advance(&g, 2999u);
     CHECK(g.radar.status == WAH_RADAR_ACTIVE);
@@ -385,10 +385,10 @@ int main(void)
     CHECK(g.report.kind == WAH_REPORT_EVAC);
     CHECK(g.report.evac == 1u);
     CHECK(g.report.kills == 1u);
-    CHECK(g.report.xp == 3u); /* 30% от 12 */
+    CHECK(g.report.xp == 2u); /* 30% от 8 */
     CHECK(g.report.req == 0u);
     CHECK(g.progress.requisitionPoints == 0u);
-    CHECK(g.marine.xp == 3u);
+    CHECK(g.marine.xp == 2u);
     CHECK(g.marine.rage == 6u); /* T-0075: эвакуация +6 RG */
     CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
     wah_radar_press_c_hold_end(&g);
@@ -453,11 +453,11 @@ int main(void)
     CHECK(g.report.evac == 0u);
     CHECK(g.report.died == 0u);
     CHECK(g.report.kills == 1u);
-    CHECK(g.report.xp == 72u);  /* 12 + 60 */
+    CHECK(g.report.xp == 58u);  /* T-0097: 8 + 50 */
     CHECK(g.report.req == 52u); /* T-0071: (1 + 25) × 2 */
     CHECK(g.progress.requisitionPoints == 52u);
     CHECK(g.marine.sortiesDone == 1u);
-    CHECK(g.marine.xp == 72u);
+    CHECK(g.marine.xp == 58u);
     CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
     CHECK(wah_achievement_has(&g.progress, 2u)); /* Холодный ствол */
 
@@ -469,10 +469,10 @@ int main(void)
     CHECK(g.marine.actionEndEpoch == 1000u + 2u);
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 0u);
     CHECK(wah_radar_press_b(&g) == 1);
-    CHECK(g.radar.xp_frag == 60u);
+    CHECK(g.radar.xp_frag == 40u); /* 8×5 */
     wah_radar_advance(&g, 2000u);
     CHECK(g.report.valid == 1u);
-    CHECK(g.report.xp == 360u); /* 60 + 60×5 */
+    CHECK(g.report.xp == 290u); /* 40 + 50×5 */
 
     /* Патриарх: 100 HP, 2 фазы, вентиляция, фаза 1 — удар −35% и отскок */
     game_init(&g, 27u, 1000u);
@@ -555,7 +555,7 @@ int main(void)
     /* T-0072: вампиризм Роты Смерти — успешное парирование +1 HP */
     game_init(&g, 66u, 1000u);
     g.marine.rank = WAH_RANK_DEATH_COMPANY;
-    g.marine.level = 6u;
+    g.marine.level = 11u; /* T-0097: ур.11 — Штурмовик (парирование) */
     g.marine.hp = 50u;
     g.marine.armor = 100u;
     g.marine.rage = 100u;
