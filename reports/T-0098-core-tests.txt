@@ -1,0 +1,18 @@
+PASS test_combat
+PASS test_content
+PASS test_curse
+PASS test_events
+PASS test_fsm
+PASS test_game
+PASS test_loadout
+PASS test_mapbattle
+PASS test_mapmission
+PASS test_mapwalk
+PASS test_model
+PASS test_progression
+PASS test_radar
+PASS test_rng
+PASS test_save
+PASS test_stub
+PASS test_tick
+OK: тестов пройдено 17
