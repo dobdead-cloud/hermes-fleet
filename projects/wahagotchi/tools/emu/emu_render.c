@@ -2242,7 +2242,7 @@ static void render_ritual(Emu *e)
          * T-0102: у Апотекариона — выбор HP шагом 10 и время 300 с × (HP/10). */
         int idx = cursor;
         const char *lines[6];
-        char ap[6][48];
+        char ap[6][64]; /* T-0108: «ПЛОТЬ ДРЕДНОУТА НЕ ЛЕЧИТСЯ» = 50 Б в UTF-8 */
 
         for (i = 0; i < 6; i++) {
             lines[i] = CARD_LINES[idx][i];
