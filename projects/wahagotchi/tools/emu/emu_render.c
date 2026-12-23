@@ -2752,10 +2752,10 @@ static int blip_radius(const wah_radar *r, uint8_t ring)
 /* v3.3: дробная позиция ring + micro/4 (микро-шаг 1/4 кольца к центру). */
 
 /* T-0079c: плавная позиция блипа — интерполяция между микро-шагами (1/4 кольца). */
-static double blip_smooth_pos(const wah_radar *r, const wah_blip *b)
+static double blip_smooth_pos(const wah_game *g, const wah_blip *b)
 {
     const wah_content_enemy *be = NULL;
-    uint32_t rpt;
+    const wah_radar *r = &g->radar;
     uint32_t interval;
     double frac = 0.0;
     int i;
@@ -2769,11 +2769,7 @@ static double blip_smooth_pos(const wah_radar *r, const wah_blip *b)
     if (be == NULL || be->rings_per_turn == 0u) {
         return (double)b->ring + (double)b->micro / (double)WAH_RADAR_MICRO_STEPS;
     }
-    rpt = (uint32_t)be->rings_per_turn;
-    interval = r->beam_period_ms / (WAH_RADAR_MICRO_STEPS * rpt);
-    if (interval < 1u) {
-        interval = 1u;
-    }
+    interval = wah_radar_blip_step_ms(g, b); /* T-0098: тем же шагом, что и в ядре */
     if (b->next_move_ms > r->elapsed_ms) {
         frac = 1.0 - (double)(b->next_move_ms - r->elapsed_ms) / (double)interval;
         if (frac < 0.0) {
@@ -2891,6 +2887,10 @@ static void render_radar(Emu *e)
             boss_idx = i;
         }
         is_lit = (b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(r, b)) ? 1 : 0;
+        if (wah_radar_blip_point_blank(r, b)) {
+            /* T-0098: вплотную — виден всегда, не затухает. */
+            is_lit = 1;
+        }
         is_auspex = (r->auspex_ms > 0u) ? 1 : 0;
         if (!is_lit && !is_auspex) {
             continue; /* полностью погас, но жив и продолжает движение */
@@ -2900,11 +2900,15 @@ static void render_radar(Emu *e)
             crit_ready = 1;
         }
         if (is_lit) {
-            col = purple_fade_color(b->lit_age_ms, wah_radar_blip_lit_ms(r, b));
+            if (wah_radar_blip_point_blank(r, b)) {
+                col = EMU_COL_PURPLE; /* T-0098: вплотную — яркий, без затухания */
+            } else {
+                col = purple_fade_color(b->lit_age_ms, wah_radar_blip_lit_ms(r, b));
+            }
         } else {
             col = color_shade(EMU_COL_PURPLE, 75);
         }
-        pos = blip_smooth_pos(r, b);
+        pos = blip_smooth_pos(&e->g, b);
         radius = blip_radius_pos(r, pos);
         if (radius < 0.0) {
             radius = 0.0;
@@ -2946,6 +2950,18 @@ static void render_radar(Emu *e)
     fb_line(e, cx - 7, cy, cx + 7, cy, EMU_COL_FG);
     fb_line(e, cx, cy - 7, cx, cy + 7, EMU_COL_FG);
     fb_fill_circle(e, cx, cy, 2, EMU_COL_WHITE);
+    /* T-0098: укусили — вспышка игрока (красный/белый, ~200 мс) по центру. */
+    if (r->hit_flash_ms > 0u) {
+        uint16_t fc = (r->hit_flash_ms > WAH_HIT_FLASH_MS / 2u) ? EMU_COL_WHITE
+                                                                : EMU_COL_RED_BRIGHT;
+        fb_fill_circle(e, cx, cy, 9, fc);
+        fb_circle(e, cx, cy, 12, EMU_COL_RED_BRIGHT);
+        fb_circle(e, cx, cy, 14, color_shade(EMU_COL_RED_BRIGHT, 55));
+        fb_line(e, cx - 7, cy, cx + 7, cy, EMU_COL_BG);
+        fb_line(e, cx, cy - 7, cx, cy + 7, EMU_COL_BG);
+        fb_fill_circle(e, cx, cy, 2, (fc == EMU_COL_WHITE) ? EMU_COL_RED_BRIGHT
+                                                            : EMU_COL_WHITE);
+    }
 
     /* T-0096: HUD вокруг круга радара — четыре угловых блока у дуги (вне секторов),
      * без сплошных инфополос: ЗДОР верх-лево, БРОНЯ верх-право, ЖАР низ-лево,
@@ -2957,6 +2973,14 @@ static void render_radar(Emu *e)
     snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_HP, (unsigned)m->hp);
     fb_text(e, 14, 5, buf, EMU_COL_FG, 1);
     bar(e, 3, 14, 72, 6, (int)m->hp, (int)maxhp, EMU_COL_FG);
+    /* T-0098: вспышка HUD — рамка и полоса ЗДОР красный/белый ~200 мс. */
+    if (r->hit_flash_ms > 0u) {
+        uint16_t hc = (r->hit_flash_ms > WAH_HIT_FLASH_MS / 2u) ? EMU_COL_WHITE
+                                                                : EMU_COL_RED_BRIGHT;
+        fb_frame(e, 1, 2, 76, 21, hc);
+        fb_frame(e, 2, 3, 74, 19, color_shade(hc, 70));
+        bar(e, 3, 14, 72, 6, (int)m->hp, (int)maxhp, hc);
+    }
 
     /* Верх-право: БРОНЯ. */
     fb_rect(e, 163, 2, 76, 21, EMU_COL_BG);

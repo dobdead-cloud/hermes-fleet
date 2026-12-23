@@ -335,6 +335,35 @@ static int radar_has_purple(const Emu *e)
     return n;
 }
 
+/* T-0098: красные пиксели вспышки урона в центре радара (радиус 14). */
+static int radar_center_red_px(const Emu *e)
+{
+    int n = 0;
+    int dx;
+    int dy;
+
+    for (dy = -14; dy <= 14; dy++) {
+        for (dx = -14; dx <= 14; dx++) {
+            uint16_t p;
+            int r;
+            int g;
+            int b;
+
+            if (dx * dx + dy * dy > 14 * 14) {
+                continue;
+            }
+            p = e->fb[(EMU_RADAR_CY + dy) * EMU_W + EMU_RADAR_CX + dx];
+            r = (int)((p >> 11) & 31u);
+            g = (int)((p >> 5) & 63u);
+            b = (int)(p & 31u);
+            if (r >= 24 && g <= 12 && b <= 12) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
 /* T-0058: пиксели дроп-пода (красно-оранжевые) в центре кадра заставки. */
 static int splash_pod_pixels(const Emu *e)
 {
@@ -4667,6 +4696,95 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, game_ritual_cooldown_left(&e.g, 0, e.epoch) == 0u,
                 "W: через 5 мин откат закончился");
         WAH_PRINTF("selftest: W T-0097 levels/gates/zachistka/cooldowns=ok\n");
+    }
+
+    /* ==== X. T-0098: радар — цена риска: блипы +18%, вплотную не гаснут,
+     * вспышка урона 200 мс ==== */
+    {
+        uint32_t step;
+        uint32_t t0;
+        int k;
+
+        t_check(&t, WAH_RADAR_SPEED_PCT == 118u && WAH_HIT_FLASH_MS == 200u,
+                "X: T-0098 — блипы +18%, вспышка урона 200 мс");
+        emu_init(&e, seed + 98u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "X: MAIN");
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE); /* экран 1 — режимы */
+        t_tap(&t, SDLK_SPACE); /* экран 2 — описание зачистки */
+        t_tap(&t, SDLK_SPACE); /* [B] НАЧАТЬ */
+        t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
+        t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
+                "X: вылазка стартовала");
+
+        /* Скорость: шаг блипа 1059 мс вместо 1250, кольцо 0->1 за 4236 мс. */
+        clear_radar_blips(&e.g);
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 45u, 1u, 0u);
+        e.g.radar.blip_count = 1u;
+        step = wah_radar_blip_step_ms(&e.g, &e.g.radar.blips[0]);
+        t_check(&t, step == 1059u, "X: шаг блипа 1059 мс (было 1250) — +18%");
+        e.g.radar.blips[0].turns = 0u;
+        e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + step;
+        t0 = e.g.radar.elapsed_ms;
+        for (k = 0; k < 4; k++) {
+            wah_radar_advance(&e.g, step);
+        }
+        t_check(&t, e.g.radar.blips[0].ring == 1u && e.g.radar.elapsed_ms - t0 == 4236u,
+                "X: замер кольца 0->1 — 4236 мс (было 5000)");
+
+        /* Вплотную: лит погашен, но блип виден всегда и рисуется ярким. */
+        clear_radar_blips(&e.g);
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 30u, 200u,
+                 0u, 9999999u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.hit_flash_ms = 0u;
+        for (k = 1; k < (int)WAH_MAX_BLIPS; k++) {
+            e.g.radar.blips[k].active = 0u;
+        }
+        t_check(&t, wah_radar_visible_count(&e.g) == 1u,
+                "X: блип вплотную виден при погашенном лите");
+        emu_render(&e);
+        t_shot(&t, "t0098_point_blank");
+        t_check(&t, radar_has_purple(&e) > 0, "X: блип вплотную нарисован");
+        for (k = 0; k < 300; k++) { /* ~5 с — не пропадает и не затухает */
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.g.radar.blips[0].active == 1u &&
+                      wah_radar_visible_count(&e.g) == 1u,
+                "X: вплотную виден и через 5 с");
+
+        /* Вспышка урона: центр + HUD ~200 мс, гаснет. */
+        clear_radar_blips(&e.g);
+        e.g.radar.blip_count = 0u;
+        e.g.radar.hit_flash_ms = 0u;
+        e.g.marine.armor = 50u;
+        e.g.marine.hp = 100u;
+        emu_render(&e);
+        t_check(&t, radar_center_red_px(&e) == 0, "X: до урона вспышки нет");
+        wah_combat_damage_apply(&e.g, 15u);
+        t_check(&t, e.g.radar.hit_flash_ms == WAH_HIT_FLASH_MS,
+                "X: урон поднял вспышку 200 мс");
+        emu_render(&e);
+        t_shot(&t, "t0098_hit_flash_white");
+        t_check(&t, radar_center_red_px(&e) > 0, "X: вспышка видна в центре (белая фаза)");
+        e.g.radar.hit_flash_ms = 50u; /* вторая половина — красная */
+        emu_render(&e);
+        t_shot(&t, "t0098_hit_flash_red");
+        t_check(&t, radar_center_red_px(&e) > 0, "X: вспышка видна в центре (красная фаза)");
+        e.g.radar.hit_flash_ms = WAH_HIT_FLASH_MS;
+        wah_radar_advance(&e.g, 120u);
+        t_check(&t, e.g.radar.hit_flash_ms == WAH_HIT_FLASH_MS - 120u,
+                "X: вспышка убывает по часам радара");
+        wah_radar_advance(&e.g, 100u);
+        t_check(&t, e.g.radar.hit_flash_ms == 0u, "X: вспышка гаснет через 200 мс");
+        emu_render(&e);
+        t_shot(&t, "t0098_after_hit");
+        t_check(&t, radar_center_red_px(&e) == 0, "X: после вспышки центр чист");
+        WAH_PRINTF("selftest: X T-0098 radar risk price (speed +18%%, point-blank, hit flash)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

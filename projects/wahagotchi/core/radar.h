@@ -10,6 +10,10 @@
 #define WAH_RADAR_FADE_MS 1800u
 #define WAH_RADAR_BREATH_MS 2500u /* T-0079c: выдох после зачистки 2.5 с */
 #define WAH_RADAR_MICRO_STEPS 4u
+/* T-0098: цена риска — блипы быстрее на 18% (интервал шага ×100/118). */
+#define WAH_RADAR_SPEED_PCT 118u
+/* T-0098: вспышка урона по игроку (красный/белый), мс. */
+#define WAH_HIT_FLASH_MS 200u
 #define WAH_CRIT_BASE_MS 300u
 #define WAH_PARRY_WINDOW_MS 400u
 #define WAH_EVAC_HOLD_MS 3000u
@@ -80,6 +84,7 @@ typedef struct {
     uint16_t missed;
     uint16_t ar_dmg;
     uint16_t hp_dmg;
+    uint16_t hit_flash_ms; /* T-0098: остаток вспышки урона (красный/белый), мс */
     uint32_t elapsed_ms;
     uint32_t duration_ms;
     uint32_t beam_period_ms;
@@ -114,5 +119,9 @@ void wah_radar_finish(struct wah_game *g, uint8_t evac, uint8_t died);
 uint32_t wah_radar_blip_lit_ms(const wah_radar *r, const wah_blip *b);
 uint8_t wah_radar_visible_count(const struct wah_game *g);
 const wah_blip *wah_radar_first_visible(const struct wah_game *g);
+/* T-0098: шаг блипа (мс) с учётом скорости волны и Роты Смерти; блип
+ * на ближнем кольце/вплотную виден всегда (не гаснет и не скрывается). */
+uint32_t wah_radar_blip_step_ms(const struct wah_game *g, const wah_blip *b);
+uint8_t wah_radar_blip_point_blank(const wah_radar *r, const wah_blip *b);
 
 #endif /* WAH_RADAR_H */

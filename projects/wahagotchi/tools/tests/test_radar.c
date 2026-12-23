@@ -65,30 +65,44 @@ int main(void)
         b->max_hp = 30u;
         b->lit = 1u;
         b->lit_age_ms = 0u;
-        b->next_move_ms = g.radar.elapsed_ms + g.radar.beam_period_ms / 4u;
-        b->turns = 0u;
         period = g.radar.beam_period_ms;
-        /* Микро-шаги 1/4 кольца; движение своим таймером, независимо от луча */
-        wah_radar_advance(&g, period / 4u);
-        CHECK(g.radar.blips[0].ring == 0u && g.radar.blips[0].micro == 1u);
-        wah_radar_advance(&g, period / 4u);
-        CHECK(g.radar.blips[0].ring == 0u && g.radar.blips[0].micro == 2u);
-        /* Один оборот: 4 микро-шага -> следующее кольцо */
-        wah_radar_advance(&g, period / 2u);
-        CHECK(g.radar.blips[0].ring == 1u);
-        CHECK(g.radar.blips[0].micro == 0u);
-        CHECK(g.radar.blips[0].lit == 1u);
-        CHECK(g.radar.blips[0].lit_age_ms < 200u);
-        CHECK(wah_radar_visible_count(&g) == 1u);
-        /* T-0079c: блип горит, пока идёт к внутреннему кольцу (~5 с), не 1.8 с */
-        wah_radar_advance(&g, 2000u);
-        CHECK(g.radar.blips[0].active == 1u);
-        CHECK(g.radar.blips[0].lit_age_ms > g.radar.fade_ms);
-        CHECK(wah_radar_visible_count(&g) == 1u);
-        wah_radar_advance(&g, 6000u);
-        CHECK(g.radar.blips[0].lit_age_ms >
-              wah_radar_blip_lit_ms(&g.radar, &g.radar.blips[0]));
-        CHECK(wah_radar_visible_count(&g) == 0u);
+        {
+            uint32_t step = wah_radar_blip_step_ms(&g, b); /* T-0098: 1059 мс */
+            b->next_move_ms = g.radar.elapsed_ms + step;
+            b->turns = 0u;
+            /* Микро-шаги 1/4 кольца; движение своим таймером, независимо от луча */
+            wah_radar_advance(&g, step);
+            CHECK(g.radar.blips[0].ring == 0u && g.radar.blips[0].micro == 1u);
+            wah_radar_advance(&g, step);
+            CHECK(g.radar.blips[0].ring == 0u && g.radar.blips[0].micro == 2u);
+            /* Один оборот: 4 микро-шага -> следующее кольцо */
+            wah_radar_advance(&g, 2u * step);
+            CHECK(g.radar.blips[0].ring == 1u);
+            CHECK(g.radar.blips[0].micro == 0u);
+            CHECK(g.radar.blips[0].lit == 1u);
+            CHECK(g.radar.blips[0].lit_age_ms < 200u);
+            CHECK(wah_radar_visible_count(&g) == 1u);
+            /* T-0079c: блип горит, пока идёт к внутреннему кольцу (~5 с), не 1.8 с */
+            wah_radar_advance(&g, 2000u);
+            CHECK(g.radar.blips[0].active == 1u);
+            CHECK(g.radar.blips[0].lit_age_ms > g.radar.fade_ms);
+            CHECK(wah_radar_visible_count(&g) == 1u);
+            /* T-0098: дошёл до ближнего кольца — виден всегда, не затухает. */
+            {
+                int guard = 0;
+                while (g.radar.blips[0].ring < 2u && g.radar.blips[0].active &&
+                       guard++ < 60) {
+                    wah_radar_advance(&g, step);
+                }
+            }
+            CHECK(g.radar.blips[0].active == 1u && g.radar.blips[0].ring == 2u);
+            wah_radar_advance(&g, 2000u);
+            CHECK(g.radar.blips[0].active == 1u);
+            CHECK(g.radar.blips[0].lit_age_ms >
+                  wah_radar_blip_lit_ms(&g.radar, &g.radar.blips[0]));
+            CHECK(wah_radar_visible_count(&g) == 1u);
+        }
+        (void)period;
     }
 
     /* Блип доходит до центра и бьёт по AR; ПРОПУЩЕНО++ */
@@ -175,6 +189,83 @@ int main(void)
     wah_radar_start(&g, 5u, 1000u);
     CHECK(g.radar.rings == 4u);
     CHECK(wah_radar_press_c_short(&g) == 0);
+
+    /* T-0098: блипы быстрее на 18%, вплотную видно всегда, урон — вспышка 200 мс. */
+    game_init(&g, 5u, 1000u);
+    wah_radar_start(&g, 2u, 1000u);
+    memset(g.radar.blips, 0, sizeof(g.radar.blips));
+    g.radar.blip_count = 1u;
+    g.radar.next_spawn_ms = 100000000u;
+    g.radar.boss_at_ms = 0u;
+    g.radar.boss_spawned = 1u;
+    {
+        wah_blip *b = &g.radar.blips[0];
+        uint32_t step;
+        uint32_t t0;
+
+        b->active = 1u;
+        b->kind = WAH_BLIP_SINGLE;
+        b->ring = 0u;
+        b->micro = 0u;
+        b->hp = 30u;
+        b->max_hp = 30u;
+        b->lit = 1u;
+        b->lit_age_ms = 0u;
+        b->speed_pct = 100u;
+        b->turns = 0u;
+        /* 5000/4 = 1250 мс было; ×100/118 = 1059 мс (скорость +18%). */
+        CHECK(WAH_RADAR_SPEED_PCT == 118u);
+        step = wah_radar_blip_step_ms(&g, b);
+        CHECK(step == 1059u);
+        b->next_move_ms = g.radar.elapsed_ms + step;
+        t0 = g.radar.elapsed_ms;
+        for (i = 0; i < 4; i++) {
+            wah_radar_advance(&g, step);
+        }
+        CHECK(g.radar.blips[0].ring == 1u);
+        CHECK(g.radar.elapsed_ms - t0 == 4236u); /* 4×1059; было 5000 */
+        /* Рота Смерти: ещё −20% к шагу (T-0072 сохранён). */
+        g.marine.rank = WAH_RANK_DEATH_COMPANY;
+        CHECK(wah_radar_blip_step_ms(&g, b) == (1059u * 4u) / 5u);
+        g.marine.rank = WAH_RANK_SCOUT;
+    }
+
+    /* Вплотную (ближнее кольцо): лит погашен, но блип виден всегда и ловится в цель. */
+    {
+        wah_blip *b = &g.radar.blips[0];
+        b->ring = (uint8_t)(g.radar.rings - 1u);
+        b->micro = 0u;
+        b->lit = 0u;
+        b->lit_age_ms = 9999999u;
+        b->hp = 30u;
+        b->next_move_ms = g.radar.elapsed_ms + 100000000u;
+        CHECK(wah_radar_blip_point_blank(&g.radar, b) == 1u);
+        CHECK(wah_radar_visible_count(&g) == 1u);
+        CHECK(wah_radar_first_visible(&g) == b);
+        g.radar.auspex_ms = 0u;
+        CHECK(wah_radar_visible_count(&g) == 1u); /* и без ауспекса */
+        wah_radar_advance(&g, 6000u);
+        CHECK(g.radar.blips[0].active == 1u);
+        CHECK(wah_radar_visible_count(&g) == 1u);
+        /* В цель вплотную блип берётся, хотя лит-возраст давно за окном. */
+        g.radar.heat = 0u;
+        g.radar.jammed = 0u;
+        CHECK(wah_combat_press_b(&g) > 0);
+    }
+
+    /* Урон: вспышка 200 мс, гаснет по времени. */
+    {
+        uint16_t ar_before = g.marine.armor;
+        g.radar.hit_flash_ms = 0u;
+        wah_combat_damage_apply(&g, 15u);
+        CHECK(g.marine.armor < ar_before || g.marine.hp < 100u);
+        CHECK(g.radar.hit_flash_ms == WAH_HIT_FLASH_MS);
+        CHECK(WAH_HIT_FLASH_MS == 200u);
+        wah_radar_advance(&g, 100u);
+        CHECK(g.radar.hit_flash_ms == 100u);
+        wah_radar_advance(&g, 150u);
+        CHECK(g.radar.hit_flash_ms == 0u);
+    }
 
     return 0;
 }

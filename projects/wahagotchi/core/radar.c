@@ -20,7 +20,8 @@ static const wah_content_enemy *enemy_by_kind(uint8_t kind)
     return &wch_enemies[0];
 }
 
-/* v3.3: шаг движения — 1/4 кольца; скорость типа сохраняется (колец за оборот луча). */
+/* v3.3: шаг движения — 1/4 кольца; скорость типа сохраняется (колец за оборот луча).
+ * T-0098: всем блипам +18% скорости (интервал шага ×100/118). */
 static uint32_t blip_micro_interval_ms(uint32_t beam_period_ms, uint8_t kind)
 {
     const wah_content_enemy *e = enemy_by_kind(kind);
@@ -34,7 +35,47 @@ static uint32_t blip_micro_interval_ms(uint32_t beam_period_ms, uint8_t kind)
     if (v < 1u) {
         v = 1u;
     }
+    v = (v * 100u + WAH_RADAR_SPEED_PCT / 2u) / WAH_RADAR_SPEED_PCT;
+    if (v < 1u) {
+        v = 1u;
+    }
     return v;
+}
+
+/* T-0098: блип на ближнем кольце/вплотную — не гаснет и не скрывается. */
+uint8_t wah_radar_blip_point_blank(const wah_radar *r, const wah_blip *b)
+{
+    if (r == NULL || b == NULL || !b->active || r->rings == 0u) {
+        return 0u;
+    }
+    if (r->rings < 2u) {
+        return 1u;
+    }
+    return (uint8_t)(b->ring >= (uint8_t)(r->rings - 1u) ? 1u : 0u);
+}
+
+/* T-0098: полный шаг блипа — база × темп волны × модификатор Роты Смерти. */
+uint32_t wah_radar_blip_step_ms(const wah_game *g, const wah_blip *b)
+{
+    uint32_t interval;
+    uint8_t spct;
+
+    if (g == NULL || b == NULL) {
+        return 1u;
+    }
+    interval = blip_micro_interval_ms(g->radar.beam_period_ms, b->kind);
+    spct = b->speed_pct ? b->speed_pct : 100u;
+    interval = (interval * (uint32_t)spct) / 100u;
+    if (interval < 1u) {
+        interval = 1u;
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        interval = (interval * 4u) / 5u; /* T-0072: блипы +25% скорости */
+        if (interval < 1u) {
+            interval = 1u;
+        }
+    }
+    return interval;
 }
 
 void wah_radar_reset_state(wah_radar *r)
@@ -468,19 +509,7 @@ static void process_due(wah_game *g)
             }
             if (r->elapsed_ms >= b->next_move_ms) {
                 const wah_content_enemy *be = enemy_by_kind(b->kind);
-                uint32_t interval = blip_micro_interval_ms(r->beam_period_ms, b->kind);
-                uint8_t spct = b->speed_pct ? b->speed_pct : 100u;
-                interval = (interval * (uint32_t)spct) / 100u;
-                if (interval < 1u) {
-                    interval = 1u;
-                }
-
-                if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
-                    interval = (interval * 4u) / 5u; /* T-0072: блипы +25% скорости */
-                    if (interval < 1u) {
-                        interval = 1u;
-                    }
-                }
+                uint32_t interval = wah_radar_blip_step_ms(g, b);
                 b->next_move_ms += interval;
                 if (b->next_move_ms <= r->elapsed_ms) {
                     b->next_move_ms = r->elapsed_ms + interval;
@@ -493,12 +522,16 @@ static void process_due(wah_game *g)
                     uint8_t steps_per_ring = (uint8_t)(WAH_RADAR_MICRO_STEPS * be->rings_per_turn);
                     int pause = 0;
                     int hide = 0;
+                    /* T-0098: вплотную (ближнее кольцо) блип не мигает и не скрывается. */
                     if (b->turns >= 1u && b->kind != WAH_BLIP_PATRIARCH) {
                         uint32_t rr = wah_rng_bounded(&g->rng, 100u);
                         if (rr < 18u) {
                             pause = 1; /* T-0079c: цель встала на шаг */
                         } else if (rr < 28u) {
-                            hide = 1;  /* T-0079c: мигнула и ушла с луча */
+                            /* T-0098: на ближнем кольце/вплотную не скрывается. */
+                            if (!wah_radar_blip_point_blank(r, b)) {
+                                hide = 1; /* T-0079c: мигнула и ушла с луча */
+                            }
                         }
                     }
                     if (hide) {
@@ -609,6 +642,14 @@ void wah_radar_advance(wah_game *g, uint32_t ms)
         }
         if (r->c_down) {
             r->c_hold_ms += elapsed_dt;
+        }
+        /* T-0098: вспышка урона гаснет по времени. */
+        if (r->hit_flash_ms > 0u) {
+            if ((uint32_t)r->hit_flash_ms > elapsed_dt) {
+                r->hit_flash_ms = (uint16_t)(r->hit_flash_ms - elapsed_dt);
+            } else {
+                r->hit_flash_ms = 0u;
+            }
         }
         for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
             wah_blip *b = &r->blips[i];
@@ -815,6 +856,10 @@ uint8_t wah_radar_visible_count(const wah_game *g)
         if (!b->active || b->venting) {
             continue;
         }
+        if (wah_radar_blip_point_blank(&g->radar, b)) {
+            n++;
+            continue;
+        }
         if ((b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(&g->radar, b)) ||
             g->radar.auspex_ms > 0u) {
             n++;
@@ -834,6 +879,9 @@ const wah_blip *wah_radar_first_visible(const wah_game *g)
         const wah_blip *b = &g->radar.blips[i];
         if (!b->active || b->venting) {
             continue;
+        }
+        if (wah_radar_blip_point_blank(&g->radar, b)) {
+            return b;
         }
         if ((b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(&g->radar, b)) ||
             g->radar.auspex_ms > 0u) {

@@ -364,6 +364,10 @@ void wah_combat_damage_apply(wah_game *g, uint32_t dmg)
     g->radar.ar_dmg = (uint16_t)(g->radar.ar_dmg + (old_armor - g->marine.armor));
     g->radar.hp_dmg = (uint16_t)(g->radar.hp_dmg + (old_hp - g->marine.hp));
     g->radar.no_damage_ms = 0u;
+    /* T-0098: укусили — вспышка игрока (красный/белый) 200 мс. */
+    if (g->radar.status == WAH_RADAR_ACTIVE) {
+        g->radar.hit_flash_ms = WAH_HIT_FLASH_MS;
+    }
     if (g->marine.hp == 0u) {
         int out = wah_progression_handle_zero_hp(g);
         if (out == 2) {
@@ -403,6 +407,10 @@ static void boss_center_hit(wah_game *g, uint8_t idx)
     g->radar.ar_dmg = (uint16_t)(g->radar.ar_dmg + (old_armor - g->marine.armor));
     g->radar.hp_dmg = (uint16_t)(g->radar.hp_dmg + (old_hp - g->marine.hp));
     g->radar.no_damage_ms = 0u;
+    /* T-0098: прорыв босса — вспышка игрока (красный/белый) 200 мс. */
+    if (g->radar.status == WAH_RADAR_ACTIVE) {
+        g->radar.hit_flash_ms = WAH_HIT_FLASH_MS;
+    }
     if (g->marine.hp == 0u) {
         int out = wah_progression_handle_zero_hp(g);
         if (out == 2 || g->radar.status != WAH_RADAR_ACTIVE) {
@@ -615,6 +623,10 @@ static int blip_visible(const wah_game *g, const wah_blip *b)
 
     if (!b->active || b->venting) {
         return 0;
+    }
+    /* T-0098: на ближнем кольце/вплотную блип виден всегда (не затухает). */
+    if (wah_radar_blip_point_blank(r, b)) {
+        return 1;
     }
     if (b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(r, b)) {
         return 1;
