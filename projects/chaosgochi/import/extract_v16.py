@@ -122,4 +122,4 @@ def main(src):
 
 if __name__ == '__main__':
     main(sys.argv[1] if len(sys.argv) > 1 else
-         'C:/Users/dobde/Downloads/Telegram Desktop/Vahagochi_V16.html')
+         os.path.join('import', 'Vahagochi_V16.html'))

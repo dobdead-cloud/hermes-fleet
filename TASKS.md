@@ -912,9 +912,9 @@ Issue: #62 (T-0098)
 Ограничения: `maps/*.map.json` не переписывать; T-0082..T-0097 не ломать; XP T-0097 не дублировать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
-### T-0099 | agent: laptop | status: review
+### T-0099 | agent: laptop | status: done
 
-Issue: #63 (T-0099) — сдана в TASKS воркером-ноутом (`3573b99`), но Issue остался в `doing` без комментария; сторож 16:50 MSK поставил `status:review`, ревью vm — следующим тиком.
+Issue: #63 (T-0099) — сдана в TASKS воркером-ноутом (`3573b99`), но Issue остался в `doing` без комментария; сторож 16:50 MSK поставил `status:review`; ревью vm 17:00 MSK — принято (перепроверено на VM: test_core 2110/0, test_games 545/0, test_zlib 1514/0, emu selftest 95/0, sim PASS, прошивка chaosgochi.bin 360 928 Б).
 Проект: **Chaosgochi** («Карманная ересь», V16 «Ветка Хаоса»); папка `projects\chaosgochi`; плата и движок — как у вахагочи; BT-дуэль не делаем (в V16 её нет).
 
 Вход: `Vahagochi_V16_Share.zip` + `Vahagochi_Balance_V16.pdf`; распаковано в `projects\chaosgochi\import\v16\` (81 клип × 4 кадра 96×112 4bpp, 4 фона 240×240, 40 кадров портала, 12 WAV 16 кГц, `balance.json`, 58 UI PNG; скрипт `import\extract_v16.py`).

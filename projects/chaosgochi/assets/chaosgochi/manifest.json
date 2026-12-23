@@ -498,8 +498,8 @@
   ]
  },
  "sources": {
-  "import16": "C:\\Users\\dobde\\projects\\chaosgochi\\import\\v16",
-  "import17": "C:\\Users\\dobde\\projects\\chaosgochi\\import\\v17_1",
-  "import18": "C:\\Users\\dobde\\projects\\chaosgochi\\import\\v18_1"
+  "import16": "import/v16",
+  "import17": "import/v17_1",
+  "import18": "import/v18_1"
  }
 }

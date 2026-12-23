@@ -67,6 +67,14 @@ from PIL import Image
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 
+
+def _rel_src(p):
+    """Путь источника в манифесте — относительно корня проекта (без локальных путей)."""
+    try:
+        return pathlib.Path(p).resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return pathlib.Path(p).name
+
 CLIP_COUNT = 81
 CLIP_PAL_BYTES = 32
 CLIP_FRAME_BYTES = 96 * 112 // 2
@@ -553,8 +561,8 @@ def main(argv=None) -> int:
                 "raw_bytes": sum(r for (_, _, r) in g["blobs"]),
             } for g in enc_groups],
         },
-        "sources": {"import16": str(imp16), "import17": str(imp17),
-                    "import18": str(imp18)},
+        "sources": {"import16": _rel_src(imp16), "import17": _rel_src(imp17),
+                    "import18": _rel_src(imp18)},
     }
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
