@@ -88,13 +88,13 @@ typedef struct {
     uint8_t signCount;
     uint8_t inputPos;
     uint32_t stageMs;
-} cgo_ritual;
+} cgo_asc_ritual;
 
 typedef struct {
     cgo_hero hero;
     cgo_progress prog;
     cgo_rng rng;
-    cgo_ritual ritual;
+    cgo_asc_ritual ritual;
     uint8_t emergency;    /* Хаос == 100: ждёт экстренного Подавления */
 } cgo_game;
 

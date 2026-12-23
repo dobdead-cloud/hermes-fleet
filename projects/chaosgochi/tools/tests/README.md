@@ -1,6 +1,7 @@
 # tools/tests — юнит-тесты ядра Chaosgochi
 
-`test_core.c` — один файл, без фреймворка (макросы `CHECK` / `CHECK_EQ`).
+Два файла, без фреймворка (макросы `CHECK` / `CHECK_EQ`): `test_core.c` (этап 2) и
+`test_games.c` (этап 3 — мини-игры и сессия).
 Покрывает этап 2 SPEC §15:
 
 - константы контента (hash, counts, дроп, пороги);
@@ -36,4 +37,27 @@ build/test_core.exe
 ```
 
 Ожидаемо: `2090 checks, 0 fails` / `core tests PASS`, код возврата 0.
+
+`test_games.c` покрывает: старт/цены/ранги/занятость/мёртвого героя/экстренное
+Подавление; Дуэль (идеал 10/10, 6/10, поражение, РАНО/НЕ ТА КНОПКА/ПОЗДНО/
+НУЖЕН РОМБ/НЕТ ОТВЕТА, Ярость-спасение 80/79, призы и скрытые дельты);
+Вторжение (22/22, 20/22 с двумя прорывами, 3 прорыва, прицел/пустой выстрел);
+Ритуал (12/12, 1 ошибка, 2 ошибки, таймаут знака, ввод до показа, путь Бездна);
+Кузницу (5/5, 3/5, 2/5, таймаут 20 с, пауза 500 мс, путь Гордыня, щит ≤ 100);
+Арену (15/15 с боссом, провал волны, 2 из 3 в волне, босс-волна 2 из 3, Ярость-
+спасение, путь Кровь); Подавление (идеал на тормозе [B], провал на [C], отмена,
+экстренное Подавление win/loss/cancel); пути и дневной кап в наградах, смерть
+от урона поражения.
+
+```
+cc -std=c99 -Wall -Wextra -Werror -Icore tools/tests/test_games.c ^
+  core/content_data.c core/cgo_rng.c core/cgo_model.c core/cgo_hidden.c ^
+  core/cgo_items.c core/cgo_loot.c core/cgo_paths.c core/cgo_ascend.c ^
+  core/cgo_save.c core/cgo_games.c core/cgo_duel.c core/cgo_invasion.c ^
+  core/cgo_ritual.c core/cgo_forge.c core/cgo_arena.c core/cgo_control.c ^
+  -o build/test_games.exe
+build/test_games.exe
+```
+
+Ожидаемо: `430 checks, 0 fails` / `games tests PASS`, код возврата 0.
 Компилятор: LLVM-MinGW clang 23.1.7 (`cc`), C99, предупреждения — ошибки.
