@@ -73,6 +73,7 @@ typedef struct wah_game {
     uint8_t pendingDeath;
     uint8_t deathCause;
     uint8_t pendingBurial;     /* T-0071: успешное погребение (экран до сводки) */
+    uint8_t mapMission;        /* T-0107: идёт миссия на карте (смерть = гибель, без Дредноута) */
     uint8_t pendingDcScreen;   /* T-0072: экран перехода в Роту Смерти */
     uint8_t deathScreenRank;   /* T-0071: ранг на момент гибели для экрана/фразы */
     uint8_t deathScreenBand;   /* T-0071: 0 ясный / 1 на грани / 2 чёрная ярость */

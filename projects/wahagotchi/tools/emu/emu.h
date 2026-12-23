@@ -129,7 +129,8 @@ typedef enum {
     EMU_PLAQUE_AMBUSH,      /* T-0100: «ЗАСАДА» — скрытая ловушка */
     EMU_PLAQUE_TIME_UP,     /* T-0100: «ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ» */
     EMU_PLAQUE_GOAL_POINT,  /* T-0105: «ОСМОТРЕНО 1/2» / «ТЕРМИНАЛ ВКЛЮЧЁН» */
-    EMU_PLAQUE_EXIT_OPEN    /* T-0105: «ВЫХОД ОТКРЫТ» (все цели выполнены) */
+    EMU_PLAQUE_EXIT_OPEN,   /* T-0105: «ВЫХОД ОТКРЫТ» (все цели выполнены) */
+    EMU_PLAQUE_WAVE         /* T-0107: «КСЕНОСЫ АТАКУЮТ» / «ВОЛНА N — ОХОТА» */
 } EmuPlaqueKind;
 
 /* T-0102: системные плашки миссии/боя снимаются ТОЛЬКО [C]; в бою [B] — рычаг 2. */
@@ -147,6 +148,9 @@ typedef enum {
 #define EMU_PLAQUE_T_AMBUSH "ЗАСАДА"
 #define EMU_PLAQUE_T_TIME_UP "ВРЕМЯ ВЫШЛО"
 #define EMU_PLAQUE_T_TIME_UP_SUB "УЛЕЙ ПРОСНУЛСЯ"
+/* T-0107: плашка старта волны — первая волна и последующие. */
+#define EMU_PLAQUE_T_WAVE_FIRST "КСЕНОСЫ АТАКУЮТ"
+#define EMU_PLAQUE_T_WAVE_FMT "ВОЛНА %u — ОХОТА"
 /* subtype объекта-сигнала «пропавший брат» (map json objects[].subtype). */
 #define EMU_PLAQUE_SUBTYPE_BROTHER 0x0600u
 
@@ -236,10 +240,12 @@ typedef struct Emu {
     const char *map_pause_hint; /* нижняя кнопка: [B] ПРОДОЛЖИТЬ / [B] ОТКРЫТЬ */
     int map_in_exit;           /* 1 — боец в exit-зоне (фронт для плашки входа) */
     uint32_t map_plaques;      /* счётчик показанных плашек (самотест) */
-    /* T-0102: волна — баннер «ВОЛНА N» (~1 с) и счётчик волны/фрагов в HUD. */
-    uint16_t wave_seen;            /* сколько волн уже показано баннером */
-    double wave_banner_until_ms;   /* до какого now_ms горит баннер */
-    uint32_t wave_banners;         /* счётчик баннеров (самотест) */
+    /* T-0102: волна — счётчик волны/фрагов в HUD. T-0107: плашка старта
+     * волны «КСЕНОСЫ АТАКУЮТ» / «ВОЛНА N — ОХОТА» вместо баннера. */
+    uint16_t wave_seen;            /* сколько волн уже показано плашкой */
+    double wave_banner_until_ms;   /* (старый баннер T-0102, оставлен полем) */
+    uint32_t wave_banners;         /* счётчик плашек старта волны (самотест) */
+    char wave_title_buf[32];       /* текст текущей плашки волны */
     /* T-0102: вспышка урона (~200 мс), «УКУС» после окна, подсказка блока. */
     double dmg_flash_until_ms;     /* до какого now_ms горит красная вспышка */
     uint32_t dmg_flashes;          /* счётчик вспышек (самотест) */

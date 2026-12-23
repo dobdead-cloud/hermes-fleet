@@ -496,17 +496,24 @@ void wah_combat_damage_apply(wah_game *g, uint32_t dmg)
     if (pct < -90) {
         pct = -90;
     }
-    eff = (dmg * (uint32_t)(100 + pct) + 50u) / 100u;
-    if (eff < 1u) {
-        eff = 1u;
+    /* T-0107: damage в uint64 — переполнение uint32 при огромном dmg больше
+     * не оборачивает урон в маленькое число; сверху зажимаем. */
+    {
+        uint64_t e64 = ((uint64_t)dmg * (uint64_t)(100 + pct) + 50u) / 100u;
+        if (e64 < 1u) {
+            e64 = 1u;
+        }
+        if (e64 > 1000000u) {
+            e64 = 1000000u;
+        }
+        eff = (uint32_t)e64;
     }
     maxar = wah_max_armor(&g->progress, &g->marine);
     if (g->marine.armor == 0u) {
-        if (eff >= (uint32_t)g->marine.hp) {
-            g->marine.hp = 0u;
-        } else {
-            g->marine.hp = (uint16_t)(g->marine.hp - (uint16_t)eff);
-        }
+        /* T-0107: вычитание с зажимом в 0 (без переполнения uint16). */
+        g->marine.hp = (eff >= (uint32_t)g->marine.hp)
+                           ? 0u
+                           : (uint16_t)((uint32_t)g->marine.hp - eff);
     } else if ((uint32_t)g->marine.armor * 2u < (uint32_t)maxar) {
         /* AR < 50%: половина урона просачивается в HP */
         leak = eff / 2u;
@@ -516,25 +523,21 @@ void wah_combat_damage_apply(wah_game *g, uint32_t dmg)
             g->marine.armor = 0u;
             hp_part = leak + over;
         } else {
-            g->marine.armor = (uint16_t)(g->marine.armor - (uint16_t)armor_part);
+            g->marine.armor = (uint16_t)((uint32_t)g->marine.armor - armor_part);
             hp_part = leak;
         }
-        if (hp_part >= (uint32_t)g->marine.hp) {
-            g->marine.hp = 0u;
-        } else {
-            g->marine.hp = (uint16_t)(g->marine.hp - (uint16_t)hp_part);
-        }
+        g->marine.hp = (hp_part >= (uint32_t)g->marine.hp)
+                           ? 0u
+                           : (uint16_t)((uint32_t)g->marine.hp - hp_part);
     } else {
         if (eff >= (uint32_t)g->marine.armor) {
             uint32_t over = eff - (uint32_t)g->marine.armor;
             g->marine.armor = 0u;
-            if (over >= (uint32_t)g->marine.hp) {
-                g->marine.hp = 0u;
-            } else {
-                g->marine.hp = (uint16_t)(g->marine.hp - (uint16_t)over);
-            }
+            g->marine.hp = (over >= (uint32_t)g->marine.hp)
+                               ? 0u
+                               : (uint16_t)((uint32_t)g->marine.hp - over);
         } else {
-            g->marine.armor = (uint16_t)(g->marine.armor - (uint16_t)eff);
+            g->marine.armor = (uint16_t)((uint32_t)g->marine.armor - eff);
         }
     }
     g->radar.ar_dmg = (uint16_t)(g->radar.ar_dmg + (old_armor - g->marine.armor));
@@ -545,7 +548,15 @@ void wah_combat_damage_apply(wah_game *g, uint32_t dmg)
         g->radar.hit_flash_ms = WAH_HIT_FLASH_MS;
     }
     if (g->marine.hp == 0u) {
-        int out = wah_progression_handle_zero_hp(g);
+        int out;
+        /* T-0107: в миссии на карте HP 0 — сразу гибель (экран ГИБЕЛЬ), без
+         * «чуда-Дредноута» и без продолжения миссии новым бойцом. */
+        if (g->mapMission) {
+            wah_progression_kill_marine(g, WAH_DEATH_SORTIE);
+            out = 2;
+        } else {
+            out = wah_progression_handle_zero_hp(g);
+        }
         if (out == 2) {
             wah_radar_finish(g, 0u, 1u);
         }

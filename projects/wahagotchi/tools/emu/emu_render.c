@@ -4140,26 +4140,27 @@ static void apply_brightness(Emu *e)
 
 /* ==== T-0082: ходьба по карте (TZ_V6 §T-0082) ==== */
 
-/* T-0102: спрайт бойца «Терминатор вид сверху» 16×16, 4 направления:
- * широкие наплечники, шлем с визором, ствол по направлению (без стрелки). */
+/* T-0107: спрайт бойца «Кровавый Ангел вид сверху» 16×16, 4 направления:
+ * красная броня (Кровавые Ангелы), наплечники с золотой отделкой, шлем с
+ * белым визором, болтер впереди по направлению; читаемо на тёмном фоне. */
 static void map_draw_marine(Emu *e, int fx, int fy, int dir)
 {
     static const char *const ROWS[16] = {
-        ".......GG.......",
-        ".......GG.......",
-        ".......gg.......",
-        "......KggK......",
-        "..KKKKHHHHKKKK..",
-        ".KPPPPHVVHPPPPK.",
-        ".KPPPPHHHHPPPPK.",
-        ".KPPPPKHHKPPPPK.",
-        ".KKPPPKKKKPPPKK.",
-        "..KBBBBBBBBBBK..",
-        "..KBBBBBBBBBBK..",
-        "..KBbBBBBBBbBK..",
-        "...KBBBKKBBBK...",
-        "...KBBK..KBBK...",
-        "...KKK....KKK...",
+        "......KKKK......",
+        "......KkkK......",
+        "......KkkK......",
+        "......KKKK......",
+        "..RRRRKkkKRRRR..",
+        "..RGGGRkkRGGGR..",
+        "..RRRRdRRdRRRR..",
+        "..RRRdHHHHdRRR..",
+        "..RRRdRRRRdRRR..",
+        "..RRRRdRRdRRRR..",
+        "..dddddddddddd..",
+        "....drrddrrd....",
+        "...dkGkddkGkd...",
+        "....dddddddd....",
+        "................",
         "................"
     };
     int y;
@@ -4189,13 +4190,14 @@ static void map_draw_marine(Emu *e, int fx, int fy, int dir)
                 dy = y;
             }
             switch (c) {
-            case 'P': col = EMU_COL_STEEL; break;
-            case 'H': col = EMU_COL_WHITE; break;
-            case 'B': col = EMU_COL_IRON_LIGHT; break;
-            case 'b': col = EMU_COL_IRON_MID; break;
+            case 'R': col = EMU_COL_RED_BRIGHT; break;
+            case 'r': col = EMU_COL_RED; break;
+            case 'd': col = EMU_RGB565(120, 12, 16); break;
             case 'G': col = EMU_COL_GOLD_BRIGHT; break;
             case 'g': col = EMU_COL_GOLD; break;
-            case 'V': col = EMU_COL_RED_BRIGHT; break;
+            case 'K': col = EMU_COL_IRON_LIGHT; break;
+            case 'k': col = EMU_COL_IRON_MID; break;
+            case 'H': col = EMU_COL_WHITE; break;
             default: col = EMU_COL_BG; break;
             }
             fb_px(e, fx - 8 + dx, fy - 8 + dy, col);
@@ -4551,6 +4553,29 @@ static void render_loadout(Emu *e)
     render_toast(e);
 }
 
+/* T-0107: плашка старта волны — полоса на полэкрана во всю ширину (y 62..178):
+ * чёрный фон, золотые линии сверху/снизу, заголовок крупно (2×): «КСЕНОСЫ
+ * АТАКУЮТ» (первая волна) / «ВОЛНА N — ОХОТА»; подсказка «[C] ПРОДОЛЖИТЬ» —
+ * отдельной строкой внизу экрана, не внутри плашки. */
+static void render_wave_plaque(Emu *e)
+{
+    const char *title = (e->map_pause_title != NULL) ? e->map_pause_title : "";
+    const char *hint = (e->map_pause_hint != NULL) ? e->map_pause_hint
+                                                   : EMU_PLAQUE_HINT_CONTINUE;
+    int phase = ((int)(e->now_ms / 500.0)) & 1;
+
+    fb_rect(e, 0, 62, EMU_W, 116, EMU_COL_BG);
+    fb_rect(e, 0, 62, EMU_W, 2, EMU_COL_GOLD);
+    fb_rect(e, 0, 176, EMU_W, 2, EMU_COL_GOLD);
+    fb_rect(e, 0, 64, EMU_W, 1, color_shade(EMU_COL_GOLD, 45));
+    fb_rect(e, 0, 175, EMU_W, 1, color_shade(EMU_COL_GOLD, 45));
+    fb_text_center(e, 108, title, EMU_COL_RED_BRIGHT, 2);
+    /* нижняя строка экрана: на паузе волны — только подсказка (HUD-строку
+     * таймера/цели не рисуем, чтобы текст не налезал). */
+    fb_rect(e, 0, 223, EMU_W, 17, EMU_COL_BG);
+    fb_text_center(e, 227, hint, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
+}
+
 /* T-0087: плашка взаимодействия поверх замороженной карты — рамка/фон как у
  * окон «НОВЫЙ РАНГ»/карточки события, крупный заголовок по центру, внизу
  * [B] ПРОДОЛЖИТЬ (или [B] ОТКРЫТЬ у закрытой гермодвери). */
@@ -4564,6 +4589,11 @@ static void render_map_plaque(Emu *e)
     const char *sub = (e->map_pause_sub != NULL) ? e->map_pause_sub : "";
     const char *hint = (e->map_pause_hint != NULL) ? e->map_pause_hint
                                                    : EMU_PLAQUE_HINT_CONTINUE;
+
+    if (e->map_pause_kind == EMU_PLAQUE_WAVE) {
+        render_wave_plaque(e); /* T-0107: волна — своя плашка на полэкрана */
+        return;
+    }
 
     fb_rect(e, 2, 54, 236, 128, EMU_COL_BG);
     fb_frame(e, 4, 56, 232, 124, EMU_COL_GOLD);
@@ -4672,12 +4702,14 @@ static void render_map(Emu *e)
                         fb_frame(e, sx + 4, sy + 4, 8, 8, dc);
                     }
                 }
-            } else if (t == '!') {
+            } else if (t == '!' && e->mission.goal == WAH_GOAL_SEAL_EXIT &&
+                       !e->mission.sealed) {
+                /* T-0107: золотой крест-улей — только в миссии «запечатать улей»,
+                 * пока улей не запечатан; в остальных миссиях это мусорный маркер. */
                 fb_rect(e, sx + 7, sy + 2, 2, 12, EMU_COL_GOLD_BRIGHT);
                 fb_rect(e, sx + 2, sy + 7, 12, 2, EMU_COL_GOLD_BRIGHT);
-            } else if (t == '^') {
-                fb_rect(e, sx + 6, sy + 6, 4, 4, EMU_COL_RED);
             }
+            /* T-0107: '^' (опасность) в миссиях ничего не делает — не рисуем. */
         }
     }
     /* Зоны кампании (только campaign: true — TZ_V6 §T-0081). */
@@ -4729,11 +4761,11 @@ static void render_map(Emu *e)
             fb_rect(e, ox - 2, oy - 1, 4, 3, lamp);
         }
     }
-    /* Генокрады — точки (стартовые + заспавненные волной T-0083). */
+    /* Генокрады — фиолетовые кружки как на радаре (T-0107), стартовые и волны. */
     for (i = 0; i < (int)def->alien_count; i++) {
         int ax = (int)def->aliens[i].x * T + T / 2 - e->walk.cam_x;
         int ay = (int)def->aliens[i].y * T + T / 2 - e->walk.cam_y;
-        fb_rect(e, ax - 2, ay - 2, 4, 4, EMU_COL_PURPLE);
+        fb_fill_circle(e, ax, ay, 3, EMU_COL_PURPLE);
     }
     for (i = 0; i < (int)e->mission.mob_count; i++) {
         int ax;
@@ -4743,9 +4775,9 @@ static void render_map(Emu *e)
         }
         ax = (int)e->mission.mobs[i].x * T + T / 2 - e->walk.cam_x;
         ay = (int)e->mission.mobs[i].y * T + T / 2 - e->walk.cam_y;
-        fb_rect(e, ax - 2, ay - 2, 4, 4, EMU_COL_PURPLE);
+        fb_fill_circle(e, ax, ay, 3, EMU_COL_PURPLE);
     }
-    /* Боец — спрайт «Терминатор вид сверху» (T-0102), 16×16, 4 направления. */
+    /* Боец — спрайт «Кровавый Ангел вид сверху» (T-0107), 16×16, 4 направления. */
     fx = wah_walk_px_x(&e->walk) - e->walk.cam_x;
     fy = wah_walk_px_y(&e->walk) - e->walk.cam_y;
     map_draw_marine(e, fx, fy, (int)e->walk.dir);
@@ -4872,15 +4904,6 @@ static void render_map(Emu *e)
                  (unsigned)e->mission.waves_started,
                  (unsigned)e->mission.kills);
         fb_text(e, 3, 20, lb, EMU_COL_GOLD, 1);
-    }
-
-    /* T-0102: баннер «ВОЛНА N» на ~1 с по старту волны. */
-    if (e->mission.waves_started > 0u &&
-        e->now_ms < e->wave_banner_until_ms) {
-        char wb[24];
-        snprintf(wb, sizeof(wb), "ВОЛНА %u", (unsigned)e->mission.waves_started);
-        fb_rect(e, 84, 34, 72, 14, EMU_COL_BG);
-        fb_text_center(e, 37, wb, EMU_COL_RED_BRIGHT, 1);
     }
 
     /* T-0083/T-0100: HUD — низ: ЭВАК mm:ss, цель (динамически) и фаза волны. */

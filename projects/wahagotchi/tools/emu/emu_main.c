@@ -2947,11 +2947,25 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, wah_mission_init(&e.mission, def, 3, 12345u) == 1,
                     "O: волна cm1 init");
             t_frames(&t, 370, 0); /* 12.3 с */
-            t_check(&t, e.mission.phase == WAH_WAVE_SPAWN || e.mission.phase == WAH_WAVE_HUNT,
+            /* T-0107: старт волны — плашка «КСЕНОСЫ АТАКУЮТ» и пауза до [C]. */
+            t_check(&t, e.mission.waves_started >= 1u,
                     "O: первая волна через 12 с — волна началась");
+            t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_WAVE,
+                    "O: T-0107 плашка старта волны и пауза");
+            t_check(&t, e.map_pause_title != NULL &&
+                            strcmp(e.map_pause_title, EMU_PLAQUE_T_WAVE_FIRST) == 0,
+                    "O: T-0107 заголовок «КСЕНОСЫ АТАКУЮТ»");
+            t_check(&t, e.mission.phase == WAH_WAVE_SPAWN && e.mission.wave_spawned == 0u,
+                    "O: T-0107 волна на паузе — спавна нет");
             t_check(&t, e.mission.wave_empty == 0 && e.mission.wave_total >= 1u &&
                             e.mission.wave_total <= WAH_MAP_MAX_ALIENS,
                     "O: первая волна не пустая, 1..N генокрадов (N = миссия 3)");
+            t_shot(&t, "t0107_wave_plaque");
+            t_plaque_c(&t); /* [C] ПРОДОЛЖИТЬ */
+            t_check(&t, e.map_pause == 0, "O: T-0107 [C] снимает плашку волны");
+            t_frames(&t, 80, 0); /* ~2.7 с — спавн пошёл */
+            t_check(&t, e.mission.phase == WAH_WAVE_SPAWN || e.mission.phase == WAH_WAVE_HUNT,
+                    "O: волна идёт после [C]");
             t_check(&t, e.mission.wave_spawned >= 1u, "O: первый генокрад заспавнен");
             t_check(&t, e.mission.mobs[0].x < def->width && e.mission.mobs[0].y < def->height,
                     "O: спавн в тайле карты");
@@ -4527,6 +4541,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.mission.phase = WAH_WAVE_IDLE;
         e.mission.timer_ms = 1.0;
         t_frames(&t, 4, 0);
+        /* T-0107: волна ставит плашку-паузу; звук волны — после [C]. */
+        t_check(&t, e.mission.waves_started >= 1u && e.map_pause == 1 &&
+                        e.map_pause_kind == EMU_PLAQUE_WAVE,
+                "T: T-0107 старт волны — плашка-пауза");
+        t_plaque_c(&t);
+        t_frames(&t, 2, 0);
         t_check(&t, e.mission.waves_started >= 1u &&
                         e.snd.events[WAH_SND_WARNING] >= 1u,
                 "T: старт волны — варнинг hulkfx_16 в логе");
@@ -4535,6 +4555,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "T: первая волна — рык growl_a (hulkfx_24)");
         e.mission.waves_started++;
         t_frames(&t, 4, 0);
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_WAVE &&
+                        e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, "ВОЛНА 2 — ОХОТА") == 0,
+                "T: T-0107 вторая волна — плашка «ВОЛНА 2 — ОХОТА»");
+        t_plaque_c(&t);
+        t_frames(&t, 2, 0);
         t_check(&t, e.snd.events[WAH_SND_GROWL_A] == 1u &&
                         e.snd.events[WAH_SND_GROWL_B] == 1u &&
                         e.snd.events[WAH_SND_WARNING] >= 2u,
@@ -5137,14 +5163,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
             t_check(&t,
                     zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
-                                      EMU_COL_STEEL) > 0 &&
+                                      EMU_COL_RED_BRIGHT) > 0 &&
                         zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
-                                          EMU_COL_RED_BRIGHT) > 0 &&
+                                          EMU_COL_GOLD_BRIGHT) > 0 &&
+                        zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                          EMU_COL_IRON_LIGHT) > 0 &&
                         zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
                                           EMU_COL_WHITE) > 0 &&
                         zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
                                           EMU_COL_WHITE) < 40,
-                    "Y: T-0102 — спрайт-терминатор: наплечники/визор/шлем, не белый квадрат");
+                    "Y: T-0107 — спрайт Кровавый Ангел: красная броня/золото/визор/болтер");
             t_shot(&t, "t0102_block_hint");
         }
         t_tap(&t, SDLK_SPACE);
@@ -5641,16 +5669,27 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.now_ms - w0 >= WAH_MISSION_FIRST_WAVE_MS - 40.0 &&
                         e.now_ms - w0 < WAH_MISSION_FIRST_WAVE_MS + 1500.0,
                 "Z: первая волна — через 12 с после старта");
-        t_check(&t, e.wave_banners == banners0 + 1u &&
-                        e.now_ms < e.wave_banner_until_ms,
-                "Z: баннер ВОЛНА N на ~1 с");
-        t_check(&t, strcmp(e.toast, "ГЕНОКРАДЫ!") == 0, "Z: тост ГЕНОКРАДЫ!");
+        /* T-0107: старт волны — плашка на полэкрана и пауза до [C]. */
+        t_check(&t, e.wave_banners == banners0 + 1u && e.map_pause == 1 &&
+                        e.map_pause_kind == EMU_PLAQUE_WAVE,
+                "Z: T-0107 плашка старта волны и пауза");
+        t_check(&t, e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, EMU_PLAQUE_T_WAVE_FIRST) == 0,
+                "Z: T-0107 заголовок «КСЕНОСЫ АТАКУЮТ»");
+        t_check(&t, e.mission.wave_spawned == 0u,
+                "Z: T-0107 спавн стоит на паузе плашки");
         emu_render(&e);
-        t_check(&t, zone_color_pixels(&e, 84, 34, 156, 48, EMU_COL_RED_BRIGHT) > 0,
-                "Z: баннер ВОЛНА N на экране (пиксели)");
+        t_check(&t, zone_color_pixels(&e, 0, 100, 239, 132, EMU_COL_RED_BRIGHT) > 0,
+                "Z: T-0107 заголовок плашки волны на экране (пиксели)");
+        t_check(&t, zone_color_pixels(&e, 56, 223, 183, 239, EMU_COL_FG) > 0 ||
+                        zone_color_pixels(&e, 56, 223, 183, 239,
+                                          EMU_COL_GOLD_BRIGHT) > 0,
+                "Z: T-0107 подсказка «[C] ПРОДОЛЖИТЬ» в нижней строке");
         t_check(&t, zone_color_pixels(&e, 0, 20, 66, 28, EMU_COL_GOLD) > 0,
                 "Z: счётчик ВОЛНА/ФРАГИ в HUD (пиксели)");
-        t_shot(&t, "t0102_wave");
+        t_shot(&t, "t0107_wave_plaque");
+        t_plaque_c(&t); /* [C] ПРОДОЛЖИТЬ */
+        t_check(&t, e.map_pause == 0, "Z: T-0107 [C] снимает плашку волны");
         t_frames(&t, 40, 0); /* 1.3 с — спавн по одному */
         t_check(&t, e.mission.mob_count >= 1u &&
                         e.mission.wave_spawned >= 1u,
@@ -5676,7 +5715,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
-        WAH_PRINTF("selftest: Z T-0102 waves (first 12s non-empty, banner, HUD counter)=ok\n");
+        WAH_PRINTF("selftest: Z T-0107 waves (first 12s non-empty, plaque+hint, HUD counter)=ok\n");
     }
 
     /* ==== Z2. T-0102 (часть 3-4): Апотекарион — выбор HP/время; вспышка урона,
@@ -5783,14 +5822,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 fy0 = wah_walk_px_y(&e.walk) - e.walk.cam_y;
                 t_check(&t,
                         zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
-                                          EMU_COL_STEEL) > 0 &&
-                            zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
-                                              EMU_COL_RED_BRIGHT) > 0 &&
+                                          EMU_COL_RED_BRIGHT) > 0 &&
                             zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
                                               EMU_COL_GOLD_BRIGHT) > 0 &&
                             zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                              EMU_COL_IRON_LIGHT) > 0 &&
+                            zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                              EMU_COL_WHITE) > 0 &&
+                            zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
                                               EMU_COL_WHITE) < 40,
-                        "Z2: T-0102 — спрайт-терминатор 16x16 на все 4 направления");
+                        "Z2: T-0107 — спрайт Кровавый Ангел 16x16 на все 4 направления");
             }
             t_shot(&t, "t0102_map_sprite");
             /* 4 направления различаются кадром (не одна и та же картинка). */
@@ -6247,6 +6288,224 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.armor == 30u,
                 "Z5: T-0103 — ремонт завершён (+10 AR), боец свободен");
         WAH_PRINTF("selftest: Z5 T-0103 busy lock + bridge countdown=ok\n");
+    }
+
+    /* ==== Z6. T-0107: маркеры, автобой болтером, смерть на карте, иконки ==== */
+    {
+        static const char Z6_ROWS[] =
+            "############"
+            "#..........#"
+            "#..!.......#"
+            "#..........#"
+            "#....^.....#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "############";
+        static const wah_map_def Z6_DEF = {
+            "t107", 12u, 9u, Z6_ROWS,
+            1u, { { 1u, 1u, 1u } },
+            0u, { { 0u, 0u, 0u } },
+            1u, { { 2u, 6u, 0u } },
+            0u, { { 0u, 0u, 0u, 0u, 0u } },
+            1u, { { 5u, 1u, 0u } },
+            0u
+        };
+        const int T = WAH_MAP_TILE;
+        int k;
+        int ox;
+        int oy;
+        uint32_t shots0;
+
+        /* 1) Маркеры: декоративные объекты/'!'/'^' в миссии «найти выход» не
+         * рисуются; в миссии «запечатать улей» крест '!' на месте. */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.rank = WAH_RANK_TACTICAL;
+        e.g.marine.level = 1u;
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 100u;
+        t_check(&t, st_map_start(&e, &Z6_DEF) == 1, "Z6: вход в карту t107");
+        t_check(&t, wah_mission_init(&e.mission, &Z6_DEF, 1, 7u) == 1,
+                "Z6: миссия 1 (найти выход)");
+        wah_mission_setup_goals(&e.mission, (int)e.walk.x, (int)e.walk.y);
+        t_check(&t, e.mission.goal == WAH_GOAL_EXIT, "Z6: цель миссии 1 — выход");
+        emu_render(&e);
+        ox = 2 * T + T / 2 - e.walk.cam_x;
+        oy = 6 * T + T / 2 - e.walk.cam_y;
+        t_check(&t,
+                zone_color_pixels(&e, ox - 6, oy - 6, ox + 6, oy + 6,
+                                  EMU_COL_GOLD_BRIGHT) == 0,
+                "Z6: T-0107 декоративный объект-маркер не рисуется");
+        ox = 3 * T + T / 2 - e.walk.cam_x;
+        oy = 2 * T + T / 2 - e.walk.cam_y;
+        t_check(&t,
+                zone_color_pixels(&e, ox - 6, oy - 6, ox + 6, oy + 6,
+                                  EMU_COL_GOLD_BRIGHT) == 0,
+                "Z6: T-0107 '!' не рисуется в миссии без печати улья");
+        ox = 5 * T + T / 2 - e.walk.cam_x;
+        oy = 4 * T + T / 2 - e.walk.cam_y;
+        t_check(&t,
+                zone_color_pixels(&e, ox - 6, oy - 6, ox + 6, oy + 6,
+                                  EMU_COL_RED) == 0,
+                "Z6: T-0107 '^' (опасность) не рисуется");
+        /* Миссия 2 «запечатать улей» — крест '!' золотой на месте. */
+        t_check(&t, wah_mission_init(&e.mission, &Z6_DEF, 2, 3u) == 1,
+                "Z6: миссия 2 (запечатать улей)");
+        t_check(&t, e.mission.goal == WAH_GOAL_SEAL_EXIT, "Z6: цель миссии 2 — улей");
+        emu_render(&e);
+        ox = 3 * T + T / 2 - e.walk.cam_x;
+        oy = 2 * T + T / 2 - e.walk.cam_y;
+        t_check(&t,
+                zone_color_pixels(&e, ox - 6, oy - 6, ox + 6, oy + 6,
+                                  EMU_COL_GOLD_BRIGHT) > 0,
+                "Z6: T-0107 в миссии-печати '!' нарисован");
+
+        /* 2) Иконка генокрада — фиолетовый кружок r=3 (как на радаре), не квадрат. */
+        e.mission.mob_count = 0u;
+        bt_put(&e, 0, 6, 2);
+        emu_render(&e);
+        ox = 6 * T + T / 2 - e.walk.cam_x;
+        oy = 2 * T + T / 2 - e.walk.cam_y;
+        t_check(&t, e.fb[oy * EMU_W + (ox - 3)] == EMU_COL_PURPLE &&
+                        e.fb[oy * EMU_W + (ox + 3)] == EMU_COL_PURPLE &&
+                        e.fb[(oy - 3) * EMU_W + ox] == EMU_COL_PURPLE &&
+                        e.fb[(oy + 3) * EMU_W + (ox + 3)] != EMU_COL_PURPLE,
+                "Z6: T-0107 генокрад — фиолетовый кружок r=3, не квадрат");
+        selftest_place(&e.walk, 4, 4, WAH_MAP_DIR_E);
+        emu_render(&e);
+        t_shot(&t, "t0107_map_icons");
+        t_check(&t, e.walk.x == 4u && e.walk.y == 4u, "Z6: боец для скрина иконок");
+        {
+            static const int z6dirs[4] = { WAH_MAP_DIR_N, WAH_MAP_DIR_E,
+                                           WAH_MAP_DIR_S, WAH_MAP_DIR_W };
+            int d;
+
+            for (d = 0; d < 4; d++) {
+                selftest_place(&e.walk, 4, 4, z6dirs[d]);
+                emu_render(&e);
+                t_shot(&t, "t0107_sprite");
+            }
+        }
+
+        /* 3) Автобой болтером: Тактик с болтером, старт волны — ствол заряжен,
+         *    цель в 2–4 тайлах по прямой с LOS → выстрел сразу. */
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.rank = WAH_RANK_TACTICAL;
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 100u;
+        t_check(&t, emu_loadout_open(&e, &Z6_DEF) == 1, "Z6: СБОР перед картой t107");
+        t_check(&t, e.loadout.w[WAH_LSLOT_MAIN] == WAH_W_BOLTER,
+                "Z6: T-0107 Тактик — БОЛТЕР в СБОРе");
+        e.loadout_row = 3;
+        t_tap(&t, SDLK_SPACE); /* [B] В БОЙ */
+        t_check(&t, e.map_active == 1 && e.battle.use_loadout == 1u &&
+                        e.battle.w_range == 4,
+                "Z6: T-0107 карта с болтером, дальность 4");
+        e.mission.phase = WAH_WAVE_IDLE;
+        e.mission.mission_no = 1u;
+        e.mission.timer_ms = 1.0;
+        e.mission.first_wave = 1u;
+        e.mission.mob_count = 0u;
+        t_frames(&t, 4, 0);
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_WAVE,
+                "Z6: T-0107 волна — плашка-пауза");
+        t_plaque_c(&t);
+        shots0 = e.battle.shots;
+        t_frames(&t, 4, 0); /* ~0.13 с: спавн (спавн-точка 5,1) и выстрел */
+        t_check(&t, e.mission.mob_count >= 1u && e.battle.shots > shots0,
+                "Z6: T-0107 автобой болтером стреляет по цели 2–4 тайла с LOS");
+        {
+            int mdx = (int)e.mission.mobs[0].x - (int)e.walk.x;
+            int mdy = (int)e.mission.mobs[0].y - (int)e.walk.y;
+            if (mdx < 0) {
+                mdx = -mdx;
+            }
+            if (mdy < 0) {
+                mdy = -mdy;
+            }
+            t_check(&t, mdx + mdy >= 2 && mdx + mdy <= 4,
+                    "Z6: T-0107 цель выстрела — 2–4 тайла по прямой");
+        }
+        /* Скрин выстрела: боец и цель вне HUD. */
+        selftest_place(&e.walk, 2, 2, WAH_MAP_DIR_E);
+        e.mission.mob_count = 0u;
+        bt_put(&e, 0, 5, 2);
+        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+        e.battle.hp[0] = 500u;
+        shots0 = e.battle.shots;
+        t_frames(&t, 1, 1);
+        t_check(&t, e.battle.shots > shots0 && e.battle.shot_flash_ms > 0.0,
+                "Z6: T-0107 выстрел болтера — луч на экране");
+        t_shot(&t, "t0107_bolter_fire");
+
+        /* 4) Генокрад вплотную больше не глушит ствол: бьёт дальнего. */
+        e.mission.mob_count = 0u;
+        bt_put(&e, 0, 2, 1); /* соседний тайл — ближний бой */
+        bt_put(&e, 1, 5, 1); /* 4 тайла — цель автоогня */
+        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+        e.battle.hp[0] = 500u;
+        e.battle.hp[1] = 500u;
+        shots0 = e.battle.shots;
+        for (k = 0; k < 80; k++) {
+            e.mission.mobs[0].x = 2u;
+            e.mission.mobs[0].y = 1u;
+            e.mission.mobs[1].x = 5u;
+            e.mission.mobs[1].y = 1u;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.shots > shots0 && e.battle.hp[1] < 500u &&
+                        e.battle.hp[0] == 500u,
+                "Z6: T-0107 вплотную не глушит ствол — автоогонь бьёт дальнего");
+
+        /* 5) Смерть HP 0 в миссии: сразу гибель/ГИБЕЛЬ, конец миссии; огромный
+         *    урон не переполняет uint16 (не «49 HP»); без Дредноута; таймер не
+         *    пишет провал; миссия не засчитана. */
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.rank = WAH_RANK_TACTICAL;
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 100u;
+        t_check(&t, st_map_start(&e, &Z6_DEF) == 1, "Z6: карта для смерти");
+        t_check(&t, wah_mission_init(&e.mission, &Z6_DEF, 1, 9u) == 1,
+                "Z6: миссия для смерти");
+        e.mission.phase = WAH_WAVE_IDLE;
+        e.mission.timer_ms = 100000.0;
+        e.mission.mobs[0].alive = 0u;
+        e.mission.mob_count = 0u;
+        e.g.marine.hp = 50u;
+        e.g.marine.armor = 0u;
+        wah_combat_damage_apply(&e.g, 42949673u); /* *100 переполнило бы uint32 */
+        t_check(&t, e.g.pendingDeath == 1u &&
+                        e.g.deathCause == WAH_DEATH_SORTIE,
+                "Z6: T-0107 огромный урон не переполняет uint16 — гибель");
+        for (k = 0; k < 3; k++) {
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.map_active == 0 && e.g.state == ST_DEATH,
+                "Z6: T-0107 смерть — конец миссии и экран ГИБЕЛЬ");
+        t_check(&t, e.g.marine.rank == WAH_RANK_SCOUT,
+                "Z6: T-0107 без перерождения в Дредноута (новый Скаут)");
+        t_check(&t, e.g.progress.missionsDone == 0u && e.mission.failed == 0u,
+                "Z6: T-0107 миссия не засчитана, провала по таймеру нет");
+        t_check(&t, e.g.marine.hp > 0u &&
+                        e.g.marine.hp <= wah_max_hp(&e.g.progress, &e.g.marine),
+                "Z6: T-0107 новый боец — HP в пределах максимума (не 320)");
+        t_shot(&t, "t0107_death_mission");
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        WAH_PRINTF("selftest: Z6 T-0107 markers/bolter autofire/mission death/icons=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

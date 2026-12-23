@@ -500,6 +500,11 @@ static int find_shot_target(wah_battle *b, wah_mission *m, int px, int py,
         }
         dx = (int)m->mobs[i].x - px;
         dy = (int)m->mobs[i].y - py;
+        /* T-0107: генокрад вплотную (соседний тайл) — ближний бой, не цель
+         * автоогня: по нему работает окно [B]. Остальные в радиусе — цель. */
+        if ((dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy) <= 1) {
+            continue;
+        }
         d2 = (uint32_t)(dx * dx + dy * dy);
         if (d2 > r2) {
             continue; /* вне радиуса ствола */
@@ -651,6 +656,12 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
     /* Новая волна: сброс состояния по мобам. */
     if (m->phase == WAH_WAVE_SPAWN && b->prev_phase != WAH_WAVE_SPAWN) {
         wave_reset(b);
+        /* T-0107: к старту волны ствол заряжен — первый выстрел по цели в
+         * радиусе идёт сразу, а не через 1.1 с (генокрад с 3 тайлов успевал
+         * дойти вплотную и автоогонь не стрелял вообще). */
+        b->beam_ms = (b->use_loadout && b->beam_period_ms > 0.0)
+                         ? b->beam_period_ms
+                         : WAH_BATTLE_BEAM_PERIOD_MS;
     }
     /* Спавн по одному: инициализируем новых мобов. */
     for (i = (int)b->mob_seen; i < (int)m->mob_count; i++) {
@@ -905,9 +916,10 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
             }
         }
 
-        /* Автоогонь: ближайший в LOS и радиусе, пока рядом враг — молчит. */
-        if (!b->cooling && b->overheat_ms <= 0.0 &&
-            !wah_battle_adjacent(m, px, py)) {
+        /* Автоогонь: ближайший в LOS и радиусе (вплотную — не цель, там [B]).
+         * T-0107: генокрад вплотную больше не глушит ствол целиком — по
+         * остальным видимым целям в радиусе автоогонь продолжается. */
+        if (!b->cooling && b->overheat_ms <= 0.0) {
             double period = (b->use_loadout && b->beam_period_ms > 0.0)
                                 ? b->beam_period_ms
                                 : WAH_BATTLE_BEAM_PERIOD_MS;

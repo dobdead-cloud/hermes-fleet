@@ -1052,6 +1052,7 @@ int emu_map_start(Emu *e, const wah_map_def *def)
         e->loadout_def = NULL;
     }
     e->map_active = 1;
+    e->g.mapMission = 1u; /* T-0107: смерть в миссии — гибель, без Дредноута */
     e->map_idx = 0;
     /* T-0087: новая карта — без паузы и счётчика прошлых плашек. */
     e->map_pause = 0;
@@ -1090,6 +1091,7 @@ void emu_map_stop(Emu *e)
         return;
     }
     e->map_active = 0;
+    e->g.mapMission = 0u; /* T-0107 */
     if (e->map_pause) {
         map_plaque_clear(e);
     }
@@ -1609,6 +1611,11 @@ static int map_plaque_dismiss(Emu *e)
         } else {
             emu_toast(e, "ЗАСАДА ПУСТА");
         }
+        return 1;
+    }
+    if (e->map_pause_kind == EMU_PLAQUE_WAVE) {
+        /* T-0107: [C] ПРОДОЛЖИТЬ — волна стартует/идёт дальше (спавн, охота). */
+        map_plaque_clear(e);
         return 1;
     }
     if (e->map_pause_kind == EMU_PLAQUE_TIME_UP) {
@@ -2431,13 +2438,23 @@ void emu_update(Emu *e, double dt_ms)
                 return;
             }
         }
-        /* T-0102: старт волны — баннер «ВОЛНА N» на ~1 с и тост «ГЕНОКРАДЫ!». */
+        /* T-0107: старт волны — плашка на полэкрана «КСЕНОСЫ АТАКУЮТ» (первая)
+         * / «ВОЛНА N — ОХОТА» и пауза; снимается [C] ПРОДОЛЖИТЬ (как засада). */
         if (e->mission.waves_started > e->wave_seen) {
+            const char *wt;
+
             e->wave_seen = e->mission.waves_started;
-            e->wave_banner_until_ms = e->now_ms + 1000.0;
             e->wave_banners++;
-            emu_toast(e, "ГЕНОКРАДЫ!");
+            if (e->mission.waves_started <= 1u) {
+                wt = EMU_PLAQUE_T_WAVE_FIRST;
+            } else {
+                snprintf(e->wave_title_buf, sizeof(e->wave_title_buf),
+                         EMU_PLAQUE_T_WAVE_FMT, (unsigned)e->mission.waves_started);
+                wt = e->wave_title_buf;
+            }
+            map_plaque(e, EMU_PLAQUE_WAVE, wt, NULL, EMU_PLAQUE_HINT_CONTINUE);
             e->dirty = 1;
+            return; /* пауза: dt=0 для волн/боя/таймера до [C] */
         }
         /* T-0084: бой на карте — автоогонь, heat, BFS-генокрады, ближний бой. */
         wah_battle_update(&e->battle, &e->mission, &e->walk, &e->g, dt_ms,
@@ -2452,8 +2469,10 @@ void emu_update(Emu *e, double dt_ms)
         /* T-0086: звуковые события карты (выстрел/попадание/вопль/сирена/дверь/
          * шаг/писк радара) — счётчики и лог в e->snd; проигрывает звуковой слой. */
         (void)wah_snd_map_poll(&e->snd, e, dt_ms);
-        if (e->g.marine.hp == 0u) {
-            emu_map_stop(e); /* боец погиб — дальше экран смерти/итогов ядра */
+        if (e->g.marine.hp == 0u || e->g.pendingDeath || e->g.pendingBurial) {
+            /* T-0107: боец погиб в миссии — сразу конец миссии и экран ГИБЕЛЬ,
+             * без продолжения миссии (новым бойцом/Дредноутом). */
+            emu_map_stop(e);
             sync_after_core(e);
             return;
         }
