@@ -900,7 +900,7 @@ Issue: #61 (T-0097)
 Ограничения: `maps/*.map.json` не переписывать; T-0082..T-0096 не ломать; правила радара кроме XP-ставок не трогать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
-### T-0098 | agent: vm | status: todo
+### T-0098 | agent: vm | status: doing
 
 Issue: #62 (T-0098)
 Спека: `projects/wahagotchi/TZ_V7.md` §T-0098.
