@@ -1049,7 +1049,7 @@ Issue: #74 (T-0110)
 Ограничения: `maps/*.map.json` не переписывать; T-0082..T-0109 не ломать; на радаре/меню рамку не рисовать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
-### T-0111 | agent: vm | status: review
+### T-0111 | agent: vm | status: done
 
 Issue: #75
 
