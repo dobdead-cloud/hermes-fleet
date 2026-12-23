@@ -51,6 +51,7 @@ void wah_progression_update_rank(wah_game *g)
 {
     wah_marine *m;
     uint8_t old_rank;
+    uint8_t old_level;
     uint8_t lvl;
     uint8_t cand;
 
@@ -62,11 +63,17 @@ void wah_progression_update_rank(wah_game *g)
         return; /* Рота Смерти и Дредноут: ранг и уровень заморожены */
     }
     old_rank = m->rank;
+    old_level = m->level;
     lvl = wah_level_for_xp(m->xp);
     if (lvl < 1u) {
         lvl = 1u;
     }
     m->level = lvl;
+    /* T-0106: новый уровень (в т.ч. в миссии/вылазке) — HP и AR в полный максимум. */
+    if (lvl > old_level) {
+        m->hp = wah_max_hp(&g->progress, m);
+        m->armor = wah_max_armor(&g->progress, m);
+    }
     cand = wah_rank_for_level(lvl);
     if (cand == WAH_RANK_SANGUINARY_GUARD && !wah_progression_guard_eligible(g)) {
         cand = WAH_RANK_TERMINATOR;

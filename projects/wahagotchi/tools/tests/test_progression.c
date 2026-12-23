@@ -5,6 +5,7 @@
 #include "curse.h"
 #include "game.h"
 #include "progression.h"
+#include "save.h"
 
 #define CHECK(cond)                                                          \
     do {                                                                     \
@@ -32,7 +33,8 @@ int main(void)
     wah_progression_add_xp(&g, 700u); /* 850 → ур. 6 */
     CHECK(g.marine.level == 6u);
     CHECK(g.marine.rank == WAH_RANK_DEVASTATOR);
-    CHECK(g.marine.armor == 100u);
+    /* T-0106: 100 + 2·(6−1) = 110, рефилл на новом уровне — полная шкала. */
+    CHECK(g.marine.armor == 110u);
     CHECK(g.marine.xp == 850u);
     wah_progression_add_xp(&g, 1200u); /* 2050 → ур. 11 */
     CHECK(g.marine.level == 11u && g.marine.rank == WAH_RANK_STORMTROOPER);
@@ -223,6 +225,72 @@ int main(void)
             }
         }
         CHECK(feather > 180 && feather < 320); /* ожидание ~267 из 400 (2/3) */
+    }
+
+    /* T-0106: рост maxHP/maxAR с уровнем и полный рефилл на новом уровне */
+    {
+        wah_progress p0;
+        wah_marine m0;
+        wah_rng rng0;
+        uint8_t buf[2048];
+        int lv;
+        size_t n;
+
+        wah_progress_init(&p0);
+        wah_rng_seed(&rng0, 7u);
+        wah_marine_init_scout(&m0, &p0, &rng0);
+        m0.rank = WAH_RANK_DEVASTATOR;
+        m0.level = 1u;
+        CHECK(wah_max_hp(&p0, &m0) == 100u && wah_max_armor(&p0, &m0) == 100u);
+        m0.level = 6u;
+        CHECK(wah_max_hp(&p0, &m0) == 110u && wah_max_armor(&p0, &m0) == 110u);
+        m0.level = 35u;
+        CHECK(wah_max_hp(&p0, &m0) == 168u && wah_max_armor(&p0, &m0) == 168u);
+        for (lv = 1; lv <= 35; lv++) {
+            m0.level = (uint8_t)lv;
+            CHECK(wah_max_hp(&p0, &m0) == (uint16_t)(100 + 2 * (lv - 1)));
+            CHECK(wah_max_armor(&p0, &m0) == (uint16_t)(100 + 2 * (lv - 1)));
+        }
+        /* Скаут: база 40 + 2·(ур−1) */
+        m0.rank = WAH_RANK_SCOUT;
+        m0.level = 1u;
+        CHECK(wah_max_armor(&p0, &m0) == 40u);
+        m0.level = 5u;
+        CHECK(wah_max_armor(&p0, &m0) == 48u);
+        /* Дредноуты — фиксированные HP/AR, без роста */
+        m0.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        m0.level = 20u;
+        CHECK(wah_max_hp(&p0, &m0) == WAH_DREAD_FUR_HP);
+        CHECK(wah_max_armor(&p0, &m0) == WAH_DREAD_FUR_AR);
+        m0.rank = WAH_RANK_DREADNOUGHT_LIB;
+        CHECK(wah_max_hp(&p0, &m0) == WAH_DREAD_LIB_HP);
+        CHECK(wah_max_armor(&p0, &m0) == WAH_DREAD_LIB_AR);
+
+        /* Рефилл при левелапе и сейв/лоад (T-0106) */
+        game_init(&g, 77u, 0u);
+        g.marine.rank = WAH_RANK_DEVASTATOR;
+        g.marine.level = 5u;
+        g.marine.xp = 650u;
+        g.marine.hp = 30u;
+        g.marine.armor = 10u;
+        wah_progression_add_xp(&g, 200u); /* 850 → ур.6 */
+        CHECK(g.marine.level == 6u);
+        CHECK(g.marine.hp == 110u && g.marine.armor == 110u);
+        /* Без нового уровня — HP/AR не трогаются */
+        g.marine.hp = 50u;
+        g.marine.armor = 20u;
+        wah_progression_add_xp(&g, 10u);
+        CHECK(g.marine.level == 6u && g.marine.hp == 50u && g.marine.armor == 20u);
+        /* Сейв/лоад: уровень и макс сохраняются, рефилла при загрузке нет */
+        n = save_serialize(&g, buf, sizeof(buf));
+        CHECK(n > 0u);
+        CHECK(save_deserialize(&g2, buf, n) == 0);
+        CHECK(g2.marine.level == 6u && g2.marine.hp == 50u && g2.marine.armor == 20u);
+        CHECK(wah_max_hp(&g2.progress, &g2.marine) == 110u);
+        CHECK(wah_max_armor(&g2.progress, &g2.marine) == 110u);
+        /* Ещё один левелап после загрузки — снова полный максимум */
+        wah_progression_add_xp(&g2, 200u); /* 1060 → ур.7 */
+        CHECK(g2.marine.level == 7u && g2.marine.hp == 112u && g2.marine.armor == 112u);
     }
 
     return 0;

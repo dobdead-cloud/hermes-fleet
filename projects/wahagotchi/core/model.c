@@ -161,6 +161,10 @@ uint16_t wah_max_hp(const wah_progress *p, const wah_marine *m)
         if (m->rank == WAH_RANK_DREADNOUGHT_LIB) {
             return WAH_DREAD_LIB_HP;
         }
+        /* T-0106: рост с уровнем — 100 + 2·(уровень−1); 35 ур. → 168. */
+        if (m->level > 1u) {
+            base += 2 * ((int)m->level - 1);
+        }
     }
     if (p == NULL) {
         return (uint16_t)base;
@@ -200,6 +204,10 @@ uint16_t wah_max_armor(const wah_progress *p, const wah_marine *m)
     base = 100;
     if (m != NULL && m->rank == WAH_RANK_SCOUT) {
         base = 40;
+    }
+    /* T-0106: рост с уровнем — +2 за уровень (скаут: 40 + 2·(уровень−1)). */
+    if (m != NULL && m->level > 1u) {
+        base += 2 * ((int)m->level - 1);
     }
     if (p != NULL) {
         flat = wah_relic_param_sum(p, WCH_RP_ARMOR_MAX_BONUS);

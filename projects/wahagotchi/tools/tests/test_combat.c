@@ -553,8 +553,9 @@ int main(void)
     CHECK(start_radar(&g, 5u));
     add_blip(&g, WAH_BLIP_PATRIARCH, 3u, 100u, 0u);
     wah_combat_center_attack(&g, 0u);
-    CHECK(g.marine.armor == 65u);
-    CHECK(g.marine.hp == 65u);
+    /* T-0106: ур.3 → maxAR/maxHP 104, прорыв −35% от максимума = 36 → 64. */
+    CHECK(g.marine.armor == 64u);
+    CHECK(g.marine.hp == 64u);
     CHECK(g.radar.blips[0].active == 1u);
     CHECK(g.radar.blips[0].ring == 0u);
     CHECK(g.marine.thirst == 20u);

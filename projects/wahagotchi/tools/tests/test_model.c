@@ -161,5 +161,50 @@ int main(void)
     CHECK(m.hp == wah_max_hp(&p, &m));
     CHECK(m.armor == wah_max_armor(&p, &m));
 
+    /* T-0106: рост maxHP/maxAR с уровнем — 100 + 2·(уровень−1) */
+    {
+        wah_progress p0;
+        wah_marine m0;
+        int lv;
+
+        wah_progress_init(&p0);
+        wah_marine_init_scout(&m0, &p0, &rng);
+        m0.rank = WAH_RANK_DEVASTATOR;
+        m0.level = 1u;
+        CHECK(wah_max_hp(&p0, &m0) == 100u && wah_max_armor(&p0, &m0) == 100u);
+        m0.level = 6u;
+        CHECK(wah_max_hp(&p0, &m0) == 110u && wah_max_armor(&p0, &m0) == 110u);
+        m0.level = 35u;
+        CHECK(wah_max_hp(&p0, &m0) == 168u && wah_max_armor(&p0, &m0) == 168u);
+        for (lv = 1; lv <= 35; lv++) {
+            m0.level = (uint8_t)lv;
+            CHECK(wah_max_hp(&p0, &m0) == (uint16_t)(100 + 2 * (lv - 1)));
+            CHECK(wah_max_armor(&p0, &m0) == (uint16_t)(100 + 2 * (lv - 1)));
+        }
+        /* Скаут: 40 + 2·(ур−1); дредноуты — фиксированные */
+        m0.rank = WAH_RANK_SCOUT;
+        m0.level = 1u;
+        CHECK(wah_max_armor(&p0, &m0) == 40u);
+        m0.level = 5u;
+        CHECK(wah_max_armor(&p0, &m0) == 48u);
+        m0.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        m0.level = 20u;
+        CHECK(wah_max_hp(&p0, &m0) == WAH_DREAD_FUR_HP &&
+              wah_max_armor(&p0, &m0) == WAH_DREAD_FUR_AR);
+        m0.rank = WAH_RANK_DREADNOUGHT_LIB;
+        CHECK(wah_max_hp(&p0, &m0) == WAH_DREAD_LIB_HP &&
+              wah_max_armor(&p0, &m0) == WAH_DREAD_LIB_AR);
+        /* Реликвии: рост поверх бонусов (PCT 20%, FLAT +25 HP) на ур.35 */
+        wah_progress_init(&p0);
+        (void)wah_relic_unlock(&p0, 17u); /* +10 HP */
+        (void)wah_relic_unlock(&p0, 28u); /* +15 HP/+15 AR */
+        (void)wah_relic_unlock(&p0, 31u); /* +20% HP/AR */
+        m0.rank = WAH_RANK_DEVASTATOR;
+        m0.level = 35u;
+        /* HP: (168+25)*1.2 = 231.6 → 232; AR: (168+15)*1.2 = 219.6 → 220 */
+        CHECK(wah_max_hp(&p0, &m0) == 232u);
+        CHECK(wah_max_armor(&p0, &m0) == 220u);
+    }
+
     return 0;
 }

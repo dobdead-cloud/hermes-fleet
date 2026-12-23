@@ -2003,6 +2003,15 @@ static void render_mission_brief(Emu *e)
         y += 12;
     }
     fb_text(e, 12, y, " - ВЫХОД", EMU_COL_GOLD_BRIGHT, 1);
+    /* T-0106: боец — текущее/макс HP и AR (рост с уровнем виден сразу). */
+    {
+        uint16_t mhp = wah_max_hp(&e->g.progress, &e->g.marine);
+        uint16_t mar = wah_max_armor(&e->g.progress, &e->g.marine);
+        snprintf(buf, sizeof(buf), "БОЕЦ: HP %u/%u  AR %u/%u",
+                 (unsigned)e->g.marine.hp, (unsigned)mhp,
+                 (unsigned)e->g.marine.armor, (unsigned)mar);
+        fb_text(e, 8, 140, buf, EMU_COL_FG, 1);
+    }
     if (md != NULL) {
         int tsec = (int)(WAH_MISSION_TIME_BASE_S +
                          WAH_MISSION_TIME_PER_TILE_S *
@@ -4811,11 +4820,16 @@ static void render_map(Emu *e)
      * T-0102: третья строка — счётчик волны и фрагов. */
     {
         char lb[32];
+        uint16_t mhp = wah_max_hp(&e->g.progress, &e->g.marine);
+        uint16_t mar = wah_max_armor(&e->g.progress, &e->g.marine);
         fb_rect(e, 0, 0, 66, 28, EMU_COL_BG);
-        snprintf(lb, sizeof(lb), "HP %u", (unsigned)e->g.marine.hp);
+        /* T-0106: HUD — текущее/макс HP и AR. */
+        snprintf(lb, sizeof(lb), "HP %u/%u", (unsigned)e->g.marine.hp,
+                 (unsigned)mhp);
         fb_text(e, 3, 2, lb,
                 (e->g.marine.hp <= 25u) ? EMU_COL_RED_BRIGHT : EMU_COL_WHITE, 1);
-        snprintf(lb, sizeof(lb), "AR %u", (unsigned)e->g.marine.armor);
+        snprintf(lb, sizeof(lb), "AR %u/%u", (unsigned)e->g.marine.armor,
+                 (unsigned)mar);
         fb_text(e, 3, 11, lb, EMU_COL_STEEL, 1);
         snprintf(lb, sizeof(lb), "ВОЛНА %u ФРАГИ %u",
                  (unsigned)e->mission.waves_started,

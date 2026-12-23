@@ -1903,7 +1903,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     wah_progression_add_xp(&e.g, 600u); /* 850 */
     t_check(&t, e.g.marine.level == 6u && e.g.marine.rank == WAH_RANK_DEVASTATOR,
             "E: 850 XP -> уровень 6, Опустошитель");
-    t_check(&t, e.g.marine.armor == 100u, "E: Опустошитель — полная шкала AR");
+    t_check(&t, e.g.marine.armor == 110u,
+            "E: Опустошитель ур.6 — полная шкала AR (100+2·5)");
     wah_progression_add_xp(&e.g, 14200u - 850u);
     t_check(&t, e.g.marine.level == 31u, "E: 14200 XP -> уровень 31");
     t_check(&t, e.g.marine.rank == WAH_RANK_TERMINATOR,
@@ -5501,6 +5502,113 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.progress.missionsDone = 0u;
         e.g.marine.level = 1u;
         WAH_PRINTF("selftest: A5 T-0105 missions goals (points/briefing/exit-open/HUD)=ok\n");
+    }
+
+    /* ==== A6. T-0106: рост HP/AR с уровнем + полный рефилл на новом уровне ==== */
+    {
+        uint8_t sbuf[2048];
+        size_t sn;
+        wah_game gtmp;
+
+        emu_init(&e, seed + 9u, NULL, 1);
+        emu_finish_boot(&e);
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.marine.rank = WAH_RANK_DEVASTATOR;
+        e.g.marine.level = 1u;
+        t_check(&t, wah_max_hp(&e.g.progress, &e.g.marine) == 100u &&
+                        wah_max_armor(&e.g.progress, &e.g.marine) == 100u,
+                "A6: ур.1 — maxHP 100, maxAR 100");
+        e.g.marine.level = 6u;
+        t_check(&t, wah_max_hp(&e.g.progress, &e.g.marine) == 110u &&
+                        wah_max_armor(&e.g.progress, &e.g.marine) == 110u,
+                "A6: ур.6 — maxHP 110, maxAR 110");
+        e.g.marine.level = 35u;
+        t_check(&t, wah_max_hp(&e.g.progress, &e.g.marine) == 168u &&
+                        wah_max_armor(&e.g.progress, &e.g.marine) == 168u,
+                "A6: ур.35 — 168/168");
+        e.g.marine.rank = WAH_RANK_SCOUT;
+        e.g.marine.level = 1u;
+        t_check(&t, wah_max_armor(&e.g.progress, &e.g.marine) == 40u,
+                "A6: скаут ур.1 — maxAR 40");
+        e.g.marine.level = 5u;
+        t_check(&t, wah_max_armor(&e.g.progress, &e.g.marine) == 48u,
+                "A6: скаут ур.5 — maxAR 48 (40+2·4)");
+
+        /* Рефилл вне миссии (Мостик): раненый ур.5 добирает XP до ур.6. */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.marine.rank = WAH_RANK_DEVASTATOR;
+        e.g.marine.level = 5u;
+        e.g.marine.xp = 650u;
+        e.g.marine.hp = 30u;
+        e.g.marine.armor = 10u;
+        t_frames(&t, 1, 0);
+        t_shot(&t, "t0106_bridge_wounded_l5");
+        wah_progression_add_xp(&e.g, 200u); /* 850 → ур.6 */
+        t_check(&t, e.g.marine.level == 6u && e.g.marine.hp == 110u &&
+                        e.g.marine.armor == 110u,
+                "A6: левелап вне миссии — HP/AR в полный максимум (110/110)");
+        t_frames(&t, 1, 0);
+        t_shot(&t, "t0106_bridge_levelup");
+        /* Без нового уровня рефилла нет. */
+        e.g.marine.hp = 50u;
+        e.g.marine.armor = 20u;
+        wah_progression_add_xp(&e.g, 10u);
+        t_check(&t, e.g.marine.level == 6u && e.g.marine.hp == 50u &&
+                        e.g.marine.armor == 20u,
+                "A6: без нового уровня — HP/AR не трогаются");
+
+        /* Сейв/лоад: уровень/текущие сохраняются, максимум считается по уровню. */
+        sn = save_serialize(&e.g, sbuf, sizeof(sbuf));
+        t_check(&t, sn > 0u, "A6: сейв сериализован");
+        memset(&gtmp, 0, sizeof(gtmp));
+        t_check(&t, save_deserialize(&gtmp, sbuf, sn) == 0 &&
+                        gtmp.marine.level == 6u && gtmp.marine.hp == 50u &&
+                        gtmp.marine.armor == 20u &&
+                        wah_max_hp(&gtmp.progress, &gtmp.marine) == 110u &&
+                        wah_max_armor(&gtmp.progress, &gtmp.marine) == 110u,
+                "A6: сейв/лоад — ур.6, HP 50/110, AR 20/110");
+
+        /* Бриф: строка «БОЕЦ: HP тек/макс AR тек/макс». */
+        e.mission_brief_active = 1;
+        e.mission_cursor = 0;
+        t_frames(&t, 1, 0);
+        t_shot(&t, "t0106_brief_hp_ar");
+        e.mission_brief_active = 0;
+
+        /* Рефилл в миссии: раненый добирает XP награды → новый уровень. */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.rank = WAH_RANK_DEVASTATOR;
+        e.g.marine.level = 5u;
+        e.g.marine.xp = 650u;
+        e.g.marine.hp = 40u;
+        e.g.marine.armor = 0u;
+        t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
+                "A6: вход в миссию 1 (tut3)");
+        e.g.marine.hp = 40u;
+        e.g.marine.armor = 0u;
+        {
+            wah_mission_reward rw;
+
+            rw.req = 0;
+            rw.xp = 0;
+            rw.relic = -1;
+            e.mission.mission_done = 1u;
+            t_check(&t, wah_mission_grant_reward(&e.mission, &e.g, &rw) == 1,
+                    "A6: награда миссии выдана (XP награды → левелап)");
+        }
+        t_check(&t, e.g.marine.level == 6u && e.g.marine.hp == 110u &&
+                        e.g.marine.armor == 110u,
+                "A6: левелап в миссии — HP/AR полный максимум (110/110)");
+        t_frames(&t, 1, 1);
+        t_shot(&t, "t0106_mission_levelup");
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.marine.level = 1u;
+        WAH_PRINTF("selftest: A6 T-0106 hp/ar growth + level-up refill=ok\n");
     }
 
     /* ==== Z. T-0102: волны — первая через 12 с и не пустая, баннер/счётчик ==== */
