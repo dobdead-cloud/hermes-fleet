@@ -235,7 +235,7 @@ static void radar_complete_normal(wah_game *g)
     uint16_t hp_dmg = r->hp_dmg;
 
     r->status = WAH_RADAR_DONE;
-    bonus = (50u + 10u * (uint32_t)br) * mult; /* T-0097: было 60 + 15×ранг */
+    bonus = WAH_SORTIE_XP_BONUS * mult; /* T-0097: плоский бонус, не растёт с рангом */
     if (pct > 0u) {
         bonus = (bonus * (100u + pct) + 99u) / 100u;
     } else {
@@ -344,7 +344,7 @@ static void radar_complete_normal(wah_game *g)
 static void radar_complete_evac(wah_game *g)
 {
     wah_radar *r = &g->radar;
-    uint32_t xp = r->xp_frag * 30u / 100u;
+    uint32_t xp = (r->xp_frag * 30u + 99u) / 100u; /* T-0097: 30% с округлением вверх (фраг 2 XP) */
     uint16_t kills = r->kills;
     uint16_t missed = r->missed;
     uint16_t ar_dmg = r->ar_dmg;
@@ -716,8 +716,7 @@ static void kill_all_blips(wah_game *g)
             (void)wah_progression_unlock_trigger(g, WCH_ACH_PATRIARCH_KILLED);
         }
         {
-            uint8_t br = rank_base(g);
-            uint32_t base_xp = 8u + 2u * (uint32_t)br; /* T-0097: было 12 + 3×ранг */
+            uint32_t base_xp = WAH_SORTIE_XP_FRAG; /* T-0097: плоский XP зачистки, не растёт с рангом */
             uint32_t mult = game_xp_mult(g);
             uint32_t pct = wah_progression_xp_bonus_pct(g);
             uint32_t v = base_xp * mult;

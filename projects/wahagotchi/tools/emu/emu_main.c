@@ -4695,6 +4695,52 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_advance_offline(&e, 310u);
         t_check(&t, game_ritual_cooldown_left(&e.g, 0, e.epoch) == 0u,
                 "W: через 5 мин откат закончился");
+        /* T-0097 (доработка): XP зачистки плоский — не растёт с рангом.
+         * Ставки: фраг 2 XP + бонус завершения 40 XP; за 2 мин ~30 блипов → ~100 XP. */
+        t_check(&t, WAH_SORTIE_XP_FRAG == 2u && WAH_SORTIE_XP_BONUS == 40u,
+                "W: T-0097 — плоские ставки зачистки: фраг 2 XP + бонус 40 XP");
+        t_check(&t, 30u * WAH_SORTIE_XP_FRAG + WAH_SORTIE_XP_BONUS == 100u,
+                "W: T-0097 — заход 2 мин (~30 блипов) ≈ 100 XP");
+        {
+            uint32_t xp_scout = 0u;
+            uint32_t xp_dev = 0u;
+            int r;
+            int i;
+
+            for (r = 0; r < 2; r++) {
+                emu_init(&e, seed + 99u, NULL, 1);
+                emu_finish_boot(&e);
+                t_tap(&t, SDLK_SPACE);
+                e.g.marine.rank = (r == 0) ? WAH_RANK_SCOUT : WAH_RANK_DEVASTATOR;
+                e.g.marine.level = (r == 0) ? 1u : 6u;
+                e.g.state = ST_SORTIE;
+                wah_radar_start(&e.g, 2u, e.epoch);
+                e.g.radar.next_spawn_ms = 100000000u;
+                e.g.radar.boss_at_ms = 0u;
+                e.g.radar.boss_spawned = 1u;
+                for (i = 0; i < 5; i++) {
+                    wah_blip *b = &e.g.radar.blips[0];
+                    memset(b, 0, sizeof(*b));
+                    b->active = 1u;
+                    b->kind = WAH_BLIP_SINGLE;
+                    b->ring = 0u;
+                    b->hp = 30u;
+                    b->max_hp = 30u;
+                    b->lit = 1u;
+                    b->next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms / 4u;
+                    e.g.radar.blip_count = 1u;
+                    (void)wah_radar_press_b(&e.g);
+                }
+                wah_radar_advance(&e.g, 120000u);
+                if (r == 0) {
+                    xp_scout = e.g.report.xp;
+                } else {
+                    xp_dev = e.g.report.xp;
+                }
+            }
+            t_check(&t, xp_scout == 50u && xp_dev == 50u && xp_scout == xp_dev,
+                    "W: T-0097 — XP зачистки плоский: 1-й и 6-й ранг равны (5×2+40=50)");
+        }
         WAH_PRINTF("selftest: W T-0097 levels/gates/zachistka/cooldowns=ok\n");
     }
 

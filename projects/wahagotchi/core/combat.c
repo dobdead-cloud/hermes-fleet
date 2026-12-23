@@ -216,8 +216,7 @@ void wah_combat_add_heat(wah_game *g, int delta)
 
 static void reward_kill(wah_game *g, uint8_t mode)
 {
-    uint8_t br = base_rank(g);
-    uint32_t base_xp = 8u + 2u * (uint32_t)br; /* T-0097: было 12 + 3×ранг */
+    uint32_t base_xp = WAH_SORTIE_XP_FRAG; /* T-0097: плоский XP зачистки, не растёт с рангом */
     uint32_t mult = game_xp_mult(g);
     uint32_t pct = wah_progression_xp_bonus_pct(g);
     uint32_t v;
