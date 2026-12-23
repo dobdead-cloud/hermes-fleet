@@ -744,8 +744,10 @@ static void save_and_reload_check(TestCtx *t, const char *save_path)
     }
     t_check(t, e.g.state == ST_RESULT, "save/load: вылазка завершена");
     t_tap(&tt, SDLK_SPACE);
+    t_check(t, e.g.state == ST_RESULT, "save/load: T-0101 [B] на итогах не работает");
+    t_tap(&tt, SDLK_RIGHT);
     if (e.rankup_active) {
-        t_tap(&tt, SDLK_SPACE); /* T-0079b: окно «НОВЫЙ РАНГ» -> ПРИНЯТЬ СЛУЖБУ */
+        t_tap(&tt, SDLK_RIGHT); /* T-0079b/T-0101: окно «НОВЫЙ РАНГ» -> [C] ПРИНЯТЬ СЛУЖБУ */
     }
     t_check(t, e.g.state == ST_MAIN, "save/load: итоги закрыты");
     (void)emu_save(&e);
