@@ -5889,6 +5889,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.mission.mob_count >= 1u &&
                         e.mission.wave_spawned >= 1u,
                 "Z: мобы волны заспавнены");
+        { /* T-0114: волна 5–6 — доспавнить всю до зачистки. */
+            int guard = 0;
+            while (e.mission.wave_spawned < e.mission.wave_total && guard++ < 400) {
+                t_frames(&t, 1, 0);
+            }
+        }
+        t_check(&t, e.mission.wave_spawned == e.mission.wave_total &&
+                        e.mission.wave_total >= 5u,
+                "Z: волна заспавнена целиком (5–6 генокрадов)");
         kills0 = e.mission.kills;
         while (e.mission.mob_count > 0u) {
             (void)wah_mission_kill_mob_at(
@@ -7222,6 +7231,239 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     "Z9: T-0113 — обычная миссия: реликвия ~15% (500 бросков)");
         }
         WAH_PRINTF("selftest: Z9 T-0113 lore-goals/ambush0.8-1.4/xp25-250/relic15=ok\n");
+    }
+
+    /* ==== Z10. T-0114: волны минимум 5–6 генокрадов ====
+     * wave_total = 5 + rand % (mission_no + 1): м1 — 5–6, м6 — 5–11. ==== */
+    {
+        int k;
+        int seed;
+        int min1 = 99, max1 = 0, min6 = 99, max6 = 0;
+        int seen = 0;
+
+        /* 1) Формула на картах миссий: м1 (tut3) 5–6, м6 (cm5) 5–11. */
+        for (seed = 1; seed <= 160; seed++) {
+            wah_mission m;
+            double tt;
+
+            t_check(&t, wah_mission_init(&m, emu_map_find("tut3"), 1,
+                                         (uint32_t)(seed * 2654435761u)) == 1,
+                    "Z10: T-0114 — init миссии 1");
+            for (tt = 0.0; tt < 13000.0; tt += 100.0) {
+                wah_mission_update(&m, 100.0, 1, 2);
+            }
+            if (m.phase == WAH_WAVE_SPAWN && !m.wave_empty) {
+                if (m.wave_total < 5u || m.wave_total > 6u) {
+                    min1 = -1;
+                }
+                if ((int)m.wave_total < min1) {
+                    min1 = (int)m.wave_total;
+                }
+                if ((int)m.wave_total > max1) {
+                    max1 = (int)m.wave_total;
+                }
+            }
+            t_check(&t, wah_mission_init(&m, emu_map_find("cm5"), 6,
+                                         (uint32_t)(seed * 40503u + 11u)) == 1,
+                    "Z10: T-0114 — init миссии 6");
+            for (tt = 0.0; tt < 13000.0; tt += 100.0) {
+                wah_mission_update(&m, 100.0, 1, 2);
+            }
+            if (m.phase == WAH_WAVE_SPAWN && !m.wave_empty) {
+                if (m.wave_total < 5u || m.wave_total > 11u) {
+                    min6 = -1;
+                }
+                if ((int)m.wave_total < min6) {
+                    min6 = (int)m.wave_total;
+                }
+                if ((int)m.wave_total > max6) {
+                    max6 = (int)m.wave_total;
+                }
+            }
+        }
+        t_check(&t, min1 == 5 && max1 == 6,
+                "Z10: T-0114 — м1: волна 5–6 генокрадов");
+        t_check(&t, min6 == 5 && max6 == 11,
+                "Z10: T-0114 — м6: волна 5–11 генокрадов");
+
+        /* 2) Волна на живой карте tut3: спавн 1.2 с, мобы есть, кадр-скрин. */
+        emu_init(&e, seed + 214u, NULL, 1);
+        emu_finish_boot(&e);
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.level = 1u;
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
+                "Z10: T-0114 — вход в tut3");
+        t_frames(&t, 370, 0); /* 12.3 с — первая волна */
+        t_check(&t, e.mission.waves_started >= 1u && e.mission.wave_empty == 0u,
+                "Z10: T-0114 — первая волна не пустая");
+        t_check(&t, e.mission.wave_total >= 5u && e.mission.wave_total <= 6u,
+                "Z10: T-0114 — на карте м1 wave_total 5–6");
+        if (e.map_pause == 1) {
+            t_plaque_c(&t);
+        }
+        {
+            int guard = 0;
+            while (e.mission.wave_spawned < e.mission.wave_total && guard++ < 400) {
+                t_frames(&t, 1, 0);
+                if (e.map_pause == 1) {
+                    t_plaque_c(&t);
+                }
+            }
+        }
+        t_check(&t, e.mission.wave_spawned == e.mission.wave_total &&
+                        e.mission.wave_alive == (uint16_t)e.mission.wave_total,
+                "Z10: T-0114 — все 5–6 генокрадов волны заспавнены");
+        t_check(&t, e.mission.mobs[0].x < emu_map_find("tut3")->width &&
+                        e.mission.mobs[0].y < emu_map_find("tut3")->height,
+                "Z10: T-0114 — моб на тайле карты");
+        /* Кадр волны: боец — к живому генокраду (спавн-точки на краях 25×25). */
+        {
+            const wah_map_def *def = emu_map_find("tut3");
+            static const int dxs[4] = { 1, -1, 0, 0 };
+            static const int dys[4] = { 0, 0, 1, -1 };
+            int mi, d, placed = 0;
+            for (mi = 0; mi < (int)e.mission.mob_count && !placed; mi++) {
+                int mx, my;
+                if (!e.mission.mobs[mi].alive) {
+                    continue;
+                }
+                mx = (int)e.mission.mobs[mi].x;
+                my = (int)e.mission.mobs[mi].y;
+                for (d = 0; d < 4 && !placed; d++) {
+                    int nx = mx + dxs[d];
+                    int ny = my + dys[d];
+                    int occ = 0, j;
+                    if (nx < 0 || ny < 0 || nx >= (int)def->width ||
+                        ny >= (int)def->height) {
+                        continue;
+                    }
+                    if (def->rows[ny * (int)def->width + nx] == '#') {
+                        continue;
+                    }
+                    for (j = 0; j < (int)e.mission.mob_count; j++) {
+                        if (e.mission.mobs[j].alive && e.mission.mobs[j].x == nx &&
+                            e.mission.mobs[j].y == ny) {
+                            occ = 1;
+                        }
+                    }
+                    if (occ) {
+                        continue;
+                    }
+                    selftest_place(&e.walk, nx, ny, 0);
+                    placed = 1;
+                }
+            }
+            t_check(&t, placed == 1, "Z10: T-0114 — боец у волны для кадра");
+        }
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 30, 239, 210, EMU_COL_PURPLE) >= 10,
+                "Z10: T-0114 — генокрады волны видны на экране");
+        t_shot(&t, "t0114_wave_m1");
+        /* Все дохнут -> волна чистится. */
+        for (k = 0; k < (int)e.mission.mob_count; k++) {
+            if (e.mission.mobs[k].alive) {
+                (void)wah_mission_kill_mob_at(&e.mission, e.mission.mobs[k].x,
+                                              e.mission.mobs[k].y);
+            }
+        }
+        t_check(&t, e.mission.wave_alive == 0u,
+                "Z10: T-0114 — все генокрады волны убиты");
+        t_frames(&t, 1, 0);
+        t_check(&t, e.mission.phase == WAH_WAVE_CLEAR ||
+                        e.mission.phase == WAH_WAVE_BREATHE,
+                "Z10: T-0114 — зачистка -> CLEAR/выдох");
+        seen++;
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* 3) Волна миссии 6 (cm5): 5–11 мобов, кадр-скрин. */
+        emu_init(&e, seed + 215u, NULL, 1);
+        emu_finish_boot(&e);
+        e.g.progress.missionsDone = 0x1Fu;
+        e.g.marine.level = 26u;
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        t_check(&t, emu_map_start(&e, emu_mission_map(6)) == 1,
+                "Z10: T-0114 — вход в cm5");
+        t_frames(&t, 370, 0);
+        t_check(&t, e.mission.waves_started >= 1u && e.mission.wave_empty == 0u,
+                "Z10: T-0114 — первая волна cm5 не пустая");
+        t_check(&t, e.mission.wave_total >= 5u && e.mission.wave_total <= 11u,
+                "Z10: T-0114 — на карте м6 wave_total 5–11");
+        if (e.map_pause == 1) {
+            t_plaque_c(&t);
+        }
+        {
+            int guard = 0;
+            while (e.mission.wave_spawned < e.mission.wave_total && guard++ < 500) {
+                t_frames(&t, 1, 0);
+                if (e.map_pause == 1) {
+                    t_plaque_c(&t);
+                }
+            }
+        }
+        t_check(&t, e.mission.wave_spawned == e.mission.wave_total,
+                "Z10: T-0114 — все генокрады волны cm5 заспавнены");
+        /* Кадр волны см5: боец — к живому генокраду. */
+        {
+            const wah_map_def *def = emu_map_find("cm5");
+            static const int dxs6[4] = { 1, -1, 0, 0 };
+            static const int dys6[4] = { 0, 0, 1, -1 };
+            int mi, d, placed = 0;
+            for (mi = 0; mi < (int)e.mission.mob_count && !placed; mi++) {
+                int mx, my;
+                if (!e.mission.mobs[mi].alive) {
+                    continue;
+                }
+                mx = (int)e.mission.mobs[mi].x;
+                my = (int)e.mission.mobs[mi].y;
+                for (d = 0; d < 4 && !placed; d++) {
+                    int nx = mx + dxs6[d];
+                    int ny = my + dys6[d];
+                    int occ = 0, j;
+                    if (nx < 0 || ny < 0 || nx >= (int)def->width ||
+                        ny >= (int)def->height) {
+                        continue;
+                    }
+                    if (def->rows[ny * (int)def->width + nx] == '#') {
+                        continue;
+                    }
+                    for (j = 0; j < (int)e.mission.mob_count; j++) {
+                        if (e.mission.mobs[j].alive && e.mission.mobs[j].x == nx &&
+                            e.mission.mobs[j].y == ny) {
+                            occ = 1;
+                        }
+                    }
+                    if (occ) {
+                        continue;
+                    }
+                    selftest_place(&e.walk, nx, ny, 0);
+                    placed = 1;
+                }
+            }
+            t_check(&t, placed == 1, "Z10: T-0114 — боец у волны cm5 для кадра");
+        }
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 30, 239, 210, EMU_COL_PURPLE) >= 10,
+                "Z10: T-0114 — генокрады волны cm5 видны на экране");
+        t_shot(&t, "t0114_wave_m6");
+        for (k = 0; k < (int)e.mission.mob_count; k++) {
+            if (e.mission.mobs[k].alive) {
+                (void)wah_mission_kill_mob_at(&e.mission, e.mission.mobs[k].x,
+                                              e.mission.mobs[k].y);
+            }
+        }
+        t_check(&t, e.mission.wave_alive == 0u,
+                "Z10: T-0114 — волна cm5 вычищена до нуля");
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        (void)seen;
+        (void)emu_save(&e);
+        WAH_PRINTF("selftest: Z10 T-0114 waves5-6 (m1 5-6, m6 5-11, spawn/kill, shots)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

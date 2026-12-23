@@ -182,7 +182,7 @@ static void test_wave_phases(void)
         run_ms(&m, 700.0, 1, 2);
         CHECK(m.wave_spawned == 2); /* второй через 1.2 с */
     }
-    run_ms(&m, 7000.0, 1, 2);
+    run_ms(&m, 14000.0, 1, 2); /* T-0114: до 10 мобов × 1.2 с */
     CHECK(m.wave_spawned == m.wave_total);
     CHECK(m.phase == WAH_WAVE_HUNT || m.wave_alive == 0);
     CHECK(m.waves_started == started0);
@@ -384,7 +384,8 @@ static void test_t0100(void)
     CHECK(wah_walk_door_closed(&w, 2, 1) == 0);
     CHECK(wah_walk_close_door(&w) == 0);
 
-    /* Формула врагов: wave_total = 2 + rand % (mission_no + 1). */
+    /* T-0114: волна минимум 5–6: wave_total = 5 + rand % (mission_no + 1).
+     * Здесь mission_no = 3 -> 5..8. */
     CHECK(wah_mission_trap_count_calc(12, 8) == 5);
     CHECK(wah_mission_trap_count_calc(30, 30) == 7);
     CHECK(wah_mission_trap_count_calc(50, 50) == 9);
@@ -394,11 +395,11 @@ static void test_t0100(void)
         if (m.phase != WAH_WAVE_SPAWN || m.wave_empty) {
             continue;
         }
-        CHECK(m.wave_total >= 2u && m.wave_total <= 5u);
-        if (m.wave_total == 2u) {
+        CHECK(m.wave_total >= 5u && m.wave_total <= 8u);
+        if (m.wave_total == 5u) {
             saw_min = 1;
         }
-        if (m.wave_total == 5u) {
+        if (m.wave_total == 8u) {
             saw_max = 1;
         }
     }
@@ -730,6 +731,83 @@ static void test_t0113(void)
     CHECK(rolls == 2000 && good > 220 && good < 380); /* ~15% */
 }
 
+/* T-0114: минимум 5–6 генокрадов в волне: wave_total = 5 + rand % (mission_no + 1). */
+static void test_t0114(void)
+{
+    wah_mission m;
+    int seed;
+    int i;
+    int min1 = 99, max1 = 0;
+    int min6 = 99, max6 = 0;
+    int empty6 = 0;
+    int nonempty6 = 0;
+
+    /* Миссия 1: 5–6; миссия 6: 5–11. Первая волна гарантированно не пустая. */
+    for (seed = 1; seed <= 400; seed++) {
+        CHECK(wah_mission_init(&m, &TEST_MAP, 1, (uint32_t)(seed * 2654435761u)) == 1);
+        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2);
+        CHECK(m.wave_empty == 0u && m.phase == WAH_WAVE_SPAWN);
+        CHECK(m.wave_total >= 5u && m.wave_total <= 6u);
+        if ((int)m.wave_total < min1) {
+            min1 = (int)m.wave_total;
+        }
+        if ((int)m.wave_total > max1) {
+            max1 = (int)m.wave_total;
+        }
+        CHECK(wah_mission_init(&m, &TEST_MAP, 6, (uint32_t)(seed * 40503u + 7u)) == 1);
+        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2);
+        CHECK(m.wave_empty == 0u && m.phase == WAH_WAVE_SPAWN);
+        CHECK(m.wave_total >= 5u && m.wave_total <= 11u);
+        CHECK(m.wave_total <= WAH_MAP_MAX_ALIENS);
+        if ((int)m.wave_total < min6) {
+            min6 = (int)m.wave_total;
+        }
+        if ((int)m.wave_total > max6) {
+            max6 = (int)m.wave_total;
+        }
+    }
+    CHECK(min1 == 5 && max1 == 6);
+    CHECK(min6 == 5 && max6 == 11);
+
+    /* Пустые волны по d100 остались (не трогали): пустая — пусто, непустая — 5..10
+     * (миссия 5: доля пустых 5%, у 6-й она 0). */
+    for (seed = 1; seed <= 400; seed++) {
+        CHECK(wah_mission_init(&m, &TEST_MAP, 5, (uint32_t)(seed * 7919u)) == 1);
+        m.first_wave = 0u;
+        m.timer_ms = 1.0;
+        run_ms(&m, 2.0, 1, 2);
+        if (m.wave_empty) {
+            empty6++;
+        } else {
+            nonempty6++;
+            CHECK(m.wave_total >= 5u && m.wave_total <= 10u);
+        }
+    }
+    CHECK(empty6 > 0 && nonempty6 > 0);
+
+    /* Мобы спавнятся по 1.2 с и дохнут: волна доходит до HUNT и чистится в CLEAR. */
+    for (seed = 1; seed <= 50; seed++) {
+        int trial;
+        CHECK(wah_mission_init(&m, &TEST_MAP, 6, (uint32_t)(seed * 1009u + 3u)) == 1);
+        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2);
+        if (m.wave_empty) {
+            continue;
+        }
+        trial = (int)m.wave_total;
+        /* (trial-1) интервалов по 1.2 с + запас. */
+        run_ms(&m, (double)(trial - 1) * WAH_WAVE_SPAWN_INTERVAL_MS + 500.0, 1, 2);
+        CHECK(m.wave_spawned == m.wave_total && m.mob_count == m.wave_total);
+        CHECK(m.wave_alive == m.wave_total);
+        CHECK(m.phase == WAH_WAVE_HUNT);
+        for (i = 0; i < (int)m.mob_count; i++) {
+            CHECK(m.mobs[i].alive == 1u);
+            CHECK(wah_mission_kill_mob_at(&m, m.mobs[i].x, m.mobs[i].y) == 1);
+        }
+        CHECK(m.wave_alive == 0u);
+        CHECK(m.phase == WAH_WAVE_CLEAR);
+    }
+}
+
 int main(void)
 {
     test_table();
@@ -740,6 +818,7 @@ int main(void)
     test_progress_save();
     test_t0105();
     test_t0113();
+    test_t0114();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

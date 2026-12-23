@@ -494,9 +494,9 @@ static void wave_roll_start(wah_mission *m, int px, int py)
     }
     m->wave_empty = 0u;
     m->first_wave = 0u;
-    /* T-0100: врагов больше — wave_total = 2 + rand % (mission_no + 1). */
+    /* T-0114: минимум 5–6 в волне — wave_total = 5 + rand % (mission_no + 1). */
     {
-        uint32_t tot = 2u + ms_rand(m) % (uint32_t)(m->mission_no + 1);
+        uint32_t tot = 5u + ms_rand(m) % (uint32_t)(m->mission_no + 1);
         if (tot > (uint32_t)WAH_MAP_MAX_ALIENS) {
             tot = (uint32_t)WAH_MAP_MAX_ALIENS;
         }
