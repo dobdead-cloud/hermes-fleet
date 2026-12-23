@@ -934,7 +934,7 @@ Issue: #63 (T-0099)
 
 Дедлайн: —
 
-### T-0100 | agent: vm | status: todo
+### T-0100 | agent: vm | status: doing
 
 Issue: #64 (T-0100)
 Спека: `projects/wahagotchi/TZ_V8.md` §T-0100 (отзыв владельца 23.12 после миссий).
