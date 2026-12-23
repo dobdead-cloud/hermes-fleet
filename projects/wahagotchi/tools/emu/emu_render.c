@@ -1716,7 +1716,8 @@ static void render_bridge(Emu *e)
             } else if ((unsigned)m->hp * 10u < (unsigned)maxhp * 3u || m->armor == 0u) {
                 alarm = "РАНЕНИЕ";
                 acol = EMU_COL_RED_BRIGHT;
-            } else if (m->thirst > 65u) {
+            } else if (m->thirst >= 90u) {
+                /* T-0112: «КРАСНАЯ ЖАЖДА» — от 90 (было > 65). */
                 alarm = "КРАСНАЯ ЖАЖДА";
                 acol = EMU_COL_RED_BRIGHT;
             } else if (e->g.progress.dailyQuestProgress > 0u && !e->g.progress.dailyQuestClaimed) {

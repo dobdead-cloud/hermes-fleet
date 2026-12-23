@@ -223,10 +223,51 @@ int wah_curse_roll(wah_game *g)
     return WAH_RAGE_RESISTED;
 }
 
+/* T-0112: срыв в Роту Смерти — только на барже (Мостик/Логово, отчёт).
+ * Пока идёт вылазка, миссия на карте или патруль, Ярость 100 — флаг «на грани»:
+ * шкала стоит на 100, превращения нет. */
+static int curse_on_barge(const wah_game *g)
+{
+    if (g == NULL) {
+        return 0;
+    }
+    if (g->mapMission) {
+        return 0;
+    }
+    if (g->radar.status == WAH_RADAR_ACTIVE) {
+        return 0;
+    }
+    if (g->marine.activeActionType == WAH_ACTION_SORTIE ||
+        g->marine.activeActionType == WAH_ACTION_PATROL) {
+        return 0;
+    }
+    switch (g->state) {
+    case ST_MAIN:
+    case ST_LIST:
+    case ST_ORDER:
+    case ST_RESULT:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+int wah_curse_on_edge(const wah_game *g)
+{
+    if (g == NULL || g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return 0;
+    }
+    return (g->marine.rage >= 100u) ? 1 : 0;
+}
+
 int wah_curse_on_rage(wah_game *g)
 {
     if (g == NULL || g->marine.rank == WAH_RANK_DEATH_COMPANY ||
         g->marine.rage < 100u) {
+        return WAH_RAGE_CALM;
+    }
+    /* T-0112: проверка Ярости — только на барже */
+    if (!curse_on_barge(g)) {
         return WAH_RAGE_CALM;
     }
     return wah_curse_roll(g);
@@ -241,6 +282,11 @@ int wah_curse_check_rage_online(wah_game *g)
         return WAH_RAGE_CALM;
     }
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return WAH_RAGE_CALM;
+    }
+    /* T-0112: онлайн-проверка — тоже только на барже. В вылазке/миссии/патруле
+     * Ярость 100 остаётся флагом «на грани» до возвращения. */
+    if (!curse_on_barge(g)) {
         return WAH_RAGE_CALM;
     }
     return wah_curse_roll(g);

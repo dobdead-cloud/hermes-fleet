@@ -84,6 +84,10 @@ int fsm_title_press_b(wah_game *g)
         st = ST_MAIN;
     }
     g->state = st;
+    if (st == ST_MAIN) {
+        /* T-0112: вход на баржу с заголовка — проверка Ярости (загруженный сейв). */
+        (void)wah_curse_check_rage_online(g);
+    }
     return (int)st;
 }
 
@@ -102,6 +106,8 @@ int fsm_title_input(wah_game *g, uint8_t key)
 void fsm_to_main(wah_game *g)
 {
     fsm_set_state(g, ST_MAIN);
+    /* T-0112: возврат на баржу — Ярость 100 проверяется здесь, не в бою. */
+    (void)wah_curse_check_rage_online(g);
 }
 
 void fsm_open_list(wah_game *g)
@@ -202,6 +208,9 @@ void fsm_result_ack(wah_game *g)
         return;
     }
     g->state = ST_MAIN;
+    /* T-0112: после вылазки/миссии/патруля — проверка Ярости на барже.
+     * экран Роты Смерти поднимется через pendingDcScreen. */
+    (void)wah_curse_check_rage_online(g);
 }
 
 void fsm_death_ack(wah_game *g)

@@ -540,6 +540,8 @@ int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits)
     wah_curse_add_rage_src(g, (3 - hits) - 2, WAH_CURSE_SRC_RITUAL);
     game_chronicle_add(g, WAH_CHRON_RITUAL, 3, (int16_t)drop);
     ritual_cooldown_set(g, 2, nowEpoch);
+    /* T-0112: чаша на барже может докатить Ярость до 100 — проверка сразу. */
+    (void)wah_curse_check_rage_online(g);
     return 0;
 }
 
@@ -649,6 +651,8 @@ void game_art_complete(wah_game *g)
     g->marine.actionParam = 0u;
     game_chronicle_add(g, WAH_CHRON_RITUAL, 5, (int16_t)th_drop);
     wah_progression_achievements_sync(g);
+    /* T-0112: Молитва завершается на барже — проверка Ярости сразу. */
+    (void)wah_curse_check_rage_online(g);
 }
 
 void game_tick_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline)

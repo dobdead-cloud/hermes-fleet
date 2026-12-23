@@ -177,7 +177,7 @@ int main(void)
     CHECK(g.radar.xp_frag == 2u); /* T-0097: плоский фраг 2 XP (не растёт с рангом) */
     CHECK(g.radar.req_frag == 1u);
     CHECK(g.marine.killsTotal == 1u);
-    CHECK(g.marine.thirst == 15u); /* T-0071: фраг TH не даёт */
+    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 5u); /* T-0112: фраг +0.05 TH */
     CHECK(wah_achievement_has(&g.progress, 0u)); /* Первая кровь */
 
     game_init(&g, 6u, 1000u);
@@ -248,19 +248,19 @@ int main(void)
     wah_combat_damage_apply(&g, 20u);
     CHECK(g.marine.hp == 80u);
 
-    /* Касание центра: урон AR, +5 TH +4 RG, ПРОПУЩЕНО */
+    /* Касание центра: урон AR, +3 TH +4 RG, ПРОПУЩЕНО (T-0112) */
     game_init(&g, 12u, 1000u);
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 2u, 30u, 0u);
     wah_combat_center_attack(&g, 0u);
     CHECK(g.marine.armor == 25u); /* 40 − 15 */
     CHECK(g.marine.hp == 100u);
-    CHECK(g.marine.thirst == 20u);
+    CHECK(g.marine.thirst == 18u);
     CHECK(g.marine.rage == 4u);
     CHECK(g.radar.missed == 1u);
     CHECK(g.radar.blips[0].active == 0u);
 
-    /* Штурмовик: парирование 0.4 с, +8 TH (×1.2 = 10), без урона */
+    /* Штурмовик: парирование 0.4 с, +4 TH (×1.2 = 5), без урона (T-0112) */
     game_init(&g, 13u, 1000u);
     g.marine.rank = WAH_RANK_STORMTROOPER;
     g.marine.level = 6u;
@@ -279,7 +279,7 @@ int main(void)
     CHECK(g.radar.blips[0].active == 0u);
     CHECK(g.marine.armor == 100u);
     CHECK(g.marine.hp == 100u);
-    CHECK(g.marine.thirst == 25u); /* 15 + 10 */
+    CHECK(g.marine.thirst == 20u); /* T-0112: 15 + 5 (4 × 1.2 вверх) */
     CHECK(g.radar.kills == 1u);
     CHECK(g.radar.xp_frag == 2u); /* T-0097: плоский фраг 2 XP — ранг 2 не влияет */
 
@@ -297,7 +297,7 @@ int main(void)
     CHECK(g.radar.parry_active == 0u);
     CHECK(g.radar.blips[0].active == 0u);
     CHECK(g.marine.armor == 85u);
-    CHECK(g.marine.thirst == 21u); /* 15 + 5×1.2 (вверх) */
+    CHECK(g.marine.thirst == 19u); /* T-0112: 15 + 3×1.2 (вверх) = 18.6 → 19 */
     CHECK(g.marine.rage == 10u);  /* пол Ярости на 6-м уровне = 10 */
     CHECK(g.radar.missed == 1u);
 
@@ -565,7 +565,7 @@ int main(void)
     CHECK(g.marine.hp == 64u);
     CHECK(g.radar.blips[0].active == 1u);
     CHECK(g.radar.blips[0].ring == 0u);
-    CHECK(g.marine.thirst == 20u);
+    CHECK(g.marine.thirst == 18u);
     CHECK(g.marine.rage == 4u);
 
     /* Патриарх появляется с отметки 04:30 5-минутной вылазки */

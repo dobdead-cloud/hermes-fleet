@@ -770,8 +770,8 @@ static void kill_all_blips(wah_game *g)
             g->radar.xp_frag += v;
             g->radar.req_frag += 1u;
             g->marine.killsTotal++;
-            wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 10u),
-                                           WAH_CURSE_SRC_FRAG); /* +0.1 TH за фраг */
+            wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 5u),
+                                           WAH_CURSE_SRC_FRAG); /* T-0112: +0.05 TH за фраг */
         }
     }
     wah_progression_achievements_sync(g);

@@ -7788,6 +7788,83 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: Z12 T-0116 apothecary/repair choice cap/cost/time=ok\n");
     }
 
+    /* ==== Z13. T-0112: жажда/Рота Смерти — срыв только на барже, медленнее TH,
+     * «КРАСНАЯ ЖАЖДА» от 90 ==== */
+    {
+        uint8_t rank0;
+        int guard;
+
+        emu_init(&e, seed + 209u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "Z13: T-0112 Мостик");
+        rank0 = e.g.marine.rank;
+        /* Новые ставки TH (Скаут): фраг 0.05, парирование 4, прорыв 3 */
+        t_check(&t, wah_combat_th_gain_centi(&e.g, 5u) == 5 &&
+                        wah_combat_th_gain(&e.g, 4u) == 4 &&
+                        wah_combat_th_gain(&e.g, 3u) == 3,
+                "Z13: T-0112 ставки TH — фраг 0.05, парирование 4, прорыв 3");
+        /* Во время вылазки RG=100 — только флаг «на грани» */
+        e.g.state = ST_SORTIE;
+        e.page = EMU_PAGE_SORTIE;
+        wah_radar_start(&e.g, 2u, e.epoch);
+        e.g.marine.rage = 100u;
+        t_frames(&t, 30, 0);
+        t_check(&t, e.g.marine.rank == rank0 && e.g.radar.status == WAH_RADAR_ACTIVE,
+                "Z13: T-0112 в вылазке RG 100 — Рота Смерти не наступает");
+        t_check(&t, e.g.marine.rage == 100u && wah_curse_on_edge(&e.g) == 1,
+                "Z13: T-0112 в вылазке RG 100 — флаг «на грани»");
+        t_check(&t, wah_curse_on_rage(&e.g) == WAH_RAGE_CALM &&
+                        wah_curse_check_rage_online(&e.g) == WAH_RAGE_CALM,
+                "Z13: T-0112 проверка в вылазке молчит");
+        /* То же в миссии на карте (mapMission=1) — тоже только флаг */
+        e.g.mapMission = 1u;
+        t_check(&t, wah_curse_check_rage_online(&e.g) == WAH_RAGE_CALM &&
+                        e.g.marine.rank == rank0,
+                "Z13: T-0112 в миссии на карте RG 100 — не срывает");
+        e.g.mapMission = 0u;
+        /* Вылазка кончилась: итоги — ещё не Рота */
+        e.g.marine.hp = 100u;
+        wah_radar_finish(&e.g, 0u, 0u);
+        t_frames(&t, 2, 0);
+        t_check(&t, e.g.state == ST_RESULT && e.g.marine.rank == rank0,
+                "Z13: T-0112 итоги вылазки — боец ещё не в Роте");
+        /* [C] на итогах → баржа: проверка Ярости и экран Роты Смерти */
+        e.g.marine.rage = 100u;
+        t_tap(&t, SDLK_RIGHT);
+        guard = 0;
+        while (e.g.marine.rank != WAH_RANK_DEATH_COMPANY && guard++ < 50) {
+            e.g.marine.rage = 100u;
+            (void)wah_curse_on_rage(&e.g);
+        }
+        t_frames(&t, 1, 0);
+        t_check(&t, e.g.marine.rank == WAH_RANK_DEATH_COMPANY &&
+                        e.g.pendingDcScreen == 1u && e.g.state == ST_DEATH_COMPANY,
+                "Z13: T-0112 на барже RG 100 -> Рота Смерти и экран перехода");
+        emu_render(&e);
+        t_shot(&t, "t0112_dc_barge");
+        t_tap(&t, SDLK_RIGHT); /* [C] закрыть экран Роты */
+        t_check(&t, e.g.state == ST_MAIN && e.g.pendingDcScreen == 0u,
+                "Z13: T-0112 экран Роты закрыт -> Мостик");
+        /* «КРАСНАЯ ЖАЖДА» на Мостике — от 90 */
+        e.g.marine.thirst = 92u;
+        e.g.marine.rage = 30u;
+        e.g.marine.rank = WAH_RANK_SCOUT;
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 100u;
+        e.page = EMU_PAGE_BRIDGE;
+        e.now_ms = 100.0;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0112_bridge_thirst92");
+        e.g.marine.thirst = 60u;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0112_bridge_thirst60");
+        e.g.marine.thirst = 0u;
+        WAH_PRINTF("selftest: Z13 T-0112 curse barge-only/th-rates/alarm90=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();

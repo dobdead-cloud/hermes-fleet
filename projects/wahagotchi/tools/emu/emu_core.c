@@ -1380,6 +1380,8 @@ static void handle_short_ac(Emu *e, int button)
                 emu_map_stop(e);
                 e->g.state = ST_MAIN;
                 e->page = EMU_PAGE_CAMPAIGN;
+                /* T-0112: миссия закончилась — Ярость 100 проверяется на барже. */
+                (void)wah_curse_check_rage_online(&e->g);
                 if (no >= 1 && no <= WAH_MISSION_COUNT) {
                     e->mission_cursor = no - 1;
                 }

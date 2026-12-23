@@ -17,9 +17,9 @@ enum {
  * честная строка сводки (сколько какая шкала получила от чего). */
 enum {
     WAH_CURSE_SRC_FRAG = 0,
-    WAH_CURSE_SRC_BREACH,   /* цель дошла до центра: +5 TH / +4 RG */
+    WAH_CURSE_SRC_BREACH,   /* цель дошла до центра: +3 TH / +4 RG (T-0112) */
     WAH_CURSE_SRC_MISS,     /* выстрел в пустоту: +0.5 TH / +3 RG */
-    WAH_CURSE_SRC_PARRY,    /* парирование: +8 TH, фраг +0.3 TH */
+    WAH_CURSE_SRC_PARRY,    /* парирование: +4 TH (T-0112) */
     WAH_CURSE_SRC_EVENT,    /* карточка дозора/события */
     WAH_CURSE_SRC_PATROL,   /* груз патруля */
     WAH_CURSE_SRC_RITUAL,   /* ритуал: сброс TH, Ярость за промах испытания */
@@ -41,6 +41,8 @@ void wah_curse_add_rage_src(struct wah_game *g, int delta, uint8_t src);
 void wah_curse_src_reset(struct wah_game *g);
 int wah_curse_th_src_centi(const struct wah_game *g, uint8_t src);
 int wah_curse_rg_src(const struct wah_game *g, uint8_t src);
+/* T-0112: Ярость 100 вне боя — флаг «на грани» (возвращает 1), не превращение. */
+int wah_curse_on_edge(const struct wah_game *g);
 /* T-0080: записать фактический вклад в копилку источника, не меняя шкалу.
  * Нужно пассивному тику: он считает сам (дроби, кап, перелив), а в копилку
  * идёт разница «было/стало». */
