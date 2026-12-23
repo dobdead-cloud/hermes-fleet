@@ -4417,6 +4417,140 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: U T-0094 campaign page (carousel/head/list/locked/loadout/tut3/legacy)=ok\n");
     }
 
+    /* ==== V. T-0096: радар-HUD у круга + баннер перегрева; карта контуром ==== */
+    {
+        emu_init(&e, seed + 96u, NULL, 1);
+        emu_finish_boot(&e);
+        t_check(&t, e.g.state == ST_TITLE, "V: TITLE");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "V: MAIN");
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST, "V: список Вылазки");
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE); /* скип заставки «ВЫСАДКА» */
+        t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
+                "V: вылазка стартовала");
+
+        /* HUD вокруг круга: бары ЗДОР/БРОНЯ в углах у круга, без верхней инфополосы. */
+        clear_radar_blips(&e.g);
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 45u, 1u, 0u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.beam_angle = 65u;
+        e.g.radar.elapsed_ms = 400u;
+        e.g.radar.heat = 30u;
+        e.radar_msg_kind = 0;
+        e.radar_msg_until_ms = 0.0;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 3, 14, 74, 19, EMU_COL_FG) > 50,
+                "V: полоса ЗДОР — в угловом блоке у круга (верх-лево)");
+        t_check(&t, zone_color_pixels(&e, 165, 14, 236, 19, EMU_COL_BLUE) > 20,
+                "V: полоса БРОНЯ — в угловом блоке у круга (верх-право)");
+        t_check(&t, zone_color_pixels(&e, 4, 199, 49, 204, EMU_COL_FG) > 5,
+                "V: полоса ЖАР — в нижнем-левом блоке у круга");
+        t_check(&t, zone_color_pixels(&e, 187, 186, 238, 199, EMU_COL_BG) < 52 * 14,
+                "V: блок умения — в нижнем-правом углу у круга (есть рамка/текст)");
+        t_check(&t, candles_zone_pixels(&e, 80, 0, 100, 32) > 100,
+                "V: верхней инфополосы нет — фон/арт виден над кругом");
+        t_shot(&t, "t0096_radar_hud");
+
+        /* Перегрев/клин: баннер крупно по центру поверх радара (1–2 с). */
+        clear_radar_blips(&e.g);
+        e.g.radar.heat = 95u;
+        e.g.radar.jammed = 0u;
+        e.g.radar.jam_clicks = 0u;
+        e.radar_prev_jammed = 0u;
+        e.radar_msg_kind = 0;
+        e.radar_msg_until_ms = 0.0;
+        t_tap(&t, SDLK_SPACE); /* промах: +10 -> 100 -> клин */
+        t_frames(&t, 1, 0);
+        t_check(&t, e.g.radar.jammed == 1u, "V: нагрев 100 -> клин");
+        t_check(&t, e.radar_msg_kind == 1 && e.radar_msg_until_ms > e.now_ms,
+                "V: баннер перегрева включён (1–2 с)");
+        emu_render(&e);
+        {
+            int center = zone_color_pixels(&e, 56, 92, 184, 130, EMU_COL_RED_BRIGHT) +
+                         zone_color_pixels(&e, 56, 92, 184, 130, EMU_COL_GOLD_BRIGHT);
+            t_check(&t, center > 200, "V: ПЕРЕГРЕВ крупно по центру поверх радара");
+        }
+        t_shot(&t, "t0096_radar_overheat");
+        t_frames(&t, 62, 0); /* ~2 с */
+        t_check(&t, e.radar_msg_until_ms <= e.now_ms, "V: баннер гаснет через ~1.6 с");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 56, 92, 184, 130, EMU_COL_RED_BRIGHT) == 0,
+                "V: после баннера центр радара чист");
+
+        /* Прочистка клина 3x[A] — баннер «КЛИН ПРОЧИЩЕН» по центру. */
+        t_tap(&t, SDLK_LEFT);
+        t_tap(&t, SDLK_LEFT);
+        t_tap(&t, SDLK_LEFT);
+        t_frames(&t, 1, 0);
+        t_check(&t, e.g.radar.jammed == 0u && e.radar_msg_kind == 2 &&
+                        e.radar_msg_until_ms > e.now_ms,
+                "V: клин прочищен — баннер по центру");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 36, 100, 204, 124, EMU_COL_FG) > 100,
+                "V: КЛИН ПРОЧИЩЕН крупно по центру");
+        t_shot(&t, "t0096_radar_cleared");
+        emu_map_stop(&e);
+
+        /* Карта: зелёный контур коридоров вместо квадратов на каждый тайл. */
+        {
+            static const char *const V_MAPS[2] = { "tut3", "cm1" };
+            int mi;
+            for (mi = 0; mi < 2; mi++) {
+                const wah_map_def *def = emu_map_find(V_MAPS[mi]);
+                char nm[64];
+                t_check(&t, def != NULL, "V: карта вшита");
+                if (def == NULL) {
+                    continue;
+                }
+                e.g.state = ST_MAIN;
+                e.page = EMU_PAGE_BRIDGE;
+                t_check(&t, emu_map_start(&e, def) == 1, "V: вход в карту");
+                e.mission.goal = (wah_goal_kind)0;
+                e.mission.timer_ms = 1e9;
+                t_frames(&t, 1, 0);
+                emu_render(&e);
+                t_check(&t, zone_color_pixels(&e, 0, 0, 239, 210, EMU_COL_PANEL) == 0,
+                        "V: на карте нет рамок-панелей на каждом тайле");
+                t_check(&t, zone_color_pixels(&e, 0, 0, 239, 210, EMU_COL_FG) > 800,
+                        "V: стены — зелёные линии-контур");
+                snprintf(nm, sizeof(nm), "t0096_map_%s", V_MAPS[mi]);
+                t_shot(&t, nm);
+                if (mi == 1) {
+                    /* Закрытая дверь — яркая заливка в створе, открытая — тусклая рамка. */
+                    int open_cnt;
+                    int closed_cnt;
+                    int k;
+                    for (k = 0; k < (int)e.walk.door_count; k++) {
+                        e.walk.door_closed[k] = 0u;
+                    }
+                    emu_render(&e);
+                    open_cnt = zone_color_pixels(&e, 0, 0, 239, 210, EMU_COL_GOLD_BRIGHT);
+                    for (k = 0; k < (int)e.walk.door_count; k++) {
+                        e.walk.door_closed[k] = 1u;
+                    }
+                    emu_render(&e);
+                    closed_cnt = zone_color_pixels(&e, 0, 0, 239, 210, EMU_COL_GOLD_BRIGHT);
+                    t_check(&t, closed_cnt > open_cnt + 20,
+                            "V: закрытые двери ярче/заливкой, открытые — рамкой");
+                    t_shot(&t, "t0096_map_cm1_doors_closed");
+                    for (k = 0; k < (int)e.walk.door_count; k++) {
+                        e.walk.door_closed[k] = 0u;
+                    }
+                }
+                emu_map_stop(&e);
+            }
+        }
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        WAH_PRINTF("selftest: V T-0096 radar HUD around circle + overheat banner + map contour=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();

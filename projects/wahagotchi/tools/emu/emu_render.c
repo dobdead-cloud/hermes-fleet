@@ -2954,7 +2954,8 @@ static void render_radar(Emu *e)
         int phase = ((int)(e->now_ms / 200.0)) & 1;
         fb_text_center(e, 212, "ЭВАКУАЦИЯ...", phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_RED_BRIGHT, 1);
         bar(e, 50, 227, 140, 7, (int)r->c_hold_ms, (int)WAH_EVAC_HOLD_MS, EMU_COL_GOLD_BRIGHT);
-    } else if (e->flash_until_ms > e->now_ms && e->flash_text[0] != '\0') {
+    } else if (e->flash_until_ms > e->now_ms && e->flash_text[0] != '\0' &&
+               !(e->radar_msg_until_ms > e->now_ms && e->radar_msg_kind != 0)) {
         int w = emu_utf8_chars(e->flash_text) * 6 + 12;
         if (w > 200) {
             w = 200;
@@ -4247,11 +4248,11 @@ static void render_map(Emu *e)
                         fb_frame(e, sx + T / 2 - 2, sy + 1, 4, T - 2, dc);
                     }
                 } else {
-                    /* неоднозначно — квадрат в центре створа */
+                    /* неоднозначно — квадрат 8x8 в центре створа */
                     if (closed) {
-                        fb_rect(e, sx + 5, sy + 5, 6, 6, dc);
+                        fb_rect(e, sx + 4, sy + 4, 8, 8, dc);
                     } else {
-                        fb_frame(e, sx + 5, sy + 5, 6, 6, dc);
+                        fb_frame(e, sx + 4, sy + 4, 8, 8, dc);
                     }
                 }
             } else if (t == '!') {
