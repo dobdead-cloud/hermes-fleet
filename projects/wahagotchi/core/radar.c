@@ -200,6 +200,8 @@ void wah_radar_start(wah_game *g, uint8_t duration_min, uint32_t nowEpoch)
     r->boss_at_ms = (duration_min == 5u) ? (WAH_BOSS_SPAWN_BASE_MS / (uint32_t)r->scale) : 0u;
     r->auspex_ready_ms = 0u;
     r->parry_target = -1;
+    /* T-0104: ствол по рангу (эмулятор затем перебьёт его стволом из СБОРа). */
+    wah_combat_radar_default_loadout(g);
     g->marine.activeActionType = WAH_ACTION_SORTIE;
     g->marine.actionParam = 0u;
     g->marine.lastUpdateEpoch = nowEpoch;
@@ -664,6 +666,7 @@ void wah_radar_advance(wah_game *g, uint32_t ms)
                                    r->beam_period_ms);
     }
     process_due(g);
+    wah_combat_radar_reload_step(g); /* T-0104: магазин дозаряжен по времени */
 }
 
 int wah_radar_press_a(wah_game *g)
@@ -683,6 +686,9 @@ int wah_radar_press_a(wah_game *g)
             r->jammed = 0u;
             r->jam_clicks = 0u;
             r->heat = 0u;
+            /* T-0104: к сбросу перегрева добавляется перезарядка магазина. */
+            r->ammo = 0u;
+            r->reload_until_ms = r->elapsed_ms + (uint32_t)r->reload_ms;
             return 2;
         }
         return 1;

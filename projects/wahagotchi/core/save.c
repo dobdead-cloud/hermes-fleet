@@ -429,6 +429,14 @@ static void read_radar(rd_t *r, wah_radar *rd)
         b->lit_age_ms = r_u32(r);
         b->lit = r_u8(r);
     }
+    /* T-0104: магазин/перезарядка в сейв не входят (версия та же) — вылазка
+     * всегда стартует с полным магазином, см. wah_radar_start. */
+    rd->ammo = 0u;
+    rd->ammo_max = 0u;
+    rd->reload_ms = 0u;
+    rd->reload_until_ms = 0u;
+    rd->weapon_id = -2;
+    rd->melee_only = 0u;
 }
 
 static void write_chronicle(wr_t *w, const wah_chronicle_entry *e)

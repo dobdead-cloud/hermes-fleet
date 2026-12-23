@@ -33,4 +33,14 @@ int wah_combat_press_b(struct wah_game *g);
 int wah_combat_parry(struct wah_game *g);
 void wah_combat_boss_hit(struct wah_game *g, uint8_t idx);
 
+/* T-0104: луч-наведение, тусклые цели, магазин и перезарядка на радаре. */
+uint16_t wah_combat_ammo_max(int weapon_id);
+uint32_t wah_combat_reload_ms(int weapon_id);
+void wah_combat_radar_default_loadout(struct wah_game *g);
+void wah_combat_radar_loadout(struct wah_game *g, int weapon_id);
+int wah_combat_blip_in_beam(const struct wah_game *g, const wah_blip *b);
+uint8_t wah_combat_blip_bright(const struct wah_game *g, const wah_blip *b);
+uint8_t wah_combat_radar_reloading(const struct wah_game *g);
+void wah_combat_radar_reload_step(struct wah_game *g);
+
 #endif /* WAH_COMBAT_H */

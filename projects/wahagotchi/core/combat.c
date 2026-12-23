@@ -5,6 +5,7 @@
 #include "content.h"
 #include "curse.h"
 #include "game.h"
+#include "loadout.h"
 #include "progression.h"
 #include "radar.h"
 
@@ -53,6 +54,182 @@ uint8_t wah_combat_jam_clear(const wah_game *g)
         return 3u;
     }
     return g_weapons[base_rank(g)].jam_clear;
+}
+
+/* T-0104: магазин по стволу (TZ_V7 §T-0104; «из СБОРа»). В каталоге T-0085
+ * оружия «мелта» нет — её 8 патронов некуда вешать; дробовик/ракетница взяты
+ * по 8, огнемёт 20, тяж. огнемёт 40, штурм-пушка 60 (как тяжёлый болтер).
+ * Ближний бой и «ствола нет» — 0 (стрелять нечем, melee-only). */
+uint16_t wah_combat_ammo_max(int weapon_id)
+{
+    switch (weapon_id) {
+    case WAH_W_BOLTER:
+        return 30u;
+    case WAH_W_STORM_BOLTER:
+        return 40u;
+    case WAH_W_HEAVY_BOLTER:
+        return 60u;
+    case WAH_W_PLASMA_PISTOL:
+        return 20u; /* «плазма 20» */
+    case WAH_W_BOLT_PISTOL:
+        return 12u; /* «пистолет 12» */
+    case WAH_W_SHOTGUN:
+        return 8u;
+    case WAH_W_FLAMER:
+        return 20u;
+    case WAH_W_HEAVY_FLAMER:
+        return 40u;
+    case WAH_W_MISSILE_LAUNCHER:
+        return 8u;
+    case WAH_W_ASSAULT_CANNON:
+        return 60u;
+    default:
+        return 0u;
+    }
+}
+
+/* T-0104: перезарядка — 2 с, тяжёлое (тяж. болтер, штурм-пушка, ракетница) 3 с. */
+uint32_t wah_combat_reload_ms(int weapon_id)
+{
+    switch (weapon_id) {
+    case WAH_W_HEAVY_BOLTER:
+    case WAH_W_ASSAULT_CANNON:
+    case WAH_W_MISSILE_LAUNCHER:
+        return WAH_RADAR_RELOAD_HEAVY_MS;
+    default:
+        return WAH_RADAR_RELOAD_MS;
+    }
+}
+
+void wah_combat_radar_loadout(wah_game *g, int weapon_id)
+{
+    wah_radar *r;
+    uint16_t amax;
+
+    if (g == NULL) {
+        return;
+    }
+    r = &g->radar;
+    amax = (weapon_id < 0) ? 0u : wah_combat_ammo_max(weapon_id);
+    r->reload_until_ms = 0u;
+    if (amax == 0u) {
+        r->weapon_id = -1;
+        r->melee_only = 1u;
+        r->ammo_max = 0u;
+        r->ammo = 0u;
+        r->reload_ms = 0u;
+        return;
+    }
+    r->weapon_id = (int8_t)weapon_id;
+    r->melee_only = 0u;
+    r->ammo_max = amax;
+    r->ammo = amax;
+    r->reload_ms = (uint16_t)wah_combat_reload_ms(weapon_id);
+}
+
+/* T-0104: ствол по умолчанию от ранга — если СБОР не передал свой (ядерные
+ * тесты, старые сценарии). Сангвинарная гвардия — только ближний бой. */
+void wah_combat_radar_default_loadout(wah_game *g)
+{
+    uint8_t br;
+    int wid;
+
+    if (g == NULL) {
+        return;
+    }
+    br = base_rank(g);
+    switch (br) {
+    case WAH_RANK_SCOUT:
+        wid = WAH_W_BOLT_PISTOL;
+        break;
+    case WAH_RANK_DEVASTATOR:
+        wid = WAH_W_HEAVY_BOLTER;
+        break;
+    case WAH_RANK_STORMTROOPER:
+        wid = WAH_W_BOLT_PISTOL;
+        break;
+    case WAH_RANK_TACTICAL:
+        wid = WAH_W_BOLTER;
+        break;
+    case WAH_RANK_SERGEANT:
+        wid = WAH_W_STORM_BOLTER;
+        break;
+    case WAH_RANK_TERMINATOR:
+        wid = WAH_W_STORM_BOLTER;
+        break;
+    case WAH_RANK_SANGUINARY_GUARD:
+    default:
+        wid = -1;
+        break;
+    }
+    wah_combat_radar_loadout(g, wid);
+}
+
+/* T-0104: блип накрыт лучом — угол в секторе beam_angle ± половина сектора. */
+int wah_combat_blip_in_beam(const wah_game *g, const wah_blip *b)
+{
+    int d;
+
+    if (g == NULL || b == NULL) {
+        return 0;
+    }
+    d = (int)((uint32_t)b->angle % 360u) - (int)((uint32_t)g->radar.beam_angle % 360u);
+    while (d < -180) {
+        d += 360;
+    }
+    while (d > 180) {
+        d -= 360;
+    }
+    if (d < 0) {
+        d = -d;
+    }
+    return (d <= (int)WAH_BEAM_SECTOR_HALF_DEG) ? 1 : 0;
+}
+
+/* T-0104: яркая цель — в окне яркости (или вплотную, T-0098). Тусклая —
+ * видна только ауспексом: шанс попадания 50%. */
+uint8_t wah_combat_blip_bright(const wah_game *g, const wah_blip *b)
+{
+    const wah_radar *r;
+
+    if (g == NULL || b == NULL) {
+        return 0u;
+    }
+    r = &g->radar;
+    if (!b->active || b->venting) {
+        return 0u;
+    }
+    if (wah_radar_blip_point_blank(r, b)) {
+        return 1u;
+    }
+    if (b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(r, b)) {
+        return 1u;
+    }
+    return 0u;
+}
+
+uint8_t wah_combat_radar_reloading(const wah_game *g)
+{
+    if (g == NULL) {
+        return 0u;
+    }
+    return (uint8_t)((g->radar.reload_until_ms != 0u &&
+                      g->radar.elapsed_ms < g->radar.reload_until_ms) ? 1u : 0u);
+}
+
+/* T-0104: перезарядка дошла до конца — полный магазин. */
+void wah_combat_radar_reload_step(wah_game *g)
+{
+    wah_radar *r;
+
+    if (g == NULL) {
+        return;
+    }
+    r = &g->radar;
+    if (r->reload_until_ms != 0u && r->elapsed_ms >= r->reload_until_ms) {
+        r->reload_until_ms = 0u;
+        r->ammo = r->ammo_max;
+    }
 }
 
 uint16_t wah_combat_crit_window_ms(const wah_game *g)
@@ -658,6 +835,14 @@ static int find_target(const wah_game *g, int *crit_out)
         if (!blip_visible(g, b)) {
             continue;
         }
+        /* T-0104: стрельба только по лучу; в ближнем бою — только вплотную. */
+        if (g->radar.melee_only) {
+            if (!wah_radar_blip_point_blank(&g->radar, b)) {
+                continue;
+            }
+        } else if (!wah_combat_blip_in_beam(g, b)) {
+            continue;
+        }
         if (best_vis < 0 || b->ring > g->radar.blips[best_vis].ring) {
             best_vis = i;
         }
@@ -681,13 +866,21 @@ static int find_next_visible(const wah_game *g, int exclude)
     int i;
 
     for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        const wah_blip *b = &g->radar.blips[i];
         if (i == exclude) {
             continue;
         }
-        if (!blip_visible(g, &g->radar.blips[i])) {
+        if (!blip_visible(g, b)) {
             continue;
         }
-        if (best < 0 || g->radar.blips[i].ring > g->radar.blips[best].ring) {
+        if (g->radar.melee_only) {
+            if (!wah_radar_blip_point_blank(&g->radar, b)) {
+                continue;
+            }
+        } else if (!wah_combat_blip_in_beam(g, b)) {
+            continue;
+        }
+        if (best < 0 || b->ring > g->radar.blips[best].ring) {
             best = i;
         }
     }
@@ -706,6 +899,8 @@ int wah_combat_press_b(wah_game *g)
     int any_crit = 0;
     uint8_t kind;
     int crit_double;
+    int hits_any = 0;
+    int miss_any = 0;
 
     if (g == NULL) {
         return -1;
@@ -720,12 +915,29 @@ int wah_combat_press_b(wah_game *g)
     if (r->jammed) {
         return -2;
     }
+    wah_combat_radar_reload_step(g);
     if (r->elapsed_ms < r->shoot_block_until_ms) {
+        return -2;
+    }
+    if (r->reload_until_ms != 0u) {
+        return -2; /* T-0104: ПЕРЕЗАРЯДКА — стрельба стоп */
+    }
+    if (r->ammo_max > 0u && r->ammo == 0u) {
+        r->reload_until_ms = r->elapsed_ms + (uint32_t)r->reload_ms;
         return -2;
     }
     idx = find_target(g, &crit);
     if (idx < 0) {
+        if (r->melee_only) {
+            return 0; /* T-0104: без ствола замах по воздуху — без нагрева и штрафа */
+        }
         /* выстрел в пустоту: нагрев +10, +0.5 TH, RG +3 (штраф) */
+        if (r->ammo_max > 0u && r->ammo > 0u) {
+            r->ammo--;
+            if (r->ammo == 0u) {
+                r->reload_until_ms = r->elapsed_ms + (uint32_t)r->reload_ms;
+            }
+        }
         wah_combat_add_heat(g, 10);
         wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 50u),
                                        WAH_CURSE_SRC_MISS);
@@ -767,6 +979,27 @@ int wah_combat_press_b(wah_game *g)
                 break;
             }
             b = &g->radar.blips[idx];
+        }
+        /* T-0104: выстрел −1 патрон; магазин 0 → ПЕРЕЗАРЯДКА 2/3 с. */
+        if (r->ammo_max > 0u) {
+            if (r->ammo == 0u) {
+                break;
+            }
+            r->ammo--;
+            if (r->ammo == 0u) {
+                r->reload_until_ms = r->elapsed_ms + (uint32_t)r->reload_ms;
+            }
+        }
+        /* T-0104: тусклая цель (вне окна яркости, видна ауспексом) — 50% на
+         * попадание; промах = missed++ без урона. */
+        if (!r->melee_only && !wah_combat_blip_bright(g, b)) {
+            if (wah_rng_bounded(&g->rng, 100u) >= 50u) {
+                r->missed++;
+                r->crit_streak = 0u;
+                wah_combat_add_heat(g, (int)w->heat);
+                miss_any = 1;
+                continue;
+            }
         }
         kind = b->kind;
         crit_double = 0;
@@ -823,10 +1056,13 @@ int wah_combat_press_b(wah_game *g)
         } else {
             b->hp = (uint16_t)(b->hp - (uint16_t)dmg);
         }
+        hits_any = 1;
         if (kind == WAH_BLIP_PATRIARCH && b->hp > 0u) {
             wah_combat_boss_hit(g, idx);
         }
-        wah_combat_add_heat(g, (int)w->heat);
+        if (!r->melee_only) {
+            wah_combat_add_heat(g, (int)w->heat); /* T-0104: в ближнем бою нагрева нет */
+        }
         if (crit) {
             r->crit_streak++;
             if (r->crit_streak >= 10u) {
@@ -858,7 +1094,13 @@ int wah_combat_press_b(wah_game *g)
             break;
         }
     }
-    return any_crit ? 1 : 2;
+    if (any_crit) {
+        return 1;
+    }
+    if (hits_any) {
+        return 2;
+    }
+    return miss_any ? 0 : 2;
 }
 
 void wah_combat_boss_hit(wah_game *g, uint8_t idx)

@@ -2882,15 +2882,18 @@ static void render_radar(Emu *e)
         fb_line(e, x0, y0, x1, y1, color_shade(EMU_COL_FG, 50));
     }
 
-    /* луч (v3.3: оборот x2 = 5.0 с базово) */
+    /* луч (v3.3: оборот x2 = 5.0 с базово; T-0104: сектор наведения ±15°) */
     {
         double a = (double)(r->beam_angle % 360u) * PI_D / 180.0;
         int ex = cx + (int)(sin(a) * 83.0);
         int ey = cy - (int)(cos(a) * 83.0);
-        double a2 = (double)((r->beam_angle + 355u) % 360u) * PI_D / 180.0;
-        int tx = cx + (int)(sin(a2) * 83.0);
-        int ty = cy - (int)(cos(a2) * 83.0);
-        fb_line(e, cx, cy, tx, ty, color_shade(EMU_COL_FG, 35));
+        int bdeg = (int)(r->beam_angle % 360u);
+        double alo = (double)((bdeg + 360 - (int)WAH_BEAM_SECTOR_HALF_DEG) % 360) * PI_D / 180.0;
+        double ahi = (double)((bdeg + (int)WAH_BEAM_SECTOR_HALF_DEG) % 360) * PI_D / 180.0;
+        fb_line(e, cx, cy, cx + (int)(sin(alo) * 83.0), cy - (int)(cos(alo) * 83.0),
+                color_shade(EMU_COL_FG, 45));
+        fb_line(e, cx, cy, cx + (int)(sin(ahi) * 83.0), cy - (int)(cos(ahi) * 83.0),
+                color_shade(EMU_COL_FG, 45));
         fb_line(e, cx, cy, ex, ey, EMU_COL_FG);
     }
 
@@ -3040,6 +3043,9 @@ static void render_radar(Emu *e)
         if (r->jammed) {
             st = "КЛИН! [A]";
             sc = blink ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT;
+        } else if (wah_combat_radar_reloading(&e->g)) {
+            st = "ПЕРЕЗАРЯДКА";
+            sc = blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_RED_BRIGHT;
         } else if (r->parry_active) {
             st = "ПАРИРОВАТЬ! [B]";
             sc = blink ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT;
@@ -3089,18 +3095,33 @@ static void render_radar(Emu *e)
     }
 
     /* T-0096: низ-лево у круга — ЖАР (вне сектора, прижат к нижней-левой дуге). */
+    /* T-0104: рядом с ЖАР — патроны магазина (`12/12`), в СБОРе без ствола — «МЕЧ». */
     {
         uint16_t hc = (r->heat >= 85u) ? EMU_COL_RED_BRIGHT
                       : (r->heat >= 60u) ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
         int blink = ((int)(e->now_ms / 220.0)) & 1;
-        fb_rect(e, 1, 186, 52, 22, EMU_COL_BG);
-        fb_frame(e, 1, 186, 52, 22, color_shade(hc, 45));
+        fb_rect(e, 1, 186, 56, 22, EMU_COL_BG);
+        fb_frame(e, 1, 186, 56, 22, color_shade(hc, 45));
         if (r->jammed) {
             fb_text(e, 4, 189, "ЖАР", blink ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
         } else {
             fb_text(e, 4, 189, "ЖАР", hc, 1);
         }
         bar(e, 4, 199, 46, 6, (int)(r->heat > 100u ? 100u : r->heat), 100, hc);
+        if (r->melee_only) {
+            fb_text_right(e, 54, 189, "МЕЧ", color_shade(EMU_COL_FG, 70), 1);
+        } else {
+            uint16_t acol;
+            if (r->ammo == 0u || wah_combat_radar_reloading(&e->g)) {
+                acol = blink ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT;
+            } else if (r->ammo * 4u <= r->ammo_max) {
+                acol = EMU_COL_GOLD_BRIGHT;
+            } else {
+                acol = EMU_COL_FG;
+            }
+            snprintf(buf, sizeof(buf), "%u/%u", (unsigned)r->ammo, (unsigned)r->ammo_max);
+            fb_text_right(e, 54, 189, buf, acol, 1);
+        }
     }
     /* T-0096: низ-право у круга — умение. */
     {

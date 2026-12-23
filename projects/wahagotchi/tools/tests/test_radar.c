@@ -250,6 +250,7 @@ int main(void)
         /* В цель вплотную блип берётся, хотя лит-возраст давно за окном. */
         g.radar.heat = 0u;
         g.radar.jammed = 0u;
+        g.radar.beam_angle = g.radar.blips[0].angle; /* T-0104: луч на цель */
         CHECK(wah_combat_press_b(&g) > 0);
     }
 

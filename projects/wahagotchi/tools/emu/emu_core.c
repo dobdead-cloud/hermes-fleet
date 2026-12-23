@@ -133,6 +133,15 @@ static void splash_finish(Emu *e)
         e->mission_th0 = th0; /* T-0079a: прирост TH/RG в сводке */
         e->mission_rg0 = rg0;
         if (!is_patrol) {
+            /* T-0104: магазин радара — по стволу из СБОРа (основной, иначе
+             * пистолет; нет ни того, ни другого — только ближний бой). */
+            int wid = -1;
+            if (e->loadout.w[WAH_LSLOT_MAIN] != WAH_LOADOUT_NONE) {
+                wid = (int)e->loadout.w[WAH_LSLOT_MAIN];
+            } else if (e->loadout.w[WAH_LSLOT_PISTOL] != WAH_LOADOUT_NONE) {
+                wid = (int)e->loadout.w[WAH_LSLOT_PISTOL];
+            }
+            wah_combat_radar_loadout(&e->g, wid);
             e->page = EMU_PAGE_SORTIE;
         }
     } else if (rc == -2) {
@@ -1867,11 +1876,15 @@ static void handle_short_b(Emu *e)
         } else if (res == 0) {
             emu_flash(e, "ПРОМАХ", EMU_COL_RED_BRIGHT, 400.0);
         } else if (res == -2) {
-            emu_flash(e, e->g.radar.jammed ? "JAM! [A]" : "БЛОК", EMU_COL_RED_BRIGHT, 350.0);
-            if (e->g.radar.jammed) {
-                /* T-0096: попытка выстрела с клином — снова баннер по центру. */
-                e->radar_msg_kind = 1;
-                e->radar_msg_until_ms = e->now_ms + 1200.0;
+            if (wah_combat_radar_reloading(&e->g)) {
+                emu_flash(e, "ПЕРЕЗАРЯДКА", EMU_COL_GOLD_BRIGHT, 400.0);
+            } else {
+                emu_flash(e, e->g.radar.jammed ? "JAM! [A]" : "БЛОК", EMU_COL_RED_BRIGHT, 350.0);
+                if (e->g.radar.jammed) {
+                    /* T-0096: попытка выстрела с клином — снова баннер по центру. */
+                    e->radar_msg_kind = 1;
+                    e->radar_msg_until_ms = e->now_ms + 1200.0;
+                }
             }
         }
         e->dirty = 1;

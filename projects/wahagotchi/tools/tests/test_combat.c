@@ -133,6 +133,9 @@ int main(void)
     CHECK(g.radar.jammed == 0u);
     CHECK(g.radar.heat == 0u);
     CHECK(g.radar.jam_clicks == 0u);
+    /* T-0104: к сбросу перегрева добавлена перезарядка магазина. */
+    CHECK(g.radar.ammo == 0u &&
+          g.radar.reload_until_ms == g.radar.elapsed_ms + g.radar.reload_ms);
 
     /* Форс-сброс [A]: −50% тепла и блокировка стрельбы 1.0 с */
     g.radar.heat = 40u;
@@ -145,6 +148,10 @@ int main(void)
     CHECK(g.radar.elapsed_ms == 0u);
     wah_radar_advance(&g, 1000u);
     CHECK(g.radar.elapsed_ms == 1000u);
+    CHECK(wah_radar_press_b(&g) == -2); /* T-0104: перезарядка (2 с) ещё идёт */
+    wah_radar_advance(&g, 1000u);
+    CHECK(g.radar.elapsed_ms == 2000u);
+    CHECK(g.radar.ammo == g.radar.ammo_max && g.radar.reload_until_ms == 0u);
     CHECK(wah_radar_press_b(&g) == 0);
     CHECK(g.radar.heat == 30u);
 

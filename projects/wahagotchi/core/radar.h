@@ -12,6 +12,12 @@
 #define WAH_RADAR_MICRO_STEPS 4u
 /* T-0098: цена риска — блипы быстрее на 18% (интервал шага ×100/118). */
 #define WAH_RADAR_SPEED_PCT 118u
+/* T-0104: сектор луча для наведения — половина ширины сектора, градусы.
+ * При обороте луча 5 с (72°/с) окно 30° держит цель ~0,42 с — под палец. */
+#define WAH_BEAM_SECTOR_HALF_DEG 15u
+/* T-0104: перезарядка магазина, мс (тяжёлый болтер и прочее тяжёлое — 3 с). */
+#define WAH_RADAR_RELOAD_MS 2000u
+#define WAH_RADAR_RELOAD_HEAVY_MS 3000u
 /* T-0098: вспышка урона по игроку (красный/белый), мс. */
 #define WAH_HIT_FLASH_MS 200u
 #define WAH_CRIT_BASE_MS 300u
@@ -106,6 +112,14 @@ typedef struct {
     uint32_t xp_frag;
     uint32_t req_frag;
     uint32_t crit_hits;
+    /* T-0104: магазин ствола и перезарядка (в сейв не входят — вылазка
+     * стартует с полным магазином, см. save.c read_radar). */
+    uint16_t ammo;
+    uint16_t ammo_max;
+    uint16_t reload_ms;
+    uint32_t reload_until_ms; /* 0 — не перезаряжаемся; иначе момент готовности */
+    int8_t weapon_id;         /* wah_weapon_id основного ствола; -1/-2 — только ближний бой */
+    uint8_t melee_only;       /* 1 — стрельбы нет, бой только вплотную */
     wah_blip blips[WAH_MAX_BLIPS];
 } wah_radar;
 
