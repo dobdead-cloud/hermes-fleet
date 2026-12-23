@@ -289,6 +289,7 @@ void emu_reset_progress(Emu *e)
     e->ritual_cursor = 0;
     e->ritual_card = 0;
     e->ritual_apoth_hp = 10;
+    e->ritual_repair_ar = 10;
     e->dmg_flash_until_ms = 0.0;
     e->dmg_flashes = 0u;
     e->prev_battle_mob_hits = 0u;
@@ -1102,6 +1103,8 @@ static void toast_ritual_rc(Emu *e, int rc)
         snprintf(buf, sizeof(buf), "ОТКАТ: %u:%02u", (unsigned)(left / 60u),
                  (unsigned)(left % 60u));
         emu_toast(e, buf);
+    } else if (rc == -5) {
+        emu_toast(e, "ДРЕДНОУТ: НЕЛЬЗЯ");
     }
 }
 
@@ -1120,7 +1123,7 @@ static void ritual_quick_update(Emu *e)
     kind = e->ritual_quick_kind;
     e->ritual_quick_kind = 0;
     if (kind == 1) {
-        rc = game_ritual_repair(&e->g, e->epoch);
+        rc = game_ritual_repair_choice(&e->g, e->epoch, e->ritual_repair_ar);
         if (rc == 0) {
             emu_toast(e, "БРОНЯ ОТРЕМОНТИРОВАНА");
         }
@@ -1156,33 +1159,17 @@ static int quick_ritual_precheck(Emu *e, int idx)
         return -6; /* T-0097: откат лечения */
     }
     if (idx == 0) {
+        /* T-0103: Ремонт — выбор объёма AR шагом 10 (как Апотекарион). */
         uint16_t maxar = wah_max_armor(&e->g.progress, &e->g.marine);
-        int all_bonus;
-        int amount;
-        int avail;
-        int cost_pct;
-        int cost;
+        int ar = e->ritual_repair_ar;
+
         if (e->g.marine.armor >= maxar) {
             return -3;
         }
-        all_bonus = wah_relic_param_sum(&e->g.progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-        if (all_bonus < 0) {
-            all_bonus = 0;
+        if (ar < 10) {
+            ar = 10;
         }
-        amount = 10 * (100 + all_bonus) / 100;
-        if (amount < 1) {
-            amount = 1;
-        }
-        avail = (int)maxar - (int)e->g.marine.armor;
-        if (amount > avail) {
-            amount = avail;
-        }
-        cost_pct = wah_relic_param_sum(&e->g.progress, WCH_RP_REPAIR_COST_PCT);
-        cost = amount * (100 + cost_pct) / 100;
-        if (cost < 1) {
-            cost = 1;
-        }
-        if ((int)e->g.progress.requisitionPoints < cost) {
+        if (game_ritual_repair_cost(&e->g, ar) > (int)e->g.progress.requisitionPoints) {
             return -2;
         }
     } else if (idx == 1) {
@@ -1230,8 +1217,25 @@ static void ritual_apply_selected(Emu *e)
         ritual_trial_start(e, 4);
         return;
     }
+    if (idx == 0) {
+        /* T-0103: Ремонт — время 60 с × (AR/10) от выбранного объёма. */
+        int ar = e->ritual_repair_ar;
+
+        if (ar < 10) {
+            ar = 10;
+        }
+        e->ritual_repair_ar = ar;
+        e->ritual_quick_kind = 1;
+        e->ritual_quick_until_ms =
+            e->now_ms + (double)game_ritual_repair_sec(ar) * 1000.0 /
+                            (double)game_time_scale(&e->g);
+        e->ritual_card = 0;
+        emu_toast(e, "РИТУАЛ НАЧАТ");
+        e->dirty = 1;
+        return;
+    }
     if (idx == 1) {
-        /* T-0102: Апотекарион — время 300 с × (HP/10) от выбранного объёма. */
+        /* T-0102/T-0103: Апотекарион — время 60 с × (HP/10) от выбранного объёма. */
         int hp = e->ritual_apoth_hp;
 
         if (hp < 10) {
@@ -1364,8 +1368,23 @@ static void handle_short_ac(Emu *e, int button)
         case EMU_PAGE_RITUAL: {
             int act = emu_ritual_active_kind(e);
             if (e->ritual_card) {
-                /* T-0102: карточка Апотекариона — [A]/[C] меняют объём HP шагом 10. */
-                if (e->ritual_cursor == 1) {
+                /* T-0102/T-0103: карточки Ремонта и Апотекариона — [A]/[C] меняют
+                 * объём шагом 10 (AR / HP). */
+                if (e->ritual_cursor == 0) {
+                    int maxc = game_ritual_repair_max_choice(&e->g);
+                    int ar = e->ritual_repair_ar + delta * 10;
+
+                    if (ar < 10) {
+                        ar = 10;
+                    }
+                    if (maxc > 0 && ar > maxc) {
+                        ar = maxc;
+                    }
+                    if (ar != e->ritual_repair_ar) {
+                        e->ritual_repair_ar = ar;
+                        e->dirty = 1;
+                    }
+                } else if (e->ritual_cursor == 1) {
                     int maxc = game_ritual_apothecary_max_choice(&e->g);
                     int hp = e->ritual_apoth_hp + delta * 10;
 
@@ -1801,6 +1820,11 @@ static void handle_short_b(Emu *e)
                     int maxc = game_ritual_apothecary_max_choice(&e->g);
 
                     e->ritual_apoth_hp = (maxc > 0 && maxc < 10) ? maxc : 10;
+                } else if (e->ritual_cursor == 0) {
+                    /* T-0103: Ремонт — свой выбор объёма AR, по умолчанию 10. */
+                    int maxc = game_ritual_repair_max_choice(&e->g);
+
+                    e->ritual_repair_ar = (maxc > 0 && maxc < 10) ? maxc : 10;
                 }
                 e->dirty = 1;
             }

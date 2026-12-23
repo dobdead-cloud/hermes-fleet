@@ -228,12 +228,110 @@ static void ritual_cooldown_set(wah_game *g, int kind, uint32_t nowEpoch)
 
 int game_ritual_repair(wah_game *g, uint32_t nowEpoch)
 {
-    int rc;
+    return game_ritual_repair_choice(g, nowEpoch, 10);
+}
+
+/* T-0103: сколько AR отремонтирует выбор (бонус Ритуала и обрезка по maxar). */
+int game_ritual_repair_heal(const wah_game *g, int choice)
+{
     int all_bonus;
-    int cost_pct;
     int amount;
+    uint16_t maxar;
     int avail;
+
+    if (g == NULL || choice <= 0) {
+        return 0;
+    }
+    maxar = wah_max_armor(&g->progress, &g->marine);
+    avail = (int)maxar - (int)g->marine.armor;
+    if (avail < 1) {
+        return 0;
+    }
+    if (choice > avail) {
+        choice = avail;
+    }
+    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+    if (all_bonus < 0) {
+        all_bonus = 0;
+    }
+    amount = choice * (100 + all_bonus) / 100;
+    if (amount < 1) {
+        amount = 1;
+    }
+    if (amount > avail) {
+        amount = avail;
+    }
+    return amount;
+}
+
+int game_ritual_repair_cost(const wah_game *g, int choice)
+{
     int cost;
+    int cost_pct;
+
+    if (g == NULL) {
+        return 0;
+    }
+    cost_pct = wah_relic_param_sum(&g->progress, WCH_RP_REPAIR_COST_PCT);
+    cost = game_ritual_repair_heal(g, choice) * (100 + cost_pct) / 100;
+    if (cost < 1) {
+        cost = 1;
+    }
+    return cost;
+}
+
+int game_ritual_repair_max_choice(const wah_game *g)
+{
+    uint16_t maxar;
+    int avail;
+    int req;
+    int choice;
+    int best = 0;
+
+    if (g == NULL) {
+        return 0;
+    }
+    maxar = wah_max_armor(&g->progress, &g->marine);
+    avail = (int)maxar - (int)g->marine.armor;
+    if (avail < 1) {
+        return 0;
+    }
+    req = (int)g->progress.requisitionPoints;
+    for (choice = 10; ; choice += 10) {
+        int step = (choice > avail) ? avail : choice;
+
+        if (game_ritual_repair_cost(g, step) <= req) {
+            best = step;
+        } else {
+            break;
+        }
+        if (step >= avail) {
+            break;
+        }
+    }
+    return best;
+}
+
+uint32_t game_ritual_repair_sec(int choice)
+{
+    uint32_t sec;
+
+    if (choice < 10) {
+        choice = 10;
+    }
+    sec = (uint32_t)(60 * (choice / 10));
+    if (sec > WAH_RITUAL_MAX_SEC) {
+        sec = WAH_RITUAL_MAX_SEC; /* T-0103: потолок 1 час */
+    }
+    return sec;
+}
+
+int game_ritual_repair_choice(wah_game *g, uint32_t nowEpoch, int choice)
+{
+    int rc;
+    int amount;
+    int cost;
+    int avail;
     uint16_t maxar;
 
     rc = ritual_check(g);
@@ -248,29 +346,17 @@ int game_ritual_repair(wah_game *g, uint32_t nowEpoch)
     if (g->marine.armor >= maxar) {
         return -3;
     }
-    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-    if (all_bonus < 0) {
-        all_bonus = 0;
-    }
-    amount = 10 * (100 + all_bonus) / 100;
-    if (amount < 1) {
-        amount = 1;
+    if (choice < 1) {
+        choice = 1;
     }
     avail = (int)maxar - (int)g->marine.armor;
-    if (amount > avail) {
-        amount = avail;
+    if (choice > avail) {
+        choice = avail;
     }
-    cost_pct = wah_relic_param_sum(&g->progress, WCH_RP_REPAIR_COST_PCT);
-    cost = amount * (100 + cost_pct) / 100;
-    if (cost < 1) {
-        cost = 1;
-    }
+    amount = game_ritual_repair_heal(g, choice);
+    cost = game_ritual_repair_cost(g, choice);
     if ((int)g->progress.requisitionPoints < cost) {
         return -2;
-    }
-    rc = ritual_cooldown_check(g, 0, nowEpoch);
-    if (rc != 0) {
-        return rc;
     }
     g->progress.requisitionPoints -= (uint32_t)cost;
     g->marine.armor = (uint16_t)(g->marine.armor + (uint16_t)amount);
@@ -278,7 +364,8 @@ int game_ritual_repair(wah_game *g, uint32_t nowEpoch)
         g->marine.armor = maxar;
     }
     game_chronicle_add(g, WAH_CHRON_RITUAL, 1, (int16_t)amount);
-    ritual_cooldown_set(g, 0, nowEpoch);
+    /* T-0103: кулдаун после ремонта отменён (время процедуры — в эмуляторе). */
+    (void)nowEpoch;
     return 0;
 }
 
@@ -373,10 +460,16 @@ int game_ritual_apothecary_max_choice(const wah_game *g)
 
 uint32_t game_ritual_apothecary_sec(int choice)
 {
+    uint32_t sec;
+
     if (choice < 10) {
         choice = 10;
     }
-    return (uint32_t)(300 * (choice / 10));
+    sec = (uint32_t)(60 * (choice / 10));
+    if (sec > WAH_RITUAL_MAX_SEC) {
+        sec = WAH_RITUAL_MAX_SEC; /* T-0103: потолок 1 час */
+    }
+    return sec;
 }
 
 int game_ritual_apothecary_choice(wah_game *g, uint32_t nowEpoch, int choice)
@@ -407,17 +500,14 @@ int game_ritual_apothecary_choice(wah_game *g, uint32_t nowEpoch, int choice)
     if ((int)g->progress.requisitionPoints < cost) {
         return -2;
     }
-    rc = ritual_cooldown_check(g, 1, nowEpoch);
-    if (rc != 0) {
-        return rc;
-    }
     g->progress.requisitionPoints -= (uint32_t)cost;
     g->marine.hp = (uint16_t)(g->marine.hp + (uint16_t)amount);
     if (g->marine.hp > maxhp) {
         g->marine.hp = maxhp;
     }
     game_chronicle_add(g, WAH_CHRON_RITUAL, 2, (int16_t)amount);
-    ritual_cooldown_set(g, 1, nowEpoch);
+    /* T-0103: кулдаун после лечения отменён (время процедуры — в эмуляторе). */
+    (void)nowEpoch;
     return 0;
 }
 

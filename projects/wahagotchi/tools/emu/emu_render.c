@@ -2067,7 +2067,7 @@ static void render_ritual(Emu *e)
           "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 15-30 МИН", "ЦЕНА: 0 РЕКВ." }
     };
     static const char *const SHORT_LINES[4] = {
-        "РЕМОНТ: БРОНЯ +10, 10 РЕКВ, 3 С",
+        "РЕМОНТ: ВЫБОР AR ШАГОМ 10, 1 РЕКВ/AR",
         "АПОТЕКАРИОН: ВЫБОР HP ШАГОМ 10, 2 РЕКВ/HP",
         "ЧАША: ЖАЖДА -40, ЯРОСТЬ -2, 20 РЕКВ.",
         "МОЛИТВА: -15 ЖАЖДА/-15 ЯРОСТЬ, 15-30 М"
@@ -2116,6 +2116,30 @@ static void render_ritual(Emu *e)
         for (i = 0; i < 6; i++) {
             lines[i] = CARD_LINES[idx][i];
         }
+        if (idx == 0) {
+            /* T-0103: Ремонт — выбор AR шагом 10, время 60 с × (AR/10). */
+            int ar = e->ritual_repair_ar;
+            int fixed;
+            int cost;
+            uint32_t sec;
+
+            if (ar < 10) {
+                ar = 10;
+            }
+            fixed = game_ritual_repair_heal(&e->g, ar);
+            cost = game_ritual_repair_cost(&e->g, ar);
+            sec = game_ritual_repair_sec(ar);
+            snprintf(ap[0], sizeof(ap[0]), "РЕМОНТ: %d AR (%u МИН)", ar,
+                     (unsigned)(sec / 60u));
+            snprintf(ap[1], sizeof(ap[1]), "БРОНЯ: +%d (ДО МАКС.)", fixed);
+            snprintf(ap[4], sizeof(ap[4]), "ВРЕМЯ: %u:%02u",
+                     (unsigned)(sec / 60u), (unsigned)(sec % 60u));
+            snprintf(ap[5], sizeof(ap[5]), "ЦЕНА: %d РЕКВ.", cost);
+            lines[0] = ap[0];
+            lines[1] = ap[1];
+            lines[4] = ap[4];
+            lines[5] = ap[5];
+        }
         if (idx == 1) {
             int hp = e->ritual_apoth_hp;
             int healed;
@@ -2144,20 +2168,25 @@ static void render_ritual(Emu *e)
         fb_text_center(e, 30, NAMES[idx], EMU_COL_GOLD_BRIGHT, 2);
         fb_rect(e, 20, 48, 200, 1, EMU_COL_FG_DIM);
         for (i = 0; i < 6; i++) {
-            uint16_t col = (idx == 1) ? ((i < 2) ? EMU_COL_WHITE : EMU_COL_GOLD)
+            uint16_t col = (idx == 0 || idx == 1) ? ((i < 2) ? EMU_COL_WHITE : EMU_COL_GOLD)
                                       : ((i < 4) ? EMU_COL_WHITE : EMU_COL_GOLD);
             fb_text(e, 22, 56 + i * 15, lines[i], col, 1);
         }
         {
-            /* T-0097: откат лечения — на карточке и на кнопке. */
+            /* T-0097: откат лечения — на карточке и на кнопке.
+             * T-0103: у Ремонта и Апотекариона отката нет — время процедуры. */
             uint32_t cd = game_ritual_cooldown_sec(idx);
             uint32_t left = game_ritual_cooldown_left(&e->g, idx, e->epoch);
-            snprintf(buf, sizeof(buf), "ОТКАТ: %u МИН", (unsigned)(cd / 60u));
-            fb_text(e, 22, 146, buf, EMU_COL_STEEL, 1);
-            if (left > 0u) {
-                snprintf(buf, sizeof(buf), "ОТКАТ: %u:%02u", (unsigned)(left / 60u),
-                         (unsigned)(left % 60u));
-                fb_text_right(e, 224, 146, buf, EMU_COL_GOLD_BRIGHT, 1);
+            if (cd > 0u) {
+                snprintf(buf, sizeof(buf), "ОТКАТ: %u МИН", (unsigned)(cd / 60u));
+                fb_text(e, 22, 146, buf, EMU_COL_STEEL, 1);
+                if (left > 0u) {
+                    snprintf(buf, sizeof(buf), "ОТКАТ: %u:%02u", (unsigned)(left / 60u),
+                             (unsigned)(left % 60u));
+                    fb_text_right(e, 224, 146, buf, EMU_COL_GOLD_BRIGHT, 1);
+                }
+            } else {
+                fb_text(e, 22, 146, "ОТКАТА НЕТ: ВРЕМЯ", EMU_COL_STEEL, 1);
             }
         }
         if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY && idx >= 2) {
@@ -2168,7 +2197,7 @@ static void render_ritual(Emu *e)
         } else if (game_ritual_cooldown_left(&e->g, idx, e->epoch) > 0u) {
             fb_text_center(e, 164, "ОТКАТ", EMU_COL_GOLD_BRIGHT, 1);
         }
-        fb_text_center(e, 178, (idx == 1) ? "[A]/[C] +-10  [B] НАЧАТЬ"
+        fb_text_center(e, 178, (idx == 0 || idx == 1) ? "[A]/[C] +-10  [B] НАЧАТЬ"
                                           : "[B] ПРИМЕНИТЬ",
                        blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
         render_footer(e, "ДОЛГО [B] НАЗАД");

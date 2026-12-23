@@ -108,18 +108,29 @@ uint32_t game_patrol_duration_sec(const wah_game *g, uint8_t hours);
 uint8_t game_pick_sector(wah_game *g);
 
 /* T-0097: кулдауны лечения (сек): ремонт 5 мин, апотекарион 5 мин,
- * красная чаша 10 мин, молитва 15 мин. kind: 0..3. Возврат -6 — откат. */
-#define WAH_RITUAL_COOLDOWN_REPAIR_SEC 300u
-#define WAH_RITUAL_COOLDOWN_APOTHECARY_SEC 300u
+ * красная чаша 10 мин, молитва 15 мин. kind: 0..3. Возврат -6 — откат.
+ * T-0103: у Ремонта и Апотекариона кулдаун ОТМЕНЁН — вместо него время
+ * самой процедуры: 60 с за 10 HP/AR, жёсткий потолок 3600 с (1 час). */
+#define WAH_RITUAL_COOLDOWN_REPAIR_SEC 0u
+#define WAH_RITUAL_COOLDOWN_APOTHECARY_SEC 0u
 #define WAH_RITUAL_COOLDOWN_CHALICE_SEC 600u
 #define WAH_RITUAL_COOLDOWN_PRAYER_SEC 900u
+#define WAH_RITUAL_MAX_SEC 3600u
 uint32_t game_ritual_cooldown_sec(int kind);
 uint32_t game_ritual_cooldown_left(const wah_game *g, int kind, uint32_t nowEpoch);
 int game_ritual_repair(wah_game *g, uint32_t nowEpoch);
 int game_ritual_apothecary(wah_game *g, uint32_t nowEpoch);
-/* T-0102: Апотекарион — выбор объёма HP (шаг 10, до недостающего).
- * Время = 300 с × (HP/10); цена 2 рекв/HP (Рота ×1.5); бонусы реликвий
- * к восстановлению сохраняются. */
+/* T-0103: Ремонт — выбор объёма AR (шаг 10, до недостающего).
+ * Время = 60 с × (AR/10), потолок 3600 с; цена — как была (рекв за броню,
+ * Инфопланшет техножреца −5%); кулдауна после нет. */
+int game_ritual_repair_heal(const wah_game *g, int choice);
+int game_ritual_repair_cost(const wah_game *g, int choice);
+int game_ritual_repair_max_choice(const wah_game *g);
+int game_ritual_repair_choice(wah_game *g, uint32_t nowEpoch, int choice);
+uint32_t game_ritual_repair_sec(int choice);
+/* T-0102/T-0103: Апотекарион — выбор объёма HP (шаг 10, до недостающего).
+ * Время = 60 с × (HP/10), потолок 3600 с; цена 2 рекв/HP (Рота ×1.5);
+ * бонусы реликвий к восстановлению сохраняются; кулдауна после нет. */
 int game_ritual_apothecary_heal(const wah_game *g, int choice);
 int game_ritual_apothecary_cost(const wah_game *g, int choice);
 int game_ritual_apothecary_max_choice(const wah_game *g);
