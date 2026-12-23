@@ -68,6 +68,35 @@ int main(void)
     CHECK(g.marine.hp == 51u); /* 11 HP */
     CHECK(g.progress.requisitionPoints == 78u); /* 2 × 11 */
 
+    /* T-0102: Апотекарион — выбор HP шагом 10, время 300 с × (HP/10). */
+    game_init(&g, 6u, 1000u);
+    g.progress.requisitionPoints = 100u;
+    g.marine.hp = 40u; /* недостаёт 60 */
+    CHECK(game_ritual_apothecary_max_choice(&g) == 50); /* 60 HP = 120 > 100 */
+    CHECK(game_ritual_apothecary_sec(10) == 300u);
+    CHECK(game_ritual_apothecary_sec(30) == 900u);
+    CHECK(game_ritual_apothecary_sec(50) == 1500u);
+    CHECK(game_ritual_apothecary_heal(&g, 30) == 30);
+    CHECK(game_ritual_apothecary_cost(&g, 30) == 60);
+    CHECK(game_ritual_apothecary_choice(&g, 1000u, 30) == 0);
+    CHECK(g.marine.hp == 70u);
+    CHECK(g.progress.requisitionPoints == 40u);
+    game_init(&g, 7u, 1000u);
+    (void)wah_relic_unlock(&g.progress, 16u); /* Медальон: +10% */
+    g.progress.requisitionPoints = 100u;
+    g.marine.hp = 40u;
+    CHECK(game_ritual_apothecary_heal(&g, 30) == 33);
+    CHECK(game_ritual_apothecary_cost(&g, 30) == 66);
+    /* Недостаёт 5 HP — выбор режется по недостающему. */
+    game_init(&g, 8u, 1000u);
+    g.progress.requisitionPoints = 100u;
+    g.marine.hp = 95u;
+    CHECK(game_ritual_apothecary_max_choice(&g) == 5);
+    CHECK(game_ritual_apothecary_choice(&g, 1000u, 30) == 0);
+    CHECK(g.marine.hp == 100u);
+    CHECK(g.progress.requisitionPoints == 90u); /* 5 HP × 2 */
+    CHECK(game_ritual_apothecary_choice(&g, 1000u, 10) == -3); /* уже полон */
+
     /* Красная чаша: 20 рекв., TH −40, RG −2 (не ниже пола) */
     game_init(&g, 5u, 1000u);
     g.progress.requisitionPoints = 100u;

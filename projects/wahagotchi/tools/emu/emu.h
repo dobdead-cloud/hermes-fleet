@@ -68,6 +68,9 @@
 
 /* v3.3: тексты и геометрия, общие для рендера и самотеста. */
 #define EMU_RITUAL_QUICK_SEC 3
+/* T-0102: красная вспышка экрана при уроне (~200 мс) и «УКУС» над бойцом. */
+#define EMU_DMG_FLASH_MS 200.0
+#define EMU_BITE_SHOW_MS 500.0
 /* T-0079d: ритуал-испытание (Чаша/Молитва) — 3 импульса по 800 мс = 2.4 с. */
 #define EMU_TRIAL_IMPULSES 3
 #define EMU_TRIAL_IMPULSE_MS 800.0
@@ -235,6 +238,11 @@ typedef struct Emu {
     uint16_t wave_seen;            /* сколько волн уже показано баннером */
     double wave_banner_until_ms;   /* до какого now_ms горит баннер */
     uint32_t wave_banners;         /* счётчик баннеров (самотест) */
+    /* T-0102: вспышка урона (~200 мс), «УКУС» после окна, подсказка блока. */
+    double dmg_flash_until_ms;     /* до какого now_ms горит красная вспышка */
+    uint32_t dmg_flashes;          /* счётчик вспышек (самотест) */
+    uint32_t prev_battle_mob_hits; /* battle.mob_hits прошлого кадра */
+    double bite_until_ms;          /* «УКУС» над бойцом до now_ms */
 
     /* T-0101: анти-спам [B] на плашках — плашку снимает только НОВОЕ нажатие
      * (после отпускания) и не раньше 300 мс после её появления. */
@@ -292,6 +300,7 @@ typedef struct Emu {
     int sortie_mode;        /* T-0079b: 0 — ЗАЧИСТКА СКИТАЛЬЦА, 1 — ПОИСКОВАЯ МИССИЯ */
     int ritual_cursor;
     int ritual_card;        /* 1 — открыта карточка-подменю ритуала в ST_LIST */
+    int ritual_apoth_hp;    /* T-0102: выбранный объём HP Апотекариона (шаг 10) */
     int ritual_quick_kind;  /* 0 нет; 1 ремонт, 2 апотекарион, 3 чаша (таймер 3 с) */
     double ritual_quick_until_ms;
     /* T-0079d: ритуал-испытание на 3 импульса (kind 3 — Чаша, 4 — Молитва). */
@@ -407,6 +416,8 @@ int emu_sortie_mode_available(const Emu *e, int mode);
 int emu_sortie_next_in_mode(const Emu *e, int mode, int cur, int delta);
 int emu_ritual_active_kind(const Emu *e);
 double emu_ritual_remaining_ms(const Emu *e);
+/* T-0102: подсказка блока в ближнем бою: 0 нет, 1 ЖДИ ОКНО, 2 ЖМИ [B]!, 3 УКУС. */
+int emu_melee_hint_state(const Emu *e);
 /* T-0079d: испытание ритуала на 3 импульса (Чаша/Молитва). */
 int emu_ritual_trial_active(const Emu *e);
 int emu_ritual_trial_kind(const Emu *e);

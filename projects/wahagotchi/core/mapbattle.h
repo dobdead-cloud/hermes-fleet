@@ -139,6 +139,10 @@ int wah_battle_los(const wah_map_def *def, const wah_walk *w, int x0, int y0,
 /* BFS-волна расстояний от тайла игрока (dist[H*W], u8, закрытая дверь = 4). */
 void wah_battle_build_dist(wah_battle *b, const wah_walk *w, int px, int py);
 int wah_battle_adjacent(const wah_mission *m, int px, int py);
+/* T-0102: прогресс до окна [B] (0..1) у соседнего генокрада; в окне —
+ * остаток окна 0.4 с. 0 — рядом никого. */
+double wah_battle_melee_wait_frac(const wah_battle *b, const wah_mission *m,
+                                  int px, int py);
 int wah_battle_heat_pct(const wah_battle *b);
 
 #endif /* WAH_MAPBATTLE_H */

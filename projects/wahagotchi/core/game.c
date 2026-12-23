@@ -284,12 +284,107 @@ int game_ritual_repair(wah_game *g, uint32_t nowEpoch)
 
 int game_ritual_apothecary(wah_game *g, uint32_t nowEpoch)
 {
-    int rc;
+    return game_ritual_apothecary_choice(g, nowEpoch, 10);
+}
+
+/* T-0102: сколько HP вылечит выбор (с бонусами реликвий и обрезкой по maxhp). */
+int game_ritual_apothecary_heal(const wah_game *g, int choice)
+{
     int heal_bonus;
     int all_bonus;
     int amount;
+    uint16_t maxhp;
     int avail;
+
+    if (g == NULL || choice <= 0) {
+        return 0;
+    }
+    maxhp = wah_max_hp(&g->progress, &g->marine);
+    avail = (int)maxhp - (int)g->marine.hp;
+    if (avail < 1) {
+        return 0;
+    }
+    if (choice > avail) {
+        choice = avail;
+    }
+    heal_bonus = wah_relic_param_sum(&g->progress, WCH_RP_HEAL_BONUS_PCT);
+    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+    if (heal_bonus < 0) {
+        heal_bonus = 0;
+    }
+    if (all_bonus < 0) {
+        all_bonus = 0;
+    }
+    amount = choice * (100 + heal_bonus) * (100 + all_bonus) / 10000;
+    if (amount < 1) {
+        amount = 1;
+    }
+    if (amount > avail) {
+        amount = avail;
+    }
+    return amount;
+}
+
+int game_ritual_apothecary_cost(const wah_game *g, int choice)
+{
     int cost;
+
+    if (g == NULL) {
+        return 0;
+    }
+    cost = game_ritual_apothecary_heal(g, choice) * 2;
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        cost = cost + cost / 2; /* T-0072: лечение берсерка +50% реквизиции */
+    }
+    return cost;
+}
+
+int game_ritual_apothecary_max_choice(const wah_game *g)
+{
+    uint16_t maxhp;
+    int avail;
+    int req;
+    int choice;
+    int best = 0;
+
+    if (g == NULL) {
+        return 0;
+    }
+    maxhp = wah_max_hp(&g->progress, &g->marine);
+    avail = (int)maxhp - (int)g->marine.hp;
+    if (avail < 1) {
+        return 0;
+    }
+    req = (int)g->progress.requisitionPoints;
+    for (choice = 10; ; choice += 10) {
+        int step = (choice > avail) ? avail : choice;
+
+        if (game_ritual_apothecary_cost(g, step) <= req) {
+            best = step;
+        } else {
+            break;
+        }
+        if (step >= avail) {
+            break;
+        }
+    }
+    return best;
+}
+
+uint32_t game_ritual_apothecary_sec(int choice)
+{
+    if (choice < 10) {
+        choice = 10;
+    }
+    return (uint32_t)(300 * (choice / 10));
+}
+
+int game_ritual_apothecary_choice(wah_game *g, uint32_t nowEpoch, int choice)
+{
+    int rc;
+    int amount;
+    int cost;
+    int avail;
     uint16_t maxhp;
 
     rc = ritual_check(g);
@@ -300,26 +395,15 @@ int game_ritual_apothecary(wah_game *g, uint32_t nowEpoch)
     if (g->marine.hp >= maxhp) {
         return -3;
     }
-    heal_bonus = wah_relic_param_sum(&g->progress, WCH_RP_HEAL_BONUS_PCT);
-    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-    if (heal_bonus < 0) {
-        heal_bonus = 0;
-    }
-    if (all_bonus < 0) {
-        all_bonus = 0;
-    }
-    amount = 10 * (100 + heal_bonus) * (100 + all_bonus) / 10000;
-    if (amount < 1) {
-        amount = 1;
+    if (choice < 1) {
+        choice = 1;
     }
     avail = (int)maxhp - (int)g->marine.hp;
-    if (amount > avail) {
-        amount = avail;
+    if (choice > avail) {
+        choice = avail;
     }
-    cost = amount * 2;
-    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
-        cost = cost + cost / 2; /* T-0072: лечение берсерка +50% реквизиции */
-    }
+    amount = game_ritual_apothecary_heal(g, choice);
+    cost = game_ritual_apothecary_cost(g, choice);
     if ((int)g->progress.requisitionPoints < cost) {
         return -2;
     }

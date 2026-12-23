@@ -1714,9 +1714,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.ritual_cursor == 1, "D: после таймера выбор снова доступен");
     t_tap(&t, SDLK_SPACE);
+    t_check(&t, e.ritual_card == 1 && e.ritual_apoth_hp == 10,
+            "D: T-0102 — карточка Апотекариона, выбор HP по умолчанию 10");
+    game_set_time_scale(&e.g, 60u, e.epoch); /* T-0102: 300 с игры = 5 с при 60x */
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_quick_kind == 2 && e.g.marine.hp == 50u,
-            "D: Апотекарион — таймер 3 с");
+            "D: Апотекарион — таймер 300 с (10 HP)");
+    t_check(&t, emu_ritual_remaining_ms(&e) > 290000.0 &&
+                    emu_ritual_remaining_ms(&e) <= 300000.0,
+            "D: T-0102 — Апотекарион 10 HP: ОСТАЛОСЬ 05:00");
     emu_render(&e);
     t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
             "D: T-0059 — активный Апотекарион (kind=2): свечей нет");
@@ -1727,7 +1733,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                   emu_bridge_sprite_index(&e) % WAH_V3_GEN_SPRITE_STATES == 6,
             "D: T-0066 — Апотекарион -> спрайт apothecary (state 6)");
     t_shot(&t, "t0066_apothecary_active");
-    t_frames(&t, 100, 0);
+    t_frames(&t, 170, 0); /* 5.67 с при 60x = 340 с игры */
+    game_set_time_scale(&e.g, 1u, e.epoch);
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.hp == 60u &&
                   e.g.progress.requisitionPoints == 70u,
             "D: Апотекарион +10 HP за 20 рекв.");
@@ -5021,6 +5028,28 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, wah_mission_walk_allowed(&e.mission) == 0,
                 "Y: ходьба заблокирована, пока засадник жив");
+        /* T-0102: подсказка блока, статус над бойцом, спрайт-терминатор. */
+        t_check(&t, emu_melee_hint_state(&e) == 1,
+                "Y: T-0102 — засада: статус ЖДИ ОКНО");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 3, 197, 76, 206, EMU_COL_STEEL) > 0,
+                "Y: T-0102 — строка «[B] - БЛОК» внизу (пиксели)");
+        {
+            int fx0 = wah_walk_px_x(&e.walk) - e.walk.cam_x;
+            int fy0 = wah_walk_px_y(&e.walk) - e.walk.cam_y;
+
+            t_check(&t,
+                    zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                      EMU_COL_STEEL) > 0 &&
+                        zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                          EMU_COL_RED_BRIGHT) > 0 &&
+                        zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                          EMU_COL_WHITE) > 0 &&
+                        zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                          EMU_COL_WHITE) < 40,
+                    "Y: T-0102 — спрайт-терминатор: наплечники/визор/шлем, не белый квадрат");
+            t_shot(&t, "t0102_block_hint");
+        }
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.walk.stepping == 0, "Y: шаг в засаде не начат");
         for (k = 0; k < 60 && e.battle.parry_active == 0u; k++) {
@@ -5031,6 +5060,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, e.battle.parry_active == 1u,
                 "Y: засадник бьёт в ближнем бою (окно [B] 0.4 с)");
+        t_check(&t, emu_melee_hint_state(&e) == 2,
+                "Y: T-0102 — окно: статус ЖМИ [B]!");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 3, 197, 76, 206, EMU_COL_RED_BRIGHT) +
+                            zone_color_pixels(&e, 3, 197, 76, 206, EMU_COL_WHITE) >
+                        0,
+                "Y: T-0102 — [B] - БЛОК мигает в окне");
         t_tap(&t, SDLK_SPACE); /* ответный удар */
         t_check(&t, e.battle.parries >= 1u && e.battle.melee_hits >= 1u,
                 "Y: [B] в окно — ответный удар ближнего боя");
@@ -5176,6 +5212,206 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         WAH_PRINTF("selftest: Z T-0102 waves (first 12s non-empty, banner, HUD counter)=ok\n");
+    }
+
+    /* ==== Z2. T-0102 (часть 3-4): Апотекарион — выбор HP/время; вспышка урона,
+     * «УКУС», спрайт-терминатор 4 направления ==== */
+    {
+        static const char Z2_ROWS[] =
+            "############"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "############";
+        static const wah_map_def Z2_DEF = {
+            "z102", 12u, 8u, Z2_ROWS,
+            1u, { { 3u, 3u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            1u, { { 10u, 6u, 2u, 1u, WAH_MAP_ZONE_EXIT } },
+            0u, { { 0u, 0u, 0u } },
+            0u
+        };
+        int k;
+        uint32_t flashes0;
+
+        /* 1) Апотекарион: [A]/[C] ±10, [B] начать, время 300 с × (HP/10). */
+        emu_init(&e, seed + 203u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.g.progress.requisitionPoints = 100u;
+        e.g.marine.hp = 40u;
+        e.page = EMU_PAGE_RITUAL;
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 1 &&
+                        e.ritual_apoth_hp == 10,
+                "Z2: карточка Апотекариона — выбор 10 HP по умолчанию");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.ritual_apoth_hp == 30,
+                "Z2: T-0102 [C] +10 → ЛЕЧИТЬ 30 HP");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 22, 56, 224, 100, EMU_COL_WHITE) > 0,
+                "Z2: T-0102 — на карточке строка «ЛЕЧИТЬ: 30 HP (15 МИН)»");
+        t_shot(&t, "t0102_apoth_choice");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.ritual_apoth_hp == 20, "Z2: T-0102 [A] -10 → 20 HP");
+        game_set_time_scale(&e.g, 60u, e.epoch);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.ritual_quick_kind == 2 && e.g.marine.hp == 40u,
+                "Z2: T-0102 Апотекарион 20 HP — таймер пошёл, HP пока 40");
+        t_check(&t, emu_ritual_remaining_ms(&e) > 590000.0 &&
+                        emu_ritual_remaining_ms(&e) <= 600000.0,
+                "Z2: T-0102 Апотекарион 20 HP — ОСТАЛОСЬ 10:00 (600 с)");
+        t_frames(&t, 320, 0); /* 10.67 с при 60x = 640 с игры */
+        game_set_time_scale(&e.g, 1u, e.epoch);
+        t_check(&t, e.g.marine.hp == 60u && e.g.progress.requisitionPoints == 60u &&
+                        e.ritual_quick_kind == 0,
+                "Z2: T-0102 Апотекарион +20 HP за 40 рекв. по таймеру 10 мин");
+        t_check(&t, game_ritual_cooldown_left(&e.g, 1, e.epoch) > 280u &&
+                        game_ritual_cooldown_left(&e.g, 1, e.epoch) <= 300u,
+                "Z2: T-0102 — кулдаун Апотекариона 5 мин после лечения");
+        /* Ограничение: недостаёт 55 HP, есть 100 рекв. → максимум 50 HP (100 рекв). */
+        e.g.marine.hp = 45u;
+        e.g.progress.requisitionPoints = 100u;
+        emu_advance_offline(&e, 310u);
+        e.ritual_card = 0;
+        e.ritual_cursor = 1;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.ritual_card == 1 && e.ritual_apoth_hp == 10,
+                "Z2: карточка Апотекариона снова 10 HP");
+        for (k = 0; k < 8; k++) {
+            t_tap(&t, SDLK_RIGHT);
+        }
+        t_check(&t, e.ritual_apoth_hp == 50,
+                "Z2: T-0102 — выбор упирается в 50 HP (60 HP не по карману)");
+        e.ritual_card = 0;
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* 2) Карта: спрайт 4 направления, подсказка блока, укус → вспышка. */
+        e.g.progress.missionsDone = 0u;
+        t_check(&t, emu_map_start(&e, &Z2_DEF) == 1, "Z2: вход в карту z102");
+        e.mission.trap_count = 0u;
+        e.mission.timer_ms = 1e9; /* волны в этом тесте не нужны */
+        e.mission.first_wave = 0u;
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 100u;
+        t_check(&t, emu_melee_hint_state(&e) == 0,
+                "Z2: T-0102 — без генокрадов подсказки блока нет");
+        {
+            int dirs[4] = { WAH_MAP_DIR_N, WAH_MAP_DIR_E, WAH_MAP_DIR_S,
+                            WAH_MAP_DIR_W };
+            int d;
+
+            for (d = 0; d < 4; d++) {
+                int fx0;
+                int fy0;
+
+                selftest_place(&e.walk, 3, 3, dirs[d]);
+                emu_render(&e);
+                fx0 = wah_walk_px_x(&e.walk) - e.walk.cam_x;
+                fy0 = wah_walk_px_y(&e.walk) - e.walk.cam_y;
+                t_check(&t,
+                        zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                          EMU_COL_STEEL) > 0 &&
+                            zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                              EMU_COL_RED_BRIGHT) > 0 &&
+                            zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                              EMU_COL_GOLD_BRIGHT) > 0 &&
+                            zone_color_pixels(&e, fx0 - 8, fy0 - 8, fx0 + 7, fy0 + 7,
+                                              EMU_COL_WHITE) < 40,
+                        "Z2: T-0102 — спрайт-терминатор 16x16 на все 4 направления");
+            }
+            t_shot(&t, "t0102_map_sprite");
+            /* 4 направления различаются кадром (не одна и та же картинка). */
+            {
+                uint16_t boxN[20 * 20];
+                int fx0;
+                int fy0;
+                int i2;
+                int diff = 0;
+
+                selftest_place(&e.walk, 3, 3, WAH_MAP_DIR_N);
+                emu_render(&e);
+                fx0 = wah_walk_px_x(&e.walk) - e.walk.cam_x;
+                fy0 = wah_walk_px_y(&e.walk) - e.walk.cam_y;
+                for (i2 = 0; i2 < 20 * 20; i2++) {
+                    boxN[i2] = e.fb[(fy0 - 9 + i2 / 20) * EMU_W + (fx0 - 9 + i2 % 20)];
+                }
+                selftest_place(&e.walk, 3, 3, WAH_MAP_DIR_E);
+                emu_render(&e);
+                for (i2 = 0; i2 < 20 * 20; i2++) {
+                    if (boxN[i2] !=
+                        e.fb[(fy0 - 9 + i2 / 20) * EMU_W + (fx0 - 9 + i2 % 20)]) {
+                        diff++;
+                    }
+                }
+                t_check(&t, diff > 20,
+                        "Z2: T-0102 — спрайт поворачивается (N != E)");
+            }
+        }
+        selftest_place(&e.walk, 3, 3, WAH_MAP_DIR_N);
+        t_check(&t, wah_mission_ambush_spawn(&e.mission, 3, 3) == 1,
+                "Z2: T-0102 — засадник вплотную");
+        t_check(&t, emu_melee_hint_state(&e) == 1,
+                "Z2: T-0102 — статус ЖДИ ОКНО");
+        emu_render(&e);
+        t_shot(&t, "t0102_hint_wait");
+        flashes0 = e.dmg_flashes;
+        /* Ждём окно [B], не жмём — генокрад кусает. */
+        for (k = 0; k < 90 && e.battle.parry_active == 0u; k++) {
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 1u &&
+                        emu_melee_hint_state(&e) == 2,
+                "Z2: T-0102 — окно 0.4 с: статус ЖМИ [B]!");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 3, 197, 76, 206, EMU_COL_RED_BRIGHT) +
+                            zone_color_pixels(&e, 3, 197, 76, 206, EMU_COL_WHITE) >
+                        0,
+                "Z2: T-0102 — [B] - БЛОК мигает в окне");
+        {
+            uint16_t before = 0u;
+            int guard = 0;
+
+            emu_render(&e);
+            before = e.fb[100 * EMU_W + 150];
+            while (e.battle.parry_active && guard++ < 60) {
+                e.battle.step_ms[0] = 0.0;
+                t_pump(&t);
+                emu_update(&e, t.dt);
+                t.frames++;
+            }
+            t_check(&t, e.dmg_flashes == flashes0 + 1u &&
+                            e.now_ms < e.dmg_flash_until_ms &&
+                            e.now_ms > e.dmg_flash_until_ms - EMU_DMG_FLASH_MS - 100.0,
+                    "Z2: T-0102 — укус: красная вспышка ~200 мс");
+            t_check(&t, emu_melee_hint_state(&e) == 3,
+                    "Z2: T-0102 — после окна статус УКУС");
+            emu_render(&e);
+            t_shot(&t, "t0102_bite_flash");
+            t_check(&t, e.fb[100 * EMU_W + 150] != before,
+                    "Z2: T-0102 — вспышка красит экран (пиксель изменился)");
+            t_frames(&t, 12, 0); /* 0.4 с: вспышка гаснет, УКУС сходит */
+            t_check(&t, e.now_ms >= e.dmg_flash_until_ms &&
+                            emu_melee_hint_state(&e) >= 1,
+                    "Z2: T-0102 — вспышка гаснет через ~200 мс (снова ЖДИ ОКНО)");
+        }
+        (void)wah_mission_kill_mob_at(&e.mission, (int)e.mission.mobs[0].x,
+                                      (int)e.mission.mobs[0].y);
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        WAH_PRINTF("selftest: Z2 T-0102 apothecary choice + flash/bite + terminator sprite=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

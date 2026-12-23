@@ -2068,7 +2068,7 @@ static void render_ritual(Emu *e)
     };
     static const char *const SHORT_LINES[4] = {
         "РЕМОНТ: БРОНЯ +10, 10 РЕКВ, 3 С",
-        "АПОТЕКАРИОН: ЗДОР +10 ЗА 2 РЕКВ/1",
+        "АПОТЕКАРИОН: ВЫБОР HP ШАГОМ 10, 2 РЕКВ/HP",
         "ЧАША: ЖАЖДА -40, ЯРОСТЬ -2, 20 РЕКВ.",
         "МОЛИТВА: -15 ЖАЖДА/-15 ЯРОСТЬ, 15-30 М"
     };
@@ -2107,15 +2107,46 @@ static void render_ritual(Emu *e)
     fb_text_right(e, 236, 6, buf, EMU_COL_GOLD_BRIGHT, 1);
 
     if (in_list && e->ritual_card) {
-        /* Карточка-подменю: эффекты, длительность, цена; [B] ПРИМЕНИТЬ. */
+        /* Карточка-подменю: эффекты, длительность, цена; [B] ПРИМЕНИТЬ.
+         * T-0102: у Апотекариона — выбор HP шагом 10 и время 300 с × (HP/10). */
         int idx = cursor;
+        const char *lines[6];
+        char ap[6][48];
+
+        for (i = 0; i < 6; i++) {
+            lines[i] = CARD_LINES[idx][i];
+        }
+        if (idx == 1) {
+            int hp = e->ritual_apoth_hp;
+            int healed;
+            int cost;
+            uint32_t sec;
+
+            if (hp < 10) {
+                hp = 10;
+            }
+            healed = game_ritual_apothecary_heal(&e->g, hp);
+            cost = game_ritual_apothecary_cost(&e->g, hp);
+            sec = game_ritual_apothecary_sec(hp);
+            snprintf(ap[0], sizeof(ap[0]), "ЛЕЧИТЬ: %d HP (%u МИН)", hp,
+                     (unsigned)(sec / 60u));
+            snprintf(ap[1], sizeof(ap[1]), "ЗДОР: +%d (ДО МАКС.)", healed);
+            snprintf(ap[4], sizeof(ap[4]), "ВРЕМЯ: %u:%02u",
+                     (unsigned)(sec / 60u), (unsigned)(sec % 60u));
+            snprintf(ap[5], sizeof(ap[5]), "ЦЕНА: %d РЕКВ.", cost);
+            lines[0] = ap[0];
+            lines[1] = ap[1];
+            lines[4] = ap[4];
+            lines[5] = ap[5];
+        }
         fb_frame(e, 8, 22, 224, 176, EMU_COL_GOLD);
         fb_frame(e, 11, 25, 218, 170, EMU_COL_FG_DIM);
         fb_text_center(e, 30, NAMES[idx], EMU_COL_GOLD_BRIGHT, 2);
         fb_rect(e, 20, 48, 200, 1, EMU_COL_FG_DIM);
         for (i = 0; i < 6; i++) {
-            uint16_t col = (i < 4) ? EMU_COL_WHITE : EMU_COL_GOLD;
-            fb_text(e, 22, 56 + i * 15, CARD_LINES[idx][i], col, 1);
+            uint16_t col = (idx == 1) ? ((i < 2) ? EMU_COL_WHITE : EMU_COL_GOLD)
+                                      : ((i < 4) ? EMU_COL_WHITE : EMU_COL_GOLD);
+            fb_text(e, 22, 56 + i * 15, lines[i], col, 1);
         }
         {
             /* T-0097: откат лечения — на карточке и на кнопке. */
@@ -2137,7 +2168,8 @@ static void render_ritual(Emu *e)
         } else if (game_ritual_cooldown_left(&e->g, idx, e->epoch) > 0u) {
             fb_text_center(e, 164, "ОТКАТ", EMU_COL_GOLD_BRIGHT, 1);
         }
-        fb_text_center(e, 178, "[B] ПРИМЕНИТЬ",
+        fb_text_center(e, 178, (idx == 1) ? "[A]/[C] +-10  [B] НАЧАТЬ"
+                                          : "[B] ПРИМЕНИТЬ",
                        blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
         render_footer(e, "ДОЛГО [B] НАЗАД");
         return;
@@ -3758,6 +3790,22 @@ static void fb_blend_white(Emu *e, int pct)
     }
 }
 
+/* Подмешать красный: pct 0..100 (T-0102: вспышка урона на карте). */
+static void fb_blend_red(Emu *e, int pct)
+{
+    size_t i;
+    uint16_t red = EMU_COL_RED_BRIGHT;
+    if (pct <= 0) {
+        return;
+    }
+    if (pct > 100) {
+        pct = 100;
+    }
+    for (i = 0; i < (size_t)(EMU_W * EMU_H); i++) {
+        e->fb[i] = color_lerp(e->fb[i], red, pct, 100);
+    }
+}
+
 /* Затухание в чёрный: pct 0..100. */
 static void fb_fade(Emu *e, int pct)
 {
@@ -3911,24 +3959,65 @@ static void apply_brightness(Emu *e)
 
 /* ==== T-0082: ходьба по карте (TZ_V6 §T-0082) ==== */
 
-/* Нос-стрелка бойца: вершина в направлении взгляда. */
-static void map_draw_nose(Emu *e, int fx, int fy, int dir, uint16_t col)
+/* T-0102: спрайт бойца «Терминатор вид сверху» 16×16, 4 направления:
+ * широкие наплечники, шлем с визором, ствол по направлению (без стрелки). */
+static void map_draw_marine(Emu *e, int fx, int fy, int dir)
 {
-    int i;
+    static const char *const ROWS[16] = {
+        ".......GG.......",
+        ".......GG.......",
+        ".......gg.......",
+        "......KggK......",
+        "..KKKKHHHHKKKK..",
+        ".KPPPPHVVHPPPPK.",
+        ".KPPPPHHHHPPPPK.",
+        ".KPPPPKHHKPPPPK.",
+        ".KKPPPKKKKPPPKK.",
+        "..KBBBBBBBBBBK..",
+        "..KBBBBBBBBBBK..",
+        "..KBbBBBBBBbBK..",
+        "...KBBBKKBBBK...",
+        "...KBBK..KBBK...",
+        "...KKK....KKK...",
+        "................"
+    };
+    int y;
+    int x;
 
-    for (i = 0; i < 6; i++) {
-        int w = 5 - i;
-        if (w < 1) {
-            w = 1;
-        }
-        if (dir == WAH_MAP_DIR_E) {
-            fb_rect(e, fx + 4 + i, fy - w / 2, 1, w, col);
-        } else if (dir == WAH_MAP_DIR_W) {
-            fb_rect(e, fx - 4 - i, fy - w / 2, 1, w, col);
-        } else if (dir == WAH_MAP_DIR_S) {
-            fb_rect(e, fx - w / 2, fy + 4 + i, w, 1, col);
-        } else {
-            fb_rect(e, fx - w / 2, fy - 4 - i, w, 1, col);
+    for (y = 0; y < 16; y++) {
+        for (x = 0; x < 16; x++) {
+            char c = ROWS[y][x];
+            int dx;
+            int dy;
+            uint16_t col;
+
+            if (c == '.') {
+                continue;
+            }
+            if (dir == WAH_MAP_DIR_E) {
+                dx = 15 - y;
+                dy = x;
+            } else if (dir == WAH_MAP_DIR_S) {
+                dx = 15 - x;
+                dy = 15 - y;
+            } else if (dir == WAH_MAP_DIR_W) {
+                dx = y;
+                dy = 15 - x;
+            } else {
+                dx = x;
+                dy = y;
+            }
+            switch (c) {
+            case 'P': col = EMU_COL_STEEL; break;
+            case 'H': col = EMU_COL_WHITE; break;
+            case 'B': col = EMU_COL_IRON_LIGHT; break;
+            case 'b': col = EMU_COL_IRON_MID; break;
+            case 'G': col = EMU_COL_GOLD_BRIGHT; break;
+            case 'g': col = EMU_COL_GOLD; break;
+            case 'V': col = EMU_COL_RED_BRIGHT; break;
+            default: col = EMU_COL_BG; break;
+            }
+            fb_px(e, fx - 8 + dx, fy - 8 + dy, col);
         }
     }
 }
@@ -4447,11 +4536,10 @@ static void render_map(Emu *e)
         ay = (int)e->mission.mobs[i].y * T + T / 2 - e->walk.cam_y;
         fb_rect(e, ax - 2, ay - 2, 4, 4, EMU_COL_PURPLE);
     }
-    /* Боец — квадрат с направлением. */
+    /* Боец — спрайт «Терминатор вид сверху» (T-0102), 16×16, 4 направления. */
     fx = wah_walk_px_x(&e->walk) - e->walk.cam_x;
     fy = wah_walk_px_y(&e->walk) - e->walk.cam_y;
-    fb_rect(e, fx - 4, fy - 4, 8, 8, EMU_COL_WHITE);
-    map_draw_nose(e, fx, fy, (int)e->walk.dir, EMU_COL_WHITE);
+    map_draw_marine(e, fx, fy, (int)e->walk.dir);
 
     /* T-0084: луч выстрела и подсказка окна [B]. */
     if (e->battle.shot_flash_ms > 0.0 && e->battle.shot_x >= 0 && e->battle.shot_y >= 0) {
@@ -4459,8 +4547,69 @@ static void render_map(Emu *e)
         int ty = (int)e->battle.shot_y * T + T / 2 - e->walk.cam_y;
         fb_line(e, fx, fy, tx, ty, EMU_COL_GOLD_BRIGHT);
     }
-    if (e->battle.parry_active) {
-        fb_text(e, 78, 196, "[B] ПАРИРОВАТЬ", EMU_COL_RED_BRIGHT, 1);
+    /* T-0102: подсказка блока в ближнем бою/засаде — внизу строка «[B] - БЛОК»
+     * и полоска окна 0.4 с (заполняется к окну / мигает в окне); над бойцом
+     * статус: ЖДИ ОКНО -> ЖМИ [B]! -> УКУС. */
+    {
+        int hint = emu_melee_hint_state(e);
+
+        if (hint != 0) {
+            const char *st;
+            uint16_t sc;
+            uint16_t bc;
+            double frac;
+            int blink = ((int)(e->now_ms / 90.0)) & 1;
+            int w;
+            int tx;
+            int ty;
+
+            if (hint == 2) {
+                st = "ЖМИ [B]!";
+                sc = blink ? EMU_COL_WHITE : EMU_COL_RED_BRIGHT;
+                bc = blink ? EMU_COL_WHITE : EMU_COL_RED_BRIGHT;
+                frac = e->battle.parry_ms / WAH_BATTLE_PARRY_MS;
+            } else if (hint == 3) {
+                st = "УКУС";
+                sc = EMU_COL_RED_BRIGHT;
+                bc = EMU_COL_RED_BRIGHT;
+                frac = 0.0;
+            } else {
+                st = "ЖДИ ОКНО";
+                sc = EMU_COL_GOLD_BRIGHT;
+                bc = EMU_COL_GOLD;
+                frac = wah_battle_melee_wait_frac(&e->battle, &e->mission,
+                                                  (int)e->walk.x, (int)e->walk.y);
+            }
+            if (frac < 0.0) {
+                frac = 0.0;
+            }
+            if (frac > 1.0) {
+                frac = 1.0;
+            }
+            w = emu_utf8_chars(st) * 6;
+            tx = fx - w / 2;
+            ty = fy - 18;
+            if (tx < 2) {
+                tx = 2;
+            }
+            if (tx > EMU_W - w - 2) {
+                tx = EMU_W - w - 2;
+            }
+            if (ty < 30) {
+                ty = fy + 10;
+            }
+            if (ty > 190) {
+                ty = 190;
+            }
+            fb_rect(e, tx - 2, ty - 1, w + 4, 9, EMU_COL_BG);
+            fb_text(e, tx, ty, st, sc, 1);
+            fb_rect(e, 0, 194, EMU_W, 16, EMU_COL_BG);
+            fb_text(e, 3, 197, "[B] - БЛОК",
+                    (hint == 2) ? sc : EMU_COL_STEEL, 1);
+            fb_rect(e, 78, 199, 158, 7, EMU_COL_PANEL);
+            fb_frame(e, 78, 199, 158, 7, color_shade(EMU_COL_FG, 45));
+            fb_rect(e, 79, 200, (int)(156.0 * frac), 5, bc);
+        }
     }
     /* T-0084: полоса жара / перегрева / охлаждения. */
     {
@@ -4593,6 +4742,12 @@ static void render_map(Emu *e)
         }
         fb_rect(e, 0, 236, EMU_W, 4, EMU_COL_PANEL);
         fb_rect(e, 0, 236, (int)((double)EMU_W * frac), 4, bar_col);
+    }
+    if (e->now_ms < e->dmg_flash_until_ms) {
+        /* T-0102: красная вспышка экрана при уроне (~200 мс). */
+        double left = e->dmg_flash_until_ms - e->now_ms;
+
+        fb_blend_red(e, (left > EMU_DMG_FLASH_MS / 2.0) ? 45 : 25);
     }
     if (e->map_pause) {
         render_map_plaque(e); /* T-0087: пауза + плашка взаимодействия */

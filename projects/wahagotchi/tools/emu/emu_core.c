@@ -279,6 +279,11 @@ void emu_reset_progress(Emu *e)
     e->sortie_cursor = 0;
     e->ritual_cursor = 0;
     e->ritual_card = 0;
+    e->ritual_apoth_hp = 10;
+    e->dmg_flash_until_ms = 0.0;
+    e->dmg_flashes = 0u;
+    e->prev_battle_mob_hits = 0u;
+    e->bite_until_ms = 0.0;
     e->mission_menu_active = 0;
     e->mission_cursor = 0;
     e->ritual_quick_kind = 0;
@@ -523,6 +528,25 @@ int emu_ritual_active_kind(const Emu *e)
     return 0;
 }
 
+/* T-0102: состояние подсказки блока в ближнем бою/засаде:
+ * 0 — нет, 1 — ЖДИ ОКНО, 2 — ЖМИ [B]! (окно 0.4 с), 3 — УКУС (после окна). */
+int emu_melee_hint_state(const Emu *e)
+{
+    if (e == NULL || !e->map_active) {
+        return 0;
+    }
+    if (e->battle.parry_active) {
+        return 2;
+    }
+    if (e->now_ms < e->bite_until_ms) {
+        return 3;
+    }
+    if (wah_battle_adjacent(&e->mission, (int)e->walk.x, (int)e->walk.y)) {
+        return 1;
+    }
+    return 0;
+}
+
 double emu_ritual_remaining_ms(const Emu *e)
 {
     int kind;
@@ -536,7 +560,10 @@ double emu_ritual_remaining_ms(const Emu *e)
     }
     if (kind <= 3) {
         double rem = e->ritual_quick_until_ms - e->now_ms;
-        return (rem > 0.0) ? rem : 0.0;
+        if (rem < 0.0) {
+            rem = 0.0;
+        }
+        return rem * (double)game_time_scale(&e->g); /* T-0102: игровое время */
     }
     {
         uint32_t end = e->g.marine.actionEndEpoch;
@@ -960,6 +987,10 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     e->wave_seen = 0u;
     e->wave_banner_until_ms = 0.0;
     e->wave_banners = 0u;
+    e->dmg_flash_until_ms = 0.0;
+    e->dmg_flashes = 0u;
+    e->prev_battle_mob_hits = e->battle.mob_hits;
+    e->bite_until_ms = 0.0;
     e->map_plaque_ms = 0.0;
     e->map_plaque_armed = 0;
     /* T-0086: звуковой трекер карты — старт с текущего состояния (без звука). */
@@ -1085,7 +1116,7 @@ static void ritual_quick_update(Emu *e)
             emu_toast(e, "БРОНЯ ОТРЕМОНТИРОВАНА");
         }
     } else if (kind == 2) {
-        rc = game_ritual_apothecary(&e->g, e->epoch);
+        rc = game_ritual_apothecary_choice(&e->g, e->epoch, e->ritual_apoth_hp);
         if (rc == 0) {
             emu_toast(e, "РАНЫ ЗАЛЕЧЕНЫ");
         }
@@ -1147,35 +1178,16 @@ static int quick_ritual_precheck(Emu *e, int idx)
         }
     } else if (idx == 1) {
         uint16_t maxhp = wah_max_hp(&e->g.progress, &e->g.marine);
-        int heal_bonus;
-        int all_bonus;
-        int amount;
-        int avail;
-        int cost;
+        int hp = e->ritual_apoth_hp;
+
         if (e->g.marine.hp >= maxhp) {
             return -3;
         }
-        heal_bonus = wah_relic_param_sum(&e->g.progress, WCH_RP_HEAL_BONUS_PCT);
-        all_bonus = wah_relic_param_sum(&e->g.progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-        if (heal_bonus < 0) {
-            heal_bonus = 0;
+        if (hp < 10) {
+            hp = 10;
         }
-        if (all_bonus < 0) {
-            all_bonus = 0;
-        }
-        amount = 10 * (100 + heal_bonus) * (100 + all_bonus) / 10000;
-        if (amount < 1) {
-            amount = 1;
-        }
-        avail = (int)maxhp - (int)e->g.marine.hp;
-        if (amount > avail) {
-            amount = avail;
-        }
-        cost = amount * 2;
-        if (e->g.marine.rank == WAH_RANK_DEATH_COMPANY) {
-            cost = cost + cost / 2; /* T-0072: лечение в Роте +50% */
-        }
-        if ((int)e->g.progress.requisitionPoints < cost) {
+        if (game_ritual_apothecary_cost(&e->g, hp) >
+            (int)e->g.progress.requisitionPoints) {
             return -2;
         }
     } else if (idx == 2) {
@@ -1207,6 +1219,23 @@ static void ritual_apply_selected(Emu *e)
     }
     if (idx == 3) {
         ritual_trial_start(e, 4);
+        return;
+    }
+    if (idx == 1) {
+        /* T-0102: Апотекарион — время 300 с × (HP/10) от выбранного объёма. */
+        int hp = e->ritual_apoth_hp;
+
+        if (hp < 10) {
+            hp = 10;
+        }
+        e->ritual_apoth_hp = hp;
+        e->ritual_quick_kind = 2;
+        e->ritual_quick_until_ms =
+            e->now_ms + (double)game_ritual_apothecary_sec(hp) * 1000.0 /
+                            (double)game_time_scale(&e->g);
+        e->ritual_card = 0;
+        emu_toast(e, "РИТУАЛ НАЧАТ");
+        e->dirty = 1;
         return;
     }
     e->ritual_quick_kind = idx + 1;
@@ -1326,6 +1355,22 @@ static void handle_short_ac(Emu *e, int button)
         case EMU_PAGE_RITUAL: {
             int act = emu_ritual_active_kind(e);
             if (e->ritual_card) {
+                /* T-0102: карточка Апотекариона — [A]/[C] меняют объём HP шагом 10. */
+                if (e->ritual_cursor == 1) {
+                    int maxc = game_ritual_apothecary_max_choice(&e->g);
+                    int hp = e->ritual_apoth_hp + delta * 10;
+
+                    if (hp < 10) {
+                        hp = 10;
+                    }
+                    if (maxc > 0 && hp > maxc) {
+                        hp = maxc;
+                    }
+                    if (hp != e->ritual_apoth_hp) {
+                        e->ritual_apoth_hp = hp;
+                        e->dirty = 1;
+                    }
+                }
                 break;
             }
             if (act != 0) {
@@ -1743,6 +1788,11 @@ static void handle_short_b(Emu *e)
                 emu_toast(e, "РИТУАЛ УЖЕ ИДЁТ");
             } else {
                 e->ritual_card = 1;
+                if (e->ritual_cursor == 1) {
+                    int maxc = game_ritual_apothecary_max_choice(&e->g);
+
+                    e->ritual_apoth_hp = (maxc > 0 && maxc < 10) ? maxc : 10;
+                }
                 e->dirty = 1;
             }
             break;
@@ -2173,6 +2223,13 @@ void emu_update(Emu *e, double dt_ms)
         /* T-0084: бой на карте — автоогонь, heat, BFS-генокрады, ближний бой. */
         wah_battle_update(&e->battle, &e->mission, &e->walk, &e->g, dt_ms,
                           (int)e->walk.x, (int)e->walk.y);
+        /* T-0102: укус генокрада — красная вспышка экрана (~200 мс) и «УКУС». */
+        if (e->battle.mob_hits > e->prev_battle_mob_hits) {
+            e->prev_battle_mob_hits = e->battle.mob_hits;
+            e->dmg_flash_until_ms = e->now_ms + EMU_DMG_FLASH_MS;
+            e->dmg_flashes++;
+            e->bite_until_ms = e->now_ms + EMU_BITE_SHOW_MS;
+        }
         /* T-0086: звуковые события карты (выстрел/попадание/вопль/сирена/дверь/
          * шаг/писк радара) — счётчики и лог в e->snd; проигрывает звуковой слой. */
         (void)wah_snd_map_poll(&e->snd, e, dt_ms);

@@ -358,6 +358,54 @@ int wah_battle_adjacent(const wah_mission *m, int px, int py)
     return 0;
 }
 
+/* T-0102: прогресс до окна [B] (0..1) у соседнего генокрада: сколько прошло
+ * от прошлого удара до следующего окна; в окне — остаток окна 0.4 с. */
+double wah_battle_melee_wait_frac(const wah_battle *b, const wah_mission *m,
+                                  int px, int py)
+{
+    double best = 0.0;
+    int i;
+
+    if (b == NULL || m == NULL) {
+        return 0.0;
+    }
+    for (i = 0; i < (int)m->mob_count; i++) {
+        int dx;
+        int dy;
+        double f;
+
+        if (!m->mobs[i].alive) {
+            continue;
+        }
+        dx = (int)m->mobs[i].x - px;
+        if (dx < 0) {
+            dx = -dx;
+        }
+        dy = (int)m->mobs[i].y - py;
+        if (dy < 0) {
+            dy = -dy;
+        }
+        if (dx + dy != 1) {
+            continue;
+        }
+        if (b->parry_active && b->parry_target == (int8_t)i) {
+            f = b->parry_ms / WAH_BATTLE_PARRY_MS;
+        } else {
+            f = b->atk_ms[i] / WAH_BATTLE_MELEE_INTERVAL_MS;
+        }
+        if (f > best) {
+            best = f;
+        }
+    }
+    if (best < 0.0) {
+        best = 0.0;
+    }
+    if (best > 1.0) {
+        best = 1.0;
+    }
+    return best;
+}
+
 static int mob_at(const wah_mission *m, int x, int y)
 {
     int i;

@@ -467,6 +467,32 @@ static void test_adjacent(void)
     CHECK(wah_battle_adjacent(&m, 4, 1) == 1);
 }
 
+/* T-0102: прогресс до окна [B] (0..1): ждёт — растёт, в окне — остаток окна. */
+static void test_melee_wait_frac(void)
+{
+    wah_game g;
+    wah_walk w;
+    wah_mission m;
+    wah_battle b;
+
+    game_init(&g, 43u, 0u);
+    CHECK(wah_walk_init(&w, &MAP) == 1);
+    CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
+    put_mob(&m, 0, 3, 1);
+    wah_battle_init(&b, &MAP, 1u);
+    CHECK(wah_battle_melee_wait_frac(&b, &m, 2, 1) == 0.0);
+    b.atk_ms[0] = WAH_BATTLE_MELEE_INTERVAL_MS / 2.0;
+    CHECK(wah_battle_melee_wait_frac(&b, &m, 2, 1) > 0.49 &&
+          wah_battle_melee_wait_frac(&b, &m, 2, 1) < 0.51);
+    b.parry_active = 1u;
+    b.parry_target = 0;
+    b.parry_ms = WAH_BATTLE_PARRY_MS / 2.0;
+    CHECK(wah_battle_melee_wait_frac(&b, &m, 2, 1) > 0.49 &&
+          wah_battle_melee_wait_frac(&b, &m, 2, 1) < 0.51);
+    /* Рядом никого — полоска пуста даже при активном окне. */
+    CHECK(wah_battle_melee_wait_frac(&b, &m, 8, 1) == 0.0);
+}
+
 /* T-0100: выстрел только по цели с чистым лучом (стена прерывает). */
 static void test_wall_blocks_shot(void)
 {
@@ -505,6 +531,7 @@ int main(void)
     test_crit();
     test_adjacent();
     test_wall_blocks_shot();
+    test_melee_wait_frac();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

@@ -117,6 +117,14 @@ uint32_t game_ritual_cooldown_sec(int kind);
 uint32_t game_ritual_cooldown_left(const wah_game *g, int kind, uint32_t nowEpoch);
 int game_ritual_repair(wah_game *g, uint32_t nowEpoch);
 int game_ritual_apothecary(wah_game *g, uint32_t nowEpoch);
+/* T-0102: Апотекарион — выбор объёма HP (шаг 10, до недостающего).
+ * Время = 300 с × (HP/10); цена 2 рекв/HP (Рота ×1.5); бонусы реликвий
+ * к восстановлению сохраняются. */
+int game_ritual_apothecary_heal(const wah_game *g, int choice);
+int game_ritual_apothecary_cost(const wah_game *g, int choice);
+int game_ritual_apothecary_max_choice(const wah_game *g);
+int game_ritual_apothecary_choice(wah_game *g, uint32_t nowEpoch, int choice);
+uint32_t game_ritual_apothecary_sec(int choice);
 int game_ritual_chalice(wah_game *g, uint32_t nowEpoch);
 /* T-0079d: ритуал-испытание — hits из 3 импульсов (3/3 = полный эффект). */
 int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits);
