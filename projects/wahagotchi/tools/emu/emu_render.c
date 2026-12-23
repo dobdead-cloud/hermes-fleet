@@ -374,6 +374,41 @@ static void draw_icon(Emu *e, int icon, int x, int y, int bright)
     draw_v3(e, &wah_v3_icons[icon], x, y, bright);
 }
 
+/* T-0096: иконка 16x16 половинного размера (8x8) для компактных HUD-блоков
+ * вокруг круга радара. Берём каждый второй пиксель (4bpp, старший ниббл — левый). */
+static void draw_icon_half(Emu *e, int icon, int x, int y, int bright)
+{
+    const WahV3Image *img;
+    int ix;
+    int iy;
+    int stride;
+
+    if (icon < 0 || icon >= WAH_V3_ICONS_COUNT) {
+        return;
+    }
+    img = &wah_v3_icons[icon];
+    if (img->pixels == NULL || img->palette == NULL || img->w == 0 || img->h == 0) {
+        return;
+    }
+    stride = ((int)img->w + 1) / 2;
+    for (iy = 0; iy < (int)img->h; iy += 2) {
+        const uint8_t *src = img->pixels + (size_t)iy * (size_t)stride;
+        for (ix = 0; ix < (int)img->w; ix += 2) {
+            uint8_t idx = (ix & 1) ? (uint8_t)(src[ix >> 1] & 0x0Fu)
+                                   : (uint8_t)(src[ix >> 1] >> 4);
+            uint16_t c;
+            if (idx == img->transparent) {
+                continue;
+            }
+            c = img->palette[idx];
+            if (bright < 100) {
+                c = color_shade(c, bright);
+            }
+            fb_px(e, x + ix / 2, y + iy / 2, c);
+        }
+    }
+}
+
 /* T-0066/T-0079b: старые спрайты-помощники (draw_extra, сервиторы, летуны)
  * убраны — их заменяют обои; общий список ВЫСАДКИ разобран на два экрана. */
 
@@ -2860,30 +2895,44 @@ static void render_radar(Emu *e)
     fb_line(e, cx, cy - 7, cx, cy + 7, EMU_COL_FG);
     fb_fill_circle(e, cx, cy, 2, EMU_COL_WHITE);
 
-    /* ===== Верхняя инфополоса (y 0..33), строго вне круга (верх круга y=34) ===== */
-    fb_rect(e, 0, 0, EMU_W, EMU_RADAR_TOP_H, EMU_COL_BG);
-    fb_rect(e, 0, EMU_RADAR_TOP_H - 1, EMU_W, 1, EMU_COL_FG_DIM);
-
-    /* T-0079a: HUD по углам вокруг радара — ЗДОР слева, БРОНЯ справа, бары 96px. */
-    draw_icon(e, IC_HEART, 1, 1, 100);
+    /* T-0096: HUD вокруг круга радара — четыре угловых блока у дуги (вне секторов),
+     * без сплошных инфополос: ЗДОР верх-лево, БРОНЯ верх-право, ЖАР низ-лево,
+     * умение низ-право; таймер и статус — по центру над кругом. */
+    /* Верх-лево: ЗДОР. */
+    fb_rect(e, 1, 2, 76, 21, EMU_COL_BG);
+    fb_frame(e, 1, 2, 76, 21, color_shade(EMU_COL_FG, 35));
+    draw_icon_half(e, IC_HEART, 4, 4, 100);
     snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_HP, (unsigned)m->hp);
-    fb_text(e, 11, 2, buf, EMU_COL_FG, 1);
-    bar(e, 1, 12, 96, 6, (int)m->hp, (int)maxhp, EMU_COL_FG);
+    fb_text(e, 14, 5, buf, EMU_COL_FG, 1);
+    bar(e, 3, 14, 72, 6, (int)m->hp, (int)maxhp, EMU_COL_FG);
+
+    /* Верх-право: БРОНЯ. */
+    fb_rect(e, 163, 2, 76, 21, EMU_COL_BG);
+    fb_frame(e, 163, 2, 76, 21, color_shade(EMU_COL_BLUE, 60));
+    bar(e, 165, 14, 72, 6, (int)m->armor, (int)maxar, EMU_COL_BLUE);
+    snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_AR, (unsigned)m->armor);
+    fb_text_right(e, 222, 5, buf, EMU_COL_BLUE, 1);
+    draw_icon_half(e, IC_SHIELD, 225, 4, 100);
+
+    /* Таймер — по центру над кругом (маленькая плашка, не полоса). */
     remain = (r->duration_ms > r->elapsed_ms) ? (r->duration_ms - r->elapsed_ms) : 0u;
     snprintf(buf, sizeof(buf), "%u:%02u", (unsigned)(remain / 60000u),
              (unsigned)((remain / 1000u) % 60u));
-    fb_text_center(e, 2, buf, EMU_COL_WHITE, 1);
-    bar(e, 143, 12, 96, 6, (int)m->armor, (int)maxar, EMU_COL_BLUE);
-    draw_icon(e, IC_SHIELD, 223, 1, 100);
-    snprintf(buf, sizeof(buf), "%s %u", EMU_SCALE_AR, (unsigned)m->armor);
-    fb_text_right(e, 221, 2, buf, EMU_COL_BLUE, 1);
+    {
+        int tw = emu_utf8_chars(buf) * 6 + 6;
+        fb_rect(e, (EMU_W - tw) / 2, 2, tw, 11, EMU_COL_BG);
+    }
+    fb_text_center(e, 4, buf, EMU_COL_WHITE, 1);
 
-    /* Строка 3: статус выстрела/окна — вне круга, не перекрывает верхний сектор */
+    /* Статус выстрела/окна — по центру над кругом; при клине — «КЛИН! [A]». */
     {
         const char *st = "ПОИСК ЦЕЛИ";
         uint16_t sc = color_shade(EMU_COL_FG, 65);
         int blink = ((int)(e->now_ms / 220.0)) & 1;
-        if (r->parry_active) {
+        if (r->jammed) {
+            st = "КЛИН! [A]";
+            sc = blink ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT;
+        } else if (r->parry_active) {
             st = "ПАРИРОВАТЬ! [B]";
             sc = blink ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT;
         } else if (crit_ready) {
@@ -2893,10 +2942,14 @@ static void render_radar(Emu *e)
             st = "ЦЕЛЬ ВИДНА";
             sc = EMU_COL_FG;
         }
-        fb_text_center(e, 23, st, sc, 1);
+        {
+            int sw = emu_utf8_chars(st) * 6 + 6;
+            fb_rect(e, (EMU_W - sw) / 2, 24, sw, 10, EMU_COL_BG);
+        }
+        fb_text_center(e, 25, st, sc, 1);
     }
 
-    /* ===== Нижняя инфополоса (y 211..239), строго вне круга (низ y=210) ===== */
+    /* ===== Нижняя инфополоса управления (y 211..239), строго вне круга ===== */
     if (r->c_down) {
         int phase = ((int)(e->now_ms / 200.0)) & 1;
         fb_text_center(e, 212, "ЭВАКУАЦИЯ...", phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_RED_BRIGHT, 1);
@@ -2926,18 +2979,21 @@ static void render_radar(Emu *e)
                        color_shade(EMU_COL_STEEL, 75), 1);
     }
 
-    /* T-0079a: нижние углы вокруг радара — ЖАР слева, умение справа. */
+    /* T-0096: низ-лево у круга — ЖАР (вне сектора, прижат к нижней-левой дуге). */
     {
         uint16_t hc = (r->heat >= 85u) ? EMU_COL_RED_BRIGHT
                       : (r->heat >= 60u) ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
+        int blink = ((int)(e->now_ms / 220.0)) & 1;
+        fb_rect(e, 1, 186, 52, 22, EMU_COL_BG);
+        fb_frame(e, 1, 186, 52, 22, color_shade(hc, 45));
         if (r->jammed) {
-            int phase = ((int)(e->now_ms / 250.0)) & 1;
-            fb_text(e, 1, 212, "JAM", phase ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
+            fb_text(e, 4, 189, "ЖАР", blink ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
         } else {
-            fb_text(e, 1, 212, "ЖАР", hc, 1);
+            fb_text(e, 4, 189, "ЖАР", hc, 1);
         }
-        bar(e, 1, 222, 28, 6, (int)(r->heat > 100u ? 100u : r->heat), 100, hc);
+        bar(e, 4, 199, 46, 6, (int)(r->heat > 100u ? 100u : r->heat), 100, hc);
     }
+    /* T-0096: низ-право у круга — умение. */
     {
         const char *ab = "НЕТ";
         uint16_t acol = color_shade(EMU_COL_STEEL, 70);
@@ -2961,7 +3017,30 @@ static void render_radar(Emu *e)
                 acol = EMU_COL_FG_DIM;
             }
         }
-        fb_text_right(e, 239, 212, ab, acol, 1);
+        fb_rect(e, 187, 186, 52, 14, EMU_COL_BG);
+        fb_frame(e, 187, 186, 52, 14, color_shade(acol, 45));
+        fb_text_right(e, 236, 189, ab, acol, 1);
+    }
+
+    /* T-0096: сообщение о перегреве/клине — крупно по центру поверх радара (1–2 с). */
+    if (e->radar_msg_until_ms > e->now_ms && e->radar_msg_kind != 0) {
+        int phase = ((int)(e->now_ms / 160.0)) & 1;
+        if (e->radar_msg_kind == 1) {
+            int w = 128;
+            int h = 38;
+            uint16_t c = phase ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT;
+            fb_rect(e, (EMU_W - w) / 2, 92, w, h, EMU_COL_BG);
+            fb_frame(e, (EMU_W - w) / 2, 92, w, h, c);
+            fb_frame(e, (EMU_W - w) / 2 + 2, 94, w - 4, h - 4, EMU_COL_DARK);
+            fb_text_center(e, 99, "ПЕРЕГРЕВ", c, 2);
+            fb_text_center(e, 118, "КЛИН! ЖМИ [A]", EMU_COL_WHITE, 1);
+        } else {
+            int w = 168;
+            int h = 24;
+            fb_rect(e, (EMU_W - w) / 2, 100, w, h, EMU_COL_BG);
+            fb_frame(e, (EMU_W - w) / 2, 100, w, h, EMU_COL_FG);
+            fb_text_center(e, 104, "КЛИН ПРОЧИЩЕН", EMU_COL_FG, 2);
+        }
     }
 }
 
@@ -4082,6 +4161,18 @@ static void render_map_plaque(Emu *e)
     fb_text_center(e, 158, hint, phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
 }
 
+/* T-0096: тайл карты с границами (вне карты — стена, чтобы контур замыкался). */
+static char map_tile_safe(const wah_walk *w, int x, int y)
+{
+    if (w == NULL || w->def == NULL || w->def->rows == NULL) {
+        return '#';
+    }
+    if (x < 0 || y < 0 || x >= (int)w->def->width || y >= (int)w->def->height) {
+        return '#';
+    }
+    return w->def->rows[y * (int)w->def->width + x];
+}
+
 static void render_map(Emu *e)
 {
     const wah_map_def *def = e->walk.def;
@@ -4102,12 +4193,13 @@ static void render_map(Emu *e)
     }
     tx0 = e->walk.cam_x / T;
     ty0 = e->walk.cam_y / T;
-    for (y = 0; y < WAH_MAP_VIEW; y++) {
-        for (x = 0; x < WAH_MAP_VIEW; x++) {
+    /* T-0096: 16x16 тайлов (15x15 + запас на дробный сдвиг камеры). */
+    for (y = 0; y < WAH_MAP_VIEW + 1; y++) {
+        for (x = 0; x < WAH_MAP_VIEW + 1; x++) {
             int mx = tx0 + x;
             int my = ty0 + y;
-            int sx = x * T;
-            int sy = y * T;
+            int sx = mx * T - e->walk.cam_x;
+            int sy = my * T - e->walk.cam_y;
             char t;
 
             if (mx < 0 || my < 0 || mx >= (int)def->width || my >= (int)def->height) {
@@ -4115,17 +4207,52 @@ static void render_map(Emu *e)
             }
             t = wah_walk_tile(&e->walk, mx, my);
             if (t == '#') {
-                /* стена — линия (контур тайла, внутри пусто) */
-                fb_frame(e, sx + 1, sy + 1, T - 2, T - 2, col_wall);
-                continue;
+                continue; /* T-0096: стены — зелёные линии по границам пола, не квадраты */
             }
+            /* T-0096: пол — тёмная заливка без рамок-панелей. */
             fb_rect(e, sx, sy, T, T, EMU_COL_DARK);
-            fb_frame(e, sx, sy, T, T, EMU_COL_PANEL);
+            /* T-0096: контур — линия 2px по границе пола и стены/вне карты. */
+            if (map_tile_safe(&e->walk, mx, my - 1) == '#') {
+                fb_rect(e, sx, sy, T, 2, col_wall);
+            }
+            if (map_tile_safe(&e->walk, mx, my + 1) == '#') {
+                fb_rect(e, sx, sy + T - 2, T, 2, col_wall);
+            }
+            if (map_tile_safe(&e->walk, mx - 1, my) == '#') {
+                fb_rect(e, sx, sy, 2, T, col_wall);
+            }
+            if (map_tile_safe(&e->walk, mx + 1, my) == '#') {
+                fb_rect(e, sx + T - 2, sy, 2, T, col_wall);
+            }
             if (t == '+') {
-                if (wah_walk_door_closed(&e->walk, mx, my)) {
-                    fb_rect(e, sx + 3, sy + 3, 10, 10, col_door); /* закрытая — квадрат */
+                /* T-0096: дверь — створ по проёму (закрытая яркая/заливкой, открытая — рамка). */
+                int closed = wah_walk_door_closed(&e->walk, mx, my);
+                int wn = map_tile_safe(&e->walk, mx, my - 1) == '#';
+                int ws = map_tile_safe(&e->walk, mx, my + 1) == '#';
+                int ww = map_tile_safe(&e->walk, mx - 1, my) == '#';
+                int we = map_tile_safe(&e->walk, mx + 1, my) == '#';
+                uint16_t dc = closed ? col_door : color_shade(col_door, 60);
+                if (ww && we) {
+                    /* стены слева/справа — проход север-юг, створ горизонтальный */
+                    if (closed) {
+                        fb_rect(e, sx + 1, sy + T / 2 - 2, T - 2, 4, dc);
+                    } else {
+                        fb_frame(e, sx + 1, sy + T / 2 - 2, T - 2, 4, dc);
+                    }
+                } else if (wn && ws) {
+                    /* стены сверху/снизу — проход запад-восток, створ вертикальный */
+                    if (closed) {
+                        fb_rect(e, sx + T / 2 - 2, sy + 1, 4, T - 2, dc);
+                    } else {
+                        fb_frame(e, sx + T / 2 - 2, sy + 1, 4, T - 2, dc);
+                    }
                 } else {
-                    fb_frame(e, sx + 3, sy + 3, 10, 10, color_shade(col_door, 70));
+                    /* неоднозначно — квадрат в центре створа */
+                    if (closed) {
+                        fb_rect(e, sx + 5, sy + 5, 6, 6, dc);
+                    } else {
+                        fb_frame(e, sx + 5, sy + 5, 6, 6, dc);
+                    }
                 }
             } else if (t == '!') {
                 fb_rect(e, sx + 7, sy + 2, 2, 12, EMU_COL_GOLD_BRIGHT);

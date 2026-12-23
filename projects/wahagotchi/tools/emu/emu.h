@@ -288,6 +288,11 @@ typedef struct Emu {
     double flash_until_ms;
     uint16_t flash_color;
     char flash_text[48];
+    /* T-0096: центр-сообщение радара (клин/перегрев) — крупно поверх круга.
+     * kind: 0 — нет, 1 — перегрев/клин, 2 — клин прочищен. */
+    double radar_msg_until_ms;
+    int radar_msg_kind;
+    uint8_t radar_prev_jammed;
     double toast_until_ms;
     char toast[64];
 

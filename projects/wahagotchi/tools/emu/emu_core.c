@@ -1638,6 +1638,11 @@ static void handle_short_b(Emu *e)
             emu_flash(e, "ПРОМАХ", EMU_COL_RED_BRIGHT, 400.0);
         } else if (res == -2) {
             emu_flash(e, e->g.radar.jammed ? "JAM! [A]" : "БЛОК", EMU_COL_RED_BRIGHT, 350.0);
+            if (e->g.radar.jammed) {
+                /* T-0096: попытка выстрела с клином — снова баннер по центру. */
+                e->radar_msg_kind = 1;
+                e->radar_msg_until_ms = e->now_ms + 1200.0;
+            }
         }
         e->dirty = 1;
         break;
@@ -2118,6 +2123,19 @@ void emu_update(Emu *e, double dt_ms)
             }
         }
         sync_after_core(e);
+        /* T-0096: клин/перегрев — крупное сообщение по центру радара на 1–2 с. */
+        if (e->g.state == ST_SORTIE && e->g.radar.status == WAH_RADAR_ACTIVE) {
+            if (e->g.radar.jammed && !e->radar_prev_jammed) {
+                e->radar_msg_kind = 1;
+                e->radar_msg_until_ms = e->now_ms + 1600.0;
+            } else if (!e->g.radar.jammed && e->radar_prev_jammed) {
+                e->radar_msg_kind = 2;
+                e->radar_msg_until_ms = e->now_ms + 900.0;
+            }
+            e->radar_prev_jammed = e->g.radar.jammed;
+        } else {
+            e->radar_prev_jammed = 0u;
+        }
         event_card_update(e);
         radar_marks_update(e);
         if (e->dirty && !e->no_save && e->now_ms - e->last_save_ms >= 1000.0) {
