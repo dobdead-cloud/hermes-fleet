@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Chaosgochi — правила и константы",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["daily_xp_cap", "sleep_hours", "hourly", "help", "emergency", "rage_save",
+               "hidden", "paths", "ascension", "relic_floor_at_boss"],
+  "properties": {
+    "daily_xp_cap": {"type": "integer", "minimum": 10, "maximum": 1000},
+    "sleep_hours": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {"type": "integer", "minimum": 0, "maximum": 23}
+    },
+    "hourly": {
+      "type": "object", "additionalProperties": false,
+      "required": ["chaos", "rage", "low_threshold", "hp_if_low", "will_range", "will_bonus",
+                   "max_offline_active_hours", "offline_hp_floor"],
+      "properties": {
+        "chaos": {"type": "integer", "minimum": -50, "maximum": 50},
+        "rage": {"type": "integer", "minimum": -50, "maximum": 50},
+        "low_threshold": {"type": "integer", "minimum": 0, "maximum": 100},
+        "hp_if_low": {"type": "integer", "minimum": -50, "maximum": 50},
+        "will_range": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": {"type": "integer", "minimum": 0, "maximum": 100}
+        },
+        "will_bonus": {"type": "integer", "minimum": -10, "maximum": 10},
+        "max_offline_active_hours": {"type": "integer", "minimum": 0, "maximum": 72},
+        "offline_hp_floor": {"type": "integer", "minimum": 0, "maximum": 100}
+      }
+    },
+    "help": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cooldown_hours", "chaos_under", "chaos_to", "hp_under", "hp_to"],
+      "properties": {
+        "cooldown_hours": {"type": "integer", "minimum": 0, "maximum": 24},
+        "chaos_under": {"type": "integer", "minimum": 0, "maximum": 100},
+        "chaos_to": {"type": "integer", "minimum": 0, "maximum": 100},
+        "hp_under": {"type": "integer", "minimum": 0, "maximum": 100},
+        "hp_to": {"type": "integer", "minimum": 0, "maximum": 100}
+      }
+    },
+    "emergency": {
+      "type": "object", "additionalProperties": false,
+      "required": ["trigger", "win_chaos", "loss_chaos", "loss_damage", "win_will"],
+      "properties": {
+        "trigger": {"type": "integer", "minimum": 0, "maximum": 100},
+        "win_chaos": {"type": "integer", "minimum": 0, "maximum": 100},
+        "loss_chaos": {"type": "integer", "minimum": 0, "maximum": 100},
+        "loss_damage": {"type": "integer", "minimum": 0, "maximum": 100},
+        "win_will": {"type": "integer", "minimum": 0, "maximum": 100}
+      }
+    },
+    "rage_save": {
+      "type": "object", "additionalProperties": false,
+      "required": ["min_rage", "cost", "max_per_run"],
+      "properties": {
+        "min_rage": {"type": "integer", "minimum": 0, "maximum": 100},
+        "cost": {"type": "integer", "minimum": 0, "maximum": 100},
+        "max_per_run": {"type": "integer", "minimum": 0, "maximum": 10}
+      }
+    },
+    "hidden": {
+      "type": "object", "additionalProperties": false,
+      "required": ["order", "start", "deltas", "fate_roll", "vision_mod"],
+      "properties": {
+        "order": {
+          "type": "array", "minItems": 4, "maxItems": 4,
+          "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"}
+        },
+        "start": {
+          "type": "array", "minItems": 4, "maxItems": 4,
+          "items": {"type": "integer", "minimum": 0, "maximum": 100}
+        },
+        "deltas": {
+          "type": "object", "minProperties": 1,
+          "additionalProperties": {
+            "type": "array", "minItems": 4, "maxItems": 4,
+            "items": {"type": "integer", "minimum": -20, "maximum": 20}
+          }
+        },
+        "fate_roll": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": {"type": "integer", "minimum": 0, "maximum": 1000}
+        },
+        "vision_mod": {"type": "integer", "minimum": 2, "maximum": 8}
+      }
+    },
+    "paths": {
+      "type": "object", "additionalProperties": false,
+      "required": ["min_xp", "change_soul", "change_hours"],
+      "properties": {
+        "min_xp": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "change_soul": {"type": "integer", "minimum": 0, "maximum": 100},
+        "change_hours": {"type": "integer", "minimum": 0, "maximum": 1000}
+      }
+    },
+    "ascension": {
+      "type": "object", "additionalProperties": false,
+      "required": ["min_days", "bosses", "favor", "glory", "chaos_min", "chaos_max", "will",
+                   "corruption_max", "essence", "relics", "cooldown_hours", "ritual"],
+      "properties": {
+        "min_days": {"type": "integer", "minimum": 1, "maximum": 365},
+        "bosses": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "favor": {"type": "integer", "minimum": 0, "maximum": 100},
+        "glory": {"type": "integer", "minimum": 0, "maximum": 100},
+        "chaos_min": {"type": "integer", "minimum": 0, "maximum": 100},
+        "chaos_max": {"type": "integer", "minimum": 0, "maximum": 100},
+        "will": {"type": "integer", "minimum": 0, "maximum": 100},
+        "corruption_max": {"type": "integer", "minimum": 0, "maximum": 100},
+        "essence": {"type": "integer", "minimum": 0, "maximum": 100},
+        "relics": {"type": "integer", "minimum": 1, "maximum": 99},
+        "cooldown_hours": {"type": "integer", "minimum": 0, "maximum": 168},
+        "ritual": {
+          "type": "object", "additionalProperties": false,
+          "required": ["hold_ms", "signs", "show_ms", "input_ms", "success_roll_max",
+                       "consume_relics", "fail_chaos", "roll_max"],
+          "properties": {
+            "hold_ms": {"type": "integer", "minimum": 100, "maximum": 60000},
+            "signs": {"type": "integer", "minimum": 1, "maximum": 16},
+            "show_ms": {"type": "integer", "minimum": 50, "maximum": 5000},
+            "input_ms": {"type": "integer", "minimum": 1000, "maximum": 120000},
+            "success_roll_max": {"type": "integer", "minimum": 0, "maximum": 99},
+            "consume_relics": {"type": "integer", "minimum": 1, "maximum": 99},
+            "fail_chaos": {"type": "integer", "minimum": 0, "maximum": 100},
+            "roll_max": {"type": "integer", "minimum": 1, "maximum": 255}
+          }
+        }
+      }
+    },
+    "relic_floor_at_boss": {
+      "type": "object", "minProperties": 1,
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 99}
+    }
+  }
+}

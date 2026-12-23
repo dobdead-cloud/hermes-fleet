@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Chaosgochi — пути Хаоса",
+  "type": "array",
+  "minItems": 5,
+  "maxItems": 5,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "name", "condition", "effect", "params"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+      "name": {"type": "string", "minLength": 1, "maxLength": 40},
+      "condition": {"type": "string", "minLength": 1, "maxLength": 160},
+      "effect": {"type": "string", "minLength": 1, "maxLength": 160},
+      "params": {
+        "type": "object", "minProperties": 2, "maxProperties": 3,
+        "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 1000}
+      }
+    }
+  }
+}

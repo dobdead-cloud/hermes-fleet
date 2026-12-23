@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Chaosgochi — ранги",
+  "type": "array",
+  "minItems": 9,
+  "maxItems": 9,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "name", "xp", "visible"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+      "name": {"type": "string", "minLength": 1, "maxLength": 40},
+      "xp": {"type": ["integer", "null"], "minimum": 0, "maximum": 1000000},
+      "visible": {"type": "boolean"}
+    }
+  }
+}

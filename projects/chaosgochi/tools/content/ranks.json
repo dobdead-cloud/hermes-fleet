@@ -1,0 +1,56 @@
+[
+  {
+    "id": "renegade",
+    "name": "Отступник",
+    "xp": 0,
+    "visible": true
+  },
+  {
+    "id": "legionary",
+    "name": "Легионер",
+    "xp": 200,
+    "visible": true
+  },
+  {
+    "id": "raptor",
+    "name": "Раптор",
+    "xp": 500,
+    "visible": true
+  },
+  {
+    "id": "havoc",
+    "name": "Опустошитель",
+    "xp": 700,
+    "visible": true
+  },
+  {
+    "id": "juggernaut",
+    "name": "Тяжёлый ветеран",
+    "xp": 900,
+    "visible": true
+  },
+  {
+    "id": "chosen",
+    "name": "Избранный",
+    "xp": 1450,
+    "visible": true
+  },
+  {
+    "id": "champion",
+    "name": "Чемпион",
+    "xp": 2150,
+    "visible": true
+  },
+  {
+    "id": "lord",
+    "name": "Лорд Хаоса",
+    "xp": 3000,
+    "visible": true
+  },
+  {
+    "id": "ascended",
+    "name": "Демон-принц",
+    "xp": null,
+    "visible": false
+  }
+]

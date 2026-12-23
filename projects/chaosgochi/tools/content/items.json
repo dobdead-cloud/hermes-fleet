@@ -1,0 +1,68 @@
+[
+  {
+    "id": "energy",
+    "name": "Энергия",
+    "desc": "+10 Хаоса",
+    "start": 3,
+    "hp": 0,
+    "shield": 0,
+    "chaos": 10,
+    "rage": 0,
+    "will": 0
+  },
+  {
+    "id": "soul",
+    "name": "Осколок души",
+    "desc": "+20 Хаоса, +5 Ярости",
+    "start": 1,
+    "hp": 0,
+    "shield": 0,
+    "chaos": 20,
+    "rage": 5,
+    "will": 0
+  },
+  {
+    "id": "essence",
+    "name": "Эссенция бездны",
+    "desc": "+35 Хаоса, −10 Воли",
+    "start": 0,
+    "hp": 0,
+    "shield": 0,
+    "chaos": 35,
+    "rage": 0,
+    "will": -10
+  },
+  {
+    "id": "heart",
+    "name": "Сердце чудовища",
+    "desc": "+25 жизни",
+    "start": 1,
+    "hp": 25,
+    "shield": 0,
+    "chaos": 0,
+    "rage": 0,
+    "will": 0
+  },
+  {
+    "id": "crystal",
+    "name": "Осквернённый кристалл",
+    "desc": "+30 щита",
+    "start": 1,
+    "hp": 0,
+    "shield": 30,
+    "chaos": 0,
+    "rage": 0,
+    "will": 0
+  },
+  {
+    "id": "relic",
+    "name": "Древняя реликвия",
+    "desc": "Древний артефакт, хранящий шёпот бездны",
+    "start": 0,
+    "hp": 0,
+    "shield": 0,
+    "chaos": 0,
+    "rage": 0,
+    "will": 0
+  }
+]

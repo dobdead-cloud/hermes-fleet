@@ -1,0 +1,140 @@
+[
+  {
+    "id": "duel",
+    "title": "Дуэль",
+    "objective": "За 10 выпадов провести 6 успешных контратак",
+    "seconds": 30,
+    "chaos_cost": 2,
+    "xp_win": 30,
+    "xp_loss": 8,
+    "loss_damage": 6,
+    "win_rage": 2,
+    "win_will": 0,
+    "win_shield": 0,
+    "min_rank": 1,
+    "drop_pct": [44, 24, 7, 10, 14, 1],
+    "rules": {
+      "attacks": 10,
+      "required_parries": 6,
+      "round_ms": 3000,
+      "guard_ms": 300,
+      "parry_from_ms": 1400,
+      "parry_until_ms": 1800,
+      "counter_ms": 700
+    }
+  },
+  {
+    "id": "invasion",
+    "title": "Отражение вторжения",
+    "objective": "Сбить 20 из 22 целей на трёх дорожках до третьего прорыва",
+    "seconds": 45,
+    "chaos_cost": 3,
+    "xp_win": 40,
+    "xp_loss": 10,
+    "loss_damage": 8,
+    "win_rage": 3,
+    "win_will": 0,
+    "win_shield": 0,
+    "min_rank": 2,
+    "drop_pct": [39, 25, 7, 8, 20, 1],
+    "rules": {
+      "targets": 22,
+      "required_hits": 20,
+      "interval_ms": 2000,
+      "lanes": 3,
+      "breaches": 3,
+      "travel_ms": 2000
+    }
+  },
+  {
+    "id": "ritual",
+    "title": "Ритуал Хаоса",
+    "objective": "Повторить цепочки из 3, 4 и 5 знаков; допустима одна ошибка",
+    "seconds": 35,
+    "chaos_cost": 1,
+    "xp_win": 25,
+    "xp_loss": 6,
+    "loss_damage": 4,
+    "win_rage": 0,
+    "win_will": 4,
+    "win_shield": 0,
+    "min_rank": 1,
+    "drop_pct": [29, 33, 20, 5, 12, 1],
+    "rules": {
+      "chain_lengths": [3, 4, 5],
+      "show_ms": 600,
+      "response_ms": 2000,
+      "allowed_errors": 1
+    }
+  },
+  {
+    "id": "forge",
+    "title": "Кузница",
+    "objective": "Попасть в зону 3 раза из 5",
+    "seconds": 20,
+    "chaos_cost": 0,
+    "xp_win": 20,
+    "xp_loss": 5,
+    "loss_damage": 0,
+    "win_rage": 0,
+    "win_will": 1,
+    "win_shield": 25,
+    "min_rank": 1,
+    "drop_pct": [32, 10, 5, 5, 47, 1],
+    "rules": {
+      "attempts": 5,
+      "required_hits": 3,
+      "scale_max": 99,
+      "zone_width": 20,
+      "speed": 60,
+      "pause_ms": 500
+    }
+  },
+  {
+    "id": "arena",
+    "title": "Арена",
+    "objective": "Пройти 5 волн по 12 секунд, пятая волна — босс",
+    "seconds": 60,
+    "chaos_cost": 4,
+    "xp_win": 50,
+    "xp_loss": 12,
+    "loss_damage": 12,
+    "win_rage": 5,
+    "win_will": 1,
+    "win_shield": 0,
+    "min_rank": 3,
+    "drop_pct": [20, 29, 16, 17, 15, 3],
+    "rules": {
+      "waves": 5,
+      "wave_ms": 12000,
+      "answers_per_wave": 3,
+      "required_answers": [2, 2, 2, 2, 3],
+      "answer_window_ms": 800
+    }
+  },
+  {
+    "id": "control",
+    "title": "Подавление одержимости",
+    "objective": "Удерживать сферу в круге радиусом 32 суммарно 18 секунд",
+    "seconds": 25,
+    "chaos_cost": 2,
+    "xp_win": 25,
+    "xp_loss": 6,
+    "loss_damage": 0,
+    "win_rage": 0,
+    "win_will": 5,
+    "win_shield": 0,
+    "min_rank": 1,
+    "drop_pct": [39, 20, 8, 12, 20, 1],
+    "rules": {
+      "inside_ms": 18000,
+      "radius_px": 32,
+      "field_x": 109,
+      "impulse_interval_ms": 2000,
+      "impulse": 12,
+      "vmax": 36,
+      "accel": 48,
+      "brake": 48
+    }
+  }
+]

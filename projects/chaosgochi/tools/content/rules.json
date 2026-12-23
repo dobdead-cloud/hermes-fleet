@@ -1,0 +1,82 @@
+{
+  "daily_xp_cap": 120,
+  "sleep_hours": [1, 7],
+  "hourly": {
+    "chaos": -2,
+    "rage": -3,
+    "low_threshold": 15,
+    "hp_if_low": -2,
+    "will_range": [36, 70],
+    "will_bonus": 1,
+    "max_offline_active_hours": 24,
+    "offline_hp_floor": 1
+  },
+  "help": {
+    "cooldown_hours": 6,
+    "chaos_under": 15,
+    "chaos_to": 20,
+    "hp_under": 25,
+    "hp_to": 25
+  },
+  "emergency": {
+    "trigger": 100,
+    "win_chaos": 75,
+    "loss_chaos": 85,
+    "loss_damage": 10,
+    "win_will": 5
+  },
+  "rage_save": {
+    "min_rage": 80,
+    "cost": 20,
+    "max_per_run": 1
+  },
+  "hidden": {
+    "order": ["favor", "corruption", "glory", "essence"],
+    "start": [0, 0, 0, 0],
+    "deltas": {
+      "ritual_win": [3, -2, 0, 2],
+      "boss_win": [2, 0, 2, 2],
+      "control_win": [1, -6, 0, 0],
+      "emergency_loss": [-2, 5, 0, 0],
+      "perfect_duel": [0, 0, 1, 0],
+      "use_essence": [0, 4, 0, 0],
+      "use_soul": [0, 0, 0, 1],
+      "hour_chaos_ge_90": [0, 1, 0, 0]
+    },
+    "fate_roll": [0, 99],
+    "vision_mod": 4
+  },
+  "paths": {
+    "min_xp": 500,
+    "change_soul": 5,
+    "change_hours": 168
+  },
+  "ascension": {
+    "min_days": 40,
+    "bosses": 30,
+    "favor": 90,
+    "glory": 60,
+    "chaos_min": 95,
+    "chaos_max": 99,
+    "will": 80,
+    "corruption_max": 70,
+    "essence": 100,
+    "relics": 3,
+    "cooldown_hours": 24,
+    "ritual": {
+      "hold_ms": 3000,
+      "signs": 5,
+      "show_ms": 600,
+      "input_ms": 15000,
+      "success_roll_max": 4,
+      "consume_relics": 3,
+      "fail_chaos": 85,
+      "roll_max": 99
+    }
+  },
+  "relic_floor_at_boss": {
+    "10": 1,
+    "20": 2,
+    "30": 3
+  }
+}

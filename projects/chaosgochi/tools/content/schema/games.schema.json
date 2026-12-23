@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Chaosgochi — мини-игры",
+  "type": "array",
+  "minItems": 6,
+  "maxItems": 6,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "title", "objective", "seconds", "chaos_cost", "xp_win", "xp_loss",
+                 "loss_damage", "win_rage", "win_will", "win_shield", "min_rank", "drop_pct", "rules"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+      "title": {"type": "string", "minLength": 1, "maxLength": 40},
+      "objective": {"type": "string", "minLength": 1, "maxLength": 160},
+      "seconds": {"type": "integer", "minimum": 5, "maximum": 120},
+      "chaos_cost": {"type": "integer", "minimum": 0, "maximum": 20},
+      "xp_win": {"type": "integer", "minimum": 0, "maximum": 100},
+      "xp_loss": {"type": "integer", "minimum": 0, "maximum": 100},
+      "loss_damage": {"type": "integer", "minimum": 0, "maximum": 100},
+      "win_rage": {"type": "integer", "minimum": 0, "maximum": 100},
+      "win_will": {"type": "integer", "minimum": 0, "maximum": 100},
+      "win_shield": {"type": "integer", "minimum": 0, "maximum": 100},
+      "min_rank": {"type": "integer", "minimum": 1, "maximum": 8},
+      "drop_pct": {
+        "type": "array", "minItems": 6, "maxItems": 6,
+        "items": {"type": "integer", "minimum": 0, "maximum": 100}
+      },
+      "rules": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": {
+          "oneOf": [
+            {"type": "integer", "minimum": 0, "maximum": 100000},
+            {"type": "array", "minItems": 2, "maxItems": 5,
+             "items": {"type": "integer", "minimum": 0, "maximum": 100000}}
+          ]
+        }
+      }
+    }
+  }
+}

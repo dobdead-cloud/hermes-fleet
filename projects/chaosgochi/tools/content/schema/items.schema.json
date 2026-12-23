@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Chaosgochi — ресурсы (подношения)",
+  "type": "array",
+  "minItems": 6,
+  "maxItems": 6,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "name", "desc", "start", "hp", "shield", "chaos", "rage", "will"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$"},
+      "name": {"type": "string", "minLength": 1, "maxLength": 40},
+      "desc": {"type": "string", "minLength": 1, "maxLength": 80},
+      "start": {"type": "integer", "minimum": 0, "maximum": 99},
+      "hp": {"type": "integer", "minimum": -100, "maximum": 100},
+      "shield": {"type": "integer", "minimum": -100, "maximum": 100},
+      "chaos": {"type": "integer", "minimum": -100, "maximum": 100},
+      "rage": {"type": "integer", "minimum": -100, "maximum": 100},
+      "will": {"type": "integer", "minimum": -100, "maximum": 100}
+    }
+  }
+}

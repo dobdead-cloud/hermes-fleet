@@ -1,0 +1,155 @@
+{
+ "format": "CGAS",
+ "version": 1,
+ "file": "assets.bin",
+ "file_bytes": 4655626,
+ "sha256": "e40211bb26a9239fc1d75effd143c920ded7de773b1f6bb429917b31a093f606",
+ "header_bytes": 48,
+ "data_crc32": "0xF52220EF",
+ "counts": {
+  "clips": 81,
+  "bgs": 4,
+  "portal": 40,
+  "audio": 12
+ },
+ "sections": {
+  "clips": {
+   "offset": 48,
+   "bytes": 1744416,
+   "sha256": "d6b1eaadf2a79b23f3d8c4abb1d87408cc12fdec6b60e1a2122dbaff0149e2bf"
+  },
+  "bgs": {
+   "offset": 1744464,
+   "bytes": 115328,
+   "sha256": "38abf7a690b2d7cfd704a292095653f473521666038b69978473d97811408723"
+  },
+  "portal_index": {
+   "offset": 1859792,
+   "bytes": 320,
+   "sha256": "4fe667a44093f27a1c6450dae8379d7b3e91edfa30fae909baf0b6a12067ec00"
+  },
+  "portal_data": {
+   "offset": 1860112,
+   "bytes": 2306298,
+   "sha256": "314df024d90c7431ae214198dbd2e1462c16f913aad04334429bf08a8c9d029e"
+  },
+  "audio_index": {
+   "offset": 4166410,
+   "bytes": 96,
+   "sha256": "2051a91379971290e8686d648643e8a66f55a86d521b580b1ffc03287d753d7a"
+  },
+  "audio_data": {
+   "offset": 4166506,
+   "bytes": 489120,
+   "sha256": "010cc493cc5100034ca897e09900a78720c0759b6c9fc754ab453d9645e09afa"
+  }
+ },
+ "clips": {
+  "record_bytes": 21536,
+  "palette_colors": 16,
+  "colors": 16,
+  "width": 96,
+  "height": 112,
+  "frames": 4,
+  "bytes_per_frame": 5376,
+  "bits": 4,
+  "order": "rank 1..9 x state 1..9"
+ },
+ "bgs": {
+  "record_bytes": 28832,
+  "palette_colors": 16,
+  "width": 240,
+  "height": 240,
+  "bits": 4,
+  "order": [
+   "bg",
+   "ring",
+   "shrine",
+   "dead"
+  ]
+ },
+ "portal": {
+  "width": 240,
+  "height": 240,
+  "bits": 8,
+  "frames": 40,
+  "frame_bytes": [
+   57658,
+   57658,
+   57658,
+   57658,
+   57658,
+   57658,
+   57658,
+   57658,
+   57658,
+   57656,
+   57656,
+   57658,
+   57658,
+   57658,
+   57656,
+   57658,
+   57658,
+   57658,
+   57658,
+   57656,
+   57658,
+   57658,
+   57656,
+   57658,
+   57656,
+   57656,
+   57656,
+   57656,
+   57658,
+   57658,
+   57658,
+   57656,
+   57656,
+   57658,
+   57658,
+   57658,
+   57658,
+   57658,
+   57658,
+   57658
+  ]
+ },
+ "audio": {
+  "rate": 24000,
+  "bits": 16,
+  "channels": 1,
+  "order": [
+   "defeat",
+   "step",
+   "shot",
+   "menu",
+   "ritual",
+   "reload",
+   "reward",
+   "impact",
+   "growl",
+   "ascension",
+   "warp",
+   "forge"
+  ],
+  "frame_bytes": [
+   57600,
+   16320,
+   14400,
+   4800,
+   64800,
+   36480,
+   30720,
+   19200,
+   60000,
+   105600,
+   48000,
+   31200
+  ]
+ },
+ "sources": {
+  "import": "C:/Users/dobde/projects/chaosgochi/import/v16"
+ }
+}
