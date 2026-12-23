@@ -6133,6 +6133,122 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: Z4 T-0103 heal/repair volume, 60s/10, cap 3600, no cooldown=ok\n");
     }
 
+    /* ==== Z5. T-0103 (доп. 23.12): во время процедуры активности закрыты —
+     * «ЗАНЯТ: АПОТЕКАРИОН (01:25)»; на Мостике строка «АПОТЕКАРИОН · 01:25» ==== */
+    {
+        char bl[48];
+        emu_init(&e, seed + 206u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.g.progress.requisitionPoints = 200u;
+        e.g.marine.hp = 40u;
+        e.g.marine.armor = 20u;
+        e.page = EMU_PAGE_RITUAL;
+        t_tap(&t, SDLK_SPACE); /* ST_MAIN → ST_LIST (РИТУАЛ) */
+        t_tap(&t, SDLK_RIGHT); /* cursor 1 — АПОТЕКАРИОН */
+        t_tap(&t, SDLK_SPACE); /* карточка */
+        t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 1 &&
+                        e.ritual_apoth_hp == 10,
+                "Z5: T-0103 — карточка АПОТЕКАРИОНА (10 HP)");
+        game_set_time_scale(&e.g, 60u, e.epoch);
+        t_tap(&t, SDLK_SPACE); /* НАЧАТЬ → таймер 60 с */
+        t_check(&t, e.ritual_quick_kind == 2 && emu_ritual_active_kind(&e) == 2,
+                "Z5: T-0103 — Апотекарион запущен (kind=2)");
+        t_check(&t, emu_busy_line(&e, bl, sizeof(bl)) == 1 &&
+                        strcmp(bl, "ЗАНЯТ: АПОТЕКАРИОН (01:00)") == 0,
+                "Z5: T-0103 — строка «ЗАНЯТ: АПОТЕКАРИОН (01:00)»");
+
+        /* Мостик: одна строка с обратным отсчётом «АПОТЕКАРИОН · 01:00». */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 104, 148, 232, 158,
+                                      EMU_COL_GOLD_BRIGHT) > 0,
+                "Z5: T-0103 — на Мостике строка «АПОТЕКАРИОН · 01:00»");
+        t_shot(&t, "t0103_bridge_busy");
+
+        /* [B] на Мостике — миссии недоступны, тост «ЗАНЯТ: ...». */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_menu_active == 0 && e.g.state == ST_MAIN &&
+                        strstr(e.toast, "ЗАНЯТ: АПОТЕКАРИОН") != NULL,
+                "Z5: T-0103 — Мостик [B] во время процедуры → «ЗАНЯТ: АПОТЕКАРИОН»");
+        /* Высадка/поисковые — недоступны. */
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN &&
+                        strstr(e.toast, "ЗАНЯТ: АПОТЕКАРИОН") != NULL,
+                "Z5: T-0103 — ВЫСАДКА [B] во время процедуры заблокирована");
+        /* Список кампании — брифинг не открывается. */
+        e.g.state = ST_LIST;
+        e.page = EMU_PAGE_CAMPAIGN;
+        e.mission_cursor = 0;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 0 &&
+                        strstr(e.toast, "ЗАНЯТ: АПОТЕКАРИОН") != NULL,
+                "Z5: T-0103 — миссия кампании во время процедуры заблокирована");
+        /* Список высадки — экран миссий не открывается. */
+        e.page = EMU_PAGE_SORTIE;
+        e.sortie_screen = 0;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.sortie_screen == 0 &&
+                        strstr(e.toast, "ЗАНЯТ: АПОТЕКАРИОН") != NULL,
+                "Z5: T-0103 — поисковая/зачистка во время процедуры заблокированы");
+        /* Ритуалы — карточка не открывается. */
+        e.page = EMU_PAGE_RITUAL;
+        e.ritual_card = 0;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.ritual_card == 0 &&
+                        strstr(e.toast, "ЗАНЯТ: АПОТЕКАРИОН") != NULL,
+                "Z5: T-0103 — ритуал во время процедуры заблокирован");
+        /* Экран высадки — плашка «ЗАНЯТ: ...» (не сухое «БОЕЦ ЗАНЯТ»). */
+        e.page = EMU_PAGE_SORTIE;
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 10, 176, 230, 194,
+                                      EMU_COL_GOLD_BRIGHT) > 0,
+                "Z5: T-0103 — на экране высадки плашка «ЗАНЯТ: ...»");
+        t_shot(&t, "t0103_sortie_busy");
+
+        /* Процедура завершилась — активности снова доступны. */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.toast[0] = '\0';
+        t_frames(&t, 70, 0); /* ~2.3 с при 60x = 140 с игры */
+        game_set_time_scale(&e.g, 1u, e.epoch);
+        t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.hp == 50u &&
+                        emu_busy_line(&e, bl, sizeof(bl)) == 0,
+                "Z5: T-0103 — процедура завершена (+10 HP), боец свободен");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_menu_active == 1,
+                "Z5: T-0103 — после процедуры Мостик [B] снова открывает миссии");
+        emu_mission_menu_close(&e);
+
+        /* Ремонт — та же блокировка и своя строка «ЗАНЯТ: РЕМОНТ (01:00)». */
+        e.g.marine.armor = 20u;
+        e.page = EMU_PAGE_RITUAL;
+        e.ritual_cursor = 0;
+        e.ritual_card = 0;
+        t_tap(&t, SDLK_SPACE); /* ST_MAIN → ST_LIST */
+        t_tap(&t, SDLK_SPACE); /* карточка РЕМОНТА (cursor 0) */
+        game_set_time_scale(&e.g, 60u, e.epoch);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.ritual_quick_kind == 1 &&
+                        emu_busy_line(&e, bl, sizeof(bl)) == 1 &&
+                        strcmp(bl, "ЗАНЯТ: РЕМОНТ (01:00)") == 0,
+                "Z5: T-0103 — «ЗАНЯТ: РЕМОНТ (01:00)»");
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 104, 148, 232, 158,
+                                      EMU_COL_GOLD_BRIGHT) > 0,
+                "Z5: T-0103 — на Мостике строка «РЕМОНТ · 01:00»");
+        t_shot(&t, "t0103_bridge_repair_busy");
+        game_set_time_scale(&e.g, 1u, e.epoch);
+        t_frames(&t, 70, 0);
+        t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.armor == 30u,
+                "Z5: T-0103 — ремонт завершён (+10 AR), боец свободен");
+        WAH_PRINTF("selftest: Z5 T-0103 busy lock + bridge countdown=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();

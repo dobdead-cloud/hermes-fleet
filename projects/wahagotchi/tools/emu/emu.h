@@ -421,6 +421,8 @@ int emu_sortie_mode_available(const Emu *e, int mode);
 int emu_sortie_next_in_mode(const Emu *e, int mode, int cur, int delta);
 int emu_ritual_active_kind(const Emu *e);
 double emu_ritual_remaining_ms(const Emu *e);
+/* T-0103 (доп. 23.12): «ЗАНЯТ: АПОТЕКАРИОН (01:25)» пока идёт процедура. */
+int emu_busy_line(const Emu *e, char *out, size_t cap);
 /* T-0102: подсказка блока в ближнем бою: 0 нет, 1 ЖДИ ОКНО, 2 ЖМИ [B]!, 3 УКУС. */
 int emu_melee_hint_state(const Emu *e);
 /* T-0079d: испытание ритуала на 3 импульса (Чаша/Молитва). */

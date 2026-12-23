@@ -583,6 +583,54 @@ double emu_ritual_remaining_ms(const Emu *e)
     }
 }
 
+/* T-0103 (доп. 23.12): пока идёт процедура (апотекарион/ремонт/чаша/молитва)
+ * активности закрыты. Функция без побочных эффектов: 1 — боец занят,
+ * out = «ЗАНЯТ: АПОТЕКАРИОН (01:25)» с текущим остатком (тикает при каждом
+ * обращении), 0 — свободен. */
+int emu_busy_line(const Emu *e, char *out, size_t cap)
+{
+    static const char *const BUSY_NAMES[5] = {
+        "", "РЕМОНТ", "АПОТЕКАРИОН", "КРАСНАЯ ЧАША", "МОЛИТВА"
+    };
+    int act;
+    double rem;
+    int sec;
+
+    if (out != NULL && cap > 0u) {
+        out[0] = '\0';
+    }
+    if (e == NULL) {
+        return 0;
+    }
+    act = emu_ritual_active_kind(e);
+    if (act < 1 || act > 4) {
+        return 0;
+    }
+    if (out == NULL || cap == 0u) {
+        return 1;
+    }
+    rem = emu_ritual_remaining_ms(e);
+    if (rem < 0.0) {
+        rem = 0.0;
+    }
+    sec = (int)((rem + 999.0) / 1000.0);
+    snprintf(out, cap, "ЗАНЯТ: %s (%02d:%02d)", BUSY_NAMES[act], sec / 60, sec % 60);
+    return 1;
+}
+
+/* T-0103 (доп. 23.12): попытка начать активность во время процедуры —
+ * тост «ЗАНЯТ: <имя> (ММ:СС)»; 1 — заблокировано, 0 — можно. */
+static int emu_busy_toast(Emu *e)
+{
+    char buf[48];
+
+    if (!emu_busy_line(e, buf, sizeof(buf))) {
+        return 0;
+    }
+    emu_toast(e, buf);
+    return 1;
+}
+
 /* T-0079d: ритуал-испытание на 3 импульса (Чаша kind=3, Молитва kind=4).
  * Полоса 0..1, маркер идёт слева направо за 800 мс; зона у каждого импульса
  * своя (RNG 0.15..0.85, полуширина 0.12). [B] в зоне — попадание; импульс,
@@ -1225,6 +1273,9 @@ static void ritual_apply_selected(Emu *e)
     }
     rc = quick_ritual_precheck(e, idx);
     if (rc != 0) {
+        if (rc == -4 && emu_busy_toast(e)) {
+            return; /* T-0103 (доп. 23.12): «ЗАНЯТ: ...» вместо сухого «БОЕЦ ЗАНЯТ» */
+        }
         toast_ritual_rc(e, rc);
         return;
     }
@@ -1582,6 +1633,10 @@ static void handle_short_b(Emu *e)
         return;
     }
     if (e->loadout_active) {
+        /* T-0103: во время процедуры миссия не начинается. */
+        if (emu_busy_toast(e)) {
+            return;
+        }
         loadout_press(e);
         return;
     }
@@ -1590,6 +1645,9 @@ static void handle_short_b(Emu *e)
         int no = e->mission_cursor + 1;
         const wah_map_def *md = emu_mission_map(no);
 
+        if (emu_busy_toast(e)) {
+            return; /* T-0103: боец занят процедурой */
+        }
         e->mission_brief_active = 0;
         if (md == NULL) {
             e->mission_brief_active = 1;
@@ -1603,6 +1661,9 @@ static void handle_short_b(Emu *e)
     }
     if (e->mission_menu_active) {
         int no = e->mission_cursor + 1;
+        if (emu_busy_toast(e)) {
+            return; /* T-0103: боец занят процедурой */
+        }
         if (!emu_mission_unlocked(e, no)) {
             emu_toast(e, "МИССИЯ ЗАКРЫТА");
             e->dirty = 1;
@@ -1803,6 +1864,10 @@ static void handle_short_b(Emu *e)
     case ST_MAIN:
         switch (e->page) {
         case EMU_PAGE_BRIDGE:
+            /* T-0103 (доп. 23.12): пока идёт процедура — миссии недоступны. */
+            if (emu_busy_toast(e)) {
+                break;
+            }
             /* T-0088: короткое [B] на Мостике — выбор миссии кампании (1..6);
              * карточка «Приказ дня» — когда приказ активен/готов (есть прогресс). */
             if (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u) {
@@ -1812,6 +1877,10 @@ static void handle_short_b(Emu *e)
             }
             break;
         case EMU_PAGE_CAMPAIGN:
+            /* T-0103 (доп. 23.12): пока идёт процедура — миссии недоступны. */
+            if (emu_busy_toast(e)) {
+                break;
+            }
             /* T-0094: страница кампании — [B] входит в список миссий ([A]/[C] выбор). */
             fsm_open_list(&e->g);
             if (e->mission_cursor < 0 || e->mission_cursor >= WAH_MISSION_COUNT) {
@@ -1820,6 +1889,10 @@ static void handle_short_b(Emu *e)
             break;
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
+            /* T-0103 (доп. 23.12): высадки/патруль/поисковые — недоступны. */
+            if (emu_busy_toast(e)) {
+                break;
+            }
             fsm_open_list(&e->g);
             e->sortie_screen = 0; /* T-0079b: сначала выбор режима */
             e->sortie_mode = 0;
@@ -1859,6 +1932,9 @@ static void handle_short_b(Emu *e)
             /* T-0094: [B] на открытой миссии → СБОР → бой; закрытая — плашка.
              * T-0105: сначала брифинг (до старта). */
             int no = e->mission_cursor + 1;
+            if (emu_busy_toast(e)) {
+                break; /* T-0103 (доп. 23.12): боец занят процедурой */
+            }
             if (!emu_mission_unlocked(e, no)) {
                 emu_toast(e, "МИССИЯ ЗАКРЫТА");
                 break;
@@ -1875,6 +1951,9 @@ static void handle_short_b(Emu *e)
         }
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
+            if (emu_busy_toast(e)) {
+                break; /* T-0103 (доп. 23.12): высадки/поисковые закрыты */
+            }
             if (e->sortie_screen == 0) {
                 /* T-0079b: экран 1 — [B] проваливается в экран 2 (миссии режима) */
                 if (!emu_sortie_mode_available(e, e->sortie_mode)) {
@@ -1905,8 +1984,8 @@ static void handle_short_b(Emu *e)
         case EMU_PAGE_RITUAL: {
             if (e->ritual_card) {
                 ritual_apply_selected(e);
-            } else if (emu_ritual_active_kind(e) != 0) {
-                emu_toast(e, "РИТУАЛ УЖЕ ИДЁТ");
+            } else if (emu_busy_toast(e)) {
+                /* T-0103 (доп. 23.12): «ЗАНЯТ: АПОТЕКАРИОН (01:25)» */
             } else {
                 e->ritual_card = 1;
                 if (e->ritual_cursor == 1) {

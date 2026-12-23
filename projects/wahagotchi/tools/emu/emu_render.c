@@ -1661,7 +1661,16 @@ static void render_bridge(Emu *e)
                 rem_ms = (double)(m->actionEndEpoch - e->epoch) * 1000.0;
             }
         }
-        if (act != NULL) {
+        if (act != NULL && rk >= 1 && rk <= 4) {
+            /* T-0103 (доп. 23.12): процедура — одна строка с обратным отсчётом
+             * «АПОТЕКАРИОН · 01:25» / «РЕМОНТ · 01:25». */
+            int sec = (int)((rem_ms + 999.0) / 1000.0);
+            if (sec < 0) {
+                sec = 0;
+            }
+            snprintf(tbuf, sizeof(tbuf), "%s · %02d:%02d", act, sec / 60, sec % 60);
+            fb_text(e, 104, 148, tbuf, EMU_COL_GOLD_BRIGHT, 1);
+        } else if (act != NULL) {
             fb_text(e, 104, 148, act, EMU_COL_GOLD_BRIGHT, 1);
             if (rem_ms > 0.0) {
                 format_remaining(tbuf, sizeof(tbuf), rem_ms);
@@ -1718,8 +1727,15 @@ static void render_sortie_base(Emu *e)
     snprintf(buf, sizeof(buf), "%s  LV %u", wah_rank_name(e->g.marine.rank),
              (unsigned)e->g.marine.level);
     fb_text_center(e, 178, buf, EMU_COL_GOLD, 1);
-    if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
-        fb_text_center(e, 189, "БОЕЦ ЗАНЯТ", EMU_COL_RED_BRIGHT, 1);
+    {
+        char bbuf[48];
+        if (emu_busy_line(e, bbuf, sizeof(bbuf)) ||
+            e->g.marine.activeActionType != WAH_ACTION_NONE) {
+            if (bbuf[0] == '\0') {
+                snprintf(bbuf, sizeof(bbuf), "БОЕЦ ЗАНЯТ");
+            }
+            fb_text_center(e, 189, bbuf, EMU_COL_RED_BRIGHT, 1);
+        }
     }
     {
         char hint[48];
@@ -1769,10 +1785,17 @@ static void render_sortie_modes(Emu *e)
             draw_tri(e, px + 4, y + 10, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
         }
     }
-    if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
-        fb_text_center(e, 182, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
-    } else {
-        fb_text_center(e, 182, MDESC[e->sortie_mode], EMU_COL_FG, 1);
+    {
+        char bbuf[48];
+        if (emu_busy_line(e, bbuf, sizeof(bbuf)) ||
+            e->g.marine.activeActionType != WAH_ACTION_NONE) {
+            if (bbuf[0] == '\0') {
+                snprintf(bbuf, sizeof(bbuf), "БОЕЦ ЗАНЯТ");
+            }
+            fb_text_center(e, 182, bbuf, EMU_COL_GOLD_BRIGHT, 1);
+        } else {
+            fb_text_center(e, 182, MDESC[e->sortie_mode], EMU_COL_FG, 1);
+        }
     }
     render_footer(e, "[A/C] ВЫБОР [B] ДАЛЕЕ ДОЛГО [B] НАЗАД");
 }
@@ -1816,11 +1839,18 @@ static void render_sortie_missions(Emu *e)
             uint16_t col = (i == 0) ? EMU_COL_GOLD : ((i == 4) ? EMU_COL_GOLD : EMU_COL_FG);
             panel_text_center(e, px, pw, 58 + i * 14, ZDESC[i], col, 1);
         }
-        if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
-            fb_text_center(e, 148, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
-        } else {
-            fb_text_center(e, 148, "[B] НАЧАТЬ",
-                           blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 2);
+        {
+            char bbuf[48];
+            if (emu_busy_line(e, bbuf, sizeof(bbuf)) ||
+                e->g.marine.activeActionType != WAH_ACTION_NONE) {
+                if (bbuf[0] == '\0') {
+                    snprintf(bbuf, sizeof(bbuf), "БОЕЦ ЗАНЯТ");
+                }
+                fb_text_center(e, 148, bbuf, EMU_COL_GOLD_BRIGHT, 1);
+            } else {
+                fb_text_center(e, 148, "[B] НАЧАТЬ",
+                               blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 2);
+            }
         }
         render_footer(e, "ДОЛГО [B] НАЗАД");
         return;
@@ -1844,10 +1874,17 @@ static void render_sortie_missions(Emu *e)
                                            : color_shade(EMU_COL_FG, 25)));
         panel_text_center(e, px, pw, y + 8, opt.label, fg, 1);
     }
-    if (e->g.marine.activeActionType != WAH_ACTION_NONE) {
-        fb_text_center(e, 182, "БОЕЦ ЗАНЯТ", EMU_COL_GOLD_BRIGHT, 1);
-    } else if (emu_sortie_choice_get(e, cur, &opt) && opt.available) {
-        fb_text_center(e, 182, MDESC[(cur >= 1) ? (cur - 1) : 0], EMU_COL_STEEL, 1);
+    {
+        char bbuf[48];
+        if (emu_busy_line(e, bbuf, sizeof(bbuf)) ||
+            e->g.marine.activeActionType != WAH_ACTION_NONE) {
+            if (bbuf[0] == '\0') {
+                snprintf(bbuf, sizeof(bbuf), "БОЕЦ ЗАНЯТ");
+            }
+            fb_text_center(e, 182, bbuf, EMU_COL_GOLD_BRIGHT, 1);
+        } else if (emu_sortie_choice_get(e, cur, &opt) && opt.available) {
+            fb_text_center(e, 182, MDESC[(cur >= 1) ? (cur - 1) : 0], EMU_COL_STEEL, 1);
+        }
     }
     render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");
 }
