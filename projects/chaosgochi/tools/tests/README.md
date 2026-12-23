@@ -1,6 +1,7 @@
 # tools/tests — юнит-тесты ядра Chaosgochi
 
 Два файла, без фреймворка (макросы `CHECK` / `CHECK_EQ`): `test_core.c` (этап 2) и
+`test_core.c` включает и бесплатную помощь §5 (`cgo_help_ready/apply`).
 `test_games.c` (этап 3 — мини-игры и сессия).
 Покрывает этап 2 SPEC §15:
 
@@ -36,7 +37,7 @@ cc -std=c99 -Wall -Wextra -Werror -Icore tools/tests/test_core.c ^
 build/test_core.exe
 ```
 
-Ожидаемо: `2090 checks, 0 fails` / `core tests PASS`, код возврата 0.
+Ожидаемо: `2110 checks, 0 fails` / `core tests PASS`, код возврата 0.
 
 `test_games.c` покрывает: старт/цены/ранги/занятость/мёртвого героя/экстренное
 Подавление; Дуэль (идеал 10/10, 6/10, поражение, РАНО/НЕ ТА КНОПКА/ПОЗДНО/

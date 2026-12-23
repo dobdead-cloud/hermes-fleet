@@ -1042,6 +1042,49 @@ static void test_events_flow(void)
     CHECK_EQ(gain, 35);
 }
 
+static void test_help(void)
+{
+    cgo_game g;
+
+    cgo_init(&g, 4242u);
+    CHECK_EQ(cgo_help_ready(&g, 0), 0);
+    g.hero.chaos = 10u;
+    g.hero.stock[CGI_ITEM_ENERGY] = 0u;
+    g.hero.stock[CGI_ITEM_SOUL] = 0u;
+    g.hero.stock[CGI_ITEM_ESSENCE] = 0u;
+    CHECK_EQ(cgo_help_ready(&g, 0), 1);
+    CHECK_EQ(cgo_help_apply(&g, 0), 0);
+    CHECK_EQ(g.hero.chaos, 20);
+    CHECK_EQ(g.hero.foodAt, g.hero.time);
+    CHECK_EQ(cgo_help_ready(&g, 0), 0);
+    g.hero.chaos = 10u;
+    g.hero.time += 5u * 3600u;
+    CHECK_EQ(cgo_help_ready(&g, 0), 0);
+    g.hero.time += 3600u;
+    CHECK_EQ(cgo_help_ready(&g, 0), 1);
+    g.hero.stock[CGI_ITEM_ENERGY] = 1u;
+    CHECK_EQ(cgo_help_ready(&g, 0), 0);
+    g.hero.stock[CGI_ITEM_ENERGY] = 0u;
+    CHECK_EQ(cgo_help_apply(&g, 0), 0);
+    CHECK_EQ(g.hero.chaos, 20);
+
+    cgo_init(&g, 4242u);
+    CHECK_EQ(cgo_help_ready(&g, 1), 0);
+    g.hero.hp = 10u;
+    g.hero.stock[CGI_ITEM_HEART] = 0u;
+    CHECK_EQ(cgo_help_ready(&g, 1), 1);
+    CHECK_EQ(cgo_help_apply(&g, 1), 0);
+    CHECK_EQ(g.hero.hp, 25);
+    CHECK_EQ(g.hero.restAt, g.hero.time);
+    CHECK_EQ(cgo_help_ready(&g, 1), 0);
+    g.hero.hp = 10u;
+    g.hero.time += 6u * 3600u;
+    CHECK_EQ(cgo_help_ready(&g, 1), 1);
+    g.hero.stock[CGI_ITEM_HEART] = 1u;
+    CHECK_EQ(cgo_help_ready(&g, 1), 0);
+    CHECK_EQ(cgo_help_apply(&g, 1), -1);
+}
+
 int main(void)
 {
     test_content();
@@ -1057,6 +1100,7 @@ int main(void)
     test_ascend_ritual();
     test_save();
     test_events_flow();
+    test_help();
 
     printf("%d checks, %d fails\n", g_checks, g_fails);
     if (g_fails == 0) {

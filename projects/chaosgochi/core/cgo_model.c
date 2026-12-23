@@ -295,3 +295,44 @@ int cgo_damage(cgo_game *g, uint32_t amount, uint8_t cause)
     g->hero.hp = (uint8_t)(g->hero.hp - rem);
     return 0;
 }
+
+int cgo_help_ready(const cgo_game *g, int kind)
+{
+    const cgi_tuning *t = cgo_tuning();
+    const cgo_hero *h = &g->hero;
+    uint32_t cd;
+
+    if (g == NULL || !cgo_alive(g)) {
+        return 0;
+    }
+    cd = (uint32_t)t->help_cooldown_hours * 3600u;
+    if (kind == 0) {
+        if (h->chaos >= t->help_chaos_under) return 0;
+        if (h->stock[CGI_ITEM_ENERGY] || h->stock[CGI_ITEM_SOUL] ||
+            h->stock[CGI_ITEM_ESSENCE]) return 0;
+        if (h->time < h->foodAt + cd) return 0;
+        return 1;
+    }
+    if (kind != 1) return 0;
+    if (h->hp >= t->help_hp_under) return 0;
+    if (h->stock[CGI_ITEM_HEART]) return 0;
+    if (h->time < h->restAt + cd) return 0;
+    return 1;
+}
+
+int cgo_help_apply(cgo_game *g, int kind)
+{
+    const cgi_tuning *t = cgo_tuning();
+
+    if (!cgo_help_ready(g, kind)) {
+        return -1;
+    }
+    if (kind == 0) {
+        g->hero.chaos = t->help_chaos_to;
+        g->hero.foodAt = g->hero.time;
+    } else {
+        g->hero.hp = t->help_hp_to;
+        g->hero.restAt = g->hero.time;
+    }
+    return 0;
+}

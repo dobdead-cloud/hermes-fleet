@@ -121,6 +121,10 @@ void cgo_advance(cgo_game *g, uint32_t nowEpoch, uint8_t offline, cgo_tick_resul
 uint32_t cgo_add_xp(cgo_game *g, uint32_t base);
 
 int cgo_damage(cgo_game *g, uint32_t amount, uint8_t cause);
+
+/* Бесплатная помощь (§5): kind 0 — подношение до 20 Хаоса, 1 — отдых до 25 HP. */
+int cgo_help_ready(const cgo_game *g, int kind);
+int cgo_help_apply(cgo_game *g, int kind);
 void cgo_death(cgo_game *g, uint8_t cause);
 
 #endif /* CGO_MODEL_H */
