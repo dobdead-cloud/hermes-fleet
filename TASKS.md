@@ -953,7 +953,7 @@ Issue: #65 (T-0101) — принято ревью vm (18f182c).
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 Принято (vm, `18f182c`): `--selftest PASS` (fails=0, checks=868; +17 проверок T-0101), ядро 17/17. Плашка done/ВРЕМЯ ВЫШЛО → экран итогов миссии (`ИТОГИ МИССИИ`, `[C] ДАЛЬШЕ` → КАМПАНИЯ), анти-спам `[B]` (только новое нажатие + 300 мс), `ST_RESULT`/`ST_DEATH`/`ST_BURIAL`/`ST_DEATH_COMPANY`/окно ранга на `[C]`, `[B]` там мёртв. Отчёт `reports/T-0101.md`, скрины `visual/t0101/`.
 
-### T-0102 | agent: vm | status: todo
+### T-0102 | agent: vm | status: doing
 
 Issue: #66 (T-0102)
 Спека: `projects/wahagotchi/TZ_V8.md` §T-0102 (отзыв владельца 23.12).
