@@ -824,6 +824,17 @@ static int selftest_door_set(Emu *e, int x, int y, int closed)
     return -1;
 }
 
+/* T-0100: вход в карту для старых блоков самотеста — без скрытых ловушек
+ * (ловушки и засады проверяются отдельным блоком Y на чистой карте). */
+static int st_map_start(Emu *e, const wah_map_def *def)
+{
+    int ok = emu_map_start(e, def);
+    if (ok) {
+        e->mission.trap_count = 0u;
+    }
+    return ok;
+}
+
 static int run_selftest(const char *shots_dir, uint64_t seed)
 {
     TestCtx t;
@@ -2522,7 +2533,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             if (def == NULL) {
                 continue;
             }
-            t_check(&t, emu_map_start(&e, def) == 1, "N: вход в режим карты");
+            t_check(&t, st_map_start(&e, def) == 1, "N: вход в режим карты");
             /* T-0088: ходьба проверяется без целей/волн — нейтрализуем миссию,
              * иначе [B] на exit/ROOM/объекте ставит плашку-паузу. */
             e.mission.goal = (wah_goal_kind)0;
@@ -2625,49 +2636,18 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, e.walk.stepping == 0 && (int)e.walk.x == wx && (int)e.walk.y == wy,
                     "N: стена не пропускает шаг [B]");
 
-            /* T-0095: дверь проходится без обходов. Открытая — [B] шаг в неё;
-             * на тайле двери [B] — шаг вперёд; закрытая впереди — [B] открывает
-             * и шагает; закрыть за собой — долгое [C] на тайле двери. */
-            selftest_place(&e.walk, dx, dy, ddir);
-            e.walk.door_closed[0] = 0u;
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.walk.stepping == 1, "N: открытая дверь — [B] шаг в неё");
-            t_frames(&t, 12, 0);
-            t_check(&t, (int)e.walk.x == dx + MDX[ddir] && (int)e.walk.y == dy + MDY[ddir],
-                    "N: боец стоит в тайле двери");
-            snprintf(nm, sizeof(nm), "t0095_%s_door", MAP_IDS[mi]);
-            t_shot(&t, nm);
-            t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.walk.stepping == 1 &&
-                            wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 0,
-                    "N: [B] на тайле двери — шаг вперёд (T-0095)");
-            t_frames(&t, 12, 0);
-            t_check(&t, e.walk.stepping == 0 &&
-                            (int)e.walk.x == dx + 2 * MDX[ddir] &&
-                            (int)e.walk.y == dy + 2 * MDY[ddir],
-                    "N: шаг с тайла двери завершён");
-            /* Назад на дверь (долгое [B]) и долгое [C] — закрыть за собой. */
-            e.walk.dir = (uint8_t)ddir;
-            t_hold(&t, SDLK_SPACE, 1100.0);
-            t_frames(&t, 20, 0);
-            t_check(&t, (int)e.walk.x == dx + MDX[ddir] && (int)e.walk.y == dy + MDY[ddir],
-                    "N: шаг назад вернул на тайл двери");
-            t_hold(&t, SDLK_RIGHT, 1100.0);
-            t_check(&t, wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 1,
-                    "N: долгое [C] на двери — закрыть за собой");
-            snprintf(nm, sizeof(nm), "t0095_%s_door_closed", MAP_IDS[mi]);
-            t_shot(&t, nm);
-            /* Закрытая дверь впереди: [B] открывает и шагает одним нажатием. */
+            /* T-0100: в миссиях дверей нет — '+' на карте трактуется полом. */
+            t_check(&t, e.walk.door_count == 0u && e.walk.no_doors == 1u,
+                    "N: T-0100 дверей в миссии нет (door_count=0)");
             selftest_place(&e.walk, dx, dy, ddir);
             t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.walk.stepping == 1 &&
-                            wah_walk_door_closed(&e.walk, dx + MDX[ddir], dy + MDY[ddir]) == 0 &&
-                            e.map_pause == 0,
-                    "N: [B] у закрытой двери — открыть и шагнуть");
+            t_check(&t, e.walk.stepping == 1 && e.map_pause == 0,
+                    "N: [B] на тайле '+' — шаг (дверь = пол)");
             t_frames(&t, 12, 0);
             t_check(&t, e.walk.stepping == 0 &&
-                            (int)e.walk.x == dx + MDX[ddir] && (int)e.walk.y == dy + MDY[ddir],
-                    "N: шаг в открытую дверь завершён");
+                            (int)e.walk.x == dx + MDX[ddir] &&
+                            (int)e.walk.y == dy + MDY[ddir],
+                    "N: шаг с тайла '+' завершён");
 
             /* Долгое [B] — шаг назад, медленнее (550 мс). */
             selftest_place(&e.walk, bx, by, bdir);
@@ -2758,7 +2738,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 continue;
             }
             e.g.progress.missionsDone = 0u;
-            t_check(&t, emu_map_start(&e, def) == 1, "O: вход в карту");
+            t_check(&t, st_map_start(&e, def) == 1, "O: вход в карту");
             t_check(&t, e.mission.mission_no == (uint8_t)MISS_NO[mi] &&
                             e.mission.goal == (wah_goal_kind)MISS_NO[mi],
                     "O: сценарий миссии по карте");
@@ -2881,7 +2861,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             }
             t_check(&t, sf != 0, "O: найден seed с волной на cm1");
             e.g.progress.missionsDone = 0u;
-            t_check(&t, emu_map_start(&e, def) == 1, "O: вход в cm1 для волны");
+            t_check(&t, st_map_start(&e, def) == 1, "O: вход в cm1 для волны");
             t_check(&t, wah_mission_init(&e.mission, def, 3, (uint32_t)sf) == 1,
                     "O: волна cm1 init");
             t_frames(&t, 212, 0);
@@ -2928,7 +2908,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: O T-0083 waves/goals (timer/spawn/block/clear/breathe/goals 1-4)=ok\n");
     }
 
-    /* ==== P. T-0084: бой на карте (автоогонь, heat, BFS, ближний бой, крит) ==== */
+    /* ==== P. T-0084+T-0100: бой на карте (дальность 4, 1.1 с, heat, BFS, ближний бой, крит) ==== */
     {
         static const char B4_ROWS[] =
             "##############"
@@ -2953,66 +2933,96 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         int wdmg = (int)wah_combat_weapon(wah_marine_base_rank(&e.g.marine))->damage;
 
         e.g.progress.missionsDone = 0u;
-        t_check(&t, emu_map_start(&e, &B4_DEF) == 1, "P: вход в карту боя");
-        t_check(&t, e.walk.door_count == 1u && e.walk.door_closed[0] == 0u,
-                "P: дверь на карте открыта по умолчанию");
+        t_check(&t, st_map_start(&e, &B4_DEF) == 1, "P: вход в карту боя");
+        t_check(&t, e.walk.door_count == 0u && e.walk.no_doors == 1u,
+                "P: T-0100 дверь в миссии отключена ('+' = пол)");
 
-        /* Автоогонь: ближайший в LOS и радиусе, раз в 0.6 с, heat растёт. */
-        bt_put(&e, 0, 6, 1);
+        /* Автоогонь: ближайший в LOS и радиусе 4, раз в 1.1 с, heat растёт. */
+        bt_put(&e, 0, 5, 1); /* dx=4 — предел радиуса */
         e.battle.hp[0] = 500u;
-        t_frames(&t, 17, 0);
-        t_check(&t, e.battle.shots == 0, "P: до 0.6 с выстрела нет");
-        t_frames(&t, 3, 0); /* 20 кадров = 0.67 с */
-        t_check(&t, e.battle.shots == 1, "P: выстрел на 0.6 с");
-        t_check(&t, e.battle.heat > 5.0 && e.battle.heat <= 14.0,
-                "P: heat растёт от выстрела");
-        t_shot(&t, "t0084_autofire");
-        t_frames(&t, 14, 0); /* 34 кадра = 1.13 с */
-        t_check(&t, e.battle.shots == 1, "P: 0.6 с — один выстрел");
-        t_frames(&t, 4, 0); /* 38 кадров = 1.27 с */
-        t_check(&t, e.battle.shots == 2, "P: второй выстрел через 0.6 с");
-
-        /* Heat до ПЕРЕГРЕВА: 6 с блокировки, затем heat 0. */
-        e.battle.hp[0] = 2000u;
-        for (k = 0; k < 900 && e.battle.overheats == 0u; k++) {
+        for (k = 0; k < 31; k++) {
+            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 6u;
-            e.mission.mobs[0].y = 1u; /* прибит: не подходит к бойцу */
-            e.mission.hunt_ms = 0.0; /* T-0095: не даём таймауту HUNT сбросить волну */
+        }
+        t_check(&t, e.battle.shots == 0, "P: до 1.1 с выстрела нет");
+        for (k = 0; k < 4; k++) { /* 35 кадров = 1.17 с */
+            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.shots == 1, "P: выстрел на 1.1 с");
+        t_check(&t, e.battle.heat > 5.0 && e.battle.heat <= 14.0,
+                "P: heat растёт от выстрела");
+        t_shot(&t, "t0084_autofire");
+        for (k = 0; k < 29; k++) { /* 64 кадра = 2.13 с */
+            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.shots == 1, "P: 1.1 с — один выстрел");
+        for (k = 0; k < 3; k++) { /* 67 кадров = 2.23 с */
+            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.shots == 2, "P: второй выстрел через 1.1 с");
+
+        /* Heat 100 -> ПЕРЕГРЕВ 6 с, затем heat 0 (T-0100: +8/1.1 с, пассив 8/с). */
+        e.battle.hp[0] = 2000u;
+        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS - 5.0;
+        e.battle.heat = 99.0;
+        for (k = 0; k < 1; k++) {
+            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
         }
         t_check(&t, e.battle.overheats == 1u, "P: heat 100 -> ПЕРЕГРЕВ");
         t_check(&t, e.battle.heat == 100.0, "P: heat на 100");
         t_check(&t, e.battle.overheat_ms > 0.0, "P: блокировка ПЕРЕГРЕВА пошла");
         t_shot(&t, "t0084_overheat");
         shots0 = e.battle.shots;
-        for (k = 0; k < 170; k++) {
+        for (k = 0; k < 170; k++) { /* ~5.67 с < 6 с */
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].x = 5u;
             e.mission.mobs[0].y = 1u;
-            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
+            e.battle.step_ms[0] = 0.0;
         }
         t_check(&t, e.battle.shots == shots0, "P: во время ПЕРЕГРЕВА выстрелов нет");
-        for (k = 0; k < 20; k++) {
+        for (k = 0; k < 20; k++) { /* ещё 0.67 с — всего > 6 с */
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].x = 5u;
             e.mission.mobs[0].y = 1u;
-            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
+            e.battle.step_ms[0] = 0.0;
         }
         t_check(&t, e.battle.overheat_ms == 0.0 && e.battle.heat == 0.0,
                 "P: 6 с ПЕРЕГРЕВА -> heat 0");
-        for (k = 0; k < 25; k++) {
+        for (k = 0; k < 45; k++) { /* 1.5 с > 1.1 с */
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].x = 5u;
             e.mission.mobs[0].y = 1u;
-            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
+            e.battle.step_ms[0] = 0.0;
         }
         t_check(&t, e.battle.shots > shots0, "P: после ПЕРЕГРЕВА автоогонь снова бьёт");
 
@@ -3040,7 +3050,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.mission.phase == WAH_WAVE_IDLE, "P: зачистка -> выдох -> IDLE");
 
         /* Ближний бой: окно 0.4 с, [B] — удар, иначе 8..12 в AR/HP; добой -> CLEAR. */
-        t_check(&t, emu_map_start(&e, &B4_DEF) == 1, "P: перезаход в карту боя");
+        t_check(&t, st_map_start(&e, &B4_DEF) == 1, "P: перезаход в карту боя");
         bt_put(&e, 0, 2, 1); /* соседний тайл */
         before = (int)e.g.marine.armor + (int)e.g.marine.hp;
         for (k = 0; k < 60 && e.battle.parry_active == 0u; k++) {
@@ -3086,29 +3096,38 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_frames(&t, 90, 0); /* 3 с: выдох 2.5 с -> IDLE */
         t_check(&t, e.mission.phase == WAH_WAVE_IDLE, "P: CLEAR -> выдох -> IDLE");
 
-        /* Крит: цель вошла в видимость (дверь открылась) — окно 0.3 с. */
-        t_check(&t, emu_map_start(&e, &B4_DEF) == 1, "P: перезаход (крит)");
-        e.walk.door_closed[0] = 1u;
-        bt_put(&e, 0, 7, 1);
+        /* T-0100: LOS — стена режет выстрел; цель вошла в видимость — крит 0.3 с.
+         * Боец (4,3); стена (5,3); цель за стеной (7,3) не обстреливается. */
+        t_check(&t, st_map_start(&e, &B4_DEF) == 1, "P: перезаход (крит)");
+        selftest_place(&e.walk, 4, 3, 0);
+        bt_put(&e, 0, 7, 3);
         e.battle.hp[0] = 100u;
-        for (k = 0; k < 40; k++) {
+        for (k = 0; k < 45; k++) {
+            e.mission.mobs[0].x = 7u;
+            e.mission.mobs[0].y = 3u;
+            e.battle.step_ms[0] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 7u;
-            e.mission.mobs[0].y = 1u;
         }
-        t_check(&t, e.battle.shots == 0, "P: закрытая дверь режет LOS — выстрелов нет");
+        t_check(&t, e.battle.shots == 0, "P: стена режет LOS — выстрелов нет");
         t_check(&t, e.battle.beam_ms == WAH_BATTLE_BEAM_PERIOD_MS, "P: ствол заряжен");
-        e.walk.door_closed[0] = 0u;
-        t_frames(&t, 2, 0);
-        t_check(&t, e.battle.shots == 1, "P: дверь открыта — выстрел сразу");
+        /* Цель в открытом коридоре внизу (4,5): LOS чист, d=2. */
+        e.mission.mobs[0].x = 4u;
+        e.mission.mobs[0].y = 5u;
+        e.battle.vis[0] = 0u;
+        e.battle.vis_ms[0] = 0.0;
+        e.battle.step_ms[0] = 0.0;
+        t_pump(&t);
+        emu_update(&e, t.dt);
+        t.frames++;
+        t_check(&t, e.battle.shots == 1, "P: LOS чист — выстрел сразу");
         t_check(&t, e.battle.crits == 1u, "P: крит в окне 0.3 с");
         t_check(&t, e.battle.hp[0] == (uint16_t)(100 - 2 * wdmg), "P: крит x2");
         t_shot(&t, "t0084_crit");
 
         /* BFS-движение: генокрад шагает по волне расстояний (1 тайл / 0.45 с). */
-        t_check(&t, emu_map_start(&e, &B4_DEF) == 1, "P: перезаход (BFS)");
+        t_check(&t, st_map_start(&e, &B4_DEF) == 1, "P: перезаход (BFS)");
         bt_put(&e, 0, 9, 1);
         t_tap(&t, SDLK_LEFT); /* ОХЛАДИТЬ: без выстрелов, моб идёт */
         t_frames(&t, 30, 0); /* 1 с: 2 шага */
@@ -3118,124 +3137,123 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         t_check(&t, e.map_active == 0, "P: выход из карты боя");
-        WAH_PRINTF("selftest: P T-0084 map battle (autofire/heat/overheat/cooling/BFS/melee/crit)=ok\n");
+        WAH_PRINTF("selftest: P T-0084+T-0100 map battle (range4/1.1s/heat/BFS/melee/crit/LOS)=ok\n");
     }
 
-    /* ==== P2. T-0084 (доработка): бой на реальных картах cm1 и cmp01 ==== */
+    /* ==== P2. T-0084+T-0100: бой на реальных картах cm1 и cmp01 (дверей нет) ==== */
     {
         const wah_map_def *def = emu_map_find("cm1");
         const wah_weapon *wp = wah_combat_weapon(wah_marine_base_rank(&e.g.marine));
         int k;
-        int di;
         double wheat = (double)wp->heat;
 
-        /* --- cm1: автоогонь 0.6 с, heat, попадание (старт (2,14), цель (6,13)) --- */
+        /* --- cm1: вход, дверей нет, автоогонь 1.1 с, heat, попадание --- */
         e.g.progress.missionsDone = 0u;
         t_check(&t, def != NULL, "P2: карта cm1 найдена");
-        t_check(&t, emu_map_start(&e, def) == 1, "P2: вход в cm1");
+        t_check(&t, st_map_start(&e, def) == 1, "P2: вход в cm1");
         t_check(&t, e.walk.x == 2u && e.walk.y == 14u, "P2: cm1 старт (2,14)");
-        bt_put(&e, 0, 6, 13);
+        t_check(&t, e.walk.door_count == 0u && e.walk.no_doors == 1u,
+                "P2: cm1 дверей нет ('+' = пол)");
+        t_check(&t, wah_walk_passable(&e.walk, 5, 14) == 1 &&
+                        wah_walk_door_at(&e.walk, 5, 14) == -1,
+                "P2: cm1 тайл '+' (5,14) проходим как пол");
+        bt_put(&e, 0, 4, 14); /* d=2, в радиусе 4, '+' на пути — пол */
         e.battle.hp[0] = 500u;
-        for (k = 0; k < 17; k++) {
+        for (k = 0; k < 31; k++) { /* ~1.03 с */
+            e.mission.mobs[0].x = 4u;
+            e.mission.mobs[0].y = 14u;
+            e.battle.step_ms[0] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 6u;
-            e.mission.mobs[0].y = 13u;
         }
-        t_check(&t, e.battle.shots == 0, "P2: cm1 до 0.6 с выстрела нет");
-        for (k = 0; k < 3; k++) {
+        t_check(&t, e.battle.shots == 0, "P2: cm1 до 1.1 с выстрела нет");
+        for (k = 0; k < 4; k++) { /* 35 кадров = 1.17 с */
+            e.mission.mobs[0].x = 4u;
+            e.mission.mobs[0].y = 14u;
+            e.battle.step_ms[0] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 6u;
-            e.mission.mobs[0].y = 13u;
         }
-        t_check(&t, e.battle.shots == 1, "P2: cm1 выстрел на 0.6 с");
+        t_check(&t, e.battle.shots == 1, "P2: cm1 выстрел на 1.1 с");
         t_check(&t, e.battle.heat > wheat - 2.0 && e.battle.heat <= wheat + 0.5,
                 "P2: cm1 heat растёт от выстрела");
         t_check(&t, e.battle.hp[0] < 500u, "P2: cm1 попадание в генокрада");
         t_shot(&t, "t0084_real_cm1");
 
+        /* --- cm1: дальность 4 — цель на d>4 (6,13 -> d2=17) не обстреливается --- */
+        bt_put(&e, 0, 6, 13);
+        e.battle.hp[0] = 500u;
+        for (k = 0; k < 40; k++) { /* 1.33 с > 1.1 с */
+            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].y = 13u;
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.shots == 1, "P2: cm1 цель дальше 4 тайлов — молчит");
+
         /* --- cm1: BFS-шаг по реальной геометрии (1 тайл / 0.45 с) --- */
-        t_check(&t, emu_map_start(&e, def) == 1, "P2: перезаход в cm1 (BFS)");
-        bt_put(&e, 0, 9, 13);
+        t_check(&t, st_map_start(&e, def) == 1, "P2: перезаход в cm1 (BFS)");
+        bt_put(&e, 0, 4, 14);
         e.battle.hp[0] = 500u;
         t_tap(&t, SDLK_LEFT); /* ОХЛАДИТЬ: без выстрелов, моб идёт */
         t_frames(&t, 30, 0);  /* 1 с: 2 шага */
-        t_check(&t, e.mission.mobs[0].x == 7u && e.mission.mobs[0].y == 13u,
-                "P2: cm1 BFS-шаг 9,13 -> 7,13 за 1 с");
+        t_check(&t, e.mission.mobs[0].x == 3u && e.mission.mobs[0].y == 14u,
+                "P2: cm1 BFS-шаг 4,14 -> 3,14 за 1 с");
+        t_check(&t, e.battle.doors_broken == 0u && e.walk.door_count == 0u,
+                "P2: cm1 логика дверей не вызывается");
 
-        /* --- cm1: закрытая дверь (5,13) на пути — генокрад ломает её --- */
-        t_check(&t, emu_map_start(&e, def) == 1, "P2: перезаход в cm1 (дверь)");
-        di = selftest_door_set(&e, 5, 13, 1);
-        t_check(&t, di >= 0, "P2: cm1 дверь (5,13) найдена");
-        bt_put(&e, 0, 6, 13);
-        e.battle.hp[0] = 500u;
-        e.battle.door_need[0] = 3u;
-        t_tap(&t, SDLK_LEFT); /* ОХЛАДИТЬ: не стреляем, моб ломает дверь */
-        t_frames(&t, 40, 0);
-        t_check(&t, e.battle.door_bx[0] == 5 && e.battle.door_by[0] == 13,
-                "P2: cm1 генокрад бьёт в закрытую дверь (5,13)");
-        t_check(&t, e.battle.door_hits[0] >= 1u, "P2: cm1 первый удар по двери");
-        t_check(&t, e.walk.door_closed[di] == 1u && e.battle.doors_broken == 0u,
-                "P2: cm1 дверь ещё закрыта (3..5 ударов, не сразу)");
-        t_check(&t, e.mission.mobs[0].x == 6u && e.mission.mobs[0].y == 13u,
-                "P2: cm1 генокрад стоит перед дверью");
-        t_frames(&t, 80, 0);
-        t_check(&t, e.walk.door_closed[di] == 0u, "P2: cm1 дверь сломана (3 удара)");
-        t_check(&t, e.battle.doors_broken == 1u, "P2: cm1 doors_broken==1");
-
-        /* --- cmp01: автоогонь 0.6 с, heat; закрытая дверь (8,13) режет LOS --- */
+        /* --- cmp01: автоогонь 1.1 с, heat; цель в коридоре (8,13) --- */
         def = emu_map_find("cmp01");
         t_check(&t, def != NULL, "P2: карта cmp01 найдена");
         e.g.progress.missionsDone = 0u;
-        t_check(&t, emu_map_start(&e, def) == 1, "P2: вход в cmp01");
+        t_check(&t, st_map_start(&e, def) == 1, "P2: вход в cmp01");
         t_check(&t, e.walk.x == 6u && e.walk.y == 13u, "P2: cmp01 старт (6,13)");
-        di = selftest_door_set(&e, 8, 13, 1);
-        t_check(&t, di >= 0, "P2: cmp01 дверь (8,13) найдена");
-        bt_put(&e, 0, 11, 13);
+        t_check(&t, e.walk.door_count == 0u && e.walk.no_doors == 1u,
+                "P2: cmp01 дверей нет ('+' = пол)");
+        bt_put(&e, 0, 8, 13);
         e.battle.hp[0] = 500u;
-        for (k = 0; k < 20; k++) {
+        for (k = 0; k < 31; k++) { /* ~1.03 с */
+            e.mission.mobs[0].x = 8u;
+            e.mission.mobs[0].y = 13u;
+            e.battle.step_ms[0] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 11u;
-            e.mission.mobs[0].y = 13u;
         }
-        t_check(&t, e.battle.shots == 0,
-                "P2: cmp01 закрытая дверь режет LOS — выстрелов нет");
-        t_check(&t, e.battle.beam_ms == WAH_BATTLE_BEAM_PERIOD_MS,
-                "P2: cmp01 ствол заряжен");
-        e.walk.door_closed[di] = 0u;
-        for (k = 0; k < 3; k++) {
+        t_check(&t, e.battle.shots == 0, "P2: cmp01 до 1.1 с выстрела нет");
+        for (k = 0; k < 4; k++) {
+            e.mission.mobs[0].x = 8u;
+            e.mission.mobs[0].y = 13u;
+            e.battle.step_ms[0] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 11u;
-            e.mission.mobs[0].y = 13u;
         }
-        t_check(&t, e.battle.shots == 1, "P2: cmp01 дверь открыта — выстрел на 0.6 с");
+        t_check(&t, e.battle.shots == 1, "P2: cmp01 выстрел на 1.1 с");
         t_check(&t, e.battle.heat > wheat - 2.0 && e.battle.heat <= wheat + 0.5,
                 "P2: cmp01 heat растёт от выстрела");
         t_check(&t, e.battle.hp[0] < 500u, "P2: cmp01 попадание в генокрада");
         t_shot(&t, "t0084_real_cmp01");
 
         /* --- cmp01: BFS-шаг по реальной геометрии --- */
-        t_check(&t, emu_map_start(&e, def) == 1, "P2: перезаход в cmp01 (BFS)");
-        bt_put(&e, 0, 14, 13);
+        t_check(&t, st_map_start(&e, def) == 1, "P2: перезаход в cmp01 (BFS)");
+        bt_put(&e, 0, 8, 13);
         e.battle.hp[0] = 500u;
         t_tap(&t, SDLK_LEFT);
         t_frames(&t, 30, 0); /* 1 с: 2 шага */
-        t_check(&t, e.mission.mobs[0].x == 12u && e.mission.mobs[0].y == 13u,
-                "P2: cmp01 BFS-шаг 14,13 -> 12,13 за 1 с");
+        t_check(&t, e.mission.mobs[0].x == 7u && e.mission.mobs[0].y == 13u,
+                "P2: cmp01 BFS-шаг 8,13 -> 7,13 за 1 с");
 
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         t_check(&t, e.map_active == 0, "P2: выход из карты боя (реальные карты)");
-        WAH_PRINTF("selftest: P2 T-0084 map battle on real maps "
-                   "(cm1/cmp01 autofire/heat/BFS/door/LOS)=ok\n");
+        WAH_PRINTF("selftest: P2 T-0084+T-0100 map battle on real maps "
+                   "(cm1/cmp01 autofire/range/BFS/no-doors)=ok\n");
     }
 
     /* ==== Q. T-0087: плашки взаимодействия на карте (пауза) ==== */
@@ -3278,41 +3296,23 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(EMU_PLAQUE_T_DONE, "МИССИЯ ВЫПОЛНЕНА") == 0,
                 "Q: тексты эвакдвери и выполнения миссии");
 
-        /* T-0095: закрытая дверь впереди — [B] открывает и шагает одним нажатием. */
-        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: вход в карту плашек");
-        t_check(&t, e.walk.door_count == 1u && e.walk.door_closed[0] == 0u,
-                "Q: дверь на карте открыта по умолчанию");
-        e.walk.door_closed[0] = 1u;
-        selftest_place(&e.walk, 1, 1, 1); /* смотрим на дверь (2,1) */
+        /* T-0100: в миссиях дверей нет — '+' в Q_DEF (2,1) грузится полом. */
+        t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: вход в карту плашек");
+        t_check(&t, e.walk.door_count == 0u && e.walk.no_doors == 1u,
+                "Q: T-0100 дверь на карте миссии отключена");
+        selftest_place(&e.walk, 1, 1, 1); /* смотрим на '+' (2,1) */
         pl0 = e.map_plaques;
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.walk.stepping == 1 && e.walk.door_closed[0] == 0u && e.map_pause == 0,
-                "Q: [B] у закрытой двери — открыть и шагнуть без плашки");
+        t_check(&t, e.walk.stepping == 1 && e.map_pause == 0,
+                "Q: [B] на '+' — шаг без плашки");
         t_frames(&t, 12, 0);
         t_check(&t, (int)e.walk.x == 2 && (int)e.walk.y == 1,
-                "Q: боец в тайле двери после [B]");
-        t_check(&t, e.map_plaques == pl0, "Q: дверь не плодит плашку");
-        /* Стоим на двери: [B] — шаг вперёд, без переключения двери. */
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.walk.stepping == 1 && e.walk.door_closed[0] == 0u,
-                "Q: [B] на тайле двери — шаг вперёд");
-        t_frames(&t, 12, 0);
-        t_check(&t, (int)e.walk.x == 3 && (int)e.walk.y == 1 && e.walk.stepping == 0,
-                "Q: вышли из двери вперёд");
-        /* Назад на тайл двери (долгое [B]) и долгое [C] — закрыть за собой. */
-        e.walk.dir = 1; /* смотрим на восток: назад = запад, тайл двери (2,1) */
-        t_hold(&t, SDLK_SPACE, 1100.0);
-        t_frames(&t, 20, 0);
-        t_check(&t, (int)e.walk.x == 2 && (int)e.walk.y == 1,
-                "Q: шаг назад вернул на тайл двери");
-        t_hold(&t, SDLK_RIGHT, 1100.0);
-        t_check(&t, e.walk.door_closed[0] == 1u && e.map_pause == 0,
-                "Q: долгое [C] на двери — закрыть за собой");
-        t_shot(&t, "t0095_door_closed");
+                "Q: боец в тайле '+' (пол)");
+        t_check(&t, e.map_plaques == pl0, "Q: '+' не плодит плашку");
 
         /* Пауза реальная (плашка «УЛЕЙ ЗАПЕЧАТАН»): таймер волны, генокрад,
          * heat и ввод ходьбы стоят. */
-        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (пауза)");
+        t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (пауза)");
         t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 2, 5u) == 1,
                 "Q: миссия 2 init (пауза)");
         selftest_place(&e.walk, 7, 1, 0);
@@ -3358,7 +3358,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.mission.timer_ms = 20000.0;
 
         /* Улей: [B] на '!' — плашка «УЛЕЙ ЗАПЕЧАТАН» и пауза. */
-        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (улей)");
+        t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (улей)");
         t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 2, 5u) == 1, "Q: миссия 2 init");
         selftest_place(&e.walk, 7, 1, 0);
         t_tap(&t, SDLK_SPACE);
@@ -3374,7 +3374,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ после улья");
 
         /* Маркеры: «СЛЕДЫ ЭКСПЕДИЦИИ НАЙДЕНЫ» и «ПРОПАВШИЙ БРАТ НАЙДЕН» (subtype 0x0600). */
-        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (маркеры)");
+        t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (маркеры)");
         t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 3, 7u) == 1, "Q: миссия 3 init");
         selftest_place(&e.walk, 1, 3, 0);
         t_tap(&t, SDLK_SPACE);
@@ -3397,7 +3397,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
 
         /* Реликвия: «ВЫ НАШЛИ РЕЛИКВИЮ». */
-        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (реликвия)");
+        t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (реликвия)");
         t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 4, 11u) == 1, "Q: миссия 4 init");
         selftest_place(&e.walk, 1, 3, 0);
         t_tap(&t, SDLK_SPACE);
@@ -3411,7 +3411,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ после реликвии");
 
         /* Эвакдверь с невыполненной целью: «ЭВАКУАЦИОННАЯ ДВЕРЬ» + «ВЫХОД ЗАКРЫТ: ЦЕЛЬ НЕ ВЫПОЛНЕНА». */
-        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (эвакдверь)");
+        t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (эвакдверь)");
         t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 3, 13u) == 1, "Q: миссия 3 init (выход)");
         pl0 = e.map_plaques;
         selftest_place(&e.walk, 9, 3, 0);
@@ -3433,7 +3433,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Q: стояние в exit-зоне не повторяет плашку");
 
         /* Вход в exit после выполнения цели: «МИССИЯ ВЫПОЛНЕНА» + пауза. */
-        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (миссия 1)");
+        t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (миссия 1)");
         t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 1, 17u) == 1, "Q: миссия 1 init");
         e.g.progress.missionsDone = 0u;
         selftest_place(&e.walk, 9, 3, 0);
@@ -3455,7 +3455,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Q: [B] ПРОДОЛЖИТЬ после МИССИЯ ВЫПОЛНЕНА");
 
         /* Волна/перегрев — без паузы и без плашки (TZ: плашки только для взаимодействий). */
-        t_check(&t, emu_map_start(&e, &Q_DEF) == 1, "Q: перезаход (волна без паузы)");
+        t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (волна без паузы)");
         bt_put(&e, 0, 10, 1);
         e.battle.hp[0] = 500u;
         pl0 = e.map_plaques;
@@ -3560,9 +3560,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_active == 1 && e.battle.use_loadout == 1 &&
                         e.battle.w_damage == 20 && e.battle.w_burst == 1 &&
-                        e.battle.w_range == 6 && e.battle.w_heat == 8 &&
+                        e.battle.w_range == WAH_BATTLE_RANGE_TILES &&
+                        e.battle.w_heat == 8 &&
                         e.battle.relic_damage_pct == 20,
-                "R: набор 2 + реликвия 31 дошли до боя (пистолет 20/1/6/8, +20% урон)");
+                "R: набор 2 + реликвия 31 дошли до боя (пистолет 20/1/4/8, +20% урон)");
         t_check(&t, e.battle.w_melee_damage == 18 &&
                         e.battle.w_melee_delay_ms == 300.0,
                 "R: нож набора 2 в бою — 18 / 300 мс");
@@ -3595,10 +3596,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.loadout_row == 3, "R: Тактик — курсор на [B] В БОЙ");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_active == 1 && e.battle.w_damage == 18 &&
-                        e.battle.w_burst == 2 && e.battle.w_range == 8 &&
+                        e.battle.w_burst == 2 &&
+                        e.battle.w_range == WAH_BATTLE_RANGE_TILES &&
                         e.battle.w_heat == 5 && e.battle.w_melee_damage == 24 &&
                         e.battle.w_melee_delay_ms == 350.0,
-                "R: штурмболтер набора 2 — очередь 2 (18/2/8/5), меч 24/350 в бою");
+                "R: штурмболтер набора 2 — очередь 2 (18/2/4/5), меч 24/350 в бою");
         emu_map_stop(&e);
 
         /* Терминатор: набор 1 штурмболтер+кулак / набор 2 штурм-пушка (двуруч.). */
@@ -3706,7 +3708,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.battle.hp[0] = 500u;
         e.battle.mob_seen = 1u;
         e.battle.vis_ms[0] = 400.0;
-        e.battle.beam_ms = 600.0;
+        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
         t_frames(&t, 1, 0);
         t_check(&t, e.battle.shots == 2 && e.battle.crits == 2u &&
                         e.battle.hp[0] == 392u && e.battle.heat == 4.0,
@@ -4200,7 +4202,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         /* 3. Карта: лог событий (шаг L/R/клик/дверь open-close/выстрел/попадание/
          * вопль/ближний бой/перегрев). */
         e.g.progress.missionsDone = 0u;
-        t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: вход в карту звуков");
+        t_check(&t, st_map_start(&e, &T6_DEF) == 1, "T: вход в карту звуков");
         t_check(&t, e.snd.events[WAH_SND_STEP_L] == 0u &&
                         e.snd.events[WAH_SND_STEP_R] == 0u && e.snd.log_n == 0,
                 "T: трекер чист на старте карты");
@@ -4219,17 +4221,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "T: второй шаг — step_r (правая), шаги чередуются L/R");
         t_frames(&t, 12, 0);
 
-        base = e.snd.events[WAH_SND_DOOR_CLOSE];
-        e.walk.door_closed[0] = 1u;
-        t_frames(&t, 1, 0);
-        t_check(&t, e.snd.events[WAH_SND_DOOR_CLOSE] == base + 1u &&
-                        e.snd.events[WAH_SND_DOOR_OPEN] == 0u,
-                "T: закрытие гермодвери — событие door_close (hulkfx_13)");
-        base = e.snd.events[WAH_SND_DOOR_OPEN];
-        e.walk.door_closed[0] = 0u;
-        t_frames(&t, 1, 0);
-        t_check(&t, e.snd.events[WAH_SND_DOOR_OPEN] == base + 1u,
-                "T: открытие гермодвери — событие door_open (hulkfx_12)");
+        /* T-0100: в миссии дверей нет — событий гермодвери не возникает. */
+        base = e.snd.events[WAH_SND_DOOR_CLOSE] + e.snd.events[WAH_SND_DOOR_OPEN];
+        t_frames(&t, 2, 0);
+        t_check(&t, e.walk.door_count == 0u &&
+                        e.snd.events[WAH_SND_DOOR_CLOSE] +
+                                e.snd.events[WAH_SND_DOOR_OPEN] == base,
+                "T: T-0100 дверей нет — событий гермодвери нет");
 
         /* T-0092: удар генокрада в ближнем бою (battle.mob_hits) -> melee. */
         base = e.snd.events[WAH_SND_MELEE];
@@ -4239,13 +4237,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "T: ближний бой — событие melee (hulkfx_09)");
 
         /* Выстрел -> попадание -> вопль. Генокрад в LOS, позицию держим. */
-        bt_put(&e, 0, 6, 1);
+        bt_put(&e, 0, 5, 1); /* T-0100: радиус 4 */
         e.battle.hp[0] = 500u;
         for (k = 0; k < 150 && e.battle.shot_hits == 0u; k++) {
+            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].x = 5u;
             e.mission.mobs[0].y = 1u;
             e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
         }
@@ -4258,10 +4259,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
         e.battle.hp[0] = 1u;
         for (k = 0; k < 150 && e.battle.kills == 0u; k++) {
+            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 6u;
+            e.mission.mobs[0].x = 5u;
             e.mission.mobs[0].y = 1u;
             e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
         }
@@ -4270,14 +4274,18 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "T: добой — вопль генокрада в логе");
 
         /* Перегрев: heat 99 + выстрел -> ПЕРЕГРЕВ -> событие OVERHEAT. */
-        bt_put(&e, 1, 6, 1);
+        bt_put(&e, 1, 5, 1); /* T-0100: радиус 4 */
         e.battle.hp[1] = 5000u;
         e.battle.heat = 99.0;
+        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS - 5.0; /* ствол готов */
         for (k = 0; k < 150 && e.battle.overheats == 0u; k++) {
+            e.mission.mobs[1].x = 5u;
+            e.mission.mobs[1].y = 1u;
+            e.battle.step_ms[1] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[1].x = 6u;
+            e.mission.mobs[1].x = 5u;
             e.mission.mobs[1].y = 1u;
         }
         t_frames(&t, 2, 0);
@@ -4293,8 +4301,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("\n");
 
         /* 4. Писк радара в карте: далеко -> редко, вплотную -> часто. */
-        t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: перезаход (писк)");
-        e.walk.door_closed[0] = 1u; /* дверь закрыта: LOS режется, выстрелов нет */
+        t_check(&t, st_map_start(&e, &T6_DEF) == 1, "T: перезаход (писк)");
         bt_put(&e, 0, 11, 1);
         e.battle.cooling = 1u; /* автоогонь выключен — только писк */
         pings0 = e.snd.pings;
@@ -4331,7 +4338,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
         /* 5. Волна T-0092: таймер 1 мс, миссия 6 (0% пустых) — волна стартует:
          * варнинг hulkfx_16 + рык ксеносов (growl_a/growl_b по кругу). */
-        t_check(&t, emu_map_start(&e, &T6_DEF) == 1, "T: перезаход (волна)");
+        t_check(&t, st_map_start(&e, &T6_DEF) == 1, "T: перезаход (волна)");
         e.mission.mission_no = 6u;
         e.mission.phase = WAH_WAVE_IDLE;
         e.mission.timer_ms = 1.0;
@@ -4548,7 +4555,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 }
                 e.g.state = ST_MAIN;
                 e.page = EMU_PAGE_BRIDGE;
-                t_check(&t, emu_map_start(&e, def) == 1, "V: вход в карту");
+                t_check(&t, st_map_start(&e, def) == 1, "V: вход в карту");
                 e.mission.goal = (wah_goal_kind)0;
                 e.mission.timer_ms = 1e9;
                 t_frames(&t, 1, 0);
@@ -4560,26 +4567,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 snprintf(nm, sizeof(nm), "t0096_map_%s", V_MAPS[mi]);
                 t_shot(&t, nm);
                 if (mi == 1) {
-                    /* Закрытая дверь — яркая заливка в створе, открытая — тусклая рамка. */
-                    int open_cnt;
-                    int closed_cnt;
-                    int k;
-                    for (k = 0; k < (int)e.walk.door_count; k++) {
-                        e.walk.door_closed[k] = 0u;
-                    }
-                    emu_render(&e);
-                    open_cnt = zone_color_pixels(&e, 0, 0, 239, 210, EMU_COL_GOLD_BRIGHT);
-                    for (k = 0; k < (int)e.walk.door_count; k++) {
-                        e.walk.door_closed[k] = 1u;
-                    }
-                    emu_render(&e);
-                    closed_cnt = zone_color_pixels(&e, 0, 0, 239, 210, EMU_COL_GOLD_BRIGHT);
-                    t_check(&t, closed_cnt > open_cnt + 20,
-                            "V: закрытые двери ярче/заливкой, открытые — рамкой");
-                    t_shot(&t, "t0096_map_cm1_doors_closed");
-                    for (k = 0; k < (int)e.walk.door_count; k++) {
-                        e.walk.door_closed[k] = 0u;
-                    }
+                    /* T-0100: на cm1 дверей нет — '+' рисуется полом, створов нет. */
+                    t_check(&t, e.walk.door_count == 0u && e.walk.no_doors == 1u,
+                            "V: T-0100 на cm1 дверей нет ('+' = пол)");
+                    t_shot(&t, "t0096_map_cm1_no_doors");
                 }
                 emu_map_stop(&e);
             }
@@ -4831,6 +4822,170 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_shot(&t, "t0098_after_hit");
         t_check(&t, radar_center_red_px(&e) == 0, "X: после вспышки центр чист");
         WAH_PRINTF("selftest: X T-0098 radar risk price (speed +18%%, point-blank, hit flash)=ok\n");
+    }
+
+    /* ==== Y. T-0100: миссии — дальность 4/1.1 с (в P), двери долой, засады,
+     * HP/AR HUD, общий таймер «ЭВАК» и провал «ВРЕМЯ ВЫШЛО». ==== */
+    {
+        static const char Y_ROWS[] =
+            "############"
+            "#....+.....#"
+            "#..........#"
+            "#....#.....#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "############";
+        static const wah_map_def Y_DEF = {
+            "y100", 12u, 8u, Y_ROWS,
+            1u, { { 1u, 1u, 1u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            1u, { { 10u, 5u, 2u, 1u, WAH_MAP_ZONE_EXIT } },
+            0u, { { 0u, 0u, 0u } },
+            0u
+        };
+        int k;
+        double t0;
+        uint32_t warn0;
+        uint16_t req0;
+        uint8_t done0;
+
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: вход в карту миссии");
+        /* Двери долой: '+' (5,1) = пол. */
+        t_check(&t, e.walk.door_count == 0u && e.walk.no_doors == 1u &&
+                        wah_walk_passable(&e.walk, 5, 1) == 1,
+                "Y: T-0100 дверей нет — '+' (5,1) пол");
+        /* Ловушки: K = 4 + (12+8)/20 = 5. */
+        t_check(&t, e.mission.trap_count == 5u, "Y: засады K=5 (4+(W+H)/20)");
+        /* Общий таймер: T = 120 + 2*(12+8) = 160 с. */
+        t_check(&t, e.mission.time_total_ms == 160000.0 &&
+                        e.mission.time_left_ms == 160000.0,
+                "Y: таймер миссии T=120+2*(W+H)=160 с");
+        /* HUD: HP/AR слева вверху и строка ЭВАК внизу. */
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 70u;
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 0, 54, 19, EMU_COL_WHITE) > 0,
+                "Y: HUD HP слева вверху (пиксели)");
+        t_check(&t, zone_color_pixels(&e, 0, 0, 54, 19, EMU_COL_STEEL) > 0,
+                "Y: HUD AR слева вверху (пиксели)");
+        t_check(&t, zone_color_pixels(&e, 0, 223, 239, 235, EMU_COL_WHITE) > 0,
+                "Y: строка ЭВАК/цель внизу (пиксели)");
+        t_shot(&t, "t0100_hud");
+        /* Таймер тикает и в IDLE. */
+        t0 = e.mission.time_left_ms;
+        t_frames(&t, 30, 0); /* 1 с */
+        t_check(&t, e.mission.time_left_ms < t0 - 900.0 &&
+                        e.mission.time_left_ms > t0 - 1100.0,
+                "Y: таймер миссии тикает (1 с)");
+
+        /* Засада: встал на скрытую ловушку — пауза, плашка ЗАСАДА, warning. */
+        warn0 = e.snd.events[WAH_SND_WARNING];
+        selftest_place(&e.walk, (int)e.mission.trap_x[0], (int)e.mission.trap_y[0], 0);
+        t_frames(&t, 1, 0);
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_AMBUSH &&
+                        e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, EMU_PLAQUE_T_AMBUSH) == 0 &&
+                        e.map_pause_hint != NULL &&
+                        strcmp(e.map_pause_hint, EMU_PLAQUE_HINT_CONTINUE) == 0,
+                "Y: ловушка — пауза, плашка «ЗАСАДА» [B] ПРОДОЛЖИТЬ");
+        t_check(&t, strcmp(EMU_PLAQUE_T_AMBUSH, "ЗАСАДА") == 0,
+                "Y: заголовок плашки — ЗАСАДА");
+        t_check(&t, e.snd.events[WAH_SND_WARNING] == warn0 + 1u,
+                "Y: засада — warning-звук (hulkfx_16)");
+        t_check(&t, e.mission.traps_triggered == 1u, "Y: ловушка сработала один раз");
+        t_check(&t, e.mission.mob_count == 0u, "Y: до [B] генокрадов нет");
+        t_shot(&t, "t0100_ambush");
+        /* На плашке таймер и волна стоят. */
+        t0 = e.mission.time_left_ms;
+        t_frames(&t, 10, 0);
+        t_check(&t, e.mission.time_left_ms == t0, "Y: на плашке-паузе таймер стоит");
+        /* [B]: 1 генокрад вплотную (mission_no 1), ходьба закрыта. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 0 && e.mission.ambush_active == 1u &&
+                        e.mission.ambush_left == 1u && e.mission.mob_count == 1u,
+                "Y: [B] — 1 генокрад вплотную, засада активна");
+        {
+            int dx = (int)e.mission.mobs[0].x - (int)e.walk.x;
+            int dy = (int)e.mission.mobs[0].y - (int)e.walk.y;
+            if (dx < 0) {
+                dx = -dx;
+            }
+            if (dy < 0) {
+                dy = -dy;
+            }
+            t_check(&t, dx + dy == 1, "Y: генокрад засады — на соседнем тайле");
+        }
+        t_check(&t, wah_mission_walk_allowed(&e.mission) == 0,
+                "Y: ходьба заблокирована, пока засадник жив");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.walk.stepping == 0, "Y: шаг в засаде не начат");
+        for (k = 0; k < 60 && e.battle.parry_active == 0u; k++) {
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 1u,
+                "Y: засадник бьёт в ближнем бою (окно [B] 0.4 с)");
+        t_tap(&t, SDLK_SPACE); /* ответный удар */
+        t_check(&t, e.battle.parries >= 1u && e.battle.melee_hits >= 1u,
+                "Y: [B] в окно — ответный удар ближнего боя");
+        (void)wah_mission_kill_mob_at(&e.mission, (int)e.mission.mobs[0].x,
+                                      (int)e.mission.mobs[0].y);
+        t_check(&t, e.mission.ambush_active == 0u, "Y: засадник убит — засада снята");
+        t_check(&t, wah_mission_walk_allowed(&e.mission) == 1,
+                "Y: ходьба снова открыта");
+
+        /* Таймер 0 -> провал: «ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ», −50% HP, без наград. */
+        t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: перезаход (провал по таймеру)");
+        e.mission.trap_count = 0u;
+        e.g.marine.hp = 80u;
+        e.g.progress.missionsDone = 0u;
+        req0 = e.g.progress.requisitionPoints;
+        done0 = e.g.progress.missionsDone;
+        e.mission.time_left_ms = 500.0;
+        t_frames(&t, 30, 0); /* 1 с > 0.5 с */
+        t_check(&t, e.mission.failed == 1u && e.mission.time_left_ms == 0.0,
+                "Y: таймер 0 — провал миссии");
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_TIME_UP &&
+                        e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, EMU_PLAQUE_T_TIME_UP) == 0 &&
+                        e.map_pause_sub != NULL &&
+                        strcmp(e.map_pause_sub, EMU_PLAQUE_T_TIME_UP_SUB) == 0,
+                "Y: плашка «ВРЕМЯ ВЫШЛО» / «УЛЕЙ ПРОСНУЛСЯ»");
+        t_check(&t, strcmp(EMU_PLAQUE_T_TIME_UP, "ВРЕМЯ ВЫШЛО") == 0 &&
+                        strcmp(EMU_PLAQUE_T_TIME_UP_SUB, "УЛЕЙ ПРОСНУЛСЯ") == 0,
+                "Y: текст провала — ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ");
+        t_check(&t, e.g.marine.hp == 40u, "Y: провал — боец жив, −50% HP (80 -> 40)");
+        t_check(&t, e.mission.mission_done == 0u &&
+                        (e.g.progress.missionsDone & 0x01u) == 0u &&
+                        e.g.progress.missionsDone == done0 &&
+                        e.g.progress.requisitionPoints == req0,
+                "Y: провал — миссия не засчитана, наград нет");
+        t_shot(&t, "t0100_time_up");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_active == 0, "Y: [B] после провала — выход из миссии");
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* mission_no >= 4 -> 2 засадника. */
+        t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: перезаход (2 засадника)");
+        e.mission.mission_no = 4u;
+        selftest_place(&e.walk, (int)e.mission.trap_x[0], (int)e.mission.trap_y[0], 0);
+        t_frames(&t, 1, 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission.ambush_active == 1u && e.mission.ambush_left == 2u &&
+                        e.mission.mob_count == 2u,
+                "Y: mission_no>=4 — 2 генокрада засады");
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        WAH_PRINTF("selftest: Y T-0100 missions (no doors, ambush, HP/AR HUD, timer/fail)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

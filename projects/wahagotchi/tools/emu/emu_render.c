@@ -4301,7 +4301,8 @@ static void render_map(Emu *e)
             if (map_tile_safe(&e->walk, mx + 1, my) == '#') {
                 fb_rect(e, sx + T - 2, sy, 2, T, col_wall);
             }
-            if (t == '+') {
+            if (t == '+' && wah_walk_door_at(&e->walk, mx, my) >= 0) {
+                /* T-0100: в миссиях дверей нет — '+' без двери рисуется полом. */
                 /* T-0096: дверь — створ по проёму (закрытая яркая/заливкой, открытая — рамка). */
                 int closed = wah_walk_door_closed(&e->walk, mx, my);
                 int wn = map_tile_safe(&e->walk, mx, my - 1) == '#';
@@ -4424,62 +4425,77 @@ static void render_map(Emu *e)
         fb_rect(e, 86, 215, (int)(151.0 * hfrac), 4, hcol);
     }
 
-    /* T-0083: HUD — полоса/счётчик таймера волны, фаза и статус цели. */
+    /* T-0100: HUD — слева вверху две строки HP/AR поверх карты. */
+    {
+        char lb[16];
+        fb_rect(e, 0, 0, 54, 19, EMU_COL_BG);
+        snprintf(lb, sizeof(lb), "HP %u", (unsigned)e->g.marine.hp);
+        fb_text(e, 3, 2, lb,
+                (e->g.marine.hp <= 25u) ? EMU_COL_RED_BRIGHT : EMU_COL_WHITE, 1);
+        snprintf(lb, sizeof(lb), "AR %u", (unsigned)e->g.marine.armor);
+        fb_text(e, 3, 11, lb, EMU_COL_STEEL, 1);
+    }
+
+    /* T-0083/T-0100: HUD — низ: ЭВАК mm:ss, цель (динамически) и фаза волны. */
     {
         char line[64];
         char right[24];
-        double frac = 0.0;
+        double frac = 1.0;
         uint16_t bar_col = EMU_COL_FG;
+        double tleft = (e->mission.time_left_ms > 0.0)
+                           ? e->mission.time_left_ms
+                           : 0.0;
+        int secs = (int)((tleft + 999.0) / 1000.0);
 
         fb_rect(e, 0, 223, EMU_W, 17, EMU_COL_BG);
-        if (e->mission.mission_done) {
+        right[0] = '\0';
+        if (e->mission.failed) {
+            snprintf(line, sizeof(line), "ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ");
+            frac = 0.0;
+            bar_col = EMU_COL_RED_BRIGHT;
+        } else if (e->mission.mission_done) {
             snprintf(line, sizeof(line), "МИССИЯ ВЫПОЛНЕНА");
-            snprintf(right, sizeof(right), "%s", "");
             frac = 1.0;
             bar_col = EMU_COL_GOLD_BRIGHT;
-        } else if (e->mission.phase == WAH_WAVE_IDLE) {
-            snprintf(line, sizeof(line), "%s",
-                     (e->mission.goal == WAH_GOAL_EXIT) ? "ЦЕЛЬ: ВЫХОД"
-                     : (e->mission.goal == WAH_GOAL_SEAL_EXIT)
-                         ? (e->mission.sealed ? "ЦЕЛЬ: ВЫХОД" : "ЦЕЛЬ: УЛЕЙ [!]")
-                     : (e->mission.goal == WAH_GOAL_MARKERS_EXIT)
-                         ? "ЦЕЛЬ: МАРКЕРЫ"
-                         : (e->mission.object_taken ? "ЦЕЛЬ: ВЫХОД" : "ЦЕЛЬ: РЕЛИКВИЯ"));
+        } else {
             if (e->mission.goal == WAH_GOAL_MARKERS_EXIT) {
-                snprintf(line, sizeof(line), "МАРКЕРЫ %u/%u",
+                snprintf(line, sizeof(line), "ЭВАК %d:%02d ЦЕЛЬ: МАРКЕРЫ %u/%u",
+                         secs / 60, secs % 60,
                          (unsigned)e->mission.markers_taken,
                          (unsigned)e->mission.markers_need);
+            } else {
+                const char *goal;
+                if (e->mission.goal == WAH_GOAL_EXIT) {
+                    goal = "ЦЕЛЬ: ВЫХОД";
+                } else if (e->mission.goal == WAH_GOAL_SEAL_EXIT) {
+                    goal = e->mission.sealed ? "ЦЕЛЬ: ВЫХОД" : "ЦЕЛЬ: УЛЕЙ [!]";
+                } else {
+                    goal = e->mission.object_taken ? "ЦЕЛЬ: ВЫХОД"
+                                                   : "ЦЕЛЬ: РЕЛИКВИЯ";
+                }
+                snprintf(line, sizeof(line), "ЭВАК %d:%02d %s", secs / 60,
+                         secs % 60, goal);
             }
-            snprintf(right, sizeof(right), "%.1f",
-                     (e->mission.timer_ms > 0.0 ? e->mission.timer_ms : 0.0) / 1000.0);
-            frac = (e->mission.timer_total_ms > 0.0)
-                       ? (e->mission.timer_ms / e->mission.timer_total_ms)
+            if (e->mission.phase == WAH_WAVE_SPAWN ||
+                e->mission.phase == WAH_WAVE_HUNT) {
+                snprintf(right, sizeof(right), "%s %u/%u",
+                         (e->mission.phase == WAH_WAVE_SPAWN) ? "СПАВН" : "ОХОТА",
+                         (unsigned)e->mission.wave_spawned,
+                         (unsigned)e->mission.wave_total);
+                bar_col = EMU_COL_RED_BRIGHT;
+            } else if (e->mission.phase == WAH_WAVE_CLEAR) {
+                snprintf(right, sizeof(right), "%s", "ЗАЧИСТКА");
+                bar_col = EMU_COL_STEEL;
+            } else if (e->mission.phase == WAH_WAVE_BREATHE) {
+                snprintf(right, sizeof(right), "%s", "ВЫДОХ");
+                bar_col = EMU_COL_STEEL;
+            }
+            frac = (e->mission.time_total_ms > 0.0)
+                       ? (e->mission.time_left_ms / e->mission.time_total_ms)
                        : 0.0;
-        } else if (e->mission.phase == WAH_WAVE_BREATHE) {
-            snprintf(line, sizeof(line), "ВЫДОХ");
-            snprintf(right, sizeof(right), "%.1f",
-                     (WAH_WAVE_BREATHE_MS - (e->mission.breathe_ms > WAH_WAVE_BREATHE_MS
-                                                ? WAH_WAVE_BREATHE_MS
-                                                : e->mission.breathe_ms)) /
-                         1000.0);
-            frac = 1.0 - (e->mission.breathe_ms / WAH_WAVE_BREATHE_MS);
-            bar_col = EMU_COL_STEEL;
-        } else if (e->mission.phase == WAH_WAVE_CLEAR) {
-            snprintf(line, sizeof(line), "ЗАЧИСТКА");
-            snprintf(right, sizeof(right), "0");
-            frac = 1.0;
-            bar_col = EMU_COL_STEEL;
-        } else {
-            snprintf(line, sizeof(line), "%s %u/%u",
-                     (e->mission.phase == WAH_WAVE_SPAWN) ? "СПАВН" : "ОХОТА",
-                     (unsigned)e->mission.wave_spawned, (unsigned)e->mission.wave_total);
-            snprintf(right, sizeof(right), "%u",
-                     (unsigned)e->mission.wave_alive);
-            frac = (e->mission.wave_total > 0u)
-                       ? ((double)e->mission.wave_spawned /
-                          (double)e->mission.wave_total)
-                       : 0.0;
-            bar_col = EMU_COL_RED_BRIGHT;
+            if (secs <= 30) {
+                bar_col = EMU_COL_RED_BRIGHT;
+            }
         }
         if (frac < 0.0) {
             frac = 0.0;

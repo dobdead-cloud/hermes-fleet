@@ -1,0 +1,39 @@
+== test_combat
+rc=0
+== test_content
+rc=0
+== test_curse
+rc=0
+== test_events
+OK test_events
+rc=0
+== test_fsm
+rc=0
+== test_game
+rc=0
+== test_loadout
+PASS: checks=557 fails=0
+rc=0
+== test_mapbattle
+PASS: checks=184 fails=0
+rc=0
+== test_mapmission
+PASS: checks=12322 fails=0
+rc=0
+== test_mapwalk
+test_mapwalk OK
+rc=0
+== test_model
+rc=0
+== test_progression
+rc=0
+== test_radar
+rc=0
+== test_rng
+rc=0
+== test_save
+rc=0
+== test_stub
+rc=0
+== test_tick
+rc=0

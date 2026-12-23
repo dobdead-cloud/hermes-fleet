@@ -869,7 +869,11 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     if (!wah_walk_init(&e->walk, def)) {
         return 0;
     }
+    /* T-0100: в миссиях дверей нет — '+' грузится полом (карты не меняются). */
+    wah_walk_disable_doors(&e->walk);
     (void)wah_mission_init(&e->mission, def, 0, (uint32_t)(e->seed ^ 0x9E3779B9u));
+    /* T-0100: скрытые одноразовые засады на проходимых тайлах (K=4+(W+H)/20). */
+    wah_mission_setup_traps(&e->mission, (int)e->walk.x, (int)e->walk.y);
     wah_battle_init(&e->battle, def, (uint32_t)(e->seed ^ 0xA5A5A5A5u));
     /* T-0085: сбор с экрана СБОР доходит до боя на карте. */
     if (e->loadout_ready) {
@@ -1349,27 +1353,49 @@ static void handle_short_b(Emu *e)
                     e->walk.door_closed[di] = 0u;
                 }
             }
+            if (e->map_pause_kind == EMU_PLAQUE_AMBUSH) {
+                /* T-0100: [B] ПРОДОЛЖИТЬ — засадники вплотную, ходьба закрыта. */
+                int n = wah_mission_ambush_spawn(&e->mission, (int)e->walk.x,
+                                                 (int)e->walk.y);
+                map_plaque_clear(e);
+                if (n > 0) {
+                    emu_toast(e, "ЗАСАДА — БОЙ ВПЛОТНУЮ");
+                } else {
+                    emu_toast(e, "ЗАСАДА ПУСТА");
+                }
+                return;
+            }
+            if (e->map_pause_kind == EMU_PLAQUE_TIME_UP) {
+                /* T-0100: провал по таймеру — миссия не засчитана, выход. */
+                map_plaque_clear(e);
+                emu_map_stop(e);
+                return;
+            }
             map_plaque_clear(e);
             return;
         }
         /* T-0083: [B] на тайле цели — взаимодействие (улей/маркер/реликвия). */
-        if (e->mission.phase != WAH_WAVE_IDLE || e->mission.mission_done) {
-            if (e->mission.mission_done) {
-                return; /* миссия пройдена — ходьба закрыта, долгое [A] на выход */
+        if (e->mission.mission_done) {
+            return; /* миссия пройдена — ходьба закрыта, долгое [A] на выход */
+        }
+        if (e->mission.failed) {
+            return; /* T-0100: провал по таймеру — плашка ВРЕМЯ ВЫШЛО */
+        }
+        /* T-0084/T-0100: [B] в бою (волна HUNT или засада) — рычаг 2, удар
+         * в окно 0.4 с. */
+        if (wah_mission_combat_active(&e->mission)) {
+            if (wah_battle_press_b(&e->battle, &e->mission, &e->g)) {
+                emu_toast(e, "ПАРИРОВАНИЕ — УДАР БЛИЖНЕГО БОЯ");
+                e->dirty = 1;
+            } else if (wah_battle_adjacent(&e->mission, (int)e->walk.x,
+                                           (int)e->walk.y)) {
+                emu_toast(e, "ЖДИ ОКНО [B]");
+            } else {
+                emu_toast(e, "БОЙ идет — СТОЯТЬ");
             }
-            /* T-0084: [B] во время волны — рычаг 2, удар в окно 0.4 с. */
-            if (e->mission.phase == WAH_WAVE_HUNT) {
-                if (wah_battle_press_b(&e->battle, &e->mission, &e->g)) {
-                    emu_toast(e, "ПАРИРОВАНИЕ — УДАР БЛИЖНЕГО БОЯ");
-                    e->dirty = 1;
-                } else if (wah_battle_adjacent(&e->mission, (int)e->walk.x,
-                                               (int)e->walk.y)) {
-                    emu_toast(e, "ЖДИ ОКНО [B]");
-                } else {
-                    emu_toast(e, "ВОЛНА идет — СТОЯТЬ");
-                }
-                return;
-            }
+            return;
+        }
+        if (e->mission.phase != WAH_WAVE_IDLE) {
             emu_toast(e, "ВОЛНА идет — СТОЯТЬ");
             return;
         }
@@ -2001,7 +2027,31 @@ void emu_update(Emu *e, double dt_ms)
         was_done = e->mission.mission_done;
         prev_in_exit = e->map_in_exit;
         wah_walk_update(&e->walk, dt_ms);
-        wah_mission_update(&e->mission, dt_ms, (int)e->walk.x, (int)e->walk.y);
+        /* T-0100: встал на скрытую ловушку — пауза, плашка «ЗАСАДА», warning. */
+        if (!e->mission.mission_done && !e->mission.failed &&
+            !e->mission.ambush_active &&
+            wah_mission_trap_check(&e->mission, (int)e->walk.x, (int)e->walk.y)) {
+            wah_snd_event_note(&e->snd, WAH_SND_WARNING);
+            map_plaque(e, EMU_PLAQUE_AMBUSH, EMU_PLAQUE_T_AMBUSH, NULL,
+                       EMU_PLAQUE_HINT_CONTINUE);
+            return; /* пауза: dt=0 для волн/боя/таймера */
+        }
+        {
+            int was_failed = e->mission.failed;
+            wah_mission_update(&e->mission, dt_ms, (int)e->walk.x, (int)e->walk.y);
+            if (!was_failed && e->mission.failed) {
+                /* T-0100: провал по таймеру — боец жив, -50% HP, без наград. */
+                int hp = (int)e->g.marine.hp;
+                hp = hp - hp * WAH_MISSION_FAIL_HP_PCT / 100;
+                if (hp < 1) {
+                    hp = 1;
+                }
+                e->g.marine.hp = (uint16_t)hp;
+                map_plaque(e, EMU_PLAQUE_TIME_UP, EMU_PLAQUE_T_TIME_UP,
+                           EMU_PLAQUE_T_TIME_UP_SUB, NULL);
+                return;
+            }
+        }
         /* T-0084: бой на карте — автоогонь, heat, BFS-генокрады, ближний бой. */
         wah_battle_update(&e->battle, &e->mission, &e->walk, &e->g, dt_ms,
                           (int)e->walk.x, (int)e->walk.y);

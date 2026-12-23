@@ -122,7 +122,9 @@ typedef enum {
     EMU_PLAQUE_MARKERS,     /* «СЛЕДЫ ЭКСПЕДИЦИИ НАЙДЕНЫ» */
     EMU_PLAQUE_HIVE,        /* «УЛЕЙ ЗАПЕЧАТАН» */
     EMU_PLAQUE_EXIT_LOCKED, /* эвакуационная дверь, цель не выполнена */
-    EMU_PLAQUE_MISSION_DONE /* «МИССИЯ ВЫПОЛНЕНА» */
+    EMU_PLAQUE_MISSION_DONE, /* «МИССИЯ ВЫПОЛНЕНА» */
+    EMU_PLAQUE_AMBUSH,      /* T-0100: «ЗАСАДА» — скрытая ловушка */
+    EMU_PLAQUE_TIME_UP      /* T-0100: «ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ» */
 } EmuPlaqueKind;
 
 #define EMU_PLAQUE_HINT_CONTINUE "[B] ПРОДОЛЖИТЬ"
@@ -136,6 +138,9 @@ typedef enum {
 #define EMU_PLAQUE_T_EXIT "ЭВАКУАЦИОННАЯ ДВЕРЬ"
 #define EMU_PLAQUE_T_EXIT_CLOSED "ВЫХОД ЗАКРЫТ: ЦЕЛЬ НЕ ВЫПОЛНЕНА"
 #define EMU_PLAQUE_T_DONE "МИССИЯ ВЫПОЛНЕНА"
+#define EMU_PLAQUE_T_AMBUSH "ЗАСАДА"
+#define EMU_PLAQUE_T_TIME_UP "ВРЕМЯ ВЫШЛО"
+#define EMU_PLAQUE_T_TIME_UP_SUB "УЛЕЙ ПРОСНУЛСЯ"
 /* subtype объекта-сигнала «пропавший брат» (map json objects[].subtype). */
 #define EMU_PLAQUE_SUBTYPE_BROTHER 0x0600u
 
