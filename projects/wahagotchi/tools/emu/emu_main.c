@@ -2877,33 +2877,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         {
             const wah_map_def *def = emu_map_find("cm1");
             int s;
-            int sf = 0;
-            wah_mission tmpm;
             int dir0;
 
-            for (s = 1; s < 2000 && sf == 0; s++) {
-                (void)wah_mission_init(&tmpm, def, 3, (uint32_t)s);
-                {
-                    int k;
-                    for (k = 0; k < 211; k++) {
-                        wah_mission_update(&tmpm, t.dt, 2, 14);
-                    }
-                }
-                if (!tmpm.wave_empty && tmpm.phase == WAH_WAVE_SPAWN) {
-                    sf = s;
-                }
-            }
-            t_check(&t, sf != 0, "O: найден seed с волной на cm1");
+            /* T-0102: первая волна — через 12 с и гарантированно не пустая
+             * (сид подбирать не нужно). */
             e.g.progress.missionsDone = 0u;
             t_check(&t, st_map_start(&e, def) == 1, "O: вход в cm1 для волны");
-            t_check(&t, wah_mission_init(&e.mission, def, 3, (uint32_t)sf) == 1,
+            t_check(&t, wah_mission_init(&e.mission, def, 3, 12345u) == 1,
                     "O: волна cm1 init");
-            t_frames(&t, 212, 0);
+            t_frames(&t, 370, 0); /* 12.3 с */
             t_check(&t, e.mission.phase == WAH_WAVE_SPAWN || e.mission.phase == WAH_WAVE_HUNT,
-                    "O: таймер 7 с сработал — волна началась");
+                    "O: первая волна через 12 с — волна началась");
             t_check(&t, e.mission.wave_empty == 0 && e.mission.wave_total >= 1u &&
-                            e.mission.wave_total <= 3u,
-                    "O: волна 1..N генокрадов (N = миссия 3)");
+                            e.mission.wave_total <= WAH_MAP_MAX_ALIENS,
+                    "O: первая волна не пустая, 1..N генокрадов (N = миссия 3)");
             t_check(&t, e.mission.wave_spawned >= 1u, "O: первый генокрад заспавнен");
             t_check(&t, e.mission.mobs[0].x < def->width && e.mission.mobs[0].y < def->height,
                     "O: спавн в тайле карты");
@@ -2918,7 +2905,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 t_check(&t, e.mission.wave_spawned >= 2u, "O: спавн по одному раз в 1.2 с");
             }
             /* Добиваем волну до конца спавна и чистим. */
-            t_frames(&t, 40, 0);
+            {
+                int guard = 0;
+                while (e.mission.wave_spawned < e.mission.wave_total &&
+                       guard++ < 400) {
+                    t_frames(&t, 1, 0);
+                }
+            }
             for (i = 0; i < (int)e.mission.mob_count; i++) {
                 if (e.mission.mobs[i].alive) {
                     (void)wah_mission_kill_mob_at(&e.mission, e.mission.mobs[i].x,
@@ -5108,6 +5101,74 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         WAH_PRINTF("selftest: Y T-0100 missions (no doors, ambush, HP/AR HUD, timer/fail)=ok\n");
+    }
+
+    /* ==== Z. T-0102: волны — первая через 12 с и не пустая, баннер/счётчик ==== */
+    {
+        uint32_t banners0;
+        uint16_t kills0;
+        double w0;
+
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
+                "Z: вход в миссию 1 (tut3)");
+        e.mission.trap_count = 0u; /* засады проверяются в Y */
+        w0 = e.now_ms;
+        t_check(&t, e.mission.timer_ms == WAH_MISSION_FIRST_WAVE_MS &&
+                        e.mission.first_wave == 1u,
+                "Z: первая волна — таймер 12 с");
+        t_frames(&t, 60, 0); /* 2 с */
+        t_check(&t, e.mission.waves_started == 0u, "Z: до 12 с волны нет");
+        banners0 = e.wave_banners;
+        {
+            int guard = 0;
+            while (e.mission.waves_started == 0u && guard++ < 400) {
+                t_frames(&t, 1, 0);
+            }
+        }
+        t_check(&t, e.mission.waves_started == 1u && e.mission.wave_empty == 0u,
+                "Z: первая волна стартовала и не пустая (через ~12 с)");
+        t_check(&t, e.now_ms - w0 >= WAH_MISSION_FIRST_WAVE_MS - 40.0 &&
+                        e.now_ms - w0 < WAH_MISSION_FIRST_WAVE_MS + 1500.0,
+                "Z: первая волна — через 12 с после старта");
+        t_check(&t, e.wave_banners == banners0 + 1u &&
+                        e.now_ms < e.wave_banner_until_ms,
+                "Z: баннер ВОЛНА N на ~1 с");
+        t_check(&t, strcmp(e.toast, "ГЕНОКРАДЫ!") == 0, "Z: тост ГЕНОКРАДЫ!");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 84, 34, 156, 48, EMU_COL_RED_BRIGHT) > 0,
+                "Z: баннер ВОЛНА N на экране (пиксели)");
+        t_check(&t, zone_color_pixels(&e, 0, 20, 66, 28, EMU_COL_GOLD) > 0,
+                "Z: счётчик ВОЛНА/ФРАГИ в HUD (пиксели)");
+        t_shot(&t, "t0102_wave");
+        t_frames(&t, 40, 0); /* 1.3 с — спавн по одному */
+        t_check(&t, e.mission.mob_count >= 1u &&
+                        e.mission.wave_spawned >= 1u,
+                "Z: мобы волны заспавнены");
+        kills0 = e.mission.kills;
+        while (e.mission.mob_count > 0u) {
+            (void)wah_mission_kill_mob_at(
+                &e.mission, (int)e.mission.mobs[e.mission.mob_count - 1].x,
+                (int)e.mission.mobs[e.mission.mob_count - 1].y);
+            e.mission.mob_count--;
+        }
+        t_check(&t, e.mission.kills > kills0, "Z: мобы убиваются, фраги растут");
+        t_frames(&t, 3, 0);
+        t_check(&t, e.mission.phase == WAH_WAVE_CLEAR ||
+                        e.mission.phase == WAH_WAVE_BREATHE,
+                "Z: волна зачищена");
+        t_frames(&t, 78, 0); /* 2.6 с: выдох 2.5 с */
+        t_check(&t, e.mission.waves_cleared == 1u &&
+                        e.mission.phase == WAH_WAVE_IDLE &&
+                        e.mission.timer_ms > e.mission.timer_total_ms - 400.0 &&
+                        e.mission.timer_ms <= e.mission.timer_total_ms,
+                "Z: после выдоха — таймер 30 с как был");
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        WAH_PRINTF("selftest: Z T-0102 waves (first 12s non-empty, banner, HUD counter)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

@@ -13,6 +13,8 @@ struct wah_game;
  * и объектам карты. */
 
 #define WAH_WAVE_TIMER_DEFAULT_MS 30000.0
+/* T-0102: первая волна миссии — через 12 с после старта, гарантированно не пустая. */
+#define WAH_MISSION_FIRST_WAVE_MS 12000.0
 #define WAH_WAVE_SPAWN_INTERVAL_MS 1200.0
 #define WAH_WAVE_BREATHE_MS 2500.0
 /* T-0095: волна в HUNT без убийств дольше этого — сброс (мобы убраны, волна
@@ -69,6 +71,7 @@ typedef struct {
     uint16_t waves_empty;
     uint16_t waves_cleared;
     uint8_t mob_count;
+    uint8_t first_wave;    /* T-0102: 1 — первая волна ещё не бросалась (12 с, без пустоты) */
     wah_wave_mob mobs[WAH_MAP_MAX_ALIENS];
     double hunt_ms;          /* T-0095: время в HUNT без убийств */
     uint16_t kills;          /* T-0095: убито мобов за миссию */

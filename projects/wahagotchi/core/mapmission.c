@@ -172,6 +172,9 @@ int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                             ? (double)def->wave_delay_s * 1000.0
                             : WAH_WAVE_TIMER_DEFAULT_MS;
     m->timer_ms = m->timer_total_ms;
+    /* T-0102: первая волна — через 12 с и без броска на пустоту. */
+    m->first_wave = 1u;
+    m->timer_ms = WAH_MISSION_FIRST_WAVE_MS;
     m->goal = goal_for_mission(mission_no);
     /* T-0100: общий таймер миссии T = 120 + 2*(W+H) с. */
     m->time_total_ms = (WAH_MISSION_TIME_BASE_S +
@@ -362,7 +365,8 @@ static int spawn_one(wah_mission *m, int px, int py)
 
 static void wave_roll_start(wah_mission *m, int px, int py)
 {
-    int pct = wah_mission_empty_pct((int)m->mission_no);
+    /* T-0102: первая волна миссии — гарантированно не пустая (pct = 0). */
+    int pct = m->first_wave ? 0 : wah_mission_empty_pct((int)m->mission_no);
 
     (void)px;
     (void)py;
@@ -375,6 +379,7 @@ static void wave_roll_start(wah_mission *m, int px, int py)
         return;
     }
     m->wave_empty = 0u;
+    m->first_wave = 0u;
     /* T-0100: врагов больше — wave_total = 2 + rand % (mission_no + 1). */
     {
         uint32_t tot = 2u + ms_rand(m) % (uint32_t)(m->mission_no + 1);

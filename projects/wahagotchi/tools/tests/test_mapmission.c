@@ -112,16 +112,18 @@ static void test_table(void)
         CHECK(a.phase == b.phase);
         CHECK(a.wave_roll >= 1 && a.wave_roll <= 100);
     }
-    /* Таймер из карты: wave.delay > 0 -> своё значение. */
+    /* Таймер из карты: wave.delay > 0 -> своё значение (после первой волны).
+     * T-0102: первая волна — через 12 с и гарантированно не пустая. */
     {
         wah_mission m;
         CHECK(wah_mission_init(&m, &TIMER_MAP, 1, 7u) == 1);
         CHECK(m.timer_total_ms == 7000.0);
-        CHECK(m.timer_ms == 7000.0);
-        run_ms(&m, 6900.0, 1, 2);
+        CHECK(m.timer_ms == WAH_MISSION_FIRST_WAVE_MS);
+        CHECK(m.first_wave == 1u);
+        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS - 100.0, 1, 2);
         CHECK(m.phase == WAH_WAVE_IDLE && m.waves_empty == 0 && m.waves_started == 0);
         run_ms(&m, 200.0, 1, 2);
-        CHECK(m.waves_empty + m.waves_started == 1);
+        CHECK(m.waves_empty == 0 && m.waves_started == 1 && m.first_wave == 0u);
     }
     /* Доли пустых волн по таблице сложности (серии по 2000 бросков). */
     for (n = 1; n <= 6; n++) {
@@ -130,7 +132,10 @@ static void test_table(void)
         for (seed = 1; seed <= 2000; seed++) {
             wah_mission m;
             CHECK(wah_mission_init(&m, &TEST_MAP, n, (uint32_t)(seed * 2654435761u)) == 1);
-            run_ms(&m, WAH_WAVE_TIMER_DEFAULT_MS, 1, 2);
+            /* T-0102: первая волна не пустая; долю пустых даёт обычный бросок. */
+            m.first_wave = 0u;
+            m.timer_ms = 1.0;
+            run_ms(&m, 2.0, 1, 2);
             if (m.wave_empty) {
                 empty++;
             }
@@ -157,14 +162,14 @@ static void test_wave_phases(void)
 
     for (seed = 1; seed < 500 && !found; seed++) {
         CHECK(wah_mission_init(&m, &TEST_MAP, 5, (uint32_t)seed) == 1);
-        run_ms(&m, WAH_WAVE_TIMER_DEFAULT_MS, 1, 2);
+        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2); /* T-0102: первая — 12 с */
         if (!m.wave_empty) {
             found = 1;
         }
     }
     CHECK(found); /* есть seed с волной */
     CHECK(m.phase == WAH_WAVE_SPAWN);
-    CHECK(m.wave_total >= 1 && m.wave_total <= 5);
+    CHECK(m.wave_total >= 1 && m.wave_total <= WAH_MAP_MAX_ALIENS);
     CHECK(wah_mission_walk_allowed(&m) == 0); /* во время волны ходить нельзя */
     started0 = m.waves_started;
     run_ms(&m, 10.0, 1, 2); /* первый генокрад — сразу */
@@ -385,7 +390,7 @@ static void test_t0100(void)
     CHECK(wah_mission_trap_count_calc(50, 50) == 9);
     for (i = 1; i <= 40; i++) {
         CHECK(wah_mission_init(&m, &TIMER_MAP, 3, (uint32_t)i) == 1);
-        run_ms(&m, 8000.0, 1, 2); /* таймер волны карты 7 с */
+        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2); /* T-0102: первая — 12 с */
         if (m.phase != WAH_WAVE_SPAWN || m.wave_empty) {
             continue;
         }

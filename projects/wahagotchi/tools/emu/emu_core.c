@@ -957,6 +957,9 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     e->map_plaques = 0;
     /* T-0101: новая карта — без экрана итогов и без старого анти-спама. */
     e->map_results = 0;
+    e->wave_seen = 0u;
+    e->wave_banner_until_ms = 0.0;
+    e->wave_banners = 0u;
     e->map_plaque_ms = 0.0;
     e->map_plaque_armed = 0;
     /* T-0086: звуковой трекер карты — старт с текущего состояния (без звука). */
@@ -2146,6 +2149,14 @@ void emu_update(Emu *e, double dt_ms)
                            EMU_PLAQUE_T_TIME_UP_SUB, NULL);
                 return;
             }
+        }
+        /* T-0102: старт волны — баннер «ВОЛНА N» на ~1 с и тост «ГЕНОКРАДЫ!». */
+        if (e->mission.waves_started > e->wave_seen) {
+            e->wave_seen = e->mission.waves_started;
+            e->wave_banner_until_ms = e->now_ms + 1000.0;
+            e->wave_banners++;
+            emu_toast(e, "ГЕНОКРАДЫ!");
+            e->dirty = 1;
         }
         /* T-0084: бой на карте — автоогонь, heat, BFS-генокрады, ближний бой. */
         wah_battle_update(&e->battle, &e->mission, &e->walk, &e->g, dt_ms,

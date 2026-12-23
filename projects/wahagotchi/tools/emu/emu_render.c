@@ -4495,15 +4495,29 @@ static void render_map(Emu *e)
         fb_rect(e, 86, 215, (int)(151.0 * hfrac), 4, hcol);
     }
 
-    /* T-0100: HUD — слева вверху две строки HP/AR поверх карты. */
+    /* T-0100: HUD — слева вверху две строки HP/AR поверх карты.
+     * T-0102: третья строка — счётчик волны и фрагов. */
     {
-        char lb[16];
-        fb_rect(e, 0, 0, 54, 19, EMU_COL_BG);
+        char lb[32];
+        fb_rect(e, 0, 0, 66, 28, EMU_COL_BG);
         snprintf(lb, sizeof(lb), "HP %u", (unsigned)e->g.marine.hp);
         fb_text(e, 3, 2, lb,
                 (e->g.marine.hp <= 25u) ? EMU_COL_RED_BRIGHT : EMU_COL_WHITE, 1);
         snprintf(lb, sizeof(lb), "AR %u", (unsigned)e->g.marine.armor);
         fb_text(e, 3, 11, lb, EMU_COL_STEEL, 1);
+        snprintf(lb, sizeof(lb), "ВОЛНА %u ФРАГИ %u",
+                 (unsigned)e->mission.waves_started,
+                 (unsigned)e->mission.kills);
+        fb_text(e, 3, 20, lb, EMU_COL_GOLD, 1);
+    }
+
+    /* T-0102: баннер «ВОЛНА N» на ~1 с по старту волны. */
+    if (e->mission.waves_started > 0u &&
+        e->now_ms < e->wave_banner_until_ms) {
+        char wb[24];
+        snprintf(wb, sizeof(wb), "ВОЛНА %u", (unsigned)e->mission.waves_started);
+        fb_rect(e, 84, 34, 72, 14, EMU_COL_BG);
+        fb_text_center(e, 37, wb, EMU_COL_RED_BRIGHT, 1);
     }
 
     /* T-0083/T-0100: HUD — низ: ЭВАК mm:ss, цель (динамически) и фаза волны. */
