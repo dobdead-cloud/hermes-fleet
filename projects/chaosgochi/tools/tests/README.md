@@ -71,3 +71,15 @@ build/test_games.exe
 75 %, связка 140–859 мс, Ответ ≤2750, Добей ≤3250, +1/+2 щита только при
 победе над боссом, ≤20 за бой, Ярость-спасение без связки/идеала).
 Контент-хеш `0xFC0F0F67` (обновлён и в `test_core.c`).
+
+## test_zlib.c (этап 3.5)
+
+```
+cc -std=c99 -Wall -Wextra -Werror -Icore tools/tests/test_zlib.c core/cgo_zlib.c -o build/test_zlib.exe
+build/test_zlib.exe
+```
+
+Проверяет `core/cgo_zlib.c` (минимальный zlib/DEFLATE без зависимостей):
+векторы stored/fixed/RLE/ошибки и **все 491 кадр CGFA** из
+`assets/chaosgochi/assets.bin` (распаковка, `raw_len`, границы палитры/
+индексов). Ожидаемо: `1514 checks, 0 fails` / `zlib tests PASS`.

@@ -74,3 +74,6 @@ gfx_archive_size, total_size, data_crc32` (CRC32 zlib по `[128, total_size)`),
 ritual_fx/seal/9 фигур — побайтно против `import/v17_1`; CGFA — 22 группы,
 491 кадр, каждый распаковывается zlib, длина payload, палитра RGB565 и каждый
 пиксель совпадают с PNG V18.1; лимит 8 МиБ. Код 0 = PASS.
+
+Декодер для прошивки/эмулятора: `core/cgo_zlib.{h,c}` (`cgo_zlib_inflate`,
+без зависимостей); проверен `tools/tests/test_zlib.c` на всех 491 кадре.
