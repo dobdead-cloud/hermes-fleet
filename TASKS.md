@@ -1008,7 +1008,7 @@ Issue: #70 (T-0106)
 Ограничения: T-0082..T-0105 не ломать; дредноуты/реликвии сохранить.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
-### T-0107 | agent: vm | status: review
+### T-0107 | agent: vm | status: done
 
 Issue: #71 (T-0107)
 Спека: `projects/wahagotchi/TZ_V8.md` §T-0107 (отзыв владельца 23.12).
