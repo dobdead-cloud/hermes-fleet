@@ -4821,12 +4821,8 @@ static void render_map(Emu *e)
             fb_rect(e, ox - 2, oy - 1, 4, 3, lamp);
         }
     }
-    /* Генокрады — фиолетовые кружки как на радаре (T-0107), стартовые и волны. */
-    for (i = 0; i < (int)def->alien_count; i++) {
-        int ax = (int)def->aliens[i].x * T + T / 2 - e->walk.cam_x;
-        int ay = (int)def->aliens[i].y * T + T / 2 - e->walk.cam_y;
-        fb_fill_circle(e, ax, ay, 3, EMU_COL_PURPLE);
-    }
+    /* T-0115: статические def->aliens (маркеры карты без функции) не рисуем —
+     * только живые генокрады миссии (враги). */
     for (i = 0; i < (int)e->mission.mob_count; i++) {
         int ax;
         int ay;

@@ -3063,11 +3063,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.walk.door_count == 0u && e.walk.no_doors == 1u,
                 "P: T-0100 дверь в миссии отключена ('+' = пол)");
 
-        /* Автоогонь: ближайший в LOS и радиусе 4, раз в 1.1 с, heat растёт. */
-        bt_put(&e, 0, 5, 1); /* dx=4 — предел радиуса */
+        /* T-0115: автоогонь: ближайший в LOS и радиусе 3, раз в 1.1 с, heat растёт. */
+        bt_put(&e, 0, 4, 1); /* dx=3 — предел радиуса (T-0115) */
         e.battle.hp[0] = 500u;
         for (k = 0; k < 31; k++) {
-            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
             t_pump(&t);
@@ -3076,7 +3076,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, e.battle.shots == 0, "P: до 1.1 с выстрела нет");
         for (k = 0; k < 4; k++) { /* 35 кадров = 1.17 с */
-            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
             t_pump(&t);
@@ -3088,7 +3088,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "P: heat растёт от выстрела");
         t_shot(&t, "t0084_autofire");
         for (k = 0; k < 29; k++) { /* 64 кадра = 2.13 с */
-            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
             t_pump(&t);
@@ -3097,7 +3097,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, e.battle.shots == 1, "P: 1.1 с — один выстрел");
         for (k = 0; k < 3; k++) { /* 67 кадров = 2.23 с */
-            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
             t_pump(&t);
@@ -3111,7 +3111,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS - 5.0;
         e.battle.heat = 99.0;
         for (k = 0; k < 1; k++) {
-            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
             t_pump(&t);
@@ -3127,7 +3127,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
         }
@@ -3136,7 +3136,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
         }
@@ -3146,7 +3146,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
         }
@@ -3241,9 +3241,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, e.battle.shots == 0, "P: стена режет LOS — выстрелов нет");
         t_check(&t, e.battle.beam_ms == WAH_BATTLE_BEAM_PERIOD_MS, "P: ствол заряжен");
-        /* Цель в открытом коридоре внизу (4,5): LOS чист, d=2. */
+        /* Цель в открытом коридоре сверху (4,1): LOS чист, d=2, спереди. */
         e.mission.mobs[0].x = 4u;
-        e.mission.mobs[0].y = 5u;
+        e.mission.mobs[0].y = 1u;
         e.battle.vis[0] = 0u;
         e.battle.vis_ms[0] = 0.0;
         e.battle.step_ms[0] = 0.0;
@@ -3266,7 +3266,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         t_check(&t, e.map_active == 0, "P: выход из карты боя");
-        WAH_PRINTF("selftest: P T-0084+T-0100 map battle (range4/1.1s/heat/BFS/melee/crit/LOS)=ok\n");
+        WAH_PRINTF("selftest: P T-0084+T-0100 map battle (range3/1.1s/heat/BFS/melee/crit/LOS)=ok\n");
     }
 
     /* ==== P2. T-0084+T-0100: бой на реальных картах cm1 и cmp01 (дверей нет) ==== */
@@ -3906,7 +3906,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.battle.w_melee_delay_ms == 400.0 &&
                         e.battle.relic_heat_pct == -50,
                 "R: сбор Роты Смерти (набор 2) дошёл до боя (DC, реликвия 39)");
-        bt_put(&e, 0, 5, 1);
+        bt_put(&e, 0, 4, 1);
         e.battle.hp[0] = 500u;
         e.battle.mob_seen = 1u;
         e.battle.vis_ms[0] = 400.0;
@@ -6512,7 +6512,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             0u, { { 0u, 0u, 0u } },
             1u, { { 2u, 6u, 0u } },
             0u, { { 0u, 0u, 0u, 0u, 0u } },
-            1u, { { 5u, 1u, 0u } },
+            1u, { { 4u, 1u, 0u } },
             0u
         };
         const int T = WAH_MAP_TILE;
@@ -6608,8 +6608,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.loadout_row = 3;
         t_tap(&t, SDLK_SPACE); /* [B] В БОЙ */
         t_check(&t, e.map_active == 1 && e.battle.use_loadout == 1u &&
-                        e.battle.w_range == 4,
-                "Z6: T-0107 карта с болтером, дальность 4");
+                        e.battle.w_range == WAH_BATTLE_RANGE_TILES,
+                "Z6: T-0107 карта с болтером, дальность 3 (T-0115)");
         e.mission.phase = WAH_WAVE_IDLE;
         e.mission.mission_no = 1u;
         e.mission.timer_ms = 1.0;
@@ -6632,8 +6632,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             if (mdy < 0) {
                 mdy = -mdy;
             }
-            t_check(&t, mdx + mdy >= 2 && mdx + mdy <= 4,
-                    "Z6: T-0107 цель выстрела — 2–4 тайла по прямой");
+            t_check(&t, mdx + mdy >= 2 && mdx + mdy <= 3,
+                    "Z6: T-0107 цель выстрела — 2–3 тайла по прямой (T-0115)");
         }
         /* Скрин выстрела: боец и цель вне HUD. */
         selftest_place(&e.walk, 2, 2, WAH_MAP_DIR_E);
@@ -7464,6 +7464,239 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         (void)seen;
         (void)emu_save(&e);
         WAH_PRINTF("selftest: Z10 T-0114 waves5-6 (m1 5-6, m6 5-11, spawn/kill, shots)=ok\n");
+    }
+
+    /* ==== Z11. T-0115: круги без функции, пауза таймеров на засаде,
+     * дальность 3, тяж. болтер (heat 20, очередь 600 мс), лаг по направлению ==== */
+    {
+        static const char Z11_ROWS[] =
+            "##############"
+            "#....+.......#"
+            "#....#.......#"
+            "#....#.......#"
+            "#............#"
+            "#............#"
+            "##############";
+        static const wah_map_def Z11_DEF = {
+            "t115", 14u, 7u, Z11_ROWS,
+            1u, { { 1u, 1u, 1u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u
+        };
+        wah_loadout lo;
+        wah_relic_effect re;
+        wah_mission m;
+        wah_walk w;
+        wah_battle b;
+        double t0;
+        uint32_t sh0;
+        int k;
+
+        t_check(&t, WAH_BATTLE_RANGE_TILES == 3,
+                "Z11: T-0115 дальность ствола 3 тайла");
+        memset(&re, 0, sizeof(re));
+        t_check(&t, wah_walk_init(&w, &Z11_DEF) == 1, "Z11: тестовая карта t115");
+
+        /* 1) Тяжёлый болтер: 26 урона / 2 в очереди / дальность 3 / heat 20;
+         *    очередь — 2 выстрела через 600 мс (2 патрона). */
+        wah_loadout_default(&lo, WAH_RANK_DEVASTATOR);
+        t_check(&t, wah_loadout_kit_apply(&lo, 0) == 1,
+                "Z11: набор Опустошителя — тяж. болтер");
+        wah_battle_init(&b, &Z11_DEF, 1u);
+        wah_battle_apply_loadout(&b, &lo, &re);
+        t_check(&t, b.w_damage == 26 && b.w_burst == 2 && b.w_range == 3 &&
+                        b.w_heat == 20 && b.w_burst_ms == 600,
+                "Z11: T-0115 тяж. болтер 26/2/3/20, очередь 600 мс");
+        t_check(&t, wah_mission_init(&m, &Z11_DEF, 1, 1u) == 1,
+                "Z11: миссия t115");
+        m.mobs[0].alive = 1u;
+        m.mobs[0].x = 4u;
+        m.mobs[0].y = 1u;
+        m.mob_count = 1u;
+        m.wave_total = 1u;
+        m.wave_spawned = 1u;
+        m.wave_alive = 1u;
+        m.phase = WAH_WAVE_HUNT;
+        m.timer_ms = 100000.0;
+        wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 1);
+        b.hp[0] = 500u;
+        b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+        wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 1);
+        t_check(&t, b.shots == 1 && b.heat == 20.0 && b.burst_left == 1,
+                "Z11: T-0115 первый выстрел очереди — heat 20, ждёт второй");
+        for (k = 0; k < 59; k++) {
+            m.mobs[0].x = 4u;
+            m.mobs[0].y = 1u;
+            wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 1);
+            m.mobs[0].x = 4u;
+            m.mobs[0].y = 1u;
+        }
+        t_check(&t, b.shots == 1, "Z11: T-0115 второй выстрел не раньше 600 мс");
+        m.mobs[0].x = 4u;
+        m.mobs[0].y = 1u;
+        wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 1);
+        t_check(&t, b.shots == 2 && b.burst_left == 0,
+                "Z11: T-0115 второй выстрел через 600 мс (2 патрона за очередь)");
+
+        /* 2) Лаг реакции по направлению: сбоку 600 мс, сзади 1200 мс. */
+        wah_battle_init(&b, &Z11_DEF, 1u);
+        t_check(&t, wah_mission_init(&m, &Z11_DEF, 1, 1u) == 1, "Z11: миссия (лаг)");
+        m.mobs[0].alive = 1u;
+        m.mobs[0].x = 1u;
+        m.mobs[0].y = 1u; /* игрок (1,4), facing E -> цель на севере = сбоку */
+        m.mob_count = 1u;
+        m.wave_total = 1u;
+        m.wave_spawned = 1u;
+        m.wave_alive = 1u;
+        m.phase = WAH_WAVE_HUNT;
+        m.timer_ms = 100000.0;
+        b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+        for (k = 0; k < 50; k++) {
+            m.mobs[0].x = 1u;
+            m.mobs[0].y = 1u;
+            b.step_ms[0] = 0.0;
+            wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 4);
+        }
+        t_check(&t, b.contacted[0] == 1u && b.shots == 0,
+                "Z11: T-0115 сбоку — 600 мс без выстрела");
+        for (k = 0; k < 15; k++) {
+            m.mobs[0].x = 1u;
+            m.mobs[0].y = 1u;
+            b.step_ms[0] = 0.0;
+            wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 4);
+        }
+        t_check(&t, b.shots == 1, "Z11: T-0115 сбоку — выстрел после 600 мс");
+
+        wah_battle_init(&b, &Z11_DEF, 1u);
+        t_check(&t, wah_mission_init(&m, &Z11_DEF, 1, 1u) == 1, "Z11: миссия (сзади)");
+        m.mobs[0].alive = 1u;
+        m.mobs[0].x = 1u;
+        m.mobs[0].y = 4u; /* игрок (4,4), facing E -> цель на западе = сзади */
+        m.mob_count = 1u;
+        m.wave_total = 1u;
+        m.wave_spawned = 1u;
+        m.wave_alive = 1u;
+        m.phase = WAH_WAVE_HUNT;
+        m.timer_ms = 100000.0;
+        b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+        for (k = 0; k < 110; k++) {
+            m.mobs[0].x = 1u;
+            m.mobs[0].y = 4u;
+            b.step_ms[0] = 0.0;
+            wah_battle_update(&b, &m, &w, NULL, 10.0, 4, 4);
+        }
+        t_check(&t, b.contacted[0] == 1u && b.shots == 0,
+                "Z11: T-0115 сзади — 1200 мс без выстрела");
+        for (k = 0; k < 15; k++) {
+            m.mobs[0].x = 1u;
+            m.mobs[0].y = 4u;
+            b.step_ms[0] = 0.0;
+            wah_battle_update(&b, &m, &w, NULL, 10.0, 4, 4);
+        }
+        t_check(&t, b.shots == 1, "Z11: T-0115 сзади — выстрел после 1200 мс");
+
+        /* 3) Таймеры миссии стоят, пока идёт засада (и по таймеру не провал). */
+        t_check(&t, wah_mission_init(&m, &Z11_DEF, 1, 9u) == 1, "Z11: миссия (засада)");
+        m.phase = WAH_WAVE_IDLE;
+        m.timer_ms = 5000.0;
+        m.ambush_active = 1u;
+        m.ambush_left = 1u;
+        t0 = m.time_left_ms;
+        for (k = 0; k < 100; k++) {
+            wah_mission_update(&m, 100.0, 1, 2);
+        }
+        t_check(&t, m.time_left_ms == t0 && m.timer_ms == 5000.0,
+                "Z11: T-0115 засада — таймер миссии и таймер волны стоят");
+        m.ambush_active = 0u;
+        m.ambush_left = 0u;
+        wah_mission_update(&m, 1000.0, 1, 2);
+        t_check(&t, m.time_left_ms == t0 - 1000.0 && m.timer_ms == 4000.0,
+                "Z11: T-0115 после засады таймеры снова тикают");
+
+        /* 4) Отрисовка миссии: статические def->aliens (cm1 — 19 шт.) не
+         *    рисуются; живые генокрады волны — рисуются. Плашка-пауза держит
+         *    таймеры. Скрин миссии. */
+        emu_init(&e, seed + 216u, NULL, 1);
+        emu_finish_boot(&e);
+        e.g.progress.missionsDone = 1u;
+        e.g.marine.level = 10u;
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 100u;
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        t_check(&t, emu_map_start(&e, emu_mission_map(2)) == 1,
+                "Z11: T-0115 вход в cm1 (19 статических маркеров)");
+        t_check(&t, emu_map_find("cm1")->alien_count == 19u,
+                "Z11: T-0115 в cm1 19 статических def->aliens");
+        e.mission.phase = WAH_WAVE_IDLE;
+        e.mission.timer_ms = 100000.0;
+        e.mission.mob_count = 0u;
+        e.mission.wave_alive = 0u;
+        e.mission.ambush_active = 0u;
+        e.map_pause = 0;
+        e.map_pause_kind = EMU_PLAQUE_NONE;
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 30, 239, 210, EMU_COL_PURPLE) == 0,
+                "Z11: T-0115 фиолетовые круги без функции не рисуются");
+
+        /* Плашка-пауза: таймеры стоят. */
+        t0 = e.mission.time_left_ms;
+        e.map_pause = 1;
+        e.map_pause_kind = EMU_PLAQUE_AMBUSH;
+        for (k = 0; k < 10; k++) {
+            t_frames(&t, 1, 0);
+        }
+        t_check(&t, e.mission.time_left_ms == t0,
+                "Z11: T-0115 плашка-пауза — таймер миссии стоит");
+        e.map_pause = 0;
+        e.map_pause_kind = EMU_PLAQUE_NONE;
+        e.mission.ambush_active = 1u;
+        e.mission.ambush_left = 1u;
+        e.mission.timer_ms = 5000.0;
+        t0 = e.mission.time_left_ms;
+        t_frames(&t, 20, 0);
+        t_check(&t, e.mission.time_left_ms == t0 && e.mission.timer_ms == 5000.0,
+                "Z11: T-0115 засада в эмуляторе — таймеры стоят");
+        e.mission.ambush_active = 0u;
+        e.mission.ambush_left = 0u;
+
+        /* Живой генокрад на карте рисуется (фиолетовый кружок). */
+        {
+            int px = (int)e.walk.x;
+            int py = (int)e.walk.y;
+            static const int ddx[4] = { 1, -1, 0, 0 };
+            static const int ddy[4] = { 0, 0, 1, -1 };
+            int d, placed = 0;
+
+            for (d = 0; d < 4 && !placed; d++) {
+                int nx = px + ddx[d];
+                int ny = py + ddy[d];
+                if (nx < 0 || ny < 0 || nx >= (int)e.walk.def->width ||
+                    ny >= (int)e.walk.def->height) {
+                    continue;
+                }
+                if (e.walk.def->rows[ny * (int)e.walk.def->width + nx] == '#') {
+                    continue;
+                }
+                bt_put(&e, 0, nx, ny);
+                placed = 1;
+            }
+            t_check(&t, placed == 1, "Z11: T-0115 генокрад поставлен рядом");
+            emu_render(&e);
+            t_check(&t, zone_color_pixels(&e, 0, 30, 239, 210, EMU_COL_PURPLE) >= 10,
+                    "Z11: T-0115 живой генокрад нарисован фиолетовым кружком");
+            t_shot(&t, "t0115_mission");
+        }
+        sh0 = 0;
+        (void)sh0;
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        (void)emu_save(&e);
+        WAH_PRINTF("selftest: Z11 T-0115 circles/mission-timers/range3/heavy-bolter/lag=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
