@@ -125,6 +125,16 @@ int wah_walk_init(wah_walk *w, const wah_map_def *def)
     return 1;
 }
 
+/* T-0100: в миссиях дверей нет: '+' грузится полом, логика дверей не работает. */
+void wah_walk_disable_doors(wah_walk *w)
+{
+    if (w == NULL) {
+        return;
+    }
+    w->door_count = 0u;
+    w->no_doors = 1u;
+}
+
 int wah_walk_ahead_x(const wah_walk *w, int back)
 {
     int d;

@@ -104,9 +104,14 @@ typedef struct {
     uint8_t to_y;
     int cam_x; /* пиксель левого верхнего угла окна 240x240 */
     int cam_y;
+    /* T-0100: в миссиях дверей нет — тайлы '+' на загрузке трактуются как пол
+     * (файлы maps остаются как есть). 1 — дверь отключена. */
+    uint8_t no_doors;
 } wah_walk;
 
 int wah_walk_init(wah_walk *w, const wah_map_def *def);
+/* T-0100: дверь в миссии отключена — '+' = пол (door_count = 0). */
+void wah_walk_disable_doors(wah_walk *w);
 char wah_walk_tile(const wah_walk *w, int x, int y);
 int wah_walk_passable(const wah_walk *w, int x, int y);
 int wah_walk_door_at(const wah_walk *w, int x, int y); /* индекс двери или -1 */

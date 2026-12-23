@@ -17,8 +17,9 @@
  * тайл — ждать 0.2 с, закрытую дверь ломают 3..5 ударов по 0.8 с.
  * Числа черновые (TZ: тюнить после первого прогона). */
 
-#define WAH_BATTLE_BEAM_PERIOD_MS 600.0
-#define WAH_BATTLE_RANGE_TILES 8       /* радиус ствола, тайлов (черновое) */
+/* T-0100: интервал выстрела 1100 мс, дальность 4 тайла (было 600 / 8). */
+#define WAH_BATTLE_BEAM_PERIOD_MS 1100.0
+#define WAH_BATTLE_RANGE_TILES 4       /* радиус ствола, тайлов */
 #define WAH_BATTLE_HEAT_MAX 100.0
 #define WAH_BATTLE_OVERHEAT_MS 6000.0
 #define WAH_BATTLE_COOL_PASSIVE_PS 8.0  /* пассивное охлаждение, heat/с */

@@ -91,7 +91,10 @@ void wah_battle_apply_loadout(wah_battle *b, const wah_loadout *lo,
     if (ranged >= 0 && (w = wah_loadout_weapon_at(ranged)) != NULL) {
         b->w_damage = (int)w->damage;
         b->w_burst = (int)w->burst;
-        b->w_range = (int)w->range;
+        /* T-0100: дальность ствола в миссии — min(оружие, 4). */
+        b->w_range = ((int)w->range < (int)WAH_BATTLE_RANGE_TILES)
+                         ? (int)w->range
+                         : (int)WAH_BATTLE_RANGE_TILES;
         b->w_heat = (int)w->heat;
     } else {
         b->w_damage = 0;
@@ -397,7 +400,7 @@ static void wave_reset(wah_battle *b)
         b->door_bx[i] = -1;
         b->door_by[i] = -1;
     }
-    b->mob_seen = 0u;
+    b->mob_seen = 0u; /* T-0100: индексы мобов новые с 0 — hp инициализируется заново */
     b->parry_active = 0u;
     b->parry_target = -1;
     b->parry_ms = 0.0;
@@ -715,8 +718,10 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
         }
     }
 
-    /* Фазы волны: мобы идут по BFS и бьют в ближнем бою. */
-    if (m->phase == WAH_WAVE_SPAWN || m->phase == WAH_WAVE_HUNT) {
+    /* Фазы волны: мобы идут по BFS и бьют в ближнем бою.
+     * T-0100: засада (ambush_active) — мобы-засадники тоже ходят и бьют. */
+    if (m->phase == WAH_WAVE_SPAWN || m->phase == WAH_WAVE_HUNT ||
+        m->ambush_active) {
         for (i = 0; i < (int)m->mob_count; i++) {
             int mx;
             int my;

@@ -333,11 +333,153 @@ static void test_progress_save(void)
     CHECK(g2.progress.missionsDone == 0x3Fu);
 }
 
+/* T-0100: таймер миссии, провал, засады, формула wave_total, двери долой. */
+static void test_t0100(void)
+{
+    static const char D_ROWS[] = "#####" "#.+.#" "#...#" "#####";
+    static const wah_map_def DOOR_MAP = {
+        "door", 5u, 4u, D_ROWS,
+        1u, { { 1u, 1u, 1u } },
+        0u, { { 0u, 0u, 0u } },
+        0u, { { 0u, 0u, 0u } },
+        0u, { { 0u, 0u, 0u, 0u, 0u } },
+        0u, { { 0u, 0u, 0u } },
+        0u
+    };
+    wah_mission m;
+    wah_walk w;
+    int i;
+    int k;
+    int saw_min = 0;
+    int saw_max = 0;
+
+    /* Таймер: T = 120 + 2*(W+H); 12+8=20 -> 160 с. */
+    CHECK(wah_mission_init(&m, &TIMER_MAP, 1, 5u) == 1);
+    CHECK(m.time_total_ms == 160000.0);
+    CHECK(m.time_left_ms == 160000.0);
+    CHECK(m.failed == 0u);
+    run_ms(&m, 159000.0, 1, 2);
+    CHECK(m.failed == 0u && m.time_left_ms > 500.0);
+    run_ms(&m, 2000.0, 1, 2);
+    CHECK(m.failed == 1u);
+    CHECK(m.time_left_ms == 0.0);
+    CHECK(wah_mission_walk_allowed(&m) == 0);
+    CHECK(wah_mission_combat_active(&m) == 0);
+    CHECK(wah_mission_grant_reward(&m, NULL, NULL) == 0);
+
+    /* Двери долой: '*' -> '+' трактуется полом (walk_disable_doors). */
+    CHECK(wah_walk_init(&w, &DOOR_MAP) == 1);
+    CHECK(w.door_count == 1u);
+    CHECK(wah_walk_passable(&w, 2, 1) == 1);
+    CHECK(wah_walk_door_at(&w, 2, 1) == 0);
+    wah_walk_disable_doors(&w);
+    CHECK(w.no_doors == 1u && w.door_count == 0u);
+    CHECK(wah_walk_door_at(&w, 2, 1) == -1);
+    CHECK(wah_walk_passable(&w, 2, 1) == 1);
+    CHECK(wah_walk_door_closed(&w, 2, 1) == 0);
+    CHECK(wah_walk_close_door(&w) == 0);
+
+    /* Формула врагов: wave_total = 2 + rand % (mission_no + 1). */
+    CHECK(wah_mission_trap_count_calc(12, 8) == 5);
+    CHECK(wah_mission_trap_count_calc(30, 30) == 7);
+    CHECK(wah_mission_trap_count_calc(50, 50) == 9);
+    for (i = 1; i <= 40; i++) {
+        CHECK(wah_mission_init(&m, &TIMER_MAP, 3, (uint32_t)i) == 1);
+        run_ms(&m, 8000.0, 1, 2); /* таймер волны карты 7 с */
+        if (m.phase != WAH_WAVE_SPAWN || m.wave_empty) {
+            continue;
+        }
+        CHECK(m.wave_total >= 2u && m.wave_total <= 5u);
+        if (m.wave_total == 2u) {
+            saw_min = 1;
+        }
+        if (m.wave_total == 5u) {
+            saw_max = 1;
+        }
+    }
+    CHECK(saw_min == 1 && saw_max == 1);
+
+    /* Ловушки: K = 4 + (W+H)/20 на TEST_MAP (12x8) -> 5. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 1, 7u) == 1);
+    wah_mission_setup_traps(&m, 1, 2);
+    CHECK(m.trap_count == 5u);
+    for (i = 0; i < (int)m.trap_count; i++) {
+        int tx = (int)m.trap_x[i];
+        int ty = (int)m.trap_y[i];
+        int dx = tx - 1;
+        int dy = ty - 2;
+        CHECK(m.trap_armed[i] == 1u);
+        CHECK(TEST_MAP.rows[ty * (int)TEST_MAP.width + tx] != '#');
+        CHECK(TEST_MAP.rows[ty * (int)TEST_MAP.width + tx] != '!');
+        if (dx < 0) {
+            dx = -dx;
+        }
+        if (dy < 0) {
+            dy = -dy;
+        }
+        CHECK(dx + dy >= WAH_MISSION_TRAP_DIST);
+        CHECK(!(wah_mission_exit_zone_hit(&TEST_MAP, tx, ty)));
+        for (k = 0; k < (int)TEST_MAP.object_count; k++) {
+            CHECK(!((int)TEST_MAP.objects[k].x == tx &&
+                    (int)TEST_MAP.objects[k].y == ty));
+        }
+    }
+    /* Одноразовая: сработала -> снята. */
+    CHECK(wah_mission_trap_check(&m, (int)m.trap_x[0], (int)m.trap_y[0]) == 1);
+    CHECK(m.traps_triggered == 1u);
+    CHECK(wah_mission_trap_check(&m, (int)m.trap_x[0], (int)m.trap_y[0]) == 0);
+    CHECK(m.traps_triggered == 1u);
+
+    /* Засада: mission_no 1 -> 1 генокрад вплотную, ходьба закрыта. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 1, 9u) == 1);
+    CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 1);
+    CHECK(m.ambush_active == 1u && m.ambush_left == 1u);
+    CHECK(m.ambushes_sprung == 1u);
+    CHECK(m.mob_count == 1u && m.mobs[0].alive == 1u);
+    {
+        int dx = (int)m.mobs[0].x - 5;
+        int dy = (int)m.mobs[0].y - 5;
+        if (dx < 0) {
+            dx = -dx;
+        }
+        if (dy < 0) {
+            dy = -dy;
+        }
+        CHECK(dx + dy == 1); /* вплотную */
+    }
+    CHECK(wah_mission_walk_allowed(&m) == 0);
+    CHECK(wah_mission_trap_check(&m, (int)m.trap_x[0], (int)m.trap_y[0]) == 0);
+    CHECK(wah_mission_kill_mob_at(&m, (int)m.mobs[0].x, (int)m.mobs[0].y) == 1);
+    CHECK(m.ambush_active == 0u && m.ambush_left == 0u);
+    CHECK(wah_mission_walk_allowed(&m) == 1);
+
+    /* mission_no >= 4 -> 2 генокрада вплотную. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 4, 9u) == 1);
+    CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 2);
+    CHECK(m.mob_count == 2u && m.ambush_left == 2u && m.ambush_active == 1u);
+    CHECK((int)m.mobs[0].x != (int)m.mobs[1].x ||
+          (int)m.mobs[0].y != (int)m.mobs[1].y);
+    CHECK(wah_mission_combat_active(&m) == 1); /* засада — бой идёт */
+    (void)wah_mission_kill_mob_at(&m, (int)m.mobs[0].x, (int)m.mobs[0].y);
+    CHECK(m.ambush_active == 1u && m.ambush_left == 1u); /* один ещё жив */
+    CHECK(wah_mission_walk_allowed(&m) == 0);
+    (void)wah_mission_kill_mob_at(&m, (int)m.mobs[1].x, (int)m.mobs[1].y);
+    CHECK(m.ambush_active == 0u);
+    CHECK(wah_mission_walk_allowed(&m) == 1);
+
+    /* Фаза HUNT — тоже бой. */
+    m.phase = WAH_WAVE_HUNT;
+    CHECK(wah_mission_combat_active(&m) == 1);
+    m.phase = WAH_WAVE_IDLE;
+    CHECK(wah_mission_combat_active(&m) == 0);
+}
+
 int main(void)
 {
     test_table();
     test_reward_t097();
     test_wave_phases();
+    test_t0100();
     test_goals();
     test_progress_save();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);

@@ -173,6 +173,12 @@ int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                             : WAH_WAVE_TIMER_DEFAULT_MS;
     m->timer_ms = m->timer_total_ms;
     m->goal = goal_for_mission(mission_no);
+    /* T-0100: общий таймер миссии T = 120 + 2*(W+H) с. */
+    m->time_total_ms = (WAH_MISSION_TIME_BASE_S +
+                        WAH_MISSION_TIME_PER_TILE_S *
+                            (double)((int)def->width + (int)def->height)) *
+                       1000.0;
+    m->time_left_ms = m->time_total_ms;
     /* T-0088: на карте без '!'-тайла (cm1) «запечатать улей» — кампанийная
      * комната ROOM (cleanse из оригинальной миссии), иначе улей не взять. */
     m->seal_uses_rooms =
@@ -190,7 +196,18 @@ int wah_mission_walk_allowed(const wah_mission *m)
     if (m == NULL) {
         return 0;
     }
-    return (m->phase == WAH_WAVE_IDLE && !m->mission_done) ? 1 : 0;
+    return (m->phase == WAH_WAVE_IDLE && !m->mission_done && !m->failed &&
+            !m->ambush_active)
+               ? 1
+               : 0;
+}
+
+int wah_mission_combat_active(const wah_mission *m)
+{
+    if (m == NULL) {
+        return 0;
+    }
+    return (m->phase == WAH_WAVE_HUNT || m->ambush_active) ? 1 : 0;
 }
 
 int wah_mission_exit_open(const wah_mission *m)
@@ -358,7 +375,14 @@ static void wave_roll_start(wah_mission *m, int px, int py)
         return;
     }
     m->wave_empty = 0u;
-    m->wave_total = (uint8_t)(1u + ms_rand(m) % (uint32_t)m->mission_no);
+    /* T-0100: врагов больше — wave_total = 2 + rand % (mission_no + 1). */
+    {
+        uint32_t tot = 2u + ms_rand(m) % (uint32_t)(m->mission_no + 1);
+        if (tot > (uint32_t)WAH_MAP_MAX_ALIENS) {
+            tot = (uint32_t)WAH_MAP_MAX_ALIENS;
+        }
+        m->wave_total = (uint8_t)tot;
+    }
     m->wave_spawned = 0u;
     m->wave_alive = 0u;
     m->mob_count = 0u;
@@ -366,6 +390,203 @@ static void wave_roll_start(wah_mission *m, int px, int py)
     m->spawn_ms = WAH_WAVE_SPAWN_INTERVAL_MS; /* первый — сразу на входе в SPAWN */
     m->phase = WAH_WAVE_SPAWN;
     m->waves_started++;
+}
+
+/* T-0100: скрытая засада-ловушка. Одноразовая, не рисуется. */
+int wah_mission_trap_count_calc(int w, int h)
+{
+    if (w <= 0 || h <= 0) {
+        return 0;
+    }
+    return 4 + (w + h) / 20;
+}
+
+static int trap_excluded(const wah_mission *m, int x, int y, int sx, int sy)
+{
+    const wah_map_def *def = m->def;
+    char t;
+    int i;
+
+    if (def == NULL || def->rows == NULL) {
+        return 1;
+    }
+    if (x < 0 || y < 0 || x >= (int)def->width || y >= (int)def->height) {
+        return 1;
+    }
+    t = def->rows[y * (int)def->width + x];
+    if (t == '#' || t == '!' || t == '^') {
+        return 1;
+    }
+    /* Не ближе 3 тайлов от старта (манхэттен). */
+    {
+        int dx = x - sx;
+        int dy = y - sy;
+        if (dx < 0) {
+            dx = -dx;
+        }
+        if (dy < 0) {
+            dy = -dy;
+        }
+        if (dx + dy < WAH_MISSION_TRAP_DIST) {
+            return 1;
+        }
+    }
+    /* Выход/ROOM-зоны. */
+    for (i = 0; i < (int)def->zone_count; i++) {
+        const wah_map_zone *z = &def->zones[i];
+        if (z->w == 0u || z->h == 0u) {
+            continue;
+        }
+        if (x >= (int)z->x && x < (int)z->x + (int)z->w && y >= (int)z->y &&
+            y < (int)z->y + (int)z->h) {
+            return 1;
+        }
+    }
+    /* Объекты/маркеры. */
+    for (i = 0; i < (int)def->object_count; i++) {
+        if ((int)def->objects[i].x == x && (int)def->objects[i].y == y) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void wah_mission_setup_traps(wah_mission *m, int sx, int sy)
+{
+    static uint8_t cand_x[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+    static uint8_t cand_y[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+    const wah_map_def *def;
+    int W;
+    int H;
+    int i;
+    int n = 0;
+    int k;
+
+    if (m == NULL || m->def == NULL || m->def->rows == NULL) {
+        return;
+    }
+    def = m->def;
+    W = (int)def->width;
+    H = (int)def->height;
+    if (W * H > (int)sizeof(cand_x)) {
+        return;
+    }
+    for (i = 0; i < W * H; i++) {
+        int x = i % W;
+        int y = i / W;
+        if (trap_excluded(m, x, y, sx, sy)) {
+            continue;
+        }
+        cand_x[n] = (uint8_t)x;
+        cand_y[n] = (uint8_t)y;
+        n++;
+    }
+    m->trap_count = 0u;
+    m->traps_triggered = 0u;
+    k = wah_mission_trap_count_calc(W, H);
+    if (k > (int)WAH_MISSION_MAX_TRAPS) {
+        k = (int)WAH_MISSION_MAX_TRAPS;
+    }
+    for (i = 0; i < k && n > 0; i++) {
+        int j = (int)(ms_rand(m) % (uint32_t)n);
+        int tx = (int)cand_x[j];
+        int ty = (int)cand_y[j];
+
+        /* Выбранный тайл меняем с последним — без повторов. */
+        cand_x[j] = cand_x[n - 1];
+        cand_y[j] = cand_y[n - 1];
+        n--;
+        m->trap_x[i] = (uint8_t)tx;
+        m->trap_y[i] = (uint8_t)ty;
+        m->trap_armed[i] = 1u;
+        m->trap_count = (uint8_t)(i + 1);
+    }
+}
+
+int wah_mission_trap_check(wah_mission *m, int x, int y)
+{
+    int i;
+
+    if (m == NULL || m->mission_done || m->failed || m->ambush_active) {
+        return 0;
+    }
+    for (i = 0; i < (int)m->trap_count; i++) {
+        if (!m->trap_armed[i]) {
+            continue;
+        }
+        if ((int)m->trap_x[i] == x && (int)m->trap_y[i] == y) {
+            m->trap_armed[i] = 0u; /* одноразовая */
+            m->traps_triggered++;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* T-0100: спавн засадников вплотную к игроку (1; 2 при mission_no >= 4). */
+int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
+{
+    static const int adx[4] = { 0, 1, 0, -1 };
+    static const int ady[4] = { -1, 0, 1, 0 };
+    int want;
+    int got = 0;
+    int k;
+
+    if (m == NULL || m->def == NULL) {
+        return 0;
+    }
+    want = (m->mission_no >= 4u) ? 2 : 1;
+    for (k = 0; k < 4 && got < want; k++) {
+        int nx = px + adx[k];
+        int ny = py + ady[k];
+        int i;
+
+        if (nx < 0 || ny < 0 || nx >= (int)m->def->width ||
+            ny >= (int)m->def->height) {
+            continue;
+        }
+        if (m->def->rows[ny * (int)m->def->width + nx] == '#') {
+            continue;
+        }
+        if (mob_at(m, nx, ny) >= 0) {
+            continue;
+        }
+        /* Не занимать тайл другим засадником (уже добавленным). */
+        for (i = m->mob_count - got; i < (int)m->mob_count; i++) {
+            if ((int)m->mobs[i].x == nx && (int)m->mobs[i].y == ny) {
+                nx = -1;
+                break;
+            }
+        }
+        if (nx < 0 || m->mob_count >= WAH_MAP_MAX_ALIENS) {
+            continue;
+        }
+        m->mobs[m->mob_count].alive = 1u;
+        m->mobs[m->mob_count].x = (uint8_t)nx;
+        m->mobs[m->mob_count].y = (uint8_t)ny;
+        m->mob_count++;
+        got++;
+    }
+    /* Свободных соседних нет — ближайший свободный тайл по BFS. */
+    while (got < want && m->mob_count < WAH_MAP_MAX_ALIENS) {
+        int tx = 0;
+        int ty = 0;
+        if (!nearest_open_tile(m, px, py, px, py, &tx, &ty)) {
+            break;
+        }
+        m->mobs[m->mob_count].alive = 1u;
+        m->mobs[m->mob_count].x = (uint8_t)tx;
+        m->mobs[m->mob_count].y = (uint8_t)ty;
+        m->mob_count++;
+        got++;
+    }
+    if (got <= 0) {
+        return 0;
+    }
+    m->ambush_left = (uint8_t)got;
+    m->ambush_active = 1u;
+    m->ambushes_sprung++;
+    return got;
 }
 
 void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
@@ -379,6 +600,19 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
     if (m->mission_done) {
         return;
     }
+    if (m->failed) {
+        return;
+    }
+    /* T-0100: общий таймер миссии тикает всегда (на плашке-паузе эмулятор
+     * update не зовёт). Ноль — провал «ВРЕМЯ ВЫШЛО». */
+    m->time_left_ms -= dt_ms;
+    if (m->time_left_ms <= 0.0) {
+        m->time_left_ms = 0.0;
+        m->failed = 1u;
+        m->phase = WAH_WAVE_IDLE;
+        m->ambush_active = 0u;
+        return;
+    }
     /* Цель миссии: выход открыт — и боец в exit-зоне. */
     if (wah_mission_exit_open(m) && wah_mission_exit_zone_hit(m->def, px, py)) {
         m->mission_done = 1u;
@@ -387,6 +621,9 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
     }
     switch (m->phase) {
     case WAH_WAVE_IDLE:
+        if (m->ambush_active) {
+            break; /* T-0100: засада — таймер волны стоит */
+        }
         m->timer_ms -= dt_ms;
         if (m->timer_ms <= 0.0) {
             m->timer_ms = 0.0;
@@ -519,6 +756,15 @@ int wah_mission_kill_mob_at(wah_mission *m, int x, int y)
     m->hunt_ms = 0.0; /* T-0095: убийство сбрасывает таймер волны */
     if (m->wave_alive > 0u) {
         m->wave_alive--;
+    }
+    /* T-0100: засадник убит — когда живы все, ходьба снова открыта. */
+    if (m->ambush_active) {
+        if (m->ambush_left > 0u) {
+            m->ambush_left--;
+        }
+        if (m->ambush_left == 0u) {
+            m->ambush_active = 0u;
+        }
     }
     if (m->wave_alive == 0u && m->wave_spawned >= m->wave_total &&
         m->phase == WAH_WAVE_HUNT) {

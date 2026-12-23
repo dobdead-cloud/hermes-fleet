@@ -18,6 +18,13 @@ struct wah_game;
 /* T-0095: волна в HUNT без убийств дольше этого — сброс (мобы убраны, волна
  * считается закрытой); спасает от зависания, если моб застрял/недостижим. */
 #define WAH_WAVE_HUNT_TIMEOUT_MS 25000.0
+/* T-0100: общий таймер миссии T = 120 + 2*(W+H) с; провал по нулю. */
+#define WAH_MISSION_TIME_BASE_S 120.0
+#define WAH_MISSION_TIME_PER_TILE_S 2.0
+/* T-0100: скрытые одноразовые засады K = 4 + (W+H)/20. */
+#define WAH_MISSION_MAX_TRAPS 16
+#define WAH_MISSION_TRAP_DIST 3
+#define WAH_MISSION_FAIL_HP_PCT 50 /* провал по времени: -50% HP, боец жив */
 #define WAH_MISSION_MARKERS 3
 #define WAH_MISSION_COUNT 6 /* T-0088: кампания из 6 карт */
 
@@ -77,6 +84,22 @@ typedef struct {
     uint16_t objects_got; /* битовая маска взятых objects[] */
     uint8_t mission_done;
     uint8_t seal_uses_rooms; /* T-0088: на карте нет '!', улей = ROOM-зона */
+
+    /* T-0100: общий таймер миссии (тикает всегда; на плашке-паузе эмулятор
+     * не зовёт update — таймер стоит). failed — провал «ВРЕМЯ ВЫШЛО». */
+    double time_total_ms;
+    double time_left_ms;
+    uint8_t failed;
+
+    /* T-0100: скрытые одноразовые ловушки-засады и их спавн. */
+    uint8_t trap_count;
+    uint8_t trap_x[WAH_MISSION_MAX_TRAPS];
+    uint8_t trap_y[WAH_MISSION_MAX_TRAPS];
+    uint8_t trap_armed[WAH_MISSION_MAX_TRAPS];
+    uint16_t traps_triggered;
+    uint16_t ambushes_sprung;
+    uint8_t ambush_active; /* 1 — засадники живы, ходьба заблокирована */
+    uint8_t ambush_left;
 } wah_mission;
 
 int wah_mission_default_no(const char *map_id); /* T-0088: tut3→1, cm1→2, orig4→3, cmp01→4, cmp03→5, cm5→6 */
@@ -92,6 +115,19 @@ int wah_mission_interact(wah_mission *m, int x, int y);
 int wah_mission_kill_mob_at(wah_mission *m, int x, int y);
 int wah_mission_exit_zone_hit(const wah_map_def *def, int x, int y);
 int wah_mission_object_taken(const wah_mission *m, int idx);
+
+/* T-0100: засады. K = 4 + (W+H)/20 (не больше WAH_MISSION_MAX_TRAPS). */
+int wah_mission_trap_count_calc(int w, int h);
+/* Расставить скрытые ловушки: не старт, не выход/объекты/'!'/'^', >=3 тайлов
+ * от старта (sx,sy). Одноразовые. */
+void wah_mission_setup_traps(wah_mission *m, int sx, int sy);
+/* Игрок встал на тайл (x,y): 1 — сработала ловушка (снята, одноразово). */
+int wah_mission_trap_check(wah_mission *m, int x, int y);
+/* После [B]: 1 генокрад (2 при mission_no >= 4) на ближайших свободных
+ * соседних тайлах; ambush_active=1 — ходьба заблокирована, пока живы. */
+int wah_mission_ambush_spawn(wah_mission *m, int px, int py);
+/* Бой на карте идёт: волна HUNT или засада (автоогонь/ближний бой). */
+int wah_mission_combat_active(const wah_mission *m);
 
 /* T-0095: награда за выполненную миссию (один раз, после mission_done).
  * Реквизиция 20 + 12*(N-1) = 20..80 за миссию, XP 250/400/550/700/850/1000
