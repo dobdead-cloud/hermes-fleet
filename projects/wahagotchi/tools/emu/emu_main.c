@@ -3613,8 +3613,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.map_pause == 1 && e.map_results == 0,
                 "Q: T-0101 отпускание ЗАЖАТОЙ [B] плашку не снимает");
         t_plaque_c(&t);
-        t_check(&t, e.map_results == 1 && e.map_res_ok == 0 && e.map_res_hp == 40u,
-                "Q: T-0101 новое нажатие [B] после 300 мс — итоги миссии (ПРОВАЛ, HP 40)");
+        {
+            int qcap = (int)wah_max_hp(&e.g.progress, &e.g.marine) *
+                       WAH_MISSION_FAIL_HP_MAX_PCT / 100;
+            if (qcap > 80) {
+                qcap = 80;
+            }
+            t_check(&t, e.map_results == 1 && e.map_res_ok == 0 &&
+                            e.map_res_hp == (uint16_t)qcap,
+                    "Q: T-0101/T-0109 новое нажатие [B] после 300 мс — итоги (ПРОВАЛ, HP=min(80,20% max))");
+        }
         t_tap(&t, SDLK_RIGHT);
         t_check(&t, e.map_active == 0 && e.g.state == ST_MAIN &&
                         e.page == EMU_PAGE_CAMPAIGN,
@@ -5228,7 +5236,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, strcmp(EMU_PLAQUE_T_TIME_UP, "ВРЕМЯ ВЫШЛО") == 0 &&
                         strcmp(EMU_PLAQUE_T_TIME_UP_SUB, "УЛЕЙ ПРОСНУЛСЯ") == 0,
                 "Y: текст провала — ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ");
-        t_check(&t, e.g.marine.hp == 40u, "Y: провал — боец жив, −50% HP (80 -> 40)");
+        t_check(&t, e.g.marine.hp == 20u, "Y: T-0109 провал — боец жив, HP = min(80, 20% от 100) = 20");
         t_check(&t, e.mission.mission_done == 0u &&
                         (e.g.progress.missionsDone & 0x01u) == 0u &&
                         e.g.progress.missionsDone == done0 &&
@@ -5242,10 +5250,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_plaque_c(&t);
         t_check(&t, e.map_pause == 0 && e.map_results == 1 && e.map_res_ok == 0,
                 "Y: T-0101 [B] после провала — экран итогов миссии (ПРОВАЛ)");
-        t_check(&t, e.map_res_time_s > 0.0 && e.map_res_hp == 40u &&
+        t_check(&t, e.map_res_time_s > 0.0 && e.map_res_hp == 20u &&
                         e.map_res_req == 0 && e.map_res_xp == 0 &&
                         e.map_res_relic == -1,
-                "Y: T-0101 итоги провала — время/HP 40, наград нет");
+                "Y: T-0101/T-0109 итоги провала — время/HP 20, наград нет");
+        t_check(&t, strcmp(EMU_RESULT_WOUND_LINE, "ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН") == 0,
+                "Y: T-0109 строка сводки — ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 190, 239, 199, EMU_COL_RED_BRIGHT) > 0,
+                "Y: T-0109 строка «ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН» на экране итогов");
         t_shot(&t, "t0101_results_fail");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_results == 1, "Y: T-0101 [B] на итогах провала не работает");
@@ -5253,6 +5266,23 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.map_active == 0 && e.g.state == ST_MAIN &&
                         e.page == EMU_PAGE_CAMPAIGN,
                 "Y: T-0101 [C] ДАЛЬШЕ — итоги провала → КАМПАНИЯ");
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+
+        /* T-0109: HP ниже 20% maxHP не режется — min(10, 20) = 10. */
+        t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: перезаход (T-0109 min HP)");
+        e.mission.trap_count = 0u;
+        e.g.marine.hp = 10u;
+        e.mission.time_left_ms = 60.0;
+        {
+            int guard = 0;
+            while (!e.mission.failed && guard++ < 60) {
+                t_frames(&t, 1, 0);
+            }
+        }
+        t_check(&t, e.mission.failed == 1u && e.g.marine.hp == 10u,
+                "Y: T-0109 провал при HP 10 — HP = min(10, 20) = 10");
+        emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
 

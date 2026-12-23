@@ -2429,9 +2429,14 @@ void emu_update(Emu *e, double dt_ms)
             int was_failed = e->mission.failed;
             wah_mission_update(&e->mission, dt_ms, (int)e->walk.x, (int)e->walk.y);
             if (!was_failed && e->mission.failed) {
-                /* T-0100: провал по таймеру — боец жив, -50% HP, без наград. */
+                /* T-0109: провал по таймеру — боец жив, HP = min(текущее,
+                 * 20% от maxHP); миссия не засчитана, наград нет. */
                 int hp = (int)e->g.marine.hp;
-                hp = hp - hp * WAH_MISSION_FAIL_HP_PCT / 100;
+                int maxhp = (int)wah_max_hp(&e->g.progress, &e->g.marine);
+                int cap = maxhp * WAH_MISSION_FAIL_HP_MAX_PCT / 100;
+                if (hp > cap) {
+                    hp = cap;
+                }
                 if (hp < 1) {
                     hp = 1;
                 }

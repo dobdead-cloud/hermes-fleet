@@ -26,7 +26,8 @@ struct wah_game;
 /* T-0100: скрытые одноразовые засады K = 4 + (W+H)/20. */
 #define WAH_MISSION_MAX_TRAPS 16
 #define WAH_MISSION_TRAP_DIST 3
-#define WAH_MISSION_FAIL_HP_PCT 50 /* провал по времени: -50% HP, боец жив */
+/* T-0109: провал по времени — боец жив, HP = min(текущее, 20% maxHP). */
+#define WAH_MISSION_FAIL_HP_MAX_PCT 20
 #define WAH_MISSION_MARKERS 3
 #define WAH_MISSION_COUNT 6 /* T-0088: кампания из 6 карт */
 

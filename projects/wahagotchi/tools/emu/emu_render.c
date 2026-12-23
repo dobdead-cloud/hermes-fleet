@@ -3679,9 +3679,10 @@ static void render_map_results(Emu *e)
     }
     fb_text_max(e, 28, y + 4, buf, EMU_COL_GOLD, 1, 34);
     if (!e->map_res_ok) {
-        fb_text_center(e, 200, "МИССИЯ НЕ ЗАСЧИТАНА, НАГРАД НЕТ", EMU_COL_STEEL, 1);
+        fb_text_center(e, 190, EMU_RESULT_WOUND_LINE, EMU_COL_RED_BRIGHT, 1);
+        fb_text_center(e, 201, "МИССИЯ НЕ ЗАСЧИТАНА, НАГРАД НЕТ", EMU_COL_STEEL, 1);
     }
-    fb_text_center(e, 215, "[C] ДАЛЬШЕ",
+    fb_text_center(e, 216, "[C] ДАЛЬШЕ",
                    phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
 }
 

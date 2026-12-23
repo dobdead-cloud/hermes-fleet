@@ -148,6 +148,8 @@ typedef enum {
 #define EMU_PLAQUE_T_AMBUSH "ЗАСАДА"
 #define EMU_PLAQUE_T_TIME_UP "ВРЕМЯ ВЫШЛО"
 #define EMU_PLAQUE_T_TIME_UP_SUB "УЛЕЙ ПРОСНУЛСЯ"
+/* T-0109: строка сводки при провале по таймеру (тяжёлое ранение, эвакуация). */
+#define EMU_RESULT_WOUND_LINE "ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН"
 /* T-0107: плашка старта волны — первая волна и последующие. */
 #define EMU_PLAQUE_T_WAVE_FIRST "КСЕНОСЫ АТАКУЮТ"
 #define EMU_PLAQUE_T_WAVE_FMT "ВОЛНА %u — ОХОТА"
