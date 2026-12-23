@@ -10,14 +10,18 @@
 #define WAH_RADAR_FADE_MS 1800u
 #define WAH_RADAR_BREATH_MS 2500u /* T-0079c: выдох после зачистки 2.5 с */
 #define WAH_RADAR_MICRO_STEPS 4u
-/* T-0098: цена риска — блипы быстрее на 18% (интервал шага ×100/118). */
-#define WAH_RADAR_SPEED_PCT 118u
+/* T-0111: генокрады медленнее — интервал шага +18% к базе
+ * (T-0098 +18% скорости отменён: было ×100/118, стало ×118/100). */
+#define WAH_RADAR_STEP_SLOW_PCT 118u
 /* T-0104: сектор луча для наведения — половина ширины сектора, градусы.
- * При обороте луча 5 с (72°/с) окно 30° держит цель ~0,42 с — под палец. */
-#define WAH_BEAM_SECTOR_HALF_DEG 15u
-/* T-0104: перезарядка магазина, мс (тяжёлый болтер и прочее тяжёлое — 3 с). */
-#define WAH_RADAR_RELOAD_MS 2000u
-#define WAH_RADAR_RELOAD_HEAVY_MS 3000u
+ * T-0111: ±15° → ±22° (окно 44° при обороте 5 с держит цель ~0,61 с). */
+#define WAH_BEAM_SECTOR_HALF_DEG 22u
+/* T-0111: доля затухания, пока цель яркая (100% попадание); вторая половина —
+ * тусклая (50%), после затухания — «еле видно» (попасть нельзя, патрон не тратится). */
+#define WAH_RADAR_BRIGHT_PCT 50u
+/* T-0104: перезарядка магазина, мс; T-0111: +300 мс (2.0 → 2.3 с, тяжёлый 3.0 → 3.4 с). */
+#define WAH_RADAR_RELOAD_MS 2300u
+#define WAH_RADAR_RELOAD_HEAVY_MS 3400u
 /* T-0098: вспышка урона по игроку (красный/белый), мс. */
 #define WAH_HIT_FLASH_MS 200u
 #define WAH_CRIT_BASE_MS 300u
@@ -142,5 +146,8 @@ const wah_blip *wah_radar_first_visible(const struct wah_game *g);
  * на ближнем кольце/вплотную виден всегда (не гаснет и не скрывается). */
 uint32_t wah_radar_blip_step_ms(const struct wah_game *g, const wah_blip *b);
 uint8_t wah_radar_blip_point_blank(const wah_radar *r, const wah_blip *b);
+/* T-0111: состояние цели (кольцо-индикатор): 2 — яркое (100% попадание),
+ * 1 — тусклое (50%), 0 — «еле видно» (попасть нельзя). */
+uint8_t wah_radar_blip_state(const wah_radar *r, const wah_blip *b);
 
 #endif /* WAH_RADAR_H */

@@ -3092,7 +3092,7 @@ static void render_radar(Emu *e)
         fb_line(e, x0, y0, x1, y1, color_shade(EMU_COL_FG, 50));
     }
 
-    /* луч (v3.3: оборот x2 = 5.0 с базово; T-0104: сектор наведения ±15°) */
+    /* луч (v3.3: оборот x2 = 5.0 с базово; T-0104: сектор ±15° → T-0111: ±22°) */
     {
         double a = (double)(r->beam_angle % 360u) * PI_D / 180.0;
         int ex = cx + (int)(sin(a) * 83.0);
@@ -3114,8 +3114,7 @@ static void render_radar(Emu *e)
 
     for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
         const wah_blip *b = &r->blips[i];
-        int is_lit;
-        int is_auspex;
+        int state;
         double radius;
         double pos;
         double ang;
@@ -3131,27 +3130,20 @@ static void render_radar(Emu *e)
         if (b->kind == WAH_BLIP_PATRIARCH) {
             boss_idx = i;
         }
-        is_lit = (b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(r, b)) ? 1 : 0;
-        if (wah_radar_blip_point_blank(r, b)) {
-            /* T-0098: вплотную — виден всегда, не затухает. */
-            is_lit = 1;
+        /* T-0111: кольцо-индикатор состояния — яркое (2, 100%), тусклое (1, 50%),
+         * «еле видно» (0, попасть нельзя: рисуется еле-еле, без кольца). */
+        state = (int)wah_radar_blip_state(r, b);
+        if (state >= 2) {
+            col = EMU_COL_PURPLE; /* T-0098: вплотную — яркий, без затухания */
+            visible = 1;
+        } else if (state == 1) {
+            col = color_shade(EMU_COL_PURPLE, 60);
+            visible = 1;
+        } else {
+            col = color_shade(EMU_COL_PURPLE, 22);
         }
-        is_auspex = (r->auspex_ms > 0u) ? 1 : 0;
-        if (!is_lit && !is_auspex) {
-            continue; /* полностью погас, но жив и продолжает движение */
-        }
-        visible = 1;
         if (b->lit && b->lit_age_ms < crit_window) {
             crit_ready = 1;
-        }
-        if (is_lit) {
-            if (wah_radar_blip_point_blank(r, b)) {
-                col = EMU_COL_PURPLE; /* T-0098: вплотную — яркий, без затухания */
-            } else {
-                col = purple_fade_color(b->lit_age_ms, wah_radar_blip_lit_ms(r, b));
-            }
-        } else {
-            col = color_shade(EMU_COL_PURPLE, 75);
         }
         pos = blip_smooth_pos(&e->g, b);
         radius = blip_radius_pos(r, pos);
@@ -3168,6 +3160,11 @@ static void render_radar(Emu *e)
         }
         /* v3.3: только фиолетовые круги (#9B30FF -> #1A052E -> #000000) */
         fb_fill_circle(e, bx, by, br, col);
+        if (state >= 2) {
+            fb_circle(e, bx, by, br + 2, EMU_COL_PURPLE); /* яркое кольцо — 100% */
+        } else if (state == 1) {
+            fb_circle(e, bx, by, br + 2, color_shade(EMU_COL_PURPLE, 55)); /* тусклое — 50% */
+        }
         if (b->kind == WAH_BLIP_SHOOTER) {
             fb_circle(e, bx, by, br + 1, color_shade(col, 80));
         } else if (b->kind == WAH_BLIP_PATRIARCH) {
@@ -3304,22 +3301,23 @@ static void render_radar(Emu *e)
                        color_shade(EMU_COL_STEEL, 75), 1);
     }
 
-    /* T-0096: низ-лево у круга — ЖАР (вне сектора, прижат к нижней-левой дуге). */
-    /* T-0104: рядом с ЖАР — патроны магазина (`12/12`), в СБОРе без ствола — «МЕЧ». */
+    /* T-0096: низ-лево у круга — ЖАР (вне сектора, прижат к нижней-левой дуге).
+     * T-0111: заполняющийся бар перегрева 0..100 (подпись «ЖАР») во всю ширину,
+     * под ним — «ПАТР. 8/8» (было непонятное «0/8»), в СБОРе без ствола — «МЕЧ». */
     {
         uint16_t hc = (r->heat >= 85u) ? EMU_COL_RED_BRIGHT
                       : (r->heat >= 60u) ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
         int blink = ((int)(e->now_ms / 220.0)) & 1;
-        fb_rect(e, 1, 186, 56, 22, EMU_COL_BG);
-        fb_frame(e, 1, 186, 56, 22, color_shade(hc, 45));
+        fb_rect(e, 1, 188, 62, 20, EMU_COL_BG);
+        fb_frame(e, 1, 188, 62, 20, color_shade(hc, 45));
         if (r->jammed) {
             fb_text(e, 4, 189, "ЖАР", blink ? EMU_COL_RED_BRIGHT : EMU_COL_GOLD_BRIGHT, 1);
         } else {
             fb_text(e, 4, 189, "ЖАР", hc, 1);
         }
-        bar(e, 4, 199, 46, 6, (int)(r->heat > 100u ? 100u : r->heat), 100, hc);
+        bar(e, 24, 189, 36, 8, (int)(r->heat > 100u ? 100u : r->heat), 100, hc);
         if (r->melee_only) {
-            fb_text_right(e, 54, 189, "МЕЧ", color_shade(EMU_COL_FG, 70), 1);
+            fb_text(e, 3, 198, "МЕЧ", color_shade(EMU_COL_FG, 70), 1);
         } else {
             uint16_t acol;
             if (r->ammo == 0u || wah_combat_radar_reloading(&e->g)) {
@@ -3329,8 +3327,9 @@ static void render_radar(Emu *e)
             } else {
                 acol = EMU_COL_FG;
             }
+            fb_text(e, 3, 198, "ПАТР", acol, 1);
             snprintf(buf, sizeof(buf), "%u/%u", (unsigned)r->ammo, (unsigned)r->ammo_max);
-            fb_text_right(e, 54, 189, buf, acol, 1);
+            fb_text_right(e, 60, 198, buf, acol, 1);
         }
     }
     /* T-0096: низ-право у круга — умение. */

@@ -67,7 +67,7 @@ int main(void)
         b->lit_age_ms = 0u;
         period = g.radar.beam_period_ms;
         {
-            uint32_t step = wah_radar_blip_step_ms(&g, b); /* T-0098: 1059 мс */
+            uint32_t step = wah_radar_blip_step_ms(&g, b); /* T-0111: 1475 мс */
             b->next_move_ms = g.radar.elapsed_ms + step;
             b->turns = 0u;
             /* Микро-шаги 1/4 кольца; движение своим таймером, независимо от луча */
@@ -98,8 +98,9 @@ int main(void)
             CHECK(g.radar.blips[0].active == 1u && g.radar.blips[0].ring == 2u);
             wah_radar_advance(&g, 2000u);
             CHECK(g.radar.blips[0].active == 1u);
-            CHECK(g.radar.blips[0].lit_age_ms >
-                  wah_radar_blip_lit_ms(&g.radar, &g.radar.blips[0]));
+            /* T-0111: на ближнем кольце — яркое состояние (2), лит может быть
+             * пережжён лучом (возрождение), но цель всегда бьётся. */
+            CHECK(wah_radar_blip_state(&g.radar, &g.radar.blips[0]) == 2u);
             CHECK(wah_radar_visible_count(&g) == 1u);
         }
         (void)period;
@@ -213,20 +214,20 @@ int main(void)
         b->lit_age_ms = 0u;
         b->speed_pct = 100u;
         b->turns = 0u;
-        /* 5000/4 = 1250 мс было; ×100/118 = 1059 мс (скорость +18%). */
-        CHECK(WAH_RADAR_SPEED_PCT == 118u);
+        /* 5000/4 = 1250 мс; T-0098: ×100/118 = 1059; T-0111: ×118/100 = 1475 (медленнее). */
+        CHECK(WAH_RADAR_STEP_SLOW_PCT == 118u);
         step = wah_radar_blip_step_ms(&g, b);
-        CHECK(step == 1059u);
+        CHECK(step == 1475u);
         b->next_move_ms = g.radar.elapsed_ms + step;
         t0 = g.radar.elapsed_ms;
         for (i = 0; i < 4; i++) {
             wah_radar_advance(&g, step);
         }
         CHECK(g.radar.blips[0].ring == 1u);
-        CHECK(g.radar.elapsed_ms - t0 == 4236u); /* 4×1059; было 5000 */
+        CHECK(g.radar.elapsed_ms - t0 == 5900u); /* 4×1475 */
         /* Рота Смерти: ещё −20% к шагу (T-0072 сохранён). */
         g.marine.rank = WAH_RANK_DEATH_COMPANY;
-        CHECK(wah_radar_blip_step_ms(&g, b) == (1059u * 4u) / 5u);
+        CHECK(wah_radar_blip_step_ms(&g, b) == (1475u * 4u) / 5u);
         g.marine.rank = WAH_RANK_SCOUT;
     }
 

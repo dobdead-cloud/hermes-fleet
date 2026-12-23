@@ -186,26 +186,14 @@ int wah_combat_blip_in_beam(const wah_game *g, const wah_blip *b)
     return (d <= (int)WAH_BEAM_SECTOR_HALF_DEG) ? 1 : 0;
 }
 
-/* T-0104: яркая цель — в окне яркости (или вплотную, T-0098). Тусклая —
- * видна только ауспексом: шанс попадания 50%. */
+/* T-0104: яркая цель — в окне яркости (или вплотную, T-0098); шанс попадания 100%.
+ * T-0111: тусклая (вторая половина затухания или ауспекс) — 50%, «еле видно» — 0%. */
 uint8_t wah_combat_blip_bright(const wah_game *g, const wah_blip *b)
 {
-    const wah_radar *r;
-
     if (g == NULL || b == NULL) {
         return 0u;
     }
-    r = &g->radar;
-    if (!b->active || b->venting) {
-        return 0u;
-    }
-    if (wah_radar_blip_point_blank(r, b)) {
-        return 1u;
-    }
-    if (b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(r, b)) {
-        return 1u;
-    }
-    return 0u;
+    return (uint8_t)(wah_radar_blip_state(&g->radar, b) >= 2u ? 1u : 0u);
 }
 
 uint8_t wah_combat_radar_reloading(const wah_game *g)
@@ -806,22 +794,9 @@ void wah_combat_pass_event(wah_game *g, uint8_t idx)
 
 static int blip_visible(const wah_game *g, const wah_blip *b)
 {
-    const wah_radar *r = &g->radar;
-
-    if (!b->active || b->venting) {
-        return 0;
-    }
-    /* T-0098: на ближнем кольце/вплотную блип виден всегда (не затухает). */
-    if (wah_radar_blip_point_blank(r, b)) {
-        return 1;
-    }
-    if (b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(r, b)) {
-        return 1;
-    }
-    if (r->auspex_ms > 0u) {
-        return 1;
-    }
-    return 0;
+    /* T-0111: бить можно только по яркой (100%) и тусклой (50%) цели;
+     * «еле видно» (0) — не цель, выстрел патрон не тратит. */
+    return (wah_radar_blip_state(&g->radar, b) >= 1u) ? 1 : 0;
 }
 
 static int blip_crit_ready(const wah_game *g, const wah_blip *b)
@@ -835,23 +810,40 @@ static int blip_crit_ready(const wah_game *g, const wah_blip *b)
     return 0;
 }
 
+/* T-0111: автоогонь сначала добивает ближних (вплотную, вне зависимости от луча),
+ * а потом уже дальних по лучу. */
 static int find_target(const wah_game *g, int *crit_out)
 {
+    int best_pb = -1;
+    int best_pb_crit = -1;
     int best_crit = -1;
     int best_vis = -1;
     int i;
 
     for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
         const wah_blip *b = &g->radar.blips[i];
+        int pb;
+
         if (!blip_visible(g, b)) {
             continue;
         }
+        pb = (int)wah_radar_blip_point_blank(&g->radar, b);
         /* T-0104: стрельба только по лучу; в ближнем бою — только вплотную. */
         if (g->radar.melee_only) {
-            if (!wah_radar_blip_point_blank(&g->radar, b)) {
+            if (!pb) {
                 continue;
             }
-        } else if (!wah_combat_blip_in_beam(g, b)) {
+        } else if (!pb && !wah_combat_blip_in_beam(g, b)) {
+            continue;
+        }
+        if (pb) {
+            if (best_pb < 0 || b->ring > g->radar.blips[best_pb].ring) {
+                best_pb = i;
+            }
+            if (blip_crit_ready(g, b) &&
+                (best_pb_crit < 0 || b->ring > g->radar.blips[best_pb_crit].ring)) {
+                best_pb_crit = i;
+            }
             continue;
         }
         if (best_vis < 0 || b->ring > g->radar.blips[best_vis].ring) {
@@ -863,6 +855,14 @@ static int find_target(const wah_game *g, int *crit_out)
             }
         }
     }
+    if (best_pb_crit >= 0) {
+        *crit_out = 1;
+        return best_pb_crit;
+    }
+    if (best_pb >= 0) {
+        *crit_out = blip_crit_ready(g, &g->radar.blips[best_pb]);
+        return best_pb;
+    }
     if (best_crit >= 0) {
         *crit_out = 1;
         return best_crit;
@@ -873,29 +873,60 @@ static int find_target(const wah_game *g, int *crit_out)
 
 static int find_next_visible(const wah_game *g, int exclude)
 {
+    int best_pb = -1;
     int best = -1;
     int i;
 
     for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
         const wah_blip *b = &g->radar.blips[i];
+        int pb;
+
         if (i == exclude) {
             continue;
         }
         if (!blip_visible(g, b)) {
             continue;
         }
+        pb = (int)wah_radar_blip_point_blank(&g->radar, b);
         if (g->radar.melee_only) {
-            if (!wah_radar_blip_point_blank(&g->radar, b)) {
+            if (!pb) {
                 continue;
             }
-        } else if (!wah_combat_blip_in_beam(g, b)) {
+        } else if (!pb && !wah_combat_blip_in_beam(g, b)) {
+            continue;
+        }
+        if (pb) {
+            if (best_pb < 0 || b->ring > g->radar.blips[best_pb].ring) {
+                best_pb = i;
+            }
             continue;
         }
         if (best < 0 || b->ring > g->radar.blips[best].ring) {
             best = i;
         }
     }
-    return best;
+    return (best_pb >= 0) ? best_pb : best;
+}
+
+/* T-0111: в секторе луча есть только «еле видно» — выстрел холостой
+ * (патрон не тратится, урона нет, штрафа промаха нет). */
+static int barely_in_beam(const wah_game *g)
+{
+    int i;
+
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        const wah_blip *b = &g->radar.blips[i];
+        if (!b->active || b->venting) {
+            continue;
+        }
+        if (wah_radar_blip_state(&g->radar, b) != 0u) {
+            continue;
+        }
+        if (wah_combat_blip_in_beam(g, b)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 int wah_combat_press_b(wah_game *g)
@@ -941,6 +972,9 @@ int wah_combat_press_b(wah_game *g)
     if (idx < 0) {
         if (r->melee_only) {
             return 0; /* T-0104: без ствола замах по воздуху — без нагрева и штрафа */
+        }
+        if (barely_in_beam(g)) {
+            return 0; /* T-0111: цель «еле видно» — патрон не тратится, урона 0 */
         }
         /* выстрел в пустоту: нагрев +10, +0.5 TH, RG +3 (штраф) */
         if (r->ammo_max > 0u && r->ammo > 0u) {

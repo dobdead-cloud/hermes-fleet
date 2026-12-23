@@ -21,7 +21,7 @@ static const wah_content_enemy *enemy_by_kind(uint8_t kind)
 }
 
 /* v3.3: шаг движения — 1/4 кольца; скорость типа сохраняется (колец за оборот луча).
- * T-0098: всем блипам +18% скорости (интервал шага ×100/118). */
+ * T-0111: генокрады медленнее — интервал шага +18% (был +18% скорости в T-0098). */
 static uint32_t blip_micro_interval_ms(uint32_t beam_period_ms, uint8_t kind)
 {
     const wah_content_enemy *e = enemy_by_kind(kind);
@@ -35,7 +35,7 @@ static uint32_t blip_micro_interval_ms(uint32_t beam_period_ms, uint8_t kind)
     if (v < 1u) {
         v = 1u;
     }
-    v = (v * 100u + WAH_RADAR_SPEED_PCT / 2u) / WAH_RADAR_SPEED_PCT;
+    v = (v * WAH_RADAR_STEP_SLOW_PCT + 50u) / 100u;
     if (v < 1u) {
         v = 1u;
     }
@@ -560,6 +560,29 @@ static void process_due(wah_game *g)
     }
 }
 
+/* T-0111: пересечение лучом возрождает цель — снова lit с нуля (яркая,
+ * 100% попадание). all=1 — луч сделал полный оборот, пересечены все цели. */
+static void relight_crossed(wah_game *g, uint16_t a0, uint16_t a1, int all)
+{
+    wah_radar *r = &g->radar;
+    int span = ((int)a1 - (int)a0 + 360) % 360;
+    int i;
+
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        wah_blip *b = &r->blips[i];
+        int d;
+
+        if (!b->active || b->venting) {
+            continue;
+        }
+        d = ((int)(b->angle % 360u) - (int)a0 + 360) % 360;
+        if (all || d <= span) {
+            b->lit = 1u;
+            b->lit_age_ms = 0u;
+        }
+    }
+}
+
 static uint32_t next_event_time(const wah_game *g)
 {
     const wah_radar *r = &g->radar;
@@ -662,8 +685,16 @@ void wah_radar_advance(wah_game *g, uint32_t ms)
                 b->lit_age_ms += elapsed_dt;
             }
         }
-        r->beam_angle = (uint16_t)(((r->elapsed_ms % r->beam_period_ms) * 360u) /
-                                   r->beam_period_ms);
+        {
+            uint16_t prev_beam = r->beam_angle;
+            r->beam_angle = (uint16_t)(((r->elapsed_ms % r->beam_period_ms) * 360u) /
+                                       r->beam_period_ms);
+            if (elapsed_dt >= r->beam_period_ms) {
+                relight_crossed(g, 0u, 0u, 1); /* луч сделал полный оборот */
+            } else if (r->beam_angle != prev_beam) {
+                relight_crossed(g, prev_beam, r->beam_angle, 0);
+            }
+        }
     }
     process_due(g);
     wah_combat_radar_reload_step(g); /* T-0104: магазин дозаряжен по времени */
@@ -848,6 +879,33 @@ uint32_t wah_radar_blip_lit_ms(const wah_radar *r, const wah_blip *b)
     return ms;
 }
 
+/* T-0111: состояние цели по кольцу-индикатору: 2 — яркое (100% попадание),
+ * 1 — тусклое (50%), 0 — «еле видно» (попасть нельзя). Вплотную — всегда 2. */
+uint8_t wah_radar_blip_state(const wah_radar *r, const wah_blip *b)
+{
+    uint32_t lit_ms;
+    uint32_t bright_ms;
+
+    if (r == NULL || b == NULL || !b->active || b->venting) {
+        return 0u;
+    }
+    if (wah_radar_blip_point_blank(r, b)) {
+        return 2u; /* T-0098: вплотную виден и бьётся всегда, не затухает */
+    }
+    lit_ms = wah_radar_blip_lit_ms(r, b);
+    if (b->lit && b->lit_age_ms < lit_ms) {
+        bright_ms = (lit_ms * WAH_RADAR_BRIGHT_PCT) / 100u;
+        if (bright_ms < 1u) {
+            bright_ms = 1u;
+        }
+        return (b->lit_age_ms < bright_ms) ? 2u : 1u;
+    }
+    if (r->auspex_ms > 0u) {
+        return 1u; /* ауспекс показывает тусклые цели — 50% */
+    }
+    return 0u; /* «еле видно» — выстрел не тратит патрон */
+}
+
 uint8_t wah_radar_visible_count(const wah_game *g)
 {
     uint8_t n = 0u;
@@ -858,15 +916,7 @@ uint8_t wah_radar_visible_count(const wah_game *g)
     }
     for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
         const wah_blip *b = &g->radar.blips[i];
-        if (!b->active || b->venting) {
-            continue;
-        }
-        if (wah_radar_blip_point_blank(&g->radar, b)) {
-            n++;
-            continue;
-        }
-        if ((b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(&g->radar, b)) ||
-            g->radar.auspex_ms > 0u) {
+        if (wah_radar_blip_state(&g->radar, b) >= 1u) {
             n++;
         }
     }
@@ -882,14 +932,7 @@ const wah_blip *wah_radar_first_visible(const wah_game *g)
     }
     for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
         const wah_blip *b = &g->radar.blips[i];
-        if (!b->active || b->venting) {
-            continue;
-        }
-        if (wah_radar_blip_point_blank(&g->radar, b)) {
-            return b;
-        }
-        if ((b->lit && b->lit_age_ms < wah_radar_blip_lit_ms(&g->radar, b)) ||
-            g->radar.auspex_ms > 0u) {
+        if (wah_radar_blip_state(&g->radar, b) >= 1u) {
             return b;
         }
     }

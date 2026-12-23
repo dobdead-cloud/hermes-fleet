@@ -1425,11 +1425,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     emu_render(&e);
     t_check(&t, radar_has_purple(&e) > 0, "B: метки целей — фиолетовые круги #9B30FF");
     t_shot(&t, "radar_purple");
-    t_frames(&t, 38, 0);
+    t_frames(&t, 45, 0); /* T-0111: шаг 1475 мс → 45 кадров ~1500 мс */
     t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 0u &&
                   e.g.radar.blips[0].micro == 1u,
             "B: микро-шаг 1/4 кольца (1)");
-    t_frames(&t, 38, 0);
+    t_frames(&t, 45, 0);
     t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 0u &&
                   e.g.radar.blips[0].micro == 2u,
             "B: микро-шаг 1/4 кольца (2)");
@@ -1438,7 +1438,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                       wah_radar_blip_lit_ms(&e.g.radar, &e.g.radar.blips[0]) &&
                   wah_radar_visible_count(&e.g) == 1u,
             "B: T-0079c — блип горит дольше 1.8 с, пока идёт к внутреннему кольцу");
-    t_frames(&t, 76, 0);
+    t_frames(&t, 90, 0);
     t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 1u &&
                   e.g.radar.blips[0].micro == 0u,
             "B: 4 микро-шага = следующее кольцо (16/12)");
@@ -5000,8 +5000,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         uint32_t t0;
         int k;
 
-        t_check(&t, WAH_RADAR_SPEED_PCT == 118u && WAH_HIT_FLASH_MS == 200u,
-                "X: T-0098 — блипы +18%, вспышка урона 200 мс");
+        t_check(&t, WAH_RADAR_STEP_SLOW_PCT == 118u && WAH_HIT_FLASH_MS == 200u,
+                "X: T-0098/T-0111 — шаг блипа +18% (медленнее), вспышка урона 200 мс");
         emu_init(&e, seed + 98u, NULL, 1);
         emu_finish_boot(&e);
         t_tap(&t, SDLK_SPACE);
@@ -5014,20 +5014,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
                 "X: вылазка стартовала");
 
-        /* Скорость: шаг блипа 1059 мс вместо 1250, кольцо 0->1 за 4236 мс. */
+        /* Скорость: T-0111 — шаг блипа 1475 мс (было 1059 в T-0098), кольцо 0->1 за 5900 мс. */
         clear_radar_blips(&e.g);
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 45u, 1u, 0u);
         e.g.radar.blip_count = 1u;
         step = wah_radar_blip_step_ms(&e.g, &e.g.radar.blips[0]);
-        t_check(&t, step == 1059u, "X: шаг блипа 1059 мс (было 1250) — +18%");
+        t_check(&t, step == 1475u, "X: T-0111 — шаг блипа 1475 мс (медленнее на 18%)");
         e.g.radar.blips[0].turns = 0u;
         e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + step;
         t0 = e.g.radar.elapsed_ms;
         for (k = 0; k < 4; k++) {
             wah_radar_advance(&e.g, step);
         }
-        t_check(&t, e.g.radar.blips[0].ring == 1u && e.g.radar.elapsed_ms - t0 == 4236u,
-                "X: замер кольца 0->1 — 4236 мс (было 5000)");
+        t_check(&t, e.g.radar.blips[0].ring == 1u && e.g.radar.elapsed_ms - t0 == 5900u,
+                "X: T-0111 — замер кольца 0->1 — 5900 мс (4×1475)");
 
         /* Вплотную: лит погашен, но блип виден всегда и рисуется ярким. */
         clear_radar_blips(&e.g);
@@ -6121,8 +6121,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z3: T-0104 — вылазка стартовала (Скаут)");
         /* Магазин из СБОРа: у Скаута по умолчанию дробовик — 8 патронов. */
         t_check(&t, e.g.radar.melee_only == 0u && e.g.radar.ammo_max == 8u &&
-                        e.g.radar.ammo == 8u && e.g.radar.reload_ms == 2000u,
-                "Z3: T-0104 — магазин из СБОРа: дробовик 8/8, перезарядка 2 с");
+                        e.g.radar.ammo == 8u && e.g.radar.reload_ms == 2300u,
+                "Z3: T-0104/T-0111 — магазин из СБОРа: дробовик 8/8, перезарядка 2.3 с");
         /* Магазины по стволам из TZ_V7 §T-0104. */
         t_check(&t, wah_combat_ammo_max(WAH_W_BOLTER) == 30u &&
                         wah_combat_ammo_max(WAH_W_STORM_BOLTER) == 40u &&
@@ -6130,9 +6130,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         wah_combat_ammo_max(WAH_W_PLASMA_PISTOL) == 20u &&
                         wah_combat_ammo_max(WAH_W_BOLT_PISTOL) == 12u,
                 "Z3: T-0104 — магазины: болтер 30, штормболтер 40, тяж. 60, плазма 20, пистолет 12");
-        t_check(&t, wah_combat_reload_ms(WAH_W_BOLTER) == 2000u &&
-                        wah_combat_reload_ms(WAH_W_HEAVY_BOLTER) == 3000u,
-                "Z3: T-0104 — перезарядка 2 с / тяжёлый болтер 3 с");
+        t_check(&t, wah_combat_reload_ms(WAH_W_BOLTER) == 2300u &&
+                        wah_combat_reload_ms(WAH_W_HEAVY_BOLTER) == 3400u,
+                "Z3: T-0104/T-0111 — перезарядка 2.3 с / тяжёлый болтер 3.4 с");
 
         /* 1) Стрельба только по лучу. */
         clear_radar_blips(&e.g);
@@ -6142,7 +6142,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.reload_until_ms = 0u;
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 90u, 1u, 0u);
         e.g.radar.blip_count = 1u;
-        e.g.radar.beam_angle = 200u; /* цель вне сектора ±15° */
+        e.g.radar.beam_angle = 200u; /* цель вне сектора ±22° (T-0111) */
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.heat == 10u &&
                         e.g.radar.ammo == 7u,
@@ -6150,7 +6150,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         radar_aim(&e, 0);
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.blips[0].hp < 30u,
-                "Z3: T-0104 — в луче (сектор ±15°) выстрел бьёт по цели");
+                "Z3: T-0104 — в луче (сектор ±22°, T-0111) выстрел бьёт по цели");
 
         /* 2) Яркий блип — 100% попаданий (5 выстрелов, ни одного промаха). */
         {
@@ -6217,21 +6217,21 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     "Z3: T-0104 — вспышка ПЕРЕЗАРЯДКА");
         }
         emu_render(&e);
-        t_check(&t, zone_color_pixels(&e, 24, 189, 57, 197, EMU_COL_FG) +
-                            zone_color_pixels(&e, 24, 189, 57, 197, EMU_COL_GOLD_BRIGHT) +
-                            zone_color_pixels(&e, 24, 189, 57, 197, EMU_COL_RED_BRIGHT) >
+        t_check(&t, zone_color_pixels(&e, 3, 198, 60, 206, EMU_COL_FG) +
+                            zone_color_pixels(&e, 3, 198, 60, 206, EMU_COL_GOLD_BRIGHT) +
+                            zone_color_pixels(&e, 3, 198, 60, 206, EMU_COL_RED_BRIGHT) >
                         0,
-                "Z3: T-0104 — HUD: патроны рядом с ЖАР (0/8 мигает)");
+                "Z3: T-0104/T-0111 — HUD: строка патронов «ПАТР.» под баром ЖАР (мигает)");
         t_shot(&t, "t0104_reload");
-        t_frames(&t, 130, 0); /* 2.17 с */
+        t_frames(&t, 150, 0); /* 2.5 с; T-0111: перезарядка 2.3 с */
         t_check(&t, e.g.radar.ammo == e.g.radar.ammo_max &&
                         e.g.radar.reload_until_ms == 0u,
-                "Z3: T-0104 — через 2 с магазин снова полный");
+                "Z3: T-0104/T-0111 — через 2.5 с магазин снова полный");
 
         /* 5) Перегрев: сброс клина [A] + перезарядка. */
         wah_combat_radar_loadout(&e.g, WAH_W_BOLTER);
-        t_check(&t, e.g.radar.ammo_max == 30u && e.g.radar.reload_ms == 2000u,
-                "Z3: T-0104 — СБОР болтера: 30 патронов, перезарядка 2 с");
+        t_check(&t, e.g.radar.ammo_max == 30u && e.g.radar.reload_ms == 2300u,
+                "Z3: T-0104/T-0111 — СБОР болтера: 30 патронов, перезарядка 2.3 с");
         clear_radar_blips(&e.g);
         e.g.radar.auspex_ms = 0u;
         e.g.radar.jammed = 0u;
@@ -6249,15 +6249,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.g.radar.ammo == 0u &&
                         e.g.radar.reload_until_ms ==
                             e.g.radar.elapsed_ms + e.g.radar.reload_ms,
-                "Z3: T-0104 — сброс перегрева [A] → добавлена перезарядка (2 с)");
+                "Z3: T-0104/T-0111 — сброс перегрева [A] → добавлена перезарядка (2.3 с)");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.ammo == 0u, "Z3: T-0104 — после сброса перегрева стрельбы нет");
-        t_frames(&t, 130, 0);
+        t_frames(&t, 150, 0);
         t_check(&t, e.g.radar.ammo == 30u,
-                "Z3: T-0104 — после сброса перегрева магазин 30/30");
+                "Z3: T-0104/T-0111 — после сброса перегрева магазин 30/30");
         emu_render(&e);
-        t_check(&t, zone_color_pixels(&e, 24, 189, 57, 197, EMU_COL_FG) > 0,
-                "Z3: T-0104 — HUD: «30/30» рядом с ЖАР");
+        t_check(&t, zone_color_pixels(&e, 3, 198, 60, 206, EMU_COL_FG) > 0,
+                "Z3: T-0111 — HUD: «ПАТР 30/30» под баром ЖАР");
         t_shot(&t, "t0104_ammo_hud");
 
         /* 6) Только ближний бой (в СБОРе нет ranged). */
@@ -6283,8 +6283,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             int nb = 0;
             int x;
             int y;
-            for (y = 189; y <= 197; y++) {
-                for (x = 24; x <= 57; x++) {
+            for (y = 198; y <= 206; y++) {
+                for (x = 3; x <= 30; x++) {
                     if (e.fb[y * EMU_W + x] != EMU_COL_BG) {
                         nb++;
                     }
@@ -6824,6 +6824,196 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         WAH_PRINTF("selftest: Z7 T-0110 frame gothic-A + map zoom 19=ok\n");
+    }
+
+    /* ==== Z8. T-0111: радар — сектор ±22°, генокрады медленнее, возрождение
+     * блипов лучом, кольца 100/50/0, приоритет ближних, HUD бар ЖАР + «ПАТР.» ==== */
+    {
+        int k;
+        uint32_t step0;
+        uint32_t lit0;
+        int h0;
+        int h1;
+
+        emu_init(&e, seed + 211u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
+        t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
+                "Z8: T-0111 — вылазка стартовала (Скаут)");
+
+        /* 1) Сектор луча ±22° (было ±15°): 22° — в секторе, 23° — уже нет. */
+        t_check(&t, WAH_BEAM_SECTOR_HALF_DEG == 22u,
+                "Z8: T-0111 — сектор луча ±22° (44°), было ±15°");
+        clear_radar_blips(&e.g);
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = 8u;
+        e.g.radar.reload_until_ms = 0u;
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 100u, 1u, 0u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.beam_angle = 122u; /* разница 22° */
+        t_check(&t, wah_combat_blip_in_beam(&e.g, &e.g.radar.blips[0]) == 1,
+                "Z8: T-0111 — блип на 22° от луча в секторе");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.blips[0].hp < 30u,
+                "Z8: T-0111 — выстрел на 22° попадает (сектор 44°)");
+        clear_radar_blips(&e.g);
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = 8u;
+        e.g.radar.reload_until_ms = 0u;
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 100u, 1u, 0u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.beam_angle = 123u; /* разница 23° */
+        t_check(&t, wah_combat_blip_in_beam(&e.g, &e.g.radar.blips[0]) == 0,
+                "Z8: T-0111 — блип на 23° вне сектора");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.blips[0].hp == 30u,
+                "Z8: T-0111 — выстрел на 23° цель не трогает");
+
+        /* 2) Генокрады медленнее: шаг блипа 1475 мс (было 1059). */
+        clear_radar_blips(&e.g);
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 45u, 1u, 0u);
+        e.g.radar.blip_count = 1u;
+        step0 = wah_radar_blip_step_ms(&e.g, &e.g.radar.blips[0]);
+        t_check(&t, step0 == 1475u && step0 > 1059u,
+                "Z8: T-0111 — шаг блипа 1475 мс (медленнее на 18%)");
+
+        /* 3) Блип появляется независимо от положения луча (lit с рождения). */
+        clear_radar_blips(&e.g);
+        e.g.radar.elapsed_ms = 0u;
+        e.g.radar.beam_angle = 180u;
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.next_spawn_ms = 0u;
+        wah_radar_advance(&e.g, 1u);
+        {
+            int nb = 0;
+            int nlit = 0;
+            for (k = 0; k < (int)WAH_MAX_BLIPS; k++) {
+                if (e.g.radar.blips[k].active) {
+                    nb++;
+                    if (e.g.radar.blips[k].lit && e.g.radar.blips[k].lit_age_ms < 200u) {
+                        nlit++;
+                    }
+                }
+            }
+            t_check(&t, nb > 0 && nlit == nb,
+                    "Z8: T-0111 — блип появляется горящим независимо от луча");
+        }
+
+        /* 4) Кольца состояния: яркое 100% / тусклое 50% / «еле видно» 0%. */
+        clear_radar_blips(&e.g);
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.elapsed_ms = 400u;
+        set_blip(&e.g, 0, WAH_BLIP_SWARM, 0u, 30u, 90u, 1u, 0u);
+        e.g.radar.blip_count = 1u;
+        lit0 = wah_radar_blip_lit_ms(&e.g.radar, &e.g.radar.blips[0]);
+        t_check(&t, wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[0]) == 2u,
+                "Z8: T-0111 — свежий блип: яркое кольцо (100%)");
+        e.g.radar.blips[0].lit_age_ms = lit0 / 2u + 10u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[0]) == 1u,
+                "Z8: T-0111 — вторая половина затухания: тусклое кольцо (50%)");
+        e.g.radar.blips[0].lit_age_ms = lit0 + 1u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[0]) == 0u,
+                "Z8: T-0111 — погас: «еле видно» (попасть нельзя)");
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = 8u;
+        e.g.radar.reload_until_ms = 0u;
+        e.g.radar.missed = 0u;
+        e.g.radar.beam_angle = 90u;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.ammo == 8u &&
+                        e.g.radar.heat == 0u && e.g.radar.missed == 0u,
+                "Z8: T-0111 — по «еле видно» выстрел холостой: без патрона, урона и промаха");
+
+        /* 5) Пересечение лучом возрождает погасшую цель. */
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 90u, 0u, 99999u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.elapsed_ms = 0u;
+        e.g.radar.beam_angle = 0u;
+        e.g.radar.beam_period_ms = 5000u;
+        e.g.radar.next_spawn_ms = 100000000u;
+        e.g.radar.next_cool_ms = 100000000u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[0]) == 0u,
+                "Z8: T-0111 — до пересечения лучом цель погашена");
+        wah_radar_advance(&e.g, 1300u); /* луч 0° → 93.6°, пересёк 90° */
+        t_check(&t, e.g.radar.blips[0].lit == 1u &&
+                        wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[0]) == 2u,
+                "Z8: T-0111 — луч пересёк цель — снова яркая (100%)");
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = 8u;
+        e.g.radar.reload_until_ms = 0u;
+        e.g.radar.beam_angle = 90u;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.blips[0].hp < 30u,
+                "Z8: T-0111 — возрождённую цель снова можно бить");
+
+        /* 6) Автоогонь: сначала ближний (вплотную, вне луча), потом дальний по лучу. */
+        clear_radar_blips(&e.g);
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.elapsed_ms = 400u;
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 90u, 1u, 0u);
+        set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 100u, 270u, 1u, 0u);
+        e.g.radar.blip_count = 2u;
+        e.g.radar.beam_angle = 90u;
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = 8u;
+        e.g.radar.reload_until_ms = 0u;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.blips[0].hp == 100u,
+                "Z8: T-0111 — автоогонь сначала добивает ближнего (вплотную), не луч");
+        emu_render(&e);
+        t_shot(&t, "t0111_priority_melee");
+
+        /* 7) HUD: бар перегрева заполняется (0..100) + подпись «ПАТР.» и «8/8». */
+        clear_radar_blips(&e.g);
+        e.g.radar.melee_only = 0u;
+        e.g.radar.ammo = 8u;
+        e.g.radar.ammo_max = 8u;
+        e.g.radar.reload_until_ms = 0u;
+        e.g.radar.heat = 0u;
+        emu_render(&e);
+        h0 = zone_color_pixels(&e, 25, 190, 58, 195, EMU_COL_FG) +
+             zone_color_pixels(&e, 25, 190, 58, 195, EMU_COL_GOLD_BRIGHT) +
+             zone_color_pixels(&e, 25, 190, 58, 195, EMU_COL_RED_BRIGHT);
+        t_check(&t, zone_color_pixels(&e, 3, 198, 30, 206, EMU_COL_FG) > 0,
+                "Z8: T-0111 — HUD: подпись «ПАТР» под баром ЖАР");
+        e.g.radar.heat = 50u;
+        emu_render(&e);
+        h1 = zone_color_pixels(&e, 25, 190, 58, 195, EMU_COL_FG) +
+             zone_color_pixels(&e, 25, 190, 58, 195, EMU_COL_GOLD_BRIGHT) +
+             zone_color_pixels(&e, 25, 190, 58, 195, EMU_COL_RED_BRIGHT);
+        t_check(&t, h1 > h0,
+                "Z8: T-0111 — HUD: бар перегрева заполняется (0 → 50)");
+        t_shot(&t, "t0111_hud_heat50");
+
+        /* 8) Кольца на экране: яркое / тусклое / еле видно — три разных цвета. */
+        clear_radar_blips(&e.g);
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.elapsed_ms = 400u;
+        e.g.radar.heat = 20u;
+        e.g.radar.ammo = 6u;
+        e.g.radar.ammo_max = 8u;
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 60u, 1u, 0u);      /* яркое */
+        set_blip(&e.g, 1, WAH_BLIP_SINGLE, 1u, 30u, 180u, 1u, 0u);     /* тусклое */
+        set_blip(&e.g, 2, WAH_BLIP_SINGLE, 0u, 30u, 300u, 0u, 99999u); /* еле видно */
+        {
+            uint32_t l1 = wah_radar_blip_lit_ms(&e.g.radar, &e.g.radar.blips[1]);
+            e.g.radar.blips[1].lit_age_ms = l1 / 2u + 10u;
+        }
+        e.g.radar.blip_count = 3u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[0]) == 2u &&
+                        wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[1]) == 1u &&
+                        wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[2]) == 0u,
+                "Z8: T-0111 — на экране три состояния: 100 / 50 / 0");
+        emu_render(&e);
+        t_shot(&t, "t0111_rings_100_50_0");
+        WAH_PRINTF("selftest: Z8 T-0111 sector22/slow/revive/rings100-50-0/melee-priority/HUD=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

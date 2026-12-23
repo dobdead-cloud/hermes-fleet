@@ -148,9 +148,12 @@ int main(void)
     CHECK(g.radar.elapsed_ms == 0u);
     wah_radar_advance(&g, 1000u);
     CHECK(g.radar.elapsed_ms == 1000u);
-    CHECK(wah_radar_press_b(&g) == -2); /* T-0104: перезарядка (2 с) ещё идёт */
+    CHECK(wah_radar_press_b(&g) == -2); /* T-0104: перезарядка идёт; T-0111: 2.3 с */
     wah_radar_advance(&g, 1000u);
     CHECK(g.radar.elapsed_ms == 2000u);
+    CHECK(g.radar.ammo == 0u); /* T-0111: на 2.0 с магазин ещё не готов */
+    wah_radar_advance(&g, 300u);
+    CHECK(g.radar.elapsed_ms == 2300u);
     CHECK(g.radar.ammo == g.radar.ammo_max && g.radar.reload_until_ms == 0u);
     CHECK(wah_radar_press_b(&g) == 0);
     CHECK(g.radar.heat == 30u);
@@ -188,12 +191,16 @@ int main(void)
     CHECK(g.radar.kills == 1u);
     CHECK(g.radar.heat == 16u);
 
-    /* T-0079c: блип горит, пока идёт к внутреннему кольцу; сгорел — выстрел в пустоту */
+    /* T-0079c: блип горит, пока идёт к внутреннему кольцу; сгорел — «еле видно».
+     * T-0111: по «еле видно» выстрел холостой — ни патрона, ни нагрева, ни промаха. */
     game_init(&g, 7u, 1000u);
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 20000u);
+    CHECK(wah_radar_blip_state(&g.radar, &g.radar.blips[0]) == 0u);
     CHECK(wah_radar_press_b(&g) == 0);
-    CHECK(g.radar.heat == 10u);
+    CHECK(g.radar.heat == 0u);
+    CHECK(g.radar.ammo == g.radar.ammo_max);
+    CHECK(g.radar.missed == 0u);
 
     /* Опустошитель: очередь 2 выстрела, нагрев за каждый */
     game_init(&g, 8u, 1000u);
