@@ -59,6 +59,7 @@ enum {
 
 typedef struct {
     uint8_t *blob;
+    int owned;
     size_t len;
     uint32_t clip_off, bg_off, pidx_off, pdata_off, aidx_off, adata_off;
     uint32_t lair_fx_off, lair_fx_sz, ritual_fx_off, ritual_fx_sz;
@@ -119,6 +120,8 @@ typedef struct {
     uint32_t epoch_sec;
     uint32_t epoch_frac_ms;
     float speed;
+    void (*sfx_hook)(void *ctx, int idx);
+    void *sfx_ctx;
     int sound_on;
     int muted;
     int quit;
@@ -131,6 +134,7 @@ typedef struct {
 /* ---------- assets ---------- */
 int emu_assets_load(EmuAssets *a, const char *path);
 void emu_assets_free(EmuAssets *a);
+int emu_assets_load_mem(EmuAssets *a, const uint8_t *data, size_t len);
 int emu_gfx_get(EmuAssets *a, uint16_t id, uint32_t frame, EmuGfxFrame *out);
 
 /* ---------- render ---------- */

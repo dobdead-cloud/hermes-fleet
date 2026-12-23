@@ -62,7 +62,9 @@ void emu_audio_close(Emu *e)
 }
 void emu_sfx(Emu *e, int idx)
 {
-    if (!e || !e->sound_on || e->muted || !g_audio_ok || idx < 0 || idx >= 14) return;
+    if (!e) return;
+    if (e->sfx_hook) { e->sfx_hook(e->sfx_ctx, idx); return; }
+    if (!e->sound_on || e->muted || !g_audio_ok || idx < 0 || idx >= 14) return;
     if (!e->assets.blob) return;
     if (e->assets.audio_sizes[idx] == 0) return;
     SDL_ClearQueuedAudio(g_audio_dev);
@@ -72,7 +74,7 @@ void emu_sfx(Emu *e, int idx)
 #else
 int emu_audio_open(Emu *e) { (void)e; return -1; }
 void emu_audio_close(Emu *e) { (void)e; }
-void emu_sfx(Emu *e, int idx) { (void)e; (void)idx; }
+void emu_sfx(Emu *e, int idx) { if (e && e->sfx_hook) e->sfx_hook(e->sfx_ctx, idx); }
 #endif
 
 void emu_toast(Emu *e, const char *fmt, ...)
@@ -943,6 +945,16 @@ int emu_selftest(Emu *e, const char *shots_dir)
     e->save_path[0] = 0;
     e->muted = 1;
     if (shots_dir && shots_dir[0]) EMU_MKDIR(shots_dir);
+
+    /* 0. Ассеты: путь через память (mmap на железе) даёт то же, что файл */
+    {
+        EmuAssets mem;
+        SCHECK(emu_assets_load_mem(&mem, e->assets.blob, e->assets.len) == 0);
+        SCHECK(mem.len == e->assets.len && mem.gfx_off == e->assets.gfx_off);
+        SCHECK(mem.gfx_sz == e->assets.gfx_sz && mem.owned == 0);
+        emu_assets_free(&mem);
+        SCHECK(mem.blob == NULL);
+    }
 
     /* 1. Логово и все 6 страниц */
     sf_fresh(e, 4242u);

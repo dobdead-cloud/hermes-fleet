@@ -13,6 +13,64 @@ static uint32_t rd32(const uint8_t *p)
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+static int parse_blob(EmuAssets *a, uint8_t *buf, size_t sz)
+{
+    const uint32_t *u = (const uint32_t *)(const void *)(buf + 12);
+    uint32_t clip_off = rd32(buf + 12);
+    uint32_t bg_off = rd32(buf + 16);
+    uint32_t pidx = rd32(buf + 20);
+    uint32_t pdata = rd32(buf + 24);
+    uint32_t aidx = rd32(buf + 28);
+    uint32_t adata = rd32(buf + 32);
+    uint32_t gfx_off = rd32(buf + 68);
+    uint32_t gfx_sz = rd32(buf + 72);
+    int i;
+    (void)u;
+    if (sz < 128 || memcmp(buf, "CGAS", 4) != 0 || buf[4] != 2) {
+        return -1;
+    }
+    if (rd32(buf + 76) != (uint32_t)sz || (uint64_t)gfx_off + gfx_sz > (uint64_t)sz) {
+        return -1;
+    }
+    memset(a, 0, sizeof(*a));
+    a->blob = buf;
+    a->len = sz;
+    a->clip_off = clip_off; a->bg_off = bg_off; a->pidx_off = pidx;
+    a->pdata_off = pdata; a->aidx_off = aidx; a->adata_off = adata;
+    a->lair_fx_off = rd32(buf + 36); a->lair_fx_sz = rd32(buf + 40);
+    a->ritual_fx_off = rd32(buf + 44); a->ritual_fx_sz = rd32(buf + 48);
+    a->seal_off = rd32(buf + 52); a->seal_sz = rd32(buf + 56);
+    a->fidx_off = rd32(buf + 60); a->fdata_off = rd32(buf + 64);
+    a->gfx_off = gfx_off; a->gfx_sz = gfx_sz;
+    if (memcmp(buf + gfx_off, "CGFA", 4) == 0) {
+        a->gcount = rd16(buf + gfx_off + 6);
+        a->gtable = rd32(buf + gfx_off + 8);
+    }
+    for (i = 0; i < 14; i++) {
+        a->audio_off[i] = rd32(buf + aidx + 8 * i);
+        a->audio_sizes[i] = (uint16_t)rd32(buf + aidx + 8 * i + 4);
+        a->bg_sizes[i] = 28832u;
+    }
+    return 0;
+}
+
+int emu_assets_load_mem(EmuAssets *a, const uint8_t *data, size_t len)
+{
+    uint8_t *copy;
+    uint8_t *aligned;
+
+    if (!a || !data || len < 128) return -1;
+    /* копия нужна только потому, что blob в EmuAssets без const; mmap-область
+     * во флеше читается напрямую — копировать не требуется. */
+    copy = (uint8_t *)data;
+    aligned = copy;
+    if (parse_blob(a, aligned, len) != 0) {
+        return -1;
+    }
+    a->owned = 0;
+    return 0;
+}
+
 int emu_assets_load(EmuAssets *a, const char *path)
 {
     FILE *f;
@@ -43,54 +101,19 @@ int emu_assets_load(EmuAssets *a, const char *path)
         return -1;
     }
     fclose(f);
-    if (memcmp(buf, "CGAS", 4) != 0 || buf[4] != 2) {
+    if (parse_blob(a, buf, (size_t)sz) != 0) {
         fprintf(stderr, "emu: %s не CGAS v2\n", path);
         free(buf);
+        memset(a, 0, sizeof(*a));
         return -1;
     }
-    a->blob = buf;
-    a->len = (size_t)sz;
-    {
-        const uint32_t *u = (const uint32_t *)(const void *)(buf + 12);
-        uint32_t clip_off = rd32(buf + 12);
-        uint32_t bg_off = rd32(buf + 16);
-        uint32_t pidx = rd32(buf + 20);
-        uint32_t pdata = rd32(buf + 24);
-        uint32_t aidx = rd32(buf + 28);
-        uint32_t adata = rd32(buf + 32);
-        uint32_t gfx_off = rd32(buf + 68);
-        uint32_t gfx_sz = rd32(buf + 72);
-        int i;
-        (void)u;
-        if (rd32(buf + 76) != (uint32_t)sz || gfx_off + gfx_sz > (uint32_t)sz) {
-            fprintf(stderr, "emu: битые размеры в %s\n", path);
-            free(buf);
-            memset(a, 0, sizeof(*a));
-            return -1;
-        }
-        a->clip_off = clip_off; a->bg_off = bg_off; a->pidx_off = pidx;
-        a->pdata_off = pdata; a->aidx_off = aidx; a->adata_off = adata;
-        a->lair_fx_off = rd32(buf + 36); a->lair_fx_sz = rd32(buf + 40);
-        a->ritual_fx_off = rd32(buf + 44); a->ritual_fx_sz = rd32(buf + 48);
-        a->seal_off = rd32(buf + 52); a->seal_sz = rd32(buf + 56);
-        a->fidx_off = rd32(buf + 60); a->fdata_off = rd32(buf + 64);
-        a->gfx_off = gfx_off; a->gfx_sz = gfx_sz;
-        if (memcmp(buf + gfx_off, "CGFA", 4) == 0) {
-            a->gcount = rd16(buf + gfx_off + 6);
-            a->gtable = rd32(buf + gfx_off + 8);
-        }
-        for (i = 0; i < 14; i++) {
-            a->audio_off[i] = rd32(buf + aidx + 8 * i);
-            a->audio_sizes[i] = (uint16_t)rd32(buf + aidx + 8 * i + 4);
-            a->bg_sizes[i] = 28832u;
-        }
-    }
+    a->owned = 1;
     return 0;
 }
 
 void emu_assets_free(EmuAssets *a)
 {
-    if (a->blob) {
+    if (a->blob && a->owned) {
         free(a->blob);
     }
     memset(a, 0, sizeof(*a));
