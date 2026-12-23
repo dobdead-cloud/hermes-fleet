@@ -99,7 +99,7 @@ int main(void)
     CHECK(w.x == 4u && w.y == 1u); /* позиция сменится по завершении */
     wah_walk_update(&w, 175.0);    /* половина шага */
     CHECK(w.stepping == 1u);
-    CHECK(wah_walk_px_x(&w) == 4 * 16 + 8 + 8); /* центр между тайлами */
+    CHECK(wah_walk_px_x(&w) == (int)(4.5 * WAH_MAP_TILE + WAH_MAP_TILE / 2.0)); /* центр между тайлами */
     wah_walk_update(&w, 175.0); /* ещё 175 -> 350 мс */
     CHECK(w.stepping == 0u);
     CHECK(w.x == 5u && w.y == 1u);
@@ -167,7 +167,7 @@ int main(void)
     w.to_y = 3u;
     w.stepping = 0u;
     wah_walk_camera(&w);
-    CHECK(w.cam_x == 0); /* 4*16+8-120 < 0 -> прижата к левому краю */
+    CHECK(w.cam_x == 0); /* 4*T + T/2 - VIEW_PX/2 < 0 -> прижата к левому краю */
     CHECK(w.cam_y == 0);
     w.x = 12u;
     w.y = 10u;
@@ -176,8 +176,8 @@ int main(void)
     w.to_x = 12u;
     w.to_y = 10u;
     wah_walk_camera(&w);
-    CHECK(w.cam_x == 12 * 16 + 8 - 120); /* центр */
-    CHECK(w.cam_y == 10 * 16 + 8 - 120);
+    CHECK(w.cam_x == 12 * WAH_MAP_TILE + WAH_MAP_TILE / 2 - WAH_MAP_VIEW_PX / 2); /* центр */
+    CHECK(w.cam_y == 10 * WAH_MAP_TILE + WAH_MAP_TILE / 2 - WAH_MAP_VIEW_PX / 2);
     w.x = 18u;
     w.y = 18u;
     w.from_x = 18u;
@@ -185,8 +185,8 @@ int main(void)
     w.to_x = 18u;
     w.to_y = 18u;
     wah_walk_camera(&w);
-    CHECK(w.cam_x == 320 - 240); /* прижата к правому краю */
-    CHECK(w.cam_y == 320 - 240);
+    CHECK(w.cam_x == 20 * WAH_MAP_TILE - WAH_MAP_VIEW_PX); /* прижата к правому краю */
+    CHECK(w.cam_y == 20 * WAH_MAP_TILE - WAH_MAP_VIEW_PX);
 
     printf("test_mapwalk OK\n");
     return 0;

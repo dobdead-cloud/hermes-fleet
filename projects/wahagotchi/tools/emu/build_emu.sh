@@ -19,7 +19,7 @@ fi
     tools/emu/emu_main.c tools/emu/emu_core.c tools/emu/emu_render.c tools/emu/maps_embed.c \
     tools/emu/font6x8.c tools/emu/sound.c assets/v3/assets_v3_data.c assets/v3/assets_v3_extra_data.c \
     assets/v3/assets_v3_gen_data.c \
-    assets/v3/assets_v3_candles_data.c assets/v3/assets_v3_drop_pod_data.c core/*.c \
+    assets/v3/assets_v3_candles_data.c assets/v3/assets_v3_drop_pod_data.c assets/v3/assets_v3_frame_data.c core/*.c \
     -L"$SDL2_DIR/lib" -lSDL2 -lm -o "$OUT/wahagotchi_emu.exe"
 cp -f "$SDL2_DIR/bin/SDL2.dll" "$OUT/SDL2.dll"
 echo "OK: build/wahagotchi_emu.exe (SDL2 $(basename "$SDL2_DIR"))"

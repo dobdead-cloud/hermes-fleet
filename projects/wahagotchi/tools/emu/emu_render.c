@@ -10,6 +10,7 @@
 #include "assets_v3_candles_data.h"
 #include "assets_v3_drop_pod_data.h"
 #include "assets_v3_extra_data.h"
+#include "assets_v3_frame_data.h"
 #include "combat.h"
 #include "content.h"
 #include "events.h"
@@ -355,6 +356,33 @@ static void draw_gen_scaled(Emu *e, const WahV3GenImage *img, int dx, int dy, in
 static void draw_v3(Emu *e, const WahV3Image *img, int x, int y, int bright)
 {
     draw_v3_scaled(e, img, x, y, 1, bright);
+}
+
+/* T-0110: рамка-когитатор 240x240 (RLE, палитра 16 цветов, прозрачный индекс
+ * пропускается — окно остаётся картой). Рисуется поверх поля миссии и под HUD. */
+static void draw_frame_gothic_a(Emu *e)
+{
+    const WahFrameImage *img = &wah_frame_gothic_a;
+    int pos = 0;
+    int i;
+
+    if (e == NULL || img->rle == NULL || img->palette == NULL || img->w == 0) {
+        return;
+    }
+    for (i = 0; i + 1 < (int)img->rle_len; i += 2) {
+        int n = (int)img->rle[i];
+        uint8_t idx = img->rle[i + 1];
+        int k;
+
+        if (idx != img->transparent) {
+            uint16_t c = img->palette[idx];
+            for (k = 0; k < n; k++) {
+                int p = pos + k;
+                fb_px(e, p % (int)img->w, p / (int)img->w, c);
+            }
+        }
+        pos += n;
+    }
 }
 
 /* T-0066: фон 240x240 (новый графический пак). */
@@ -4875,6 +4903,11 @@ static void render_map(Emu *e)
             fb_rect(e, 79, 200, (int)(156.0 * frac), 5, bc);
         }
     }
+    /* T-0110: рамка-когитатор (вариант A) поверх карты/боя, до HUD.
+     * Альфа исходника бинарная (0/255): прозрачный индекс пропускаем — окно
+     * 31..209 остаётся картой, бордюр перекрывает края экрана. */
+    draw_frame_gothic_a(e);
+
     /* T-0084: полоса жара / перегрева / охлаждения. */
     {
         char lb[24];

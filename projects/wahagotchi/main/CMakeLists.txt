@@ -15,6 +15,7 @@ idf_component_register(
          "${WAH_ROOT}/assets/v3/assets_v3_extra_data.c"
          "${WAH_ROOT}/assets/v3/assets_v3_candles_data.c"
          "${WAH_ROOT}/assets/v3/assets_v3_drop_pod_data.c"
+         "${WAH_ROOT}/assets/v3/assets_v3_frame_data.c"
          "${WAH_ROOT}/assets/v3/assets_v3_data.c"
          "${WAH_ROOT}/core/combat.c"
          "${WAH_ROOT}/core/content_data.c"

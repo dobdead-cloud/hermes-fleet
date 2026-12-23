@@ -17,6 +17,7 @@
 #include "assets_v3_gen_data.h"
 #include "assets_v3_drop_pod_data.h"
 #include "assets_v3_extra_data.h"
+#include "assets_v3_frame_data.h"
 #include "combat.h"
 #include "content.h"
 #include "curse.h"
@@ -491,6 +492,29 @@ static int zone_color_pixels(const Emu *e, int x0, int y0, int x1, int y1,
         }
     }
     return n;
+}
+
+/* T-0110: пиксель рамки из RLE-потока (0xFFFF — прозрачный). */
+static uint16_t frame_pixel_at(const WahFrameImage *img, int x, int y)
+{
+    int pos = 0;
+    int i;
+    int want;
+
+    if (img == NULL || img->rle == NULL || img->palette == NULL || x < 0 || y < 0 ||
+        x >= (int)img->w || y >= (int)img->h) {
+        return 0xFFFFu;
+    }
+    want = y * (int)img->w + x;
+    for (i = 0; i + 1 < (int)img->rle_len; i += 2) {
+        int n = (int)img->rle[i];
+        uint8_t idx = img->rle[i + 1];
+        if (want < pos + n) {
+            return (idx == img->transparent) ? 0xFFFFu : img->palette[idx];
+        }
+        pos += n;
+    }
+    return 0xFFFFu;
 }
 
 /* T-0059: цвета пламени из палитр ассетов свечей (уникальны относительно
@@ -6667,6 +6691,139 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         WAH_PRINTF("selftest: Z6 T-0107 markers/bolter autofire/mission death/icons=ok\n");
+    }
+
+    /* ==== Z7. T-0110: рамка-когитатор поверх миссии + зум карты 19 px ==== */
+    {
+        static const char Z7_ROWS[] =
+            "############"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "#..........#"
+            "############";
+        static const wah_map_def Z7_DEF = {
+            "t110", 12u, 9u, Z7_ROWS,
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u, 0u, 0u } },
+            0u, { { 0u, 0u, 0u } },
+            0u
+        };
+        int k;
+        int x;
+        int y;
+        int opaque = 0;
+        int transp = 0;
+        int drawn = 0;
+        int hits = 0;
+
+        /* 1) Ассет: 240x240, окно 31..209 x 31..210 прозрачное (32220 px),
+         * бордюр 25380 px — считаем по RLE, без картинки. */
+        t_check(&t, wah_frame_gothic_a.w == 240 && wah_frame_gothic_a.h == 240 &&
+                        wah_frame_gothic_a.transparent == 15,
+                "Z7: T-0110 рамка готик-A 240x240, прозрачный индекс 15");
+        for (k = 0; k + 1 < (int)wah_frame_gothic_a.rle_len; k += 2) {
+            int n = (int)wah_frame_gothic_a.rle[k];
+            if (wah_frame_gothic_a.rle[k + 1] == wah_frame_gothic_a.transparent) {
+                transp += n;
+            } else {
+                opaque += n;
+            }
+        }
+        t_check(&t, opaque == 25380 && transp == 32220,
+                "Z7: T-0110 рамка: бордюр 25380 px, окно 32220 px");
+        t_check(&t, frame_pixel_at(&wah_frame_gothic_a, 120, 120) == 0xFFFFu &&
+                        frame_pixel_at(&wah_frame_gothic_a, 15, 15) != 0xFFFFu &&
+                        frame_pixel_at(&wah_frame_gothic_a, 120, 31) == 0xFFFFu &&
+                        frame_pixel_at(&wah_frame_gothic_a, 120, 30) != 0xFFFFu &&
+                        frame_pixel_at(&wah_frame_gothic_a, 120, 210) == 0xFFFFu &&
+                        frame_pixel_at(&wah_frame_gothic_a, 120, 211) != 0xFFFFu &&
+                        frame_pixel_at(&wah_frame_gothic_a, 209, 120) == 0xFFFFu &&
+                        frame_pixel_at(&wah_frame_gothic_a, 210, 120) != 0xFFFFu,
+                "Z7: T-0110 окно 31..209 x 31..210 прозрачно, бордюр вокруг непрозрачен");
+        t_check(&t, WAH_MAP_TILE == 19 && WAH_MAP_VIEW == 13 &&
+                        WAH_MAP_VIEW_PX == 247 && WAH_MAP_VIEW_PX >= EMU_W,
+                "Z7: T-0110 доп.: зум +20% — тайл 19 px, вид 13 тайлов (247 px)");
+
+        /* 2) Экран миссии: карта (12x9 -> cam 0) -> рамка -> HUD. */
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.rank = WAH_RANK_TACTICAL;
+        e.g.marine.level = 1u;
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 100u;
+        t_check(&t, st_map_start(&e, &Z7_DEF) == 1, "Z7: T-0110 вход в карту t110");
+        t_check(&t, wah_mission_init(&e.mission, &Z7_DEF, 1, 11u) == 1,
+                "Z7: T-0110 миссия на выход");
+        e.mission.phase = WAH_WAVE_IDLE;
+        e.mission.mob_count = 0u;
+        e.mission.mobs[0].alive = 0u;
+        e.walk.x = 1u;
+        e.walk.y = 1u;
+        e.walk.from_x = 1u;
+        e.walk.from_y = 1u;
+        e.walk.to_x = 1u;
+        e.walk.to_y = 1u;
+        wah_walk_camera(&e.walk);
+        emu_render(&e);
+        t_shot(&t, "t0110_mission_frame");
+        t_check(&t, e.fb[5 * EMU_W + 120] == frame_pixel_at(&wah_frame_gothic_a, 120, 5) &&
+                        e.fb[120 * EMU_W + 5] == frame_pixel_at(&wah_frame_gothic_a, 5, 120) &&
+                        e.fb[120 * EMU_W + 235] ==
+                            frame_pixel_at(&wah_frame_gothic_a, 235, 120),
+                "Z7: T-0110 рамка поверх карты (верх/лево/право бордюра)");
+        t_check(&t, e.fb[120 * EMU_W + 120] == EMU_COL_DARK,
+                "Z7: T-0110 окно прозрачно — в центре пол карты (EMU_COL_DARK), не рамка");
+        t_check(&t, e.fb[1 * EMU_W + 1] == EMU_COL_BG &&
+                        zone_color_pixels(&e, 0, 0, 66, 28, EMU_COL_WHITE) > 0,
+                "Z7: T-0110 HUD HP/AR поверх рамки (плашка и текст)");
+        t_check(&t, e.fb[230 * EMU_W + 150] == EMU_COL_BG &&
+                        zone_color_pixels(&e, 0, 226, 239, 235, EMU_COL_WHITE) > 0,
+                "Z7: T-0110 HUD таймера ЭВАК поверх рамки");
+        for (y = 0; y < EMU_H; y++) {
+            for (x = 0; x < EMU_W; x++) {
+                uint16_t f = frame_pixel_at(&wah_frame_gothic_a, x, y);
+                if (f != 0xFFFFu && e.fb[y * EMU_W + x] == f) {
+                    drawn++;
+                }
+            }
+        }
+        WAH_PRINTF("selftest: Z7 T-0110 видимых пикселей рамки %d\n", drawn);
+        t_check(&t, drawn > 15000,
+                "Z7: T-0110 рамка реально нарисована (видимых пикселей бордюра > 15000)");
+
+        /* 3) Вне миссии (Мостик, радар) рамки нет. */
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        emu_render(&e);
+        t_shot(&t, "t0110_bridge_noframe");
+        for (x = 40; x <= 200; x += 8) {
+            uint16_t f = frame_pixel_at(&wah_frame_gothic_a, x, 3);
+            if (f != 0xFFFFu && e.fb[3 * EMU_W + x] == f) {
+                hits++;
+            }
+        }
+        e.g.state = ST_SORTIE;
+        emu_render(&e);
+        t_shot(&t, "t0110_radar_noframe");
+        for (x = 40; x <= 200; x += 8) {
+            uint16_t f = frame_pixel_at(&wah_frame_gothic_a, x, 3);
+            if (f != 0xFFFFu && e.fb[3 * EMU_W + x] == f) {
+                hits++;
+            }
+        }
+        t_check(&t, hits == 0, "Z7: T-0110 на Мостике и радаре рамки нет");
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        WAH_PRINTF("selftest: Z7 T-0110 frame gothic-A + map zoom 19=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
