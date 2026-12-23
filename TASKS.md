@@ -1037,7 +1037,7 @@ Issue: #73 (T-0109)
 Ограничения: T-0082..T-0108 не ломать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
-### T-0110 | agent: vm | status: todo
+### T-0110 | agent: vm | status: doing
 
 Issue: #74 (T-0110)
 Спека: `projects/wahagotchi/TZ_V8.md` §T-0110 (владелец выбрал вариант A — узкая готик-рамка).
