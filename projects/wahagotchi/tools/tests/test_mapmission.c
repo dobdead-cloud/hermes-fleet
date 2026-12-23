@@ -303,7 +303,7 @@ static void test_goals(void)
 
 static void test_reward_t097(void)
 {
-    static const int exp_xp[6] = { 250, 400, 550, 700, 850, 1000 };
+    static const int exp_xp[6] = { 25, 50, 80, 120, 170, 250 }; /* T-0113 */
     int n;
     for (n = 1; n <= 6; n++) {
         wah_game g;
@@ -317,7 +317,7 @@ static void test_reward_t097(void)
         rw.xp = -1;
         rw.relic = -2;
         CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
-        CHECK(rw.xp == exp_xp[n - 1]);          /* T-0097: 250..1000 */
+        CHECK(rw.xp == exp_xp[n - 1]);          /* T-0113: 25..250 */
         CHECK(rw.req == 20 + 12 * (n - 1));     /* 20..80 */
         CHECK(wah_mission_grant_reward(&m, &g, &rw) == 0); /* второй раз — 0 */
     }
@@ -650,6 +650,86 @@ static void test_t0105(void)
     CHECK(wah_mission_exit_open(&m) == 0);
 }
 
+/* T-0113: лорные имена/результаты целей-точек, XP миссий, реликвия 15%/гарантия. */
+static void test_t0113(void)
+{
+    const wah_goal_lore *l;
+    int no;
+    int k;
+    int good = 0;
+    int rolls = 0;
+
+    /* Примеры из TZ_V8 §T-0113. */
+    l = wah_mission_goal_lore(1, WAH_GOAL_POINT_EXAMINE);
+    CHECK(l != NULL && strcmp(l->name, "КОГИТАТОРНАЯ КЕЛЬЯ") == 0 &&
+          strcmp(l->result, "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ") == 0 &&
+          strcmp(l->hud, "КЕЛЬЯ") == 0);
+    l = wah_mission_goal_lore(2, WAH_GOAL_POINT_SWITCH_ON);
+    CHECK(l != NULL && strcmp(l->name, "ТЕЛЕПОРТНАЯ КАМЕРА") == 0 &&
+          strcmp(l->result, "АППАРАТ АКТИВЕН") == 0);
+    l = wah_mission_goal_lore(3, WAH_GOAL_POINT_EXAMINE);
+    CHECK(l != NULL && strcmp(l->name, "СЕРВИТОР-СКЛАД") == 0 &&
+          strcmp(l->result, "ОБНАРУЖЕН СКЛАД") == 0);
+    l = wah_mission_goal_lore(4, WAH_GOAL_POINT_SWITCH_OFF);
+    CHECK(l != NULL && strcmp(l->name, "ГЕНЕРАТОР") == 0 &&
+          strcmp(l->result, "ТОК В НОРМЕ") == 0);
+
+    /* Все 6 миссий × 3 типа: запись есть, строки не пусты и влезают в экран. */
+    for (no = 1; no <= 6; no++) {
+        for (k = 1; k <= 3; k++) {
+            l = wah_mission_goal_lore(no, k);
+            CHECK(l != NULL && l->name != NULL && l->result != NULL &&
+                  l->hud != NULL);
+            CHECK(strlen(l->name) > 0u && strlen(l->result) > 0u &&
+                  strlen(l->hud) > 0u);
+            /* UTF-8: кириллица 2 байта/знак -> лимиты в байтах (<=40 / <=10 знаков) */
+            CHECK(strlen(l->result) <= 80u); /* одна строка sub на плашке */
+            CHECK(strlen(l->hud) <= 20u);    /* HUD 240 px */
+        }
+    }
+    CHECK(wah_mission_goal_lore(0, WAH_GOAL_POINT_EXAMINE) == NULL);
+    CHECK(wah_mission_goal_lore(7, WAH_GOAL_POINT_EXAMINE) == NULL);
+    CHECK(wah_mission_goal_lore(1, WAH_GOAL_POINT_NONE) == NULL);
+
+    /* Гарантия реликвии только в миссии с целью-реликвией (cmp01, OBJECT_EXIT). */
+    {
+        wah_game g;
+        wah_mission m;
+        wah_mission_reward rw;
+
+        game_init(&g, 777u, 0u);
+        CHECK(wah_mission_init(&m, &FAR_MAP, 4, 31u) == 1);
+        CHECK(m.goal == WAH_GOAL_OBJECT_EXIT);
+        m.mission_done = 1u;
+        CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
+        CHECK(m.reward_relic_guaranteed == 1u);
+        CHECK(m.reward_relic_roll == 0u);
+        CHECK(rw.relic >= 0);
+    }
+
+    /* Обычная миссия: шанс 15% (d100), иначе реликвии нет. */
+    for (k = 0; k < 2000; k++) {
+        wah_game g;
+        wah_mission m;
+        wah_mission_reward rw;
+
+        game_init(&g, 5000u + (uint64_t)k, 0u);
+        CHECK(wah_mission_init(&m, &TEST_MAP, 1, (uint32_t)(k + 1)) == 1);
+        m.mission_done = 1u;
+        CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
+        CHECK(m.reward_relic_guaranteed == 0u);
+        CHECK(m.reward_relic_roll >= 1u && m.reward_relic_roll <= 100u);
+        rolls++;
+        if (m.reward_relic_roll <= 15u) {
+            good++;
+            CHECK(rw.relic >= 0);
+        } else {
+            CHECK(rw.relic == -1);
+        }
+    }
+    CHECK(rolls == 2000 && good > 220 && good < 380); /* ~15% */
+}
+
 int main(void)
 {
     test_table();
@@ -659,6 +739,7 @@ int main(void)
     test_goals();
     test_progress_save();
     test_t0105();
+    test_t0113();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

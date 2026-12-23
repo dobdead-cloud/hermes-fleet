@@ -539,7 +539,7 @@ int emu_ritual_active_kind(const Emu *e)
 }
 
 /* T-0102: состояние подсказки блока в ближнем бою/засаде:
- * 0 — нет, 1 — ЖДИ ОКНО, 2 — ЖМИ [B]! (окно 0.4 с), 3 — УКУС (после окна). */
+ * 0 — нет, 1 — ЖДИ ОКНО, 2 — ЖМИ [B]! (окно 0.8 с, T-0113), 3 — УКУС (после окна). */
 int emu_melee_hint_state(const Emu *e)
 {
     if (e == NULL || !e->map_active) {
@@ -1710,7 +1710,7 @@ static void handle_short_b(Emu *e)
             return; /* T-0100: провал по таймеру — плашка ВРЕМЯ ВЫШЛО */
         }
         /* T-0084/T-0100: [B] в бою (волна HUNT или засада) — рычаг 2, удар
-         * в окно 0.4 с. */
+         * в окно 0.8 с (T-0113). */
         if (wah_mission_combat_active(&e->mission)) {
             if (wah_battle_press_b(&e->battle, &e->mission, &e->g)) {
                 emu_toast(e, "ПАРИРОВАНИЕ — УДАР БЛИЖНЕГО БОЯ");
@@ -1735,35 +1735,29 @@ static void handle_short_b(Emu *e)
                 /* T-0087: взаимодействие — плашка с паузой (TZ_V6 §T-0087).
                  * T-0105: цели-точки — «ОСМОТРЕНО 1/2» / «ТЕРМИНАЛ ВКЛЮЧЁН» /
                  * «ТЕРМИНАЛ ОТКЛЮЧЁН»; после ВСЕХ целей — «ВЫХОД ОТКРЫТ». */
-                static char g_title[56];
-                static char g_sub[56];
+                static char g_title[96];
+                static char g_sub[96];
                 int all = (e->mission.goal_point_count > 0u &&
                            wah_mission_objectives_done(&e->mission) >=
                                wah_mission_objectives_total(&e->mission));
 
                 if (gp >= 0) {
-                    const char *spec;
-                    char specbuf[32];
+                    /* T-0113: лорное имя точки и результат по миссии/типу
+                     * (вместо «ОСМОТРЕНО 1/2» / «ТЕРМИНАЛ ВКЛЮЧЁН»). */
+                    const wah_goal_lore *lore =
+                        wah_mission_goal_lore((int)e->mission.mission_no,
+                                              (int)e->mission.goal_point_type[gp]);
+                    const char *gname = (lore != NULL) ? lore->name : "ЦЕЛЬ";
+                    const char *gres = (lore != NULL) ? lore->result : "";
 
-                    if (e->mission.goal_point_type[gp] ==
-                        WAH_GOAL_POINT_EXAMINE) {
-                        snprintf(specbuf, sizeof(specbuf), "ОСМОТРЕНО %d/%d",
-                                 wah_mission_goal_examine_done(&e->mission),
-                                 wah_mission_goal_examine_total(&e->mission));
-                        spec = specbuf;
-                    } else if (e->mission.goal_point_type[gp] ==
-                               WAH_GOAL_POINT_SWITCH_ON) {
-                        spec = "ТЕРМИНАЛ ВКЛЮЧЁН";
-                    } else {
-                        spec = "ТЕРМИНАЛ ОТКЛЮЧЁН";
-                    }
                     if (all) {
                         snprintf(g_title, sizeof(g_title), "%s", "ВЫХОД ОТКРЫТ");
-                        snprintf(g_sub, sizeof(g_sub), "%s", spec);
+                        snprintf(g_sub, sizeof(g_sub), "%s", gres);
                         map_plaque(e, EMU_PLAQUE_EXIT_OPEN, g_title, g_sub, NULL);
                     } else {
-                        snprintf(g_title, sizeof(g_title), "%s", spec);
-                        map_plaque(e, EMU_PLAQUE_GOAL_POINT, g_title, NULL, NULL);
+                        snprintf(g_title, sizeof(g_title), "%s", gname);
+                        snprintf(g_sub, sizeof(g_sub), "%s", gres);
+                        map_plaque(e, EMU_PLAQUE_GOAL_POINT, g_title, g_sub, NULL);
                     }
                     return;
                 }

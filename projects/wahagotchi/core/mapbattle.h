@@ -24,10 +24,10 @@
 #define WAH_BATTLE_OVERHEAT_MS 6000.0
 #define WAH_BATTLE_COOL_PASSIVE_PS 8.0  /* пассивное охлаждение, heat/с */
 #define WAH_BATTLE_COOL_ACTIVE_PS 20.0  /* в режиме «ОХЛАДИТЬ», heat/с */
-#define WAH_BATTLE_MELEE_INTERVAL_MS 1100.0
+#define WAH_BATTLE_MELEE_INTERVAL_MS 1400.0 /* T-0113: укус раз в 1.4 с (было 1.1) */
 #define WAH_BATTLE_MELEE_DMG_MIN 8
 #define WAH_BATTLE_MELEE_DMG_MAX 12
-#define WAH_BATTLE_PARRY_MS 400.0       /* окно [B], как парирование Штурмовика */
+#define WAH_BATTLE_PARRY_MS 800.0       /* T-0113: окно [B] 0.8 с (было 0.4) */
 #define WAH_BATTLE_CRIT_MS 300.0        /* окно крита по вошедшему в видимость */
 #define WAH_BATTLE_MOB_STEP_MS 450.0    /* скорость 1 тайл / 0.45 с */
 #define WAH_BATTLE_MOB_WAIT_MS 200.0    /* ожидание занятого тайла */

@@ -375,18 +375,20 @@ static void test_melee(void)
     wah_battle_init(&b, &MAP, 1u);
 
     run_b(&b, &m, &w, &g, 900, 100, 1, 1);
-    CHECK(b.parry_active == 0u); /* удар раз в 1.1 с */
-    CHECK(run_until_parry(&b, &m, &w, &g, 1, 1, 400) == 1);
+    CHECK(b.parry_active == 0u); /* T-0113: укус раз в 1.4 с */
+    CHECK(run_until_parry(&b, &m, &w, &g, 1, 1, 900) == 1); /* T-0113: до 1.4 с */
     CHECK(b.parry_target == 0);
     /* Автоогонь молчит, пока рядом враг. */
     CHECK(b.shots == 0);
 
-    /* Окно 0.4 с истекло — удар 8..12 в AR/HP. */
+    /* T-0113: окно 0.8 с истекло — удар 8..12 в AR/HP. */
     before = (int)g.marine.armor + (int)g.marine.hp;
     run_b(&b, &m, &w, &g, 300, 100, 1, 1);
     CHECK(b.parry_active == 1u);
     CHECK(b.mob_hits == 0u);
-    run_b(&b, &m, &w, &g, 200, 100, 1, 1);
+    run_b(&b, &m, &w, &g, 300, 100, 1, 1); /* 0.6 с < 0.8 с — ещё окно */
+    CHECK(b.parry_active == 1u && b.mob_hits == 0u);
+    run_b(&b, &m, &w, &g, 300, 100, 1, 1); /* 0.9 с > 0.8 с — удар прошёл */
     CHECK(b.parry_active == 0u);
     CHECK(b.mob_hits == 1u);
     CHECK(b.dmg_taken >= WAH_BATTLE_MELEE_DMG_MIN &&
@@ -394,7 +396,7 @@ static void test_melee(void)
     lost = before - ((int)g.marine.armor + (int)g.marine.hp);
     CHECK(lost > 0 && lost <= (int)WAH_BATTLE_MELEE_DMG_MAX);
 
-    /* Следующий замах через 1.1 с; [B] в окно — ответный удар. */
+    /* Следующий замах через 1.4 с; [B] в окно — ответный удар. */
     CHECK(run_until_parry(&b, &m, &w, &g, 1, 1, 1500) == 1);
     CHECK(b.parry_target == 0);
     CHECK(wah_battle_press_b(&b, &m, &g) == 1);

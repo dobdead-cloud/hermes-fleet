@@ -2037,19 +2037,28 @@ static void render_mission_brief(Emu *e)
     gk = wah_mission_goal_kind(no);
     fb_text(e, 8, y, "ЦЕЛИ:", EMU_COL_FG_DIM, 1);
     y += 12;
+    /* T-0113: в брифе — лорные имена точек (что именно проверить/включить). */
     if (ex > 0) {
-        snprintf(buf, sizeof(buf), " - ОСМОТРЕТЬ: %d %s", ex,
-                 (ex == 1) ? "ТОЧКА" : "ТОЧКИ");
+        const wah_goal_lore *l =
+            wah_mission_goal_lore(no, WAH_GOAL_POINT_EXAMINE);
+        snprintf(buf, sizeof(buf), " - ПРОВЕРИТЬ: %s",
+                 (l != NULL) ? l->hud : "ТОЧКА");
         fb_text(e, 12, y, buf, EMU_COL_WHITE, 1);
         y += 12;
     }
     if (on > 0) {
-        snprintf(buf, sizeof(buf), " - ВКЛЮЧИТЬ: %d ТЕРМИНАЛ", on);
+        const wah_goal_lore *l =
+            wah_mission_goal_lore(no, WAH_GOAL_POINT_SWITCH_ON);
+        snprintf(buf, sizeof(buf), " - ВКЛЮЧИТЬ: %s",
+                 (l != NULL) ? l->hud : "ТЕРМИНАЛ");
         fb_text(e, 12, y, buf, EMU_COL_WHITE, 1);
         y += 12;
     }
     if (off > 0) {
-        snprintf(buf, sizeof(buf), " - ОТКЛЮЧИТЬ: %d ТЕРМИНАЛ", off);
+        const wah_goal_lore *l =
+            wah_mission_goal_lore(no, WAH_GOAL_POINT_SWITCH_OFF);
+        snprintf(buf, sizeof(buf), " - ОТКЛЮЧИТЬ: %s",
+                 (l != NULL) ? l->hud : "ТЕРМИНАЛ");
         fb_text(e, 12, y, buf, EMU_COL_WHITE, 1);
         y += 12;
     }
@@ -3702,7 +3711,8 @@ static void render_map_results(Emu *e)
     if (e->map_res_relic >= 0 && e->map_res_relic < (int16_t)WCH_RELICS_COUNT) {
         snprintf(buf, sizeof(buf), "РЕЛИКВИЯ: %s", wch_relics[e->map_res_relic].name);
     } else {
-        snprintf(buf, sizeof(buf), "РЕЛИКВИЯ: -");
+        /* T-0113: вместо прочерка — явное «РЕЛИКВИИ НЕТ». */
+        snprintf(buf, sizeof(buf), "РЕЛИКВИИ НЕТ");
     }
     fb_text_max(e, 28, y + 4, buf, EMU_COL_GOLD, 1, 34);
     if (!e->map_res_ok) {
@@ -4987,11 +4997,34 @@ static void render_map(Emu *e)
                 snprintf(line, sizeof(line), "ЭВАК %d:%02d ВЫХОД ОТКРЫТ",
                          secs / 60, secs % 60);
             } else {
-                /* T-0105: HUD целей — ЦЕЛИ k/N (точки + основная цель). */
-                snprintf(line, sizeof(line), "ЭВАК %d:%02d ЦЕЛИ %u/%u",
-                         secs / 60, secs % 60,
-                         (unsigned)wah_mission_objectives_done(&e->mission),
-                         (unsigned)wah_mission_objectives_total(&e->mission));
+                /* T-0105: HUD целей — ЦЕЛИ k/N (точки + основная цель).
+                 * T-0113: кратко лорное имя следующей невыполненной точки. */
+                const char *hud = NULL;
+                int gi;
+
+                for (gi = 0; gi < (int)e->mission.goal_point_count; gi++) {
+                    if (!e->mission.goal_point_done[gi]) {
+                        const wah_goal_lore *gl =
+                            wah_mission_goal_lore((int)e->mission.mission_no,
+                                                  (int)e->mission.goal_point_type[gi]);
+                        if (gl != NULL) {
+                            hud = gl->hud;
+                        }
+                        break;
+                    }
+                }
+                if (hud != NULL) {
+                    snprintf(line, sizeof(line), "ЭВАК %d:%02d ЦЕЛИ %u/%u %s",
+                             secs / 60, secs % 60,
+                             (unsigned)wah_mission_objectives_done(&e->mission),
+                             (unsigned)wah_mission_objectives_total(&e->mission),
+                             hud);
+                } else {
+                    snprintf(line, sizeof(line), "ЭВАК %d:%02d ЦЕЛИ %u/%u",
+                             secs / 60, secs % 60,
+                             (unsigned)wah_mission_objectives_done(&e->mission),
+                             (unsigned)wah_mission_objectives_total(&e->mission));
+                }
             }
             if (e->mission.phase == WAH_WAVE_SPAWN ||
                 e->mission.phase == WAH_WAVE_HUNT) {

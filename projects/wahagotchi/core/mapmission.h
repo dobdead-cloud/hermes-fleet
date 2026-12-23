@@ -125,6 +125,9 @@ typedef struct {
     uint16_t ambushes_sprung;
     uint8_t ambush_active; /* 1 — засадники живы, ходьба заблокирована */
     uint8_t ambush_left;
+    /* T-0113: итог броска на реликвию (d100 1..100) и гарантия (relic-цель). */
+    uint8_t reward_relic_guaranteed;
+    uint8_t reward_relic_roll;
 } wah_mission;
 
 int wah_mission_default_no(const char *map_id); /* T-0088: tut3→1, cm1→2, orig4→3, cmp01→4, cmp03→5, cm5→6 */
@@ -140,6 +143,17 @@ int wah_mission_interact(wah_mission *m, int x, int y);
 int wah_mission_kill_mob_at(wah_mission *m, int x, int y);
 int wah_mission_exit_zone_hit(const wah_map_def *def, int x, int y);
 int wah_mission_object_taken(const wah_mission *m, int idx);
+
+/* T-0113: лорное имя/результат цели-точки (вместо «ОСМОТРЕТЬ/ОСМОТРЕНО»). */
+typedef struct {
+    const char *name;       /* «КОГИТАТОРНАЯ КЕЛЬЯ» — заголовок плашки/брифа */
+    const char *result;     /* «КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ» */
+    const char *hud;        /* «КЕЛЬЯ» — кратко в HUD */
+} wah_goal_lore;
+
+/* T-0113: лорная запись по номеру миссии (1..6) и типу точки
+ * (WAH_GOAL_POINT_EXAMINE/SWITCH_ON/SWITCH_OFF). NULL — нет такой. */
+const wah_goal_lore *wah_mission_goal_lore(int mission_no, int kind);
 
 /* T-0105: план целей-точек по номеру миссии (1-2: 1-2 точки; 3-6: 2-3):
  * 1 — ОСМОТРЕТЬ; 2 — ОСМОТРЕТЬ+ВКЛЮЧИТЬ; 3 — ОСМОТРЕТЬ+ОТКЛЮЧИТЬ;
@@ -177,12 +191,12 @@ int wah_mission_ambush_spawn(wah_mission *m, int px, int py);
 int wah_mission_combat_active(const wah_mission *m);
 
 /* T-0095: награда за выполненную миссию (один раз, после mission_done).
- * Реквизиция 20 + 12*(N-1) = 20..80 за миссию, XP 250/400/550/700/850/1000
- * (T-0097, через wah_progression_award_xp — с множителями/бонусом реликвии),
- * (через wah_progression_award_xp — с множителями/бонусом реликвии),
+ * Реквизиция 20 + 12*(N-1) = 20..80 за миссию; XP 25/50/80/120/170/250
+ * (T-0113, через wah_progression_award_xp — с множителями/бонусом реликвии),
  * реликвия — из тира по номеру миссии (1-2 -> тир 1, 3-4 -> тир 2, 5 -> тир 3,
- * 6 -> тир 4; нет свободной — -1). TH: +0.1 за фраг (как в бою); RG: -4
- * (сброс за победу, как victory_delta на радаре).
+ * 6 -> тир 4; нет свободной — -1). T-0113: гарантия только в миссии с целью-
+ * реликвией (OBJECT_EXIT), у остальных шанс 15% (d100). TH: +0.1 за фраг (как в
+ * бою); RG: -4 (сброс за победу, как victory_delta на радаре).
  * Возвращает 1 — награда выдана сейчас; 0 — не выполнена/уже выдана. */
 typedef struct {
     int req;

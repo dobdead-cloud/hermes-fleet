@@ -133,6 +133,61 @@ int wah_mission_goal_kind(int mission_no)
     return (int)goal_for_mission(mission_no);
 }
 
+/* T-0113: лорные имена/результаты целей-точек по миссии и типу.
+ * Индекс строки — (mission_no-1)*3 + (kind-1): [1] ОСМОТРЕТЬ, [2] ВКЛЮЧИТЬ,
+ * [3] ОТКЛЮЧИТЬ; все три вида есть в плане миссий 4-6, остальные строки —
+ * осмысленные значения (не NULL), чтобы вызов не ронял плашку. */
+static const wah_goal_lore GOAL_LORE[WAH_MISSION_COUNT * 3] = {
+    /* 1 — tut3 */
+    { "КОГИТАТОРНАЯ КЕЛЬЯ", "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ", "КЕЛЬЯ" },
+    { "ТЕЛЕПОРТНАЯ КАМЕРА", "АППАРАТ АКТИВЕН", "ТЕЛЕПОРТ" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 2 — cm1 */
+    { "АПТЕЧНАЯ КАМЕРА", "ШКАФЫ ВСКРЫТЫ — ЛЕКАРСТВ НЕТ", "АПТЕКА" },
+    { "ТЕЛЕПОРТНАЯ КАМЕРА", "АППАРАТ АКТИВЕН", "ТЕЛЕПОРТ" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 3 — orig4 */
+    { "СЕРВИТОР-СКЛАД", "ОБНАРУЖЕН СКЛАД", "СКЛАД" },
+    { "ТЕРМИНАЛ СВЯЗИ", "КАНАЛ ОТКРЫТ", "СВЯЗЬ" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 4 — cmp01 */
+    { "РЕЛИКВАРИЙ", "ПЕЧАТЬ ЦЕЛА — РЕЛИКВИЯ РЯДОМ", "РЕЛИКВ." },
+    { "ТЕЛЕПОРТНАЯ КАМЕРА", "АППАРАТ АКТИВЕН", "ТЕЛЕПОРТ" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 5 — cmp03 */
+    { "ИНКУБАТОРНАЯ ПАЛАТА", "КЛАДКА ПУСТА — УЛЕЙ ГЛУБЖЕ", "ПАЛАТА" },
+    { "СИГНАЛЬНЫЙ МАЯК", "МАЯК ВКЛЮЧЁН — ЗОВ УШЁЛ", "МАЯК" },
+    { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" },
+    /* 6 — cm5 */
+    { "КАПИТАНСКИЙ МОСТИК", "ЖУРНАЛ ПРОЧТЁН — КУРС НА ЯДРО", "МОСТИК" },
+    { "ТЕЛЕПОРТНАЯ КАМЕРА", "АППАРАТ АКТИВЕН", "ТЕЛЕПОРТ" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." }
+};
+
+const wah_goal_lore *wah_mission_goal_lore(int mission_no, int kind)
+{
+    int idx;
+
+    if (mission_no < 1 || mission_no > WAH_MISSION_COUNT) {
+        return NULL;
+    }
+    switch (kind) {
+    case WAH_GOAL_POINT_EXAMINE:
+        kind = 1;
+        break;
+    case WAH_GOAL_POINT_SWITCH_ON:
+        kind = 2;
+        break;
+    case WAH_GOAL_POINT_SWITCH_OFF:
+        kind = 3;
+        break;
+    default:
+        return NULL;
+    }
+    idx = (mission_no - 1) * 3 + (kind - 1);
+    return &GOAL_LORE[idx];
+}
+
 void wah_mission_goal_plan(int mission_no, int *examine, int *sw_on, int *sw_off)
 {
     int ex = 0;
@@ -1176,10 +1231,11 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
     /* T-0095: реквизиция 20..80 за миссию, по номеру. */
     req = 20 + 12 * (no - 1);
     g->progress.requisitionPoints += (uint32_t)req;
-    /* T-0097: XP миссии 250/400/550/700/850/1000 через штатную выдачу. */
+    /* T-0113: XP миссий 25/50/80/120/170/250 (первая — 25, иначе гринд);
+     * миссия проще вылазки. Выдача через штатное XP с множителями. */
     {
         static const uint16_t mission_xp[WAH_MISSION_COUNT] = {
-            250u, 400u, 550u, 700u, 850u, 1000u
+            25u, 50u, 80u, 120u, 170u, 250u
         };
         xp = (int)wah_progression_award_xp(g, (uint32_t)mission_xp[no - 1]);
     }
@@ -1193,7 +1249,22 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
     } else {
         tier = 4u;
     }
-    relic = wah_progression_grant_relic_tier(g, tier);
+    /* T-0113: гарантия только в миссии с целью-реликвией (OBJECT_EXIT, cmp01);
+     * у остальных шанс 15% (d100 1..100), иначе «РЕЛИКВИИ НЕТ». */
+    m->reward_relic_guaranteed = 0u;
+    m->reward_relic_roll = 0u;
+    if (m->goal == WAH_GOAL_OBJECT_EXIT) {
+        m->reward_relic_guaranteed = 1u;
+        relic = wah_progression_grant_relic_tier(g, tier);
+    } else {
+        uint32_t roll;
+
+        roll = ms_rand(m) % 100u + 1u;
+        m->reward_relic_roll = (uint8_t)roll;
+        if (roll <= 15u) {
+            relic = wah_progression_grant_relic_tier(g, tier);
+        }
+    }
     /* TH/RG как в бою: +0.1 TH за фраг (SRC_FRAG), RG -4 за победу (radar). */
     if (m->kills > 0u) {
         wah_curse_add_thirst_centi_src(g, (int)m->kills * 10, WAH_CURSE_SRC_FRAG);

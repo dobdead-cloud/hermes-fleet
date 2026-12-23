@@ -3184,11 +3184,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.parry_active == 1u, "P: удар раз в 1.1 с — окно [B] открылось");
+        t_check(&t, e.battle.parry_active == 1u, "P: удар раз в 1.4 с (T-0113) — окно [B] открылось");
         t_check(&t, e.battle.shots == 0, "P: пока рядом враг — автоогонь молчит");
         t_shot(&t, "t0084_parry");
-        t_frames(&t, 14, 0); /* 0.47 с > окна 0.4 с */
-        t_check(&t, e.battle.parry_active == 0u, "P: окно 0.4 с закрылось");
+        t_frames(&t, 16, 0); /* 0.53 с < окна 0.8 с (T-0113) */
+        t_check(&t, e.battle.parry_active == 1u && e.battle.mob_hits == 0u,
+                "P: окно 0.8 с ещё открыто");
+        t_frames(&t, 12, 0); /* всего 0.93 с > окна 0.8 с */
+        t_check(&t, e.battle.parry_active == 0u, "P: окно 0.8 с закрылось");
         t_check(&t, e.battle.mob_hits == 1u, "P: удар генокрада прошёл");
         t_check(&t, e.battle.dmg_taken >= WAH_BATTLE_MELEE_DMG_MIN &&
                         e.battle.dmg_taken <= WAH_BATTLE_MELEE_DMG_MAX,
@@ -3200,9 +3203,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.parry_active == 1u, "P: второй замах через 1.1 с");
+        t_check(&t, e.battle.parry_active == 1u, "P: второй замах через 1.4 с");
         t_tap(&t, SDLK_SPACE); /* [B] в окно */
-        t_check(&t, e.battle.parries == 1u, "P: [B] в окно 0.4 с — парирование");
+        t_check(&t, e.battle.parries == 1u, "P: [B] в окно 0.8 с — парирование");
         t_check(&t, e.battle.melee_hits == 1u, "P: ответный удар ближнего боя");
         t_check(&t, e.battle.hp[0] == (uint16_t)(WAH_BATTLE_MOB_HP - wdmg),
                 "P: урон генокраду от оружия");
@@ -4082,6 +4085,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
+        /* T-0113: XP миссии 1 = 25 (было 250) — до гейта миссии 2 (ур.6)
+         * добираем XP явно: блок S проверяет замки кампании, не награды. */
+        wah_progression_add_xp(&e.g, 825u);
+        t_check(&t, e.g.marine.level >= 6u,
+                "S: T-0113 — ур.6 для гейта миссии 2");
 
         /* После миссии 1 открыта 2, 3..6 закрыты. */
         t_tap(&t, SDLK_SPACE);
@@ -5437,8 +5445,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.map_pause_title != NULL &&
                         strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
                         e.map_pause_sub != NULL &&
-                        strcmp(e.map_pause_sub, "ОСМОТРЕНО 1/1") == 0,
-                "A5: tut3 — плашка ВЫХОД ОТКРЫТ / ОСМОТРЕНО 1/1");
+                        strcmp(e.map_pause_sub,
+                               "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ") == 0,
+                "A5/T-0113: tut3 — плашка ВЫХОД ОТКРЫТ / лорный результат кельи");
         t_shot(&t, "t0105_goal_done");
         t_plaque_c(&t);
         t_check(&t, wah_mission_exit_open(&e.mission) == 1,
@@ -5483,8 +5492,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                        (int)e.mission.goal_point_y[0], 0);
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_GOAL_POINT &&
-                        strcmp(e.map_pause_title, "ОСМОТРЕНО 1/1") == 0,
-                "A5: orig4 — плашка ОСМОТРЕНО 1/1");
+                        strcmp(e.map_pause_title, "СЕРВИТОР-СКЛАД") == 0 &&
+                        strcmp(e.map_pause_sub, "ОБНАРУЖЕН СКЛАД") == 0,
+                "A5/T-0113: orig4 — плашка СЕРВИТОР-СКЛАД / ОБНАРУЖЕН СКЛАД");
         t_shot(&t, "t0105_plaque_osmotreno");
         t_plaque_c(&t);
         t_check(&t, wah_mission_exit_open(&e.mission) == 0,
@@ -5499,8 +5509,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_EXIT_OPEN &&
                         strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
-                        strcmp(e.map_pause_sub, "ТЕРМИНАЛ ОТКЛЮЧЁН") == 0,
-                "A5: orig4 — ТЕРМИНАЛ ОТКЛЮЧЁН и ВЫХОД ОТКРЫТ");
+                        strcmp(e.map_pause_sub, "ТОК В НОРМЕ") == 0,
+                "A5/T-0113: orig4 — ТОК В НОРМЕ (генератор) и ВЫХОД ОТКРЫТ");
         t_shot(&t, "t0105_plaque_terminal");
         t_plaque_c(&t);
         t_check(&t, wah_mission_exit_open(&e.mission) == 1,
@@ -5664,7 +5674,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.progress.missionsDone = 0u;
         e.g.marine.rank = WAH_RANK_DEVASTATOR;
         e.g.marine.level = 5u;
-        e.g.marine.xp = 650u;
+        e.g.marine.xp = 825u; /* T-0113: XP миссии 1 = 25 -> 850 (ур.6) */
         e.g.marine.hp = 40u;
         e.g.marine.armor = 0u;
         t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
@@ -7014,6 +7024,204 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_render(&e);
         t_shot(&t, "t0111_rings_100_50_0");
         WAH_PRINTF("selftest: Z8 T-0111 sector22/slow/revive/rings100-50-0/melee-priority/HUD=ok\n");
+    }
+
+    /* ==== Z9. T-0113: лорные цели/результаты, засада 0.8/1.4 с, XP 25..250,
+     * реликвия 15% / гарантия на relic-цели (cmp01) ==== */
+    {
+        static const uint16_t XP[6] = { 25u, 50u, 80u, 120u, 170u, 250u };
+        int k;
+        int no;
+        const wah_goal_lore *l;
+
+        /* 1) Тайминги засады: окно 0.8 с, интервал укуса 1.4 с. */
+        t_check(&t, WAH_BATTLE_PARRY_MS == 800.0 &&
+                        WAH_BATTLE_MELEE_INTERVAL_MS == 1400.0,
+                "Z9: T-0113 — окно [B] 0.8 с, интервал укуса 1.4 с");
+
+        /* 2) Лорные имена/результаты (API) — примеры TZ. */
+        l = wah_mission_goal_lore(1, WAH_GOAL_POINT_EXAMINE);
+        t_check(&t, l != NULL &&
+                        strcmp(l->name, "КОГИТАТОРНАЯ КЕЛЬЯ") == 0 &&
+                        strcmp(l->result,
+                               "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ") == 0,
+                "Z9: T-0113 — лор кельи (tut3)");
+        l = wah_mission_goal_lore(4, WAH_GOAL_POINT_EXAMINE);
+        t_check(&t, l != NULL && strcmp(l->name, "РЕЛИКВАРИЙ") == 0 &&
+                        strcmp(l->hud, "РЕЛИКВ.") == 0,
+                "Z9: T-0113 — лор реликвария (cmp01)");
+
+        /* 3) Бриф миссии 4 (cmp01): строки целей с лорными именами. */
+        emu_init(&e, seed + 213u, NULL, 1);
+        emu_finish_boot(&e);
+        e.g.progress.missionsDone = 0x3Fu;
+        e.g.marine.level = 35u;
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.mission_cursor = 3; /* cmp01 */
+        e.mission_brief_active = 1;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_check(&t, e.mission_brief_active == 1,
+                "Z9: T-0113 — бриф cmp01 открыт");
+        t_check(&t, zone_color_pixels(&e, 8, 58, 232, 112, EMU_COL_WHITE) > 50,
+                "Z9: T-0113 — в брифе есть строки целей (текст)");
+        t_shot(&t, "t0113_brief");
+        e.mission_brief_active = 0;
+
+        /* 4) Плашка цели: tut3 — лор кельи и результат вместо «ОСМОТРЕНО». */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.level = 1u;
+        t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
+                "Z9: T-0113 — вход в tut3");
+        t_check(&t, e.mission.goal_point_count == 1u,
+                "Z9: T-0113 — на tut3 одна цель-точка");
+        selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
+                       (int)e.mission.goal_point_y[0], 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 1 && e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
+                        e.map_pause_sub != NULL &&
+                        strcmp(e.map_pause_sub,
+                               "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ") == 0,
+                "Z9: T-0113 — плашка цели tut3: лорный результат кельи");
+        t_shot(&t, "t0113_plaque_lore");
+        t_plaque_c(&t);
+        emu_map_stop(&e);
+
+        /* 4a) cmp01: плашка «РЕЛИКВАРИЙ» / «ПЕЧАТЬ ЦЕЛА — РЕЛИКВИЯ РЯДОМ». */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        t_check(&t, emu_map_start(&e, emu_mission_map(4)) == 1,
+                "Z9: T-0113 — вход в cmp01");
+        t_check(&t, e.mission.goal_point_count == 3u &&
+                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE,
+                "Z9: T-0113 — на cmp01 3 цели-точки");
+        selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
+                       (int)e.mission.goal_point_y[0], 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 1 &&
+                        e.map_pause_kind == EMU_PLAQUE_GOAL_POINT &&
+                        e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, "РЕЛИКВАРИЙ") == 0 &&
+                        e.map_pause_sub != NULL &&
+                        strcmp(e.map_pause_sub,
+                               "ПЕЧАТЬ ЦЕЛА — РЕЛИКВИЯ РЯДОМ") == 0,
+                "Z9: T-0113 — плашка cmp01: РЕЛИКВАРИЙ / результат");
+        t_shot(&t, "t0113_plaque_cmp01");
+        t_plaque_c(&t);
+        /* HUD: краткое имя следующей невыполненной точки (ТЕЛЕПОРТ). */
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0113_hud_goal");
+        emu_map_stop(&e);
+
+        /* 5) Засада в бою: первый укус через 1.4 с, окно [B] 0.8 с. */
+        t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
+                "Z9: T-0113 — перезаход в tut3 для засады");
+        e.mission.phase = WAH_WAVE_IDLE;
+        e.mission.timer_ms = 1e9; /* волна не мешает */
+        t_check(&t, wah_mission_ambush_spawn(&e.mission, (int)e.walk.x,
+                                             (int)e.walk.y) >= 1,
+                "Z9: T-0113 — засадник заспавнен вплотную");
+        for (k = 0; k < 41; k++) { /* 1.37 с < 1.4 с */
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 0u,
+                "Z9: T-0113 — до 1.4 с засадник не кусает");
+        for (k = 0; k < 3; k++) { /* 1.47 с > 1.4 с */
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 1u,
+                "Z9: T-0113 — первый укус через 1.4 с после спавна");
+        emu_render(&e);
+        t_shot(&t, "t0113_ambush");
+        for (k = 0; k < 15; k++) { /* 0.5 с < 0.8 с */
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 1u && e.battle.mob_hits == 0u,
+                "Z9: T-0113 — окно [B] 0.8 с: на 0.5 с ещё открыто");
+        for (k = 0; k < 12; k++) { /* 0.9 с > 0.8 с */
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, e.battle.parry_active == 0u && e.battle.mob_hits >= 1u,
+                "Z9: T-0113 — окно 0.8 с истекло — укус прошёл");
+        emu_map_stop(&e);
+
+        /* 6) XP миссий 25/50/80/120/170/250. */
+        for (no = 1; no <= 6; no++) {
+            wah_game g;
+            wah_mission m;
+            wah_mission_reward rw;
+
+            game_init(&g, 9000u + (uint64_t)no, 0u);
+            memset(&m, 0, sizeof(m));
+            m.mission_no = (uint8_t)no;
+            m.mission_done = 1u;
+            t_check(&t, wah_mission_grant_reward(&m, &g, &rw) == 1 &&
+                            rw.xp == (int)XP[no - 1],
+                    "Z9: T-0113 — XP миссии по таблице 25..250");
+        }
+
+        /* 7) Реликвия: гарантия на relic-цели (cmp01), иначе 15% (d100). */
+        {
+            wah_game g;
+            wah_mission m;
+            wah_mission_reward rw;
+
+            game_init(&g, 444u, 0u);
+            memset(&m, 0, sizeof(m));
+            m.mission_no = 4u;
+            m.mission_done = 1u;
+            m.goal = WAH_GOAL_OBJECT_EXIT;
+            t_check(&t, wah_mission_grant_reward(&m, &g, &rw) == 1 &&
+                            m.reward_relic_guaranteed == 1u &&
+                            m.reward_relic_roll == 0u && rw.relic >= 0,
+                    "Z9: T-0113 — реликвия гарантирована на relic-цели (cmp01)");
+        }
+        {
+            int hits = 0;
+            int bad = 0;
+
+            for (k = 0; k < 500; k++) {
+                wah_game g;
+                wah_mission m;
+                wah_mission_reward rw;
+
+                game_init(&g, 12000u + (uint64_t)k, 0u);
+                memset(&m, 0, sizeof(m));
+                m.mission_no = 1u;
+                m.mission_done = 1u;
+                m.rng = (uint32_t)(k + 1); /* T-0113: бросок d100 */
+                if (wah_mission_grant_reward(&m, &g, &rw) != 1 ||
+                    m.reward_relic_guaranteed != 0u ||
+                    m.reward_relic_roll < 1u || m.reward_relic_roll > 100u) {
+                    bad++;
+                    continue;
+                }
+                if (m.reward_relic_roll <= 15u) {
+                    hits++;
+                    if (rw.relic < 0) {
+                        bad++;
+                    }
+                } else if (rw.relic != -1) {
+                    bad++;
+                }
+            }
+            t_check(&t, bad == 0 && hits > 45 && hits < 105,
+                    "Z9: T-0113 — обычная миссия: реликвия ~15% (500 бросков)");
+        }
+        WAH_PRINTF("selftest: Z9 T-0113 lore-goals/ambush0.8-1.4/xp25-250/relic15=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
