@@ -231,6 +231,20 @@ int main(void)
         g.marine.rank = WAH_RANK_SCOUT;
     }
 
+    /* T-0111: ближний бой — СРЕДНЕЕ кольцо ring 1 (rings-2), не только ring 2. */
+    {
+        wah_blip *b = &g.radar.blips[0];
+        b->ring = (uint8_t)(g.radar.rings - 2u);
+        b->lit = 0u;
+        b->lit_age_ms = 9999999u;
+        CHECK(wah_radar_blip_point_blank(&g.radar, b) == 1u);
+        CHECK(wah_radar_blip_state(&g.radar, b) == 2u);
+        b->ring = 0u;
+        CHECK(wah_radar_blip_point_blank(&g.radar, b) == 0u);
+        CHECK(wah_radar_blip_state(&g.radar, b) == 0u);
+        b->ring = (uint8_t)(g.radar.rings - 1u);
+    }
+
     /* Вплотную (ближнее кольцо): лит погашен, но блип виден всегда и ловится в цель. */
     {
         wah_blip *b = &g.radar.blips[0];

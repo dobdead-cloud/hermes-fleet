@@ -6972,20 +6972,32 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.radar.blips[0].hp < 30u,
                 "Z8: T-0111 — возрождённую цель снова можно бить");
 
-        /* 6) Автоогонь: сначала ближний (вплотную, вне луча), потом дальний по лучу. */
+        /* 6) Автоогонь: сначала ближний (СРЕДНЕЕ кольцо ring 1, T-0111 ревью),
+         * виден постоянно и вне луча, потом дальний по лучу. */
         clear_radar_blips(&e.g);
         e.g.radar.auspex_ms = 0u;
         e.g.radar.elapsed_ms = 400u;
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 90u, 1u, 0u);
-        set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 100u, 270u, 1u, 0u);
+        { /* дальний на луче — тусклый (50%), чтобы на скрине было видно,
+           * что в цель идёт именно ближний ring 1 */
+            uint32_t l0 = wah_radar_blip_lit_ms(&e.g.radar, &e.g.radar.blips[0]);
+            e.g.radar.blips[0].lit_age_ms = l0 / 2u + 10u;
+        }
+        set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 2u), 100u, 270u,
+                 0u, 99999u); /* ring 1 (R≈46 из 78): погашен, но ближний бой */
         e.g.radar.blip_count = 2u;
         e.g.radar.beam_angle = 90u;
         e.g.radar.heat = 0u;
         e.g.radar.ammo = 8u;
         e.g.radar.reload_until_ms = 0u;
+        t_check(&t, wah_radar_blip_point_blank(&e.g.radar, &e.g.radar.blips[1]) == 1u &&
+                        wah_radar_blip_point_blank(&e.g.radar, &e.g.radar.blips[0]) == 0u,
+                "Z8: T-0111 — ближний бой = ring 1 (среднее кольцо), ring 0 — нет");
+        t_check(&t, wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[1]) == 2u,
+                "Z8: T-0111 — блип на ring 1 виден постоянно (не затухает)");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.blips[0].hp == 100u,
-                "Z8: T-0111 — автоогонь сначала добивает ближнего (вплотную), не луч");
+                "Z8: T-0111 — автоогонь сначала добивает ближнего (ring 1), не луч");
         emu_render(&e);
         t_shot(&t, "t0111_priority_melee");
 
@@ -7019,7 +7031,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.ammo = 6u;
         e.g.radar.ammo_max = 8u;
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 60u, 1u, 0u);      /* яркое */
-        set_blip(&e.g, 1, WAH_BLIP_SINGLE, 1u, 30u, 180u, 1u, 0u);     /* тусклое */
+        set_blip(&e.g, 1, WAH_BLIP_SINGLE, 0u, 30u, 225u, 1u, 0u);     /* тусклое */
         set_blip(&e.g, 2, WAH_BLIP_SINGLE, 0u, 30u, 300u, 0u, 99999u); /* еле видно */
         {
             uint32_t l1 = wah_radar_blip_lit_ms(&e.g.radar, &e.g.radar.blips[1]);
