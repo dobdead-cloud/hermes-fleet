@@ -62,7 +62,7 @@ static void test_content(void)
     const cgi_content *c = cgi_content_get();
 
     CHECK(c != NULL);
-    CHECK_EQ(c->hash, 0xC1E31DC2u);
+    CHECK_EQ(c->hash, 0xFC0F0F67u);
     CHECK_EQ(c->rank_count, 9);
     CHECK_EQ(c->game_count, 6);
     CHECK_EQ(c->item_count, 6);

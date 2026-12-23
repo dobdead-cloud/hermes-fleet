@@ -66,15 +66,18 @@ void cgo_duel_start(cgo_duel *d, cgo_game *g);
 void cgo_duel_step(cgo_duel *d, cgo_game *g, uint32_t dt_ms);
 uint32_t cgo_duel_input(cgo_duel *d, cgo_game *g, uint8_t button, uint8_t down);
 
-/* --- Отражение вторжения --- */
+/* --- Отражение вторжения (V18.1 / V17.1): капсулы в 3 секторах --- */
 #define CGO_INV_TARGETS_MAX 32
 typedef struct {
     uint8_t done, won, perfect;
-    uint8_t lanes, aim, targets, required, breachesMax;
-    uint8_t hits, breaches, resolvedCount;
-    uint32_t intervalMs, travelMs, limitMs, elapsedMs;
-    uint8_t lane[CGO_INV_TARGETS_MAX];
-    uint8_t state[CGO_INV_TARGETS_MAX];   /* 0 нет, 1 сбита, 2 прорыв */
+    uint8_t targets, required, breachesMax, lanes;
+    uint8_t hits, breaches, resolved, turn;
+    uint8_t phase;         /* 0 подготовка, 1 окно цели, 2 попадание, 3 промах, 4 окончен */
+    uint8_t outcome[CGO_INV_TARGETS_MAX];  /* 0 ждёт, 1 сбита, 2 прорыв */
+    uint8_t lane[CGO_INV_TARGETS_MAX];     /* 0 лево, 1 центр, 2 право */
+    uint8_t shotLane;                      /* 0..2 или 0xFF — куда был выстрел */
+    uint32_t prepMs, periodMs, landMs;
+    uint32_t elapsedMs, limitMs, feedbackMs;
 } cgo_invasion;
 
 void cgo_invasion_start(cgo_invasion *v, cgo_game *g);
@@ -112,14 +115,33 @@ void cgo_forge_start(cgo_forge *f, cgo_game *g);
 void cgo_forge_step(cgo_forge *f, cgo_game *g, uint32_t dt_ms);
 uint32_t cgo_forge_input(cgo_forge *f, cgo_game *g, uint8_t button, uint8_t down);
 
-/* --- Арена --- */
+/* --- Арена (V18.1): замах / выпад / брешь, связка из трёх ударов --- */
+enum {
+    CGO_ARENA_SIG_SWING = 0,   /* замах: A — уклон; продолжение Ответ/Добей (C) */
+    CGO_ARENA_SIG_THRUST = 1,  /* выпад: B — парирование (первые 75% окна) или A — уклон; Ответ/Добей (C) */
+    CGO_ARENA_SIG_BREACH = 2   /* брешь: C — удар; продолжение только Добей (C) */
+};
+
 typedef struct {
     uint8_t done, won, perfect, rageUsed;
-    uint8_t waves, answersPerWave, wave, roundInWave;
+    uint8_t waves, exchangesPerWave, wave, exchangeInWave;
     uint8_t required[8];
     uint8_t waveSuccess, successTotal;
-    uint8_t mark, answered;
-    uint32_t elapsedMs, roundMs, roundSpanMs, windowMs, limitMs;
+    uint8_t order[3];          /* порядок сигналов текущей волны */
+    uint8_t sig;               /* текущий сигнал CGO_ARENA_SIG_* */
+    uint8_t answered;          /* исход первого действия решён */
+    uint8_t exchangeSuccess;   /* 1 — первое действие текущего обмена верное */
+    uint8_t firstKind;         /* 0 нет, 1 уклон (A), 2 парирование (B), 3 удар (C) */
+    uint8_t comboStep;         /* 0 нет, 1 ждёт Ответ, 2 ждёт Добей, 3 полная, 4 оборвана */
+    uint8_t combos;            /* число полных связок за бой */
+    uint8_t comboShield;       /* накопленный бонус щита (0..shieldMax) */
+    uint8_t comboShieldNormal, comboShieldParry, shieldMax;
+    uint32_t elapsedMs, exchangeMs, limitMs, exchangeSpanMs;
+    uint32_t respFrom, respTo, parryUntil;
+    uint32_t inactiveMs, comboMinMs, comboMaxMs;
+    uint32_t answerDeadlineMs, finisherDeadlineMs;
+    uint32_t prevActionMs;
+    uint32_t feedbackMs;
 } cgo_arena;
 
 void cgo_arena_start(cgo_arena *a, cgo_game *g);

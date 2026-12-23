@@ -12,7 +12,14 @@
     "win_will": 0,
     "win_shield": 0,
     "min_rank": 1,
-    "drop_pct": [44, 24, 7, 10, 14, 1],
+    "drop_pct": [
+      44,
+      24,
+      7,
+      10,
+      14,
+      1
+    ],
     "rules": {
       "attacks": 10,
       "required_parries": 6,
@@ -26,7 +33,7 @@
   {
     "id": "invasion",
     "title": "Отражение вторжения",
-    "objective": "Сбить 20 из 22 целей на трёх дорожках до третьего прорыва",
+    "objective": "Сбить 20 из 22 целей в трёх секторах до третьего прорыва",
     "seconds": 45,
     "chaos_cost": 3,
     "xp_win": 40,
@@ -36,14 +43,22 @@
     "win_will": 0,
     "win_shield": 0,
     "min_rank": 2,
-    "drop_pct": [39, 25, 7, 8, 20, 1],
+    "drop_pct": [
+      39,
+      25,
+      7,
+      8,
+      20,
+      1
+    ],
     "rules": {
       "targets": 22,
       "required_hits": 20,
-      "interval_ms": 2000,
-      "lanes": 3,
       "breaches": 3,
-      "travel_ms": 2000
+      "lanes": 3,
+      "prep_ms": 1000,
+      "interval_ms": 2000,
+      "land_ms": 600
     }
   },
   {
@@ -59,9 +74,20 @@
     "win_will": 4,
     "win_shield": 0,
     "min_rank": 1,
-    "drop_pct": [29, 33, 20, 5, 12, 1],
+    "drop_pct": [
+      29,
+      33,
+      20,
+      5,
+      12,
+      1
+    ],
     "rules": {
-      "chain_lengths": [3, 4, 5],
+      "chain_lengths": [
+        3,
+        4,
+        5
+      ],
       "show_ms": 600,
       "response_ms": 2000,
       "allowed_errors": 1
@@ -80,7 +106,14 @@
     "win_will": 1,
     "win_shield": 25,
     "min_rank": 1,
-    "drop_pct": [32, 10, 5, 5, 47, 1],
+    "drop_pct": [
+      32,
+      10,
+      5,
+      5,
+      47,
+      1
+    ],
     "rules": {
       "attempts": 5,
       "required_hits": 3,
@@ -93,7 +126,7 @@
   {
     "id": "arena",
     "title": "Арена",
-    "objective": "Пройти 5 волн по 12 секунд, пятая волна — босс",
+    "objective": "Пройти 5 волн по 12 секунд (3 обмена по 4 с); пятая волна — босс",
     "seconds": 60,
     "chaos_cost": 4,
     "xp_win": 50,
@@ -103,13 +136,48 @@
     "win_will": 1,
     "win_shield": 0,
     "min_rank": 3,
-    "drop_pct": [20, 29, 16, 17, 15, 3],
+    "drop_pct": [
+      20,
+      29,
+      16,
+      17,
+      15,
+      3
+    ],
     "rules": {
       "waves": 5,
-      "wave_ms": 12000,
-      "answers_per_wave": 3,
-      "required_answers": [2, 2, 2, 2, 3],
-      "answer_window_ms": 800
+      "exchanges_per_wave": 3,
+      "exchange_ms": 4000,
+      "inactive_ms": 350,
+      "response_from_ms": [
+        1100,
+        1150,
+        1200,
+        1250,
+        1300
+      ],
+      "response_to_ms": [
+        2100,
+        2050,
+        2000,
+        1950,
+        1900
+      ],
+      "parry_permille": 750,
+      "combo_min_ms": 140,
+      "combo_max_ms": 859,
+      "answer_deadline_ms": 2750,
+      "finisher_deadline_ms": 3250,
+      "combo_shield": 1,
+      "parry_combo_shield": 2,
+      "shield_max": 20,
+      "required_answers": [
+        2,
+        2,
+        2,
+        2,
+        3
+      ]
     }
   },
   {
@@ -125,7 +193,14 @@
     "win_will": 5,
     "win_shield": 0,
     "min_rank": 1,
-    "drop_pct": [39, 20, 8, 12, 20, 1],
+    "drop_pct": [
+      39,
+      20,
+      8,
+      12,
+      20,
+      1
+    ],
     "rules": {
       "inside_ms": 18000,
       "radius_px": 32,

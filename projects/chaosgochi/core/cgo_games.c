@@ -165,6 +165,13 @@ static void session_finish_ordinary(cgo_session *s, cgo_game *g)
         rage_gain = (uint8_t)((int)gd->win_rage + rage_bonus);
         will_gain = (uint8_t)((int)gd->win_will + will_bonus);
         shield_gain = gd->win_shield;
+        if (s->game == CGI_GAME_ARENA) {
+            uint32_t bonus = s->arena.comboShield;
+            if (bonus > s->arena.shieldMax) {
+                bonus = s->arena.shieldMax;
+            }
+            shield_gain = (uint8_t)(shield_gain + bonus);
+        }
         s->rage_gain = rage_gain;
         s->will_gain = will_gain;
         s->shield_gain = shield_gain;

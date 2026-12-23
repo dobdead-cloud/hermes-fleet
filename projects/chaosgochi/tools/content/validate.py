@@ -33,10 +33,15 @@ EXPECTED_PATH_IDS = ["blood", "plague", "abyss", "pride", "undivided"]
 GAME_RULE_KEYS = {
     "duel": {"attacks", "required_parries", "round_ms", "guard_ms",
              "parry_from_ms", "parry_until_ms", "counter_ms"},
-    "invasion": {"targets", "required_hits", "interval_ms", "lanes", "breaches", "travel_ms"},
+    "invasion": {"targets", "required_hits", "interval_ms", "lanes", "breaches",
+                 "prep_ms", "land_ms"},
     "ritual": {"chain_lengths", "show_ms", "response_ms", "allowed_errors"},
     "forge": {"attempts", "required_hits", "scale_max", "zone_width", "speed", "pause_ms"},
-    "arena": {"waves", "wave_ms", "answers_per_wave", "required_answers", "answer_window_ms"},
+    "arena": {"waves", "exchanges_per_wave", "exchange_ms", "inactive_ms",
+              "response_from_ms", "response_to_ms", "parry_permille",
+              "combo_min_ms", "combo_max_ms", "answer_deadline_ms",
+              "finisher_deadline_ms", "combo_shield", "parry_combo_shield",
+              "shield_max", "required_answers"},
     "control": {"inside_ms", "radius_px", "field_x", "impulse_interval_ms", "impulse",
                 "vmax", "accel", "brake"},
 }
@@ -171,8 +176,31 @@ def check_games(data, errors):
                 errors.append("[E_RULES] forge: zone_width < scale_max")
         if gid == "arena":
             req = rules.get("required_answers") or []
-            if len(req) != rules.get("waves") or any(v > rules.get("answers_per_wave", 0) for v in req):
-                errors.append("[E_RULES] arena: required_answers длины waves и <= answers_per_wave")
+            waves = rules.get("waves", 0)
+            if len(req) != waves or any(v > rules.get("exchanges_per_wave", 0) for v in req):
+                errors.append("[E_RULES] arena: required_answers длины waves и <= exchanges_per_wave")
+            rf = rules.get("response_from_ms") or []
+            rt = rules.get("response_to_ms") or []
+            ex = rules.get("exchange_ms", 0)
+            inact = rules.get("inactive_ms", 0)
+            if len(rf) != waves or len(rt) != waves:
+                errors.append("[E_RULES] arena: response_from_ms/response_to_ms длины waves")
+            else:
+                for w in range(waves):
+                    if not (inact < rf[w] < rt[w] <= ex):
+                        errors.append(f"[E_RULES] arena: окно волны {w+1} вне (inactive, exchange]")
+            if not (0 < rules.get("parry_permille", 0) <= 1000):
+                errors.append("[E_RULES] arena: parry_permille в 1..1000")
+            if not (0 <= rules.get("combo_min_ms", 0) <= rules.get("combo_max_ms", 0)):
+                errors.append("[E_RULES] arena: combo_min_ms <= combo_max_ms")
+            if rules.get("answer_deadline_ms", 0) > ex or rules.get("finisher_deadline_ms", 0) > ex:
+                errors.append("[E_RULES] arena: дедлайны связки <= exchange_ms")
+            if rules.get("finisher_deadline_ms", 0) < rules.get("answer_deadline_ms", 0):
+                errors.append("[E_RULES] arena: финишёр не раньше Ответа")
+            if rules.get("parry_combo_shield", 0) < rules.get("combo_shield", 0):
+                errors.append("[E_RULES] arena: парирование даёт не меньше обычной связки")
+            if rules.get("shield_max", 0) > 100:
+                errors.append("[E_RULES] arena: shield_max <= 100")
         if gid == "control":
             if rules.get("inside_ms", 0) >= g.get("seconds", 0) * 1000:
                 errors.append("[E_RULES] control: inside_ms < seconds*1000")

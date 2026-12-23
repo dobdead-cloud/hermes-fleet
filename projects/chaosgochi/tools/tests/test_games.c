@@ -34,6 +34,14 @@ static void fresh(cgo_game *g)
     cgo_init(g, 4242u);
 }
 
+static void session_reset(cgo_session *s, cgo_game *g)
+{
+    if (s->active && !s->finished) {
+        cgo_session_cancel(s, g);
+    }
+    fresh(g);
+}
+
 static int stock_sum(const cgo_game *g)
 {
     int s = 0;
@@ -81,12 +89,12 @@ static void duel_plan(cgo_session *s, cgo_game *g, const char *plan)
 static void invasion_play(cgo_session *s, cgo_game *g, uint32_t skip_mask)
 {
     int k;
-    uint32_t interval = s->invasion.intervalMs;
 
     for (k = 0; k < 22 && !s->finished; k++) {
-        uint32_t target = (uint32_t)k * interval;
-        if (s->invasion.elapsedMs < target) {
-            cgo_session_step(s, g, target - s->invasion.elapsedMs);
+        uint32_t wt = s->invasion.prepMs + (uint32_t)k * s->invasion.periodMs +
+                      s->invasion.landMs + 200u;
+        if (s->invasion.elapsedMs < wt) {
+            cgo_session_step(s, g, wt - s->invasion.elapsedMs);
         }
         if (s->finished) {
             break;
@@ -94,13 +102,15 @@ static void invasion_play(cgo_session *s, cgo_game *g, uint32_t skip_mask)
         if (skip_mask & (1u << k)) {
             continue;
         }
-        while (s->invasion.aim < s->invasion.lane[k]) {
-            cgo_session_input(s, g, (uint8_t)CGO_BTN_C, 1u);
+        if (s->invasion.turn != (uint8_t)k || s->invasion.outcome[k] != 0u) {
+            continue;
         }
-        while (s->invasion.aim > s->invasion.lane[k]) {
-            cgo_session_input(s, g, (uint8_t)CGO_BTN_A, 1u);
+        {
+            uint8_t lane = s->invasion.lane[k];
+            uint8_t btn = lane == 0u ? (uint8_t)CGO_BTN_A :
+                          lane == 1u ? (uint8_t)CGO_BTN_B : (uint8_t)CGO_BTN_C;
+            cgo_session_input(s, g, btn, 1u);
         }
-        cgo_session_input(s, g, (uint8_t)CGO_BTN_B, 1u);
     }
     if (!s->finished) {
         cgo_session_step(s, g, 2000u);
@@ -165,12 +175,69 @@ static void forge_plan(cgo_session *s, cgo_game *g, const char *plan)
     }
 }
 
-static void arena_answer(cgo_session *s, cgo_game *g, int answer)
+static uint8_t arena_first_button(const cgo_arena *a, int parry_on_thrust)
 {
-    if (answer) {
-        cgo_session_input(s, g, s->arena.mark, 1u);
+    if (a->sig == (uint8_t)CGO_ARENA_SIG_SWING) {
+        return (uint8_t)CGO_BTN_A;
     }
-    cgo_session_step(s, g, 4000u - s->arena.roundMs);
+    if (a->sig == (uint8_t)CGO_ARENA_SIG_THRUST) {
+        return parry_on_thrust ? (uint8_t)CGO_BTN_B : (uint8_t)CGO_BTN_A;
+    }
+    return (uint8_t)CGO_BTN_C;
+}
+
+static void arena_finish_exchange(cgo_session *s, cgo_game *g)
+{
+    if (!s->finished && s->arena.exchangeMs < s->arena.exchangeSpanMs) {
+        cgo_session_step(s, g, s->arena.exchangeSpanMs - s->arena.exchangeMs);
+    }
+}
+
+/* mode 0 - провал (таймаут), 1 - верное первое действие без связки,
+ * 2 - полная связка с парированием на выпаде, 3 - полная связка с уклоном. */
+static void arena_play_exchange(cgo_session *s, cgo_game *g, int mode)
+{
+    cgo_arena *a = &s->arena;
+    uint32_t t;
+    uint8_t btn;
+
+    if (s->finished) {
+        return;
+    }
+    if (mode == 0) {
+        if (a->respTo > a->exchangeMs) {
+            cgo_session_step(s, g, a->respTo - a->exchangeMs + 1u);
+        }
+        arena_finish_exchange(s, g);
+        return;
+    }
+    t = a->respFrom + 100u;
+    if (t >= a->respTo) {
+        t = a->respFrom;
+    }
+    if (t > a->exchangeMs) {
+        cgo_session_step(s, g, t - a->exchangeMs);
+    }
+    if (s->finished) {
+        return;
+    }
+    btn = arena_first_button(a, mode == 2);
+    cgo_session_input(s, g, btn, 1u);
+    if ((mode == 2 || mode == 3) && a->answered && a->exchangeSuccess) {
+        t = a->prevActionMs + 200u;
+        if (t > a->exchangeMs) {
+            cgo_session_step(s, g, t - a->exchangeMs);
+        }
+        cgo_session_input(s, g, (uint8_t)CGO_BTN_C, 1u);
+        if (a->sig != (uint8_t)CGO_ARENA_SIG_BREACH && a->comboStep == 2u) {
+            t = a->prevActionMs + 200u;
+            if (t > a->exchangeMs) {
+                cgo_session_step(s, g, t - a->exchangeMs);
+            }
+            cgo_session_input(s, g, (uint8_t)CGO_BTN_C, 1u);
+        }
+    }
+    arena_finish_exchange(s, g);
 }
 
 static void arena_perfect(cgo_session *s, cgo_game *g)
@@ -178,7 +245,16 @@ static void arena_perfect(cgo_session *s, cgo_game *g)
     int r;
 
     for (r = 0; r < 15 && !s->finished; r++) {
-        arena_answer(s, g, 1);
+        arena_play_exchange(s, g, 1);
+    }
+}
+
+static void arena_combos(cgo_session *s, cgo_game *g, int mode)
+{
+    int r;
+
+    for (r = 0; r < 15 && !s->finished; r++) {
+        arena_play_exchange(s, g, mode);
     }
 }
 
@@ -197,7 +273,7 @@ static void control_hold(cgo_session *s, cgo_game *g, uint8_t btn)
 static void test_start_rules(void)
 {
     cgo_game g;
-    cgo_session s;
+    cgo_session s = {0};
     int rc;
 
     fresh(&g);
@@ -264,7 +340,7 @@ static void test_start_rules(void)
 static void test_duel(void)
 {
     cgo_game g;
-    cgo_session s;
+    cgo_session s = {0};
     int base_stock;
 
     /* Идеальная Дуэль: 10/10. */
@@ -410,21 +486,27 @@ static void test_duel(void)
 static void test_invasion(void)
 {
     cgo_game g;
-    cgo_session s;
+    cgo_session s = {0};
+
+    memset(&s, 0, sizeof(s));
     int base_stock;
 
-    /* Идеально: 22/22. */
-    fresh(&g);
+    /* Идеально: 22/22, 0 прорывов, бой идёт все 45 с. */
+    session_reset(&s, &g);
     g.hero.xp = 200u;
     base_stock = stock_sum(&g);
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_INVASION), CGO_START_OK);
-    CHECK_EQ(g.hero.chaos, 52);        /* 55 − 3 */
+    CHECK_EQ(g.hero.chaos, 52);        /* 55 - 3 */
+    CHECK_EQ(s.invasion.prepMs, 1000);
+    CHECK_EQ(s.invasion.periodMs, 2000);
+    CHECK_EQ(s.invasion.landMs, 600);
     invasion_play(&s, &g, 0u);
     CHECK_EQ(s.finished, 1);
     CHECK_EQ(s.won, 1);
     CHECK_EQ(s.perfect, 1);
     CHECK_EQ(s.invasion.hits, 22);
     CHECK_EQ(s.invasion.breaches, 0);
+    CHECK_EQ(s.invasion.elapsedMs, 45000);
     CHECK_EQ(s.xp_gained, 40);
     CHECK_EQ(g.hero.xp, 240);
     CHECK_EQ(g.hero.rage, 13);         /* 10 + 3 */
@@ -434,8 +516,8 @@ static void test_invasion(void)
     CHECK_EQ(g.hero.perfectByGame[CGI_GAME_INVASION], 1);
     CHECK_EQ(stock_sum(&g), base_stock + 1);
 
-    /* 20 из 22, два прорыва — победа без идеала. */
-    fresh(&g);
+    /* 20 из 22, два прорыва - победа без идеала. */
+    session_reset(&s, &g);
     g.hero.xp = 200u;
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_INVASION), CGO_START_OK);
     invasion_play(&s, &g, (1u << 0) | (1u << 1));
@@ -445,10 +527,10 @@ static void test_invasion(void)
     CHECK_EQ(s.invasion.hits, 20);
     CHECK_EQ(s.invasion.breaches, 2);
     CHECK_EQ(s.xp_gained, 40);
-    CHECK_EQ(g.hero.perfect, 0);
+    CHECK_EQ(g.hero.perfectByGame[CGI_GAME_INVASION], 0);
 
-    /* Ничего не делаем: 3-й прорыв на 6000 мс — поражение. */
-    fresh(&g);
+    /* Ничего не делаем: прорывы на 3000, 5000, 7000 мс - поражение. */
+    session_reset(&s, &g);
     g.hero.xp = 200u;
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_INVASION), CGO_START_OK);
     {
@@ -460,42 +542,103 @@ static void test_invasion(void)
     CHECK_EQ(s.finished, 1);
     CHECK_EQ(s.won, 0);
     CHECK_EQ(s.invasion.breaches, 3);
-    CHECK_EQ(s.invasion.elapsedMs, 6000);
+    CHECK_EQ(s.invasion.elapsedMs, 7000);
     CHECK_EQ(s.xp_gained, 10);
     CHECK_EQ(g.hero.xp, 210);
     CHECK_EQ(g.hero.losses, 1);
-    CHECK_EQ(g.hero.shield, 62);       /* 70 − 8 */
+    CHECK_EQ(g.hero.shield, 62);       /* 70 - 8 */
     CHECK_EQ(g.hero.chaos, 52);
     CHECK_EQ(g.hero.rage, 10);
     CHECK_EQ(s.loot_item, -1);
 
-    /* Прицел: границы 0..2, выстрел в пустую дорожку без эффекта. */
-    fresh(&g);
+    /* Подготовка 1000 и высадка 600 мс: нажатия игнорируются; окно с 1600. */
+    session_reset(&s, &g);
     g.hero.xp = 200u;
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_INVASION), CGO_START_OK);
-    CHECK_EQ(s.invasion.aim, 1);
-    cgo_session_input(&s, &g, CGO_BTN_C, 1u);
-    CHECK_EQ(s.invasion.aim, 2);
-    cgo_session_input(&s, &g, CGO_BTN_C, 1u);
-    CHECK_EQ(s.invasion.aim, 2);
-    cgo_session_input(&s, &g, CGO_BTN_A, 1u);
-    cgo_session_input(&s, &g, CGO_BTN_A, 1u);
-    CHECK_EQ(s.invasion.aim, 0);
-    cgo_session_input(&s, &g, CGO_BTN_A, 1u);
-    CHECK_EQ(s.invasion.aim, 0);
+    cgo_session_step(&s, &g, 500u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), 0u);
+    CHECK_EQ(s.invasion.hits, 0);
+    cgo_session_step(&s, &g, 1099u);   /* elapsed 1599: ещё высадка */
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), 0u);
+    CHECK_EQ(s.invasion.hits, 0);
+    cgo_session_step(&s, &g, 1u);      /* elapsed 1600: окно открылось */
     {
-        uint8_t empty_lane = (uint8_t)((s.invasion.lane[0] + 1u) % s.invasion.lanes);
-        s.invasion.aim = empty_lane;
-        CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_B, 1u), 0u);
+        uint8_t lane = s.invasion.lane[0];
+        uint8_t btn = lane == 0u ? (uint8_t)CGO_BTN_A :
+                      lane == 1u ? (uint8_t)CGO_BTN_B : (uint8_t)CGO_BTN_C;
+        CHECK_EQ(cgo_session_input(&s, &g, btn, 1u), CGO_EV_HIT);
+        CHECK_EQ(s.invasion.hits, 1);
+        CHECK_EQ(s.invasion.outcome[0], 1);
+    }
+
+    /* Один выстрел на цель: неверная кнопка = прорыв, повтор игнорируется. */
+    session_reset(&s, &g);
+    g.hero.xp = 200u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_INVASION), CGO_START_OK);
+    cgo_session_step(&s, &g, 1800u);
+    {
+        uint8_t lane = s.invasion.lane[0];
+        uint8_t wrong = (uint8_t)((lane + 1u) % 3u);
+        uint8_t wbtn = wrong == 0u ? (uint8_t)CGO_BTN_A :
+                       wrong == 1u ? (uint8_t)CGO_BTN_B : (uint8_t)CGO_BTN_C;
+        uint8_t cbtn = lane == 0u ? (uint8_t)CGO_BTN_A :
+                       lane == 1u ? (uint8_t)CGO_BTN_B : (uint8_t)CGO_BTN_C;
+        CHECK_EQ(cgo_session_input(&s, &g, wbtn, 1u), CGO_EV_MISS);
+        CHECK_EQ(s.invasion.breaches, 1);
+        CHECK_EQ(s.invasion.hits, 0);
+        CHECK_EQ(s.invasion.outcome[0], 2);
+        CHECK_EQ(cgo_session_input(&s, &g, cbtn, 1u), 0u);   /* повторно - мимо */
+        CHECK_EQ(s.invasion.breaches, 1);
         CHECK_EQ(s.invasion.hits, 0);
     }
+
+    /* 20 попаданий не обрывают бой: играем до последней капсулы. */
+    session_reset(&s, &g);
+    g.hero.xp = 200u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_INVASION), CGO_START_OK);
+    {
+        int k;
+        for (k = 0; k < 20 && !s.finished; k++) {
+            uint32_t wt = s.invasion.prepMs + (uint32_t)k * s.invasion.periodMs +
+                          s.invasion.landMs + 200u;
+            cgo_session_step(&s, &g, wt - s.invasion.elapsedMs);
+            {
+                uint8_t lane = s.invasion.lane[k];
+                uint8_t btn = lane == 0u ? (uint8_t)CGO_BTN_A :
+                              lane == 1u ? (uint8_t)CGO_BTN_B : (uint8_t)CGO_BTN_C;
+                cgo_session_input(&s, &g, btn, 1u);
+            }
+        }
+    }
+    CHECK_EQ(s.invasion.hits, 20);
+    CHECK_EQ(s.finished, 0);
+    cgo_session_step(&s, &g, 7000u);   /* два оставшихся пропуска на 43000 и 45000 */
+    CHECK_EQ(s.finished, 1);
+    CHECK_EQ(s.won, 1);
+    CHECK_EQ(s.perfect, 0);
+    CHECK_EQ(s.invasion.hits, 20);
+    CHECK_EQ(s.invasion.breaches, 2);
+    CHECK_EQ(s.invasion.elapsedMs, 45000);
+    CHECK_EQ(s.xp_gained, 40);
+
+    /* Отмена: цена не возвращается, наград и поражения нет. */
+    session_reset(&s, &g);
+    g.hero.xp = 200u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_INVASION), CGO_START_OK);
+    CHECK_EQ(g.hero.chaos, 52);
     cgo_session_cancel(&s, &g);
+    CHECK_EQ(s.finished, 1);
+    CHECK_EQ(s.won, 0);
+    CHECK_EQ(g.hero.chaos, 52);
+    CHECK_EQ(g.hero.xp, 200);
+    CHECK_EQ(g.hero.losses, 0);
+    CHECK_EQ(g.hero.wins, 0);
 }
 
 static void test_ritual(void)
 {
     cgo_game g;
-    cgo_session s;
+    cgo_session s = {0};
     int base_stock;
 
     /* Идеальный Ритуал: 12/12. */
@@ -598,7 +741,7 @@ static void test_ritual(void)
 static void test_forge(void)
 {
     cgo_game g;
-    cgo_session s;
+    cgo_session s = {0};
 
     /* Идеал: 5/5 — 20 XP, +25 щита, +1 воли, без урона. */
     fresh(&g);
@@ -701,13 +844,22 @@ static void test_forge(void)
 static void test_arena(void)
 {
     cgo_game g;
-    cgo_session s;
+    cgo_session s = {0};
 
-    /* Идеал: 15/15, босс повержен. */
-    fresh(&g);
+    memset(&s, 0, sizeof(s));
+
+    /* Идеал: 15/15 без связок, босс повержен. */
+    session_reset(&s, &g);
     g.hero.xp = 500u;                  /* Раптор */
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
-    CHECK_EQ(g.hero.chaos, 51);        /* 55 − 4 */
+    CHECK_EQ(g.hero.chaos, 51);        /* 55 - 4 */
+    CHECK_EQ(s.arena.waves, 5);
+    CHECK_EQ(s.arena.exchangesPerWave, 3);
+    CHECK_EQ(s.arena.exchangeSpanMs, 4000);
+    CHECK_EQ(s.arena.inactiveMs, 350);
+    CHECK_EQ(s.arena.respFrom, 1100);
+    CHECK_EQ(s.arena.respTo, 2100);
+    CHECK_EQ(s.arena.parryUntil, 1850);
     arena_perfect(&s, &g);
     CHECK_EQ(s.finished, 1);
     CHECK_EQ(s.won, 1);
@@ -715,10 +867,14 @@ static void test_arena(void)
     CHECK_EQ(s.boss_win, 1);
     CHECK_EQ(s.arena.successTotal, 15);
     CHECK_EQ(s.arena.wave, 5);
+    CHECK_EQ(s.arena.elapsedMs, 60000);
+    CHECK_EQ(s.arena.combos, 0);
+    CHECK_EQ(s.arena.comboShield, 0);
     CHECK_EQ(s.xp_gained, 50);
     CHECK_EQ(g.hero.xp, 550);
     CHECK_EQ(g.hero.rage, 15);         /* 10 + 5 */
     CHECK_EQ(g.hero.will, 71);
+    CHECK_EQ(g.hero.shield, 70);
     CHECK_EQ(g.hero.bosses, 1);
     CHECK_EQ(g.hero.favor, 2);         /* boss_win */
     CHECK_EQ(g.hero.glory, 2);
@@ -726,50 +882,46 @@ static void test_arena(void)
     CHECK_EQ(g.hero.perfectByGame[CGI_GAME_ARENA], 1);
     CHECK_EQ(g.hero.winsByGame[CGI_GAME_ARENA], 1);
 
-    /* Волна 1 провалена (0 из 3) — поражение на 12000 мс. */
-    fresh(&g);
+    /* Волна 1 провалена (0 из 3) - поражение на 12000 мс. */
+    session_reset(&s, &g);
     g.hero.xp = 500u;
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
     {
         int r;
         for (r = 0; r < 3 && !s.finished; r++) {
-            arena_answer(&s, &g, 0);
+            arena_play_exchange(&s, &g, 0);
         }
     }
     CHECK_EQ(s.finished, 1);
     CHECK_EQ(s.won, 0);
     CHECK_EQ(s.arena.elapsedMs, 12000);
     CHECK_EQ(g.hero.losses, 1);
-    CHECK_EQ(g.hero.shield, 58);       /* 70 − 12 */
+    CHECK_EQ(g.hero.shield, 58);       /* 70 - 12 */
     CHECK_EQ(g.hero.xp, 512);          /* 500 + 12 */
     CHECK_EQ(g.hero.bosses, 0);
     CHECK_EQ(g.hero.favor, 0);
     CHECK_EQ(s.xp_gained, 12);
 
     /* В первых волнах достаточно 2 из 3. */
-    fresh(&g);
+    session_reset(&s, &g);
     g.hero.xp = 500u;
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
-    arena_answer(&s, &g, 1);
-    arena_answer(&s, &g, 1);
-    arena_answer(&s, &g, 0);           /* таймаут на 3-м раунде волны 1 */
+    arena_play_exchange(&s, &g, 1);
+    arena_play_exchange(&s, &g, 1);
+    arena_play_exchange(&s, &g, 0);    /* таймаут на 3-м обмене волны 1 */
     CHECK_EQ(s.arena.wave, 1);
     CHECK_EQ(s.arena.waveSuccess, 0);
     CHECK_EQ(s.finished, 0);
     cgo_session_cancel(&s, &g);
 
-    /* Босс-волна требует 3 из 3: 2 из 3 — поражение в конце. */
-    fresh(&g);
+    /* Босс-волна требует 3 из 3: 2 из 3 - поражение в конце. */
+    session_reset(&s, &g);
     g.hero.xp = 500u;
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
     {
         int r;
         for (r = 0; r < 15 && !s.finished; r++) {
-            if (r == 14) {
-                arena_answer(&s, &g, 0);   /* последний раунд босс-волны промах */
-            } else {
-                arena_answer(&s, &g, 1);
-            }
+            arena_play_exchange(&s, &g, r == 14 ? 0 : 1);
         }
     }
     CHECK_EQ(s.finished, 1);
@@ -779,15 +931,15 @@ static void test_arena(void)
     CHECK_EQ(g.hero.bosses, 0);
     CHECK_EQ(g.hero.chaos, 51);
 
-    /* Ярость-спасение на Арене: 80 → таймаут 1-го раунда спасён, не идеал. */
-    fresh(&g);
+    /* Ярость-спасение: 80 -> 60, первый таймаут спасён, связки и идеал потеряны. */
+    session_reset(&s, &g);
     g.hero.xp = 500u;
     g.hero.rage = 80u;
     CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
     {
         int r;
         for (r = 0; r < 15 && !s.finished; r++) {
-            arena_answer(&s, &g, r == 0 ? 0 : 1);
+            arena_play_exchange(&s, &g, r == 0 ? 0 : 1);
         }
     }
     CHECK_EQ(s.finished, 1);
@@ -800,7 +952,7 @@ static void test_arena(void)
     CHECK_EQ(g.hero.bosses, 1);
 
     /* Кровь: +3 ярости за победу на Арене (5 + 3 = 8). */
-    fresh(&g);
+    session_reset(&s, &g);
     g.hero.xp = 500u;
     g.hero.winsByGame[CGI_GAME_DUEL] = 5u;
     g.hero.winsByGame[CGI_GAME_ARENA] = 5u;
@@ -810,12 +962,190 @@ static void test_arena(void)
     CHECK_EQ(s.won, 1);
     CHECK_EQ(s.rage_gain, 8);
     CHECK_EQ(g.hero.rage, 18);
+
+    /* Связки: 15 полных, на выпадах парирование (+2) -> 20 (потолок) щита. */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    arena_combos(&s, &g, 2);
+    CHECK_EQ(s.finished, 1);
+    CHECK_EQ(s.won, 1);
+    CHECK_EQ(s.perfect, 1);            /* связки идеал не портят */
+    CHECK_EQ(s.arena.combos, 15);
+    CHECK_EQ(s.arena.comboShield, 20);
+    CHECK_EQ(s.shield_gain, 20);
+    CHECK_EQ(g.hero.shield, 90);       /* 70 + 20 */
+
+    /* Связки с уклоном на выпадах: 15 x 1 = 15 щита. */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    arena_combos(&s, &g, 3);
+    CHECK_EQ(s.finished, 1);
+    CHECK_EQ(s.won, 1);
+    CHECK_EQ(s.arena.combos, 15);
+    CHECK_EQ(s.arena.comboShield, 15);
+    CHECK_EQ(s.shield_gain, 15);
+    CHECK_EQ(g.hero.shield, 85);
+
+    /* Бонус связок не начисляется без победы над боссом. */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    {
+        int r;
+        for (r = 0; r < 15 && !s.finished; r++) {
+            arena_play_exchange(&s, &g, r == 14 ? 0 : 2);
+        }
+    }
+    CHECK_EQ(s.finished, 1);
+    CHECK_EQ(s.won, 0);
+    CHECK(s.arena.comboShield > 0);
+    CHECK_EQ(s.shield_gain, 0);
+    CHECK_EQ(g.hero.shield, 58);       /* 70 - 12 урона, без бонуса */
+
+    /* До 350 мс кнопки не действуют; 350..1100 - раннее нажатие = ошибка. */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    cgo_session_step(&s, &g, 349u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), 0u);
+    CHECK_EQ(s.arena.answered, 0);
+    cgo_session_step(&s, &g, 1u);      /* 350 */
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), CGO_EV_MISS);
+    CHECK_EQ(s.arena.answered, 1);
+    CHECK_EQ(s.arena.exchangeSuccess, 0);
+
+    /* Выпад: парирование B только первые 75% окна (1100..1850). */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_THRUST;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_THRUST;
+    cgo_session_step(&s, &g, 1850u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_B, 1u), CGO_EV_MISS);
+    CHECK_EQ(s.arena.exchangeSuccess, 0);
+
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_THRUST;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_THRUST;
+    cgo_session_step(&s, &g, 1849u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_B, 1u), CGO_EV_HIT);
+    CHECK_EQ(s.arena.firstKind, 2);
+    CHECK_EQ(s.arena.exchangeSuccess, 1);
+
+    /* Уклон A на выпаде доступен всё окно, до последней мс. */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_THRUST;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_THRUST;
+    cgo_session_step(&s, &g, 2099u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), CGO_EV_HIT);
+
+    /* Верхняя граница окна не входит: 2100 - уже таймаут. */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    cgo_session_step(&s, &g, 2100u);
+    CHECK_EQ(s.arena.answered, 1);
+    CHECK_EQ(s.arena.exchangeSuccess, 0);
+    CHECK_EQ(s.arena.comboStep, 4);
+
+    /* Замах: верная A; связка 140..859 мс; 139 и 860 рвут её. */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_SWING;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_SWING;
+    cgo_session_step(&s, &g, 1200u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), CGO_EV_HIT);
+    cgo_session_step(&s, &g, 139u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), 0u);
+    CHECK_EQ(s.arena.comboStep, 4);
+    CHECK_EQ(s.arena.combos, 0);
+
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_SWING;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_SWING;
+    cgo_session_step(&s, &g, 1200u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), CGO_EV_HIT);
+    cgo_session_step(&s, &g, 140u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), CGO_EV_HIT);
+    CHECK_EQ(s.arena.comboStep, 2);
+    cgo_session_step(&s, &g, 859u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), CGO_EV_HIT);
+    CHECK_EQ(s.arena.comboStep, 3);
+    CHECK_EQ(s.arena.combos, 1);
+    CHECK_EQ(s.arena.comboShield, 1);
+
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_SWING;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_SWING;
+    cgo_session_step(&s, &g, 1200u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), CGO_EV_HIT);
+    cgo_session_step(&s, &g, 860u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), 0u);
+    CHECK_EQ(s.arena.comboStep, 4);
+
+    /* Ответ не позже 2750 мс; Добей - не позже 3250 мс. */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_SWING;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_SWING;
+    cgo_session_step(&s, &g, 2050u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), CGO_EV_HIT);
+    cgo_session_step(&s, &g, 750u);    /* t = 2800 > 2750 */
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), 0u);
+    CHECK_EQ(s.arena.comboStep, 4);
+
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_SWING;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_SWING;
+    cgo_session_step(&s, &g, 2050u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), CGO_EV_HIT);
+    cgo_session_step(&s, &g, 450u);    /* t = 2500: Ответ */
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), CGO_EV_HIT);
+    cgo_session_step(&s, &g, 400u);    /* t = 2900: Добей (<=3250) */
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), CGO_EV_HIT);
+    CHECK_EQ(s.arena.combos, 1);
+
+    /* Брешь: первая C - удар, затем только Добей (C). */
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_BREACH;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_BREACH;
+    cgo_session_step(&s, &g, 1200u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_A, 1u), CGO_EV_MISS);
+
+    session_reset(&s, &g);
+    g.hero.xp = 500u;
+    CHECK_EQ(cgo_session_start(&s, &g, CGI_GAME_ARENA), CGO_START_OK);
+    s.arena.sig = (uint8_t)CGO_ARENA_SIG_BREACH;
+    s.arena.order[0] = (uint8_t)CGO_ARENA_SIG_BREACH;
+    cgo_session_step(&s, &g, 1200u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), CGO_EV_HIT);
+    CHECK_EQ(s.arena.comboStep, 2);     /* сразу ждёт Добей, без Ответа */
+    cgo_session_step(&s, &g, 200u);
+    CHECK_EQ(cgo_session_input(&s, &g, CGO_BTN_C, 1u), CGO_EV_HIT);
+    CHECK_EQ(s.arena.combos, 1);
+    CHECK_EQ(s.arena.comboShield, 1);
 }
 
 static void test_control(void)
 {
     cgo_game g;
-    cgo_session s;
+    cgo_session s = {0};
 
     /* Обычное Подавление: держим тормоз [B] — сфера в круге все 25 с (идеал). */
     fresh(&g);
@@ -926,7 +1256,7 @@ static void test_control(void)
 static void test_path_rewards(void)
 {
     cgo_game g;
-    cgo_session s;
+    cgo_session s = {0};
 
     /* Кровь: Дуэль +3 ярости к базовым +2 = 5. */
     fresh(&g);
