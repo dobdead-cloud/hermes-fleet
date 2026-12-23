@@ -570,6 +570,11 @@ NVS-слоты `save_a`/`save_b`, blob ≤ 2 КБ, CRC32, `saveVersion = 1`;
 несовпадение версии/битый CRC → чистый сброс (новый Отступник).
 
 ```
+Блоб: `[CGSV][version u16][payload_len u16][payload][crc32 u32]`: CRC32 (IEEE)
+по байтам `header + payload`, little-endian, максимум 512 Б (`CGO_SAVE_BLOB_MAX`);
+чужой magic/версия/длина/CRC → отказ, состояние не меняется.
+
+```
 Hero:
   hp, shield, chaos, rage, will : u8 (0..100)
   xp : u32
@@ -579,19 +584,25 @@ Hero:
   path : u8 (0 нет, 1 blood, 2 plague, 3 abyss, 4 pride, 5 undivided)
   pathAt : u32 (игровые сек, до какого момента смена закрыта)
   wins, losses, perfect : u16
-  winsByGame[6] : u16, winsToday[6] : u8 (для Неделимого/дня)
-  bosses : u16, healed : u32, healedToday? : —
+  winsByGame[6] : u16, perfectByGame[6] : u16 (Гордыня), winsToday[6] : u8
+  bosses : u16, healed : u32
   todayXp : u16, xpDay : u32
-  time : u32 (игровые сек с рождения), partialMs : u16
+  time : u32 (игровые сек с рождения), partialMs : u16 (резерв, 0)
   restAt, foodAt : u32 (таймеры 6 ч помощи)
   ascendAt : u32 (начало прошлой попытки), ascendRoll : i8 (−1 нет, 0..99)
-  ascended : u8 (Демон-принц), lastResult : u8
+  ascended : u8, dead: derived (hp==0), deadCause : u8, lastResult : u8
 DeviceProgress:
-  saveVersion = 1, timeScale : u8 (1/60), soundOn : u8, brightness : u8
+  timeScale : u8 (1/60), soundOn : u8, brightness : u8
   deadCount : u16, fallen[8] : {rank u8, days u16, cause u8}
   lastUpdateEpoch : u32
+RNG: s[4] : u32 (xoshiro128**; состояние пишется в сейв — перезагрузка не
+     перебрасывает результат обряда и другие броски)
 ```
 
+- После десериализации: `emergency` не хранится; `ascendRoll >= 0 && !ascended`
+  (сейв сделан во время обряда) и `chaos >= 100` (сейв в экстренном
+  Подавлении) обрабатываются `cgo_load_fixup()`: обряд → провал (`Хаос 85`,
+  `ascendRoll = −1`, реликвии целы), Подавление → поражение (§9.7).
 - Сохранение — после каждого значимого события (использование ресурса, конец
   игры, тик часа, выбор пути, обряд, гибель) и по таймеру.
 - На загрузке: `emergency`-флаг в сейв не пишется; если устройство выключилось
@@ -637,7 +648,7 @@ DeviceProgress:
 |---|---|---|
 | 0 | Импорт V16, SPEC v1, STATE, DECISIONS, REGISTRY | сделано (SPEC v1, 2026-12-23) |
 | 1 | Контент JSON (имена, игры, дроп, пути, дельты, тексты) → схемы → валидатор → пакер; сборка `assets.bin` из `import\v16` + QA (размеры, палитры, хеши) | сделано (2026-12-23): 6 JSON + 6 схем, `validate.py` OK, `test_validator.py` 10/10, `pack.py` → `core/content.h/.c` (hash `0xC1E31DC2`), `assets.bin` 4 655 626 Б, `qa_assets.py` PASS |
-| 2 | Ядро C99: модель, время/тик/оффлайн, ранги/кап, добыча, предметы, пути, скрытые, Вознесение, сейв v1 (CRC), RNG; юнит-тесты | todo |
+| 2 | Ядро C99: модель, время/тик/оффлайн, ранги/кап, добыча, предметы, пути, скрытые, Вознесение, сейв v1 (CRC), RNG; юнит-тесты | сделано (2026-12-23): `core/cgo_{rng,model,hidden,items,loot,paths,ascend,save}.{h,c}`, `tools/tests/test_core.c` — 2090 проверок / 0 fails, `-std=c99 -Wall -Wextra -Werror` чисто |
 | 3 | Мини-игры (6 + экстренное Подавление): вся логика и тайминги §9, Ярость-спасение, отмена; тесты | todo |
 | 4 | Эмулятор SDL2 240×240: 6 страниц, все модальные экраны, обряд, сцена Вознесения, Зал славы, `--selftest` (все правила §14), `--benchmark` 30 FPS, скрины | todo |
 | 5 | Прошивка: BSP + PCM 24 кГц + mmap `assets` + NVS save v1; сборка ESP-IDF 6.1.1 на VM; размеры; на плате не проверялось (платы нет) | todo |
