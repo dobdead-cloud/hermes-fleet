@@ -1040,6 +1040,7 @@ static void loadout_press(Emu *e)
 
 static void handle_short_ac(Emu *e, int button);
 static void handle_short_b(Emu *e);
+static int map_plaque_dismiss(Emu *e);
 static void handle_long_b(Emu *e);
 
 static void toast_ritual_rc(Emu *e, int rc)
@@ -1260,8 +1261,12 @@ static void handle_short_ac(Emu *e, int button)
             }
             return;
         }
-        /* T-0087: на паузе плашки ввод ходьбы заблокирован (в т.ч. [A] ОХЛАДИТЬ). */
+        /* T-0087: на паузе плашки ввод ходьбы заблокирован (в т.ч. [A] ОХЛАДИТЬ).
+         * T-0102: плашку снимает [C] ПРОДОЛЖИТЬ / [C] ДАЛЬШЕ. */
         if (e->map_pause) {
+            if (button == EMU_BTN_C) {
+                (void)map_plaque_dismiss(e);
+            }
             return;
         }
         /* T-0082: [A]/[C] — поворот на 90°; во время шага/волны ввод блокирован. */
@@ -1427,6 +1432,49 @@ static void handle_short_ac(Emu *e, int button)
     }
 }
 
+/* T-0102: снятие плашки миссии/боя по [C] (раньше — [B], теперь [B] в бою —
+ * рычаг 2). Возвращает 1, если плашка была и снята. */
+static int map_plaque_dismiss(Emu *e)
+{
+    if (e == NULL || !e->map_pause) {
+        return 0;
+    }
+    if (e->map_pause_kind == EMU_PLAQUE_DOOR_LOCKED) {
+        int ax = wah_walk_ahead_x(&e->walk, 0);
+        int ay = wah_walk_ahead_y(&e->walk, 0);
+        int di = wah_walk_door_at(&e->walk, ax, ay);
+        if (di >= 0) {
+            e->walk.door_closed[di] = 0u;
+        }
+    }
+    if (e->map_pause_kind == EMU_PLAQUE_AMBUSH) {
+        /* T-0100: [C] ПРОДОЛЖИТЬ — засадники вплотную, ходьба закрыта. */
+        int n = wah_mission_ambush_spawn(&e->mission, (int)e->walk.x,
+                                         (int)e->walk.y);
+        map_plaque_clear(e);
+        if (n > 0) {
+            emu_toast(e, "ЗАСАДА — БОЙ ВПЛОТНУЮ");
+        } else {
+            emu_toast(e, "ЗАСАДА ПУСТА");
+        }
+        return 1;
+    }
+    if (e->map_pause_kind == EMU_PLAQUE_TIME_UP) {
+        /* T-0100/T-0101: провал по таймеру — плашка, затем экран итогов. */
+        map_plaque_clear(e);
+        e->map_results = 1;
+        return 1;
+    }
+    if (e->map_pause_kind == EMU_PLAQUE_MISSION_DONE) {
+        /* T-0101: done -> [C] ПРОДОЛЖИТЬ -> экран итогов миссии, не тупик. */
+        map_plaque_clear(e);
+        e->map_results = 1;
+        return 1;
+    }
+    map_plaque_clear(e);
+    return 1;
+}
+
 static void handle_short_b(Emu *e)
 {
     if (e == NULL) {
@@ -1462,45 +1510,9 @@ static void handle_short_b(Emu *e)
         if (e->map_results) {
             return; /* T-0101: на экране итогов миссии [B] не работает — только [C] */
         }
-        /* T-0087: [B] на плашке — ПРОДОЛЖИТЬ (или ОТКРЫТЬ дверь перед бойцом). */
+        /* T-0102: плашки миссии/боя снимает [C] ПРОДОЛЖИТЬ; [B] на них не
+         * работает (в бою [B] — рычаг 2: блок/удар). */
         if (e->map_pause) {
-            if (!e->map_plaque_armed) {
-                return; /* T-0101: удержание/спам [B] плашку не снимает */
-            }
-            e->map_plaque_armed = 0;
-            if (e->map_pause_kind == EMU_PLAQUE_DOOR_LOCKED) {
-                int ax = wah_walk_ahead_x(&e->walk, 0);
-                int ay = wah_walk_ahead_y(&e->walk, 0);
-                int di = wah_walk_door_at(&e->walk, ax, ay);
-                if (di >= 0) {
-                    e->walk.door_closed[di] = 0u;
-                }
-            }
-            if (e->map_pause_kind == EMU_PLAQUE_AMBUSH) {
-                /* T-0100: [B] ПРОДОЛЖИТЬ — засадники вплотную, ходьба закрыта. */
-                int n = wah_mission_ambush_spawn(&e->mission, (int)e->walk.x,
-                                                 (int)e->walk.y);
-                map_plaque_clear(e);
-                if (n > 0) {
-                    emu_toast(e, "ЗАСАДА — БОЙ ВПЛОТНУЮ");
-                } else {
-                    emu_toast(e, "ЗАСАДА ПУСТА");
-                }
-                return;
-            }
-            if (e->map_pause_kind == EMU_PLAQUE_TIME_UP) {
-                /* T-0100/T-0101: провал по таймеру — плашка, затем экран итогов. */
-                map_plaque_clear(e);
-                e->map_results = 1;
-                return;
-            }
-            if (e->map_pause_kind == EMU_PLAQUE_MISSION_DONE) {
-                /* T-0101: done → [B] ПРОДОЛЖИТЬ → экран итогов миссии, не тупик. */
-                map_plaque_clear(e);
-                e->map_results = 1;
-                return;
-            }
-            map_plaque_clear(e);
             return;
         }
         /* T-0083: [B] на тайле цели — взаимодействие (улей/маркер/реликвия). */

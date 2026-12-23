@@ -222,12 +222,10 @@ static void t_hold(TestCtx *t, SDL_Keycode key, double ms)
     t_pump(t);
 }
 
-/* T-0101: плашка на карте — выждать 300 мс анти-спама [B] (11 кадров по 33 мс)
- * и нажать [B] ПРОДОЛЖИТЬ. */
-static void t_plaque_b(TestCtx *t)
+/* T-0102: плашка на карте — снимается [C] ПРОДОЛЖИТЬ ([B] на ней не работает). */
+static void t_plaque_c(TestCtx *t)
 {
-    t_frames(t, 11, 0);
-    t_tap(t, SDLK_SPACE);
+    t_tap(t, SDLK_RIGHT);
 }
 
 /* T-0079d: ритуал-испытание — дождаться, пока маркер войдёт в зону текущего
@@ -2824,7 +2822,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                                 e.map_pause_kind == EMU_PLAQUE_HIVE,
                         "O: миссия 2 — [B] в ROOM-зоне, плашка УЛЕЙ ЗАПЕЧАТАН");
                 t_shot(&t, "t0088_cm1_hive");
-                t_plaque_b(&t); /* T-0101: [B] ПРОДОЛЖИТЬ после 300 мс */
+                t_plaque_c(&t); /* T-0101: [B] ПРОДОЛЖИТЬ после 300 мс */
                 t_check(&t, e.map_pause == 0 &&
                                 wah_mission_exit_open(&e.mission) == 1,
                         "O: миссия 2 — улей запечатан, выход открыт");
@@ -2847,7 +2845,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         "O: реликвия — плашка «ВЫ НАШЛИ РЕЛИКВИЮ» (T-0087)");
                 snprintf(nm, sizeof(nm), "t0083_%s_relic", MAP_IDS[mi]);
                 t_shot(&t, nm);
-                t_plaque_b(&t); /* T-0087/T-0101: [B] ПРОДОЛЖИТЬ после 300 мс */
+                t_plaque_c(&t); /* T-0087/T-0101: [B] ПРОДОЛЖИТЬ после 300 мс */
                 selftest_place(&e.walk, ex, ey, 0);
                 t_frames(&t, 2, 0);
                 t_check(&t, e.mission.mission_done == 1, "O: миссия 4 — реликвия и выход");
@@ -2876,7 +2874,6 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         /* Волна: таймер -> SPAWN (1.2 с) -> блок ходьбы -> зачистка -> выдох 2.5 с. */
         {
             const wah_map_def *def = emu_map_find("cm1");
-            int s;
             int dir0;
 
             /* T-0102: первая волна — через 12 с и гарантированно не пустая
@@ -3306,12 +3303,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         int dir0;
 
         /* Тексты плашек — дословно из TZ_V6 §T-0087. */
-        t_check(&t, strcmp(EMU_PLAQUE_HINT_CONTINUE, "[B] ПРОДОЛЖИТЬ") == 0,
-                "Q: кнопка плашки [B] ПРОДОЛЖИТЬ");
+        t_check(&t, strcmp(EMU_PLAQUE_HINT_CONTINUE, "[C] ПРОДОЛЖИТЬ") == 0,
+                "Q: T-0102 кнопка плашки [C] ПРОДОЛЖИТЬ");
         t_check(&t, strcmp(EMU_PLAQUE_T_DOOR_OPEN, "ГЕРМОДВЕРЬ ОТКРЫТА") == 0 &&
                         strcmp(EMU_PLAQUE_T_DOOR_CLOSED, "ГЕРМОДВЕРЬ ЗАКРЫТА") == 0 &&
-                        strcmp(EMU_PLAQUE_HINT_OPEN, "[B] ОТКРЫТЬ") == 0,
-                "Q: тексты гермодвери");
+                        strcmp(EMU_PLAQUE_HINT_OPEN, "[C] ОТКРЫТЬ") == 0,
+                "Q: тексты гермодвери (T-0102: [C] ОТКРЫТЬ)");
         t_check(&t, strcmp(EMU_PLAQUE_T_RELIC, "ВЫ НАШЛИ РЕЛИКВИЮ") == 0 &&
                         strcmp(EMU_PLAQUE_T_BROTHER, "ПРОПАВШИЙ БРАТ НАЙДЕН") == 0 &&
                         strcmp(EMU_PLAQUE_T_MARKERS, "СЛЕДЫ ЭКСПЕДИЦИИ НАЙДЕНЫ") == 0 &&
@@ -3358,9 +3355,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         timer0 = e.mission.timer_ms;
         heat0 = e.battle.heat;
         dir0 = (int)e.walk.dir;
-        t_tap(&t, SDLK_LEFT);
-        t_tap(&t, SDLK_RIGHT);
-        t_check(&t, (int)e.walk.dir == dir0, "Q: на паузе поворот [A]/[C] заблокирован");
+        t_tap(&t, SDLK_LEFT); /* [A] — не поворот и не снятие плашки */
+        t_check(&t, (int)e.walk.dir == dir0 && e.map_pause == 1,
+                "Q: на паузе [A] заблокирован, плашка держится");
         t_frames(&t, 30, 0); /* 1 с */
         t_check(&t, e.mission.timer_ms == timer0, "Q: таймер волны на паузе стоит");
         t_check(&t, e.mission.phase == WAH_WAVE_IDLE, "Q: фаза волны на паузе не меняется");
@@ -3371,13 +3368,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.walk.stepping == 0, "Q: шаг на паузе не идёт");
         t_shot(&t, "t0087_pause");
 
-        /* [B] ПРОДОЛЖИТЬ: пауза снята — игра идёт дальше. */
+        /* T-0102: [B] на плашке не работает (в бою [B] — рычаг 2),
+         * [C] ПРОДОЛЖИТЬ снимает паузу — игра идёт дальше. */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ снимает паузу");
-        t_check(&t, e.map_plaques == pl0, "Q: [B] на плашке не плодит новую");
+        t_check(&t, e.map_pause == 1, "Q: T-0102 [B] плашку УЛЕЙ не снимает");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.map_pause == 0, "Q: [C] ПРОДОЛЖИТЬ снимает паузу");
+        t_check(&t, e.map_plaques == pl0, "Q: [C] на плашке не плодит новую");
         t_frames(&t, 15, 0); /* 0.5 с */
-        t_check(&t, e.mission.timer_ms < timer0, "Q: после [B] таймер волны снова тикает");
-        t_check(&t, e.battle.heat < heat0, "Q: после [B] heat снова падает");
+        t_check(&t, e.mission.timer_ms < timer0, "Q: после [C] таймер волны снова тикает");
+        t_check(&t, e.battle.heat < heat0, "Q: после [C] heat снова падает");
         e.mission.mobs[0].alive = 0u;
         e.mission.wave_alive = 0u;
         e.mission.mob_count = 0u;
@@ -3398,7 +3398,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_frames(&t, 10, 0);
         t_check(&t, e.mission.timer_ms > 0.0 && e.map_pause == 1, "Q: пауза после улья держится");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ после улья");
+        t_check(&t, e.map_pause == 1, "Q: T-0102 [B] после улья плашку не снимает");
+        t_plaque_c(&t);
+        t_check(&t, e.map_pause == 0, "Q: [C] ПРОДОЛЖИТЬ после улья");
 
         /* Маркеры: «СЛЕДЫ ЭКСПЕДИЦИИ НАЙДЕНЫ» и «ПРОПАВШИЙ БРАТ НАЙДЕН» (subtype 0x0600). */
         t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (маркеры)");
@@ -3411,7 +3413,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(e.map_pause_title, EMU_PLAQUE_T_MARKERS) == 0,
                 "Q: маркер — плашка СЛЕДЫ ЭКСПЕДИЦИИ НАЙДЕНЫ");
         t_shot(&t, "t0087_markers");
-        t_plaque_b(&t); /* T-0101: 300 мс анти-спама [B] + [B] ПРОДОЛЖИТЬ */
+        t_plaque_c(&t); /* T-0101: 300 мс анти-спама [B] + [B] ПРОДОЛЖИТЬ */
         t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ после маркера");
         selftest_place(&e.walk, 3, 3, 0);
         t_tap(&t, SDLK_SPACE);
@@ -3421,7 +3423,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(e.map_pause_title, EMU_PLAQUE_T_BROTHER) == 0,
                 "Q: пропавший брат (0x0600) — плашка ПРОПАВШИЙ БРАТ НАЙДЕН");
         t_shot(&t, "t0087_brother");
-        t_plaque_b(&t);
+        t_plaque_c(&t);
 
         /* Реликвия: «ВЫ НАШЛИ РЕЛИКВИЮ». */
         t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (реликвия)");
@@ -3434,7 +3436,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(e.map_pause_title, EMU_PLAQUE_T_RELIC) == 0,
                 "Q: реликвия — плашка ВЫ НАШЛИ РЕЛИКВИЮ");
         t_shot(&t, "t0087_relic");
-        t_plaque_b(&t);
+        t_plaque_c(&t);
         t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ после реликвии");
 
         /* Эвакдверь с невыполненной целью: «ЭВАКУАЦИОННАЯ ДВЕРЬ» + «ВЫХОД ЗАКРЫТ: ЦЕЛЬ НЕ ВЫПОЛНЕНА». */
@@ -3452,7 +3454,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Q: exit-зона без цели — плашка ЭВАКУАЦИОННАЯ ДВЕРЬ / ВЫХОД ЗАКРЫТ");
         t_check(&t, e.map_plaques == pl0 + 1u, "Q: эвакдверь — одна плашка");
         t_shot(&t, "t0087_exit_locked");
-        t_plaque_b(&t);
+        t_plaque_c(&t);
         t_check(&t, e.map_pause == 0, "Q: [B] ПРОДОЛЖИТЬ на эвакдвери");
         t_frames(&t, 30, 0); /* стоим в exit-зоне с закрытой целью */
         t_check(&t, e.map_pause == 0 && e.map_plaques == pl0 + 1u &&
@@ -3482,10 +3484,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_frames(&t, 10, 0);
         t_check(&t, e.mission.timer_ms == timer0, "Q: на плашке МИССИЯ ВЫПОЛНЕНА таймер стоит");
         t_shot(&t, "t0087_mission_done");
-        t_tap(&t, SDLK_SPACE); /* T-0101: новое нажатие после 300 мс */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 1 && e.map_results == 0,
+                "Q: T-0102 [B] на МИССИЯ ВЫПОЛНЕНА не работает");
+        t_tap(&t, SDLK_RIGHT);
         t_check(&t, e.map_pause == 0 && e.map_results == 1 &&
                         e.mission.mission_done == 1u,
-                "Q: T-0101 [B] после МИССИЯ ВЫПОЛНЕНА → экран итогов миссии");
+                "Q: T-0102 [C] после МИССИЯ ВЫПОЛНЕНА → экран итогов миссии");
         t_check(&t, e.map_res_ok == 1 && e.map_res_mission == 1 &&
                         e.map_res_req > 0 && e.map_res_xp > 0 &&
                         e.map_res_hp == e.g.marine.hp &&
@@ -3529,7 +3534,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_pump(&t); /* отпустили зажатую [B] вскоре после появления плашки */
         t_check(&t, e.map_pause == 1 && e.map_results == 0,
                 "Q: T-0101 отпускание ЗАЖАТОЙ [B] плашку не снимает");
-        t_plaque_b(&t);
+        t_plaque_c(&t);
         t_check(&t, e.map_results == 1 && e.map_res_ok == 0 && e.map_res_hp == 40u,
                 "Q: T-0101 новое нажатие [B] после 300 мс — итоги миссии (ПРОВАЛ, HP 40)");
         t_tap(&t, SDLK_RIGHT);
@@ -3998,7 +4003,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.map_pause_kind == EMU_PLAQUE_HIVE,
                 "S: миссия 2 — улей запечатан (плашка)");
         t_shot(&t, "t0088_mission2_hive");
-        t_plaque_b(&t); /* T-0101: 300 мс анти-спама [B] + [B] ПРОДОЛЖИТЬ */
+        t_plaque_c(&t); /* T-0101: 300 мс анти-спама [B] + [B] ПРОДОЛЖИТЬ */
         t_check(&t, e.map_pause == 0 && wah_mission_exit_open(&e.mission) == 1,
                 "S: миссия 2 — выход открыт после печати");
         ex = -1;
@@ -4016,8 +4021,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         (e.g.progress.missionsDone & 0x02u) != 0u,
                 "S: миссия 2 пройдена — missionsDone бит 2");
         t_shot(&t, "t0088_mission2_done");
-        t_frames(&t, 11, 0); /* T-0101: 300 мс анти-спама [B] */
-        t_tap(&t, SDLK_SPACE); /* плашка done -> экран итогов миссии */
+        t_tap(&t, SDLK_RIGHT); /* T-0102: плашка done ([C]) -> экран итогов миссии */
         t_check(&t, e.map_results == 1 && e.map_res_ok == 1 && e.map_res_mission == 2 &&
                         strcmp(e.map_res_map, "cm1") == 0,
                 "S: T-0101 миссия 2 done -> итоги миссии (ВЫПОЛНЕНА, cm1)");
@@ -4996,11 +5000,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t0 = e.mission.time_left_ms;
         t_frames(&t, 10, 0);
         t_check(&t, e.mission.time_left_ms == t0, "Y: на плашке-паузе таймер стоит");
-        /* [B]: 1 генокрад вплотную (mission_no 1), ходьба закрыта. */
+        /* T-0102: [C]: 1 генокрад вплотную (mission_no 1), ходьба закрыта. */
         t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 1 && e.mission.ambush_active == 0u,
+                "Y: T-0102 [B] плашку ЗАСАДА не снимает");
+        t_tap(&t, SDLK_RIGHT);
         t_check(&t, e.map_pause == 0 && e.mission.ambush_active == 1u &&
                         e.mission.ambush_left == 1u && e.mission.mob_count == 1u,
-                "Y: [B] — 1 генокрад вплотную, засада активна");
+                "Y: [C] — 1 генокрад вплотную, засада активна");
         {
             int dx = (int)e.mission.mobs[0].x - (int)e.walk.x;
             int dy = (int)e.mission.mobs[0].y - (int)e.walk.y;
@@ -5071,7 +5078,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_pause == 1 && e.map_results == 0,
                 "Y: T-0101 спам [B] — плашка ВРЕМЯ ВЫШЛО держится");
-        t_plaque_b(&t);
+        t_plaque_c(&t);
         t_check(&t, e.map_pause == 0 && e.map_results == 1 && e.map_res_ok == 0,
                 "Y: T-0101 [B] после провала — экран итогов миссии (ПРОВАЛ)");
         t_check(&t, e.map_res_time_s > 0.0 && e.map_res_hp == 40u &&
@@ -5093,7 +5100,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.mission.mission_no = 4u;
         selftest_place(&e.walk, (int)e.mission.trap_x[0], (int)e.mission.trap_y[0], 0);
         t_frames(&t, 1, 0);
-        t_plaque_b(&t);
+        t_plaque_c(&t);
         t_check(&t, e.mission.ambush_active == 1u && e.mission.ambush_left == 2u &&
                         e.mission.mob_count == 2u,
                 "Y: mission_no>=4 — 2 генокрада засады");

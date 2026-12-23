@@ -127,8 +127,9 @@ typedef enum {
     EMU_PLAQUE_TIME_UP      /* T-0100: «ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ» */
 } EmuPlaqueKind;
 
-#define EMU_PLAQUE_HINT_CONTINUE "[B] ПРОДОЛЖИТЬ"
-#define EMU_PLAQUE_HINT_OPEN "[B] ОТКРЫТЬ"
+/* T-0102: системные плашки миссии/боя снимаются ТОЛЬКО [C]; в бою [B] — рычаг 2. */
+#define EMU_PLAQUE_HINT_CONTINUE "[C] ПРОДОЛЖИТЬ"
+#define EMU_PLAQUE_HINT_OPEN "[C] ОТКРЫТЬ"
 #define EMU_PLAQUE_T_DOOR_OPEN "ГЕРМОДВЕРЬ ОТКРЫТА"
 #define EMU_PLAQUE_T_DOOR_CLOSED "ГЕРМОДВЕРЬ ЗАКРЫТА"
 #define EMU_PLAQUE_T_RELIC "ВЫ НАШЛИ РЕЛИКВИЮ"
