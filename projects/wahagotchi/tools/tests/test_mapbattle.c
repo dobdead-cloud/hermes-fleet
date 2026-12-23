@@ -146,32 +146,32 @@ static void test_autofire(void)
     game_init(&g, 42u, 0u);
     CHECK(wah_walk_init(&w, &MAP) == 1);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1); /* dx=4: в LOS, в радиусе 4, дверь открыта */
+    put_mob(&m, 0, 4, 1); /* T-0115: dx=3 — в LOS, в радиусе 3 */
     wah_battle_init(&b, &MAP, 1u);
-    run_pinned(&b, &m, &w, &g, 10, 10, 1, 1, 5, 1);
+    run_pinned(&b, &m, &w, &g, 10, 10, 1, 1, 4, 1);
     b.hp[0] = 500u;
 
     /* T-0100: выстрел раз в 1.1 с по ближайшему в LOS. */
-    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 1, 5, 1); /* t=1010 */
+    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 1, 4, 1); /* t=1010 */
     CHECK(b.shots == 0);
-    run_pinned(&b, &m, &w, &g, 100, 10, 1, 1, 5, 1); /* t=1110 — 1.1 с */
+    run_pinned(&b, &m, &w, &g, 100, 10, 1, 1, 4, 1); /* t=1110 — 1.1 с */
     CHECK(b.shots == 1);
     CHECK(b.heat > 7.0 && b.heat < 9.0); /* +8 за выстрел, охлаждение 8/с */
     CHECK(b.hp[0] == (uint16_t)(500 - wah_combat_weapon(wah_marine_base_rank(&g.marine))->damage));
     CHECK(b.crits == 0); /* моб в видимости давно (> 0.3 с) */
-    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 1, 5, 1); /* t=2110 */
+    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 1, 4, 1); /* t=2110 */
     CHECK(b.shots == 1);
-    run_pinned(&b, &m, &w, &g, 100, 10, 1, 1, 5, 1); /* t=2210 — второй через 1.1 с */
+    run_pinned(&b, &m, &w, &g, 100, 10, 1, 1, 4, 1); /* t=2210 — второй через 1.1 с */
     CHECK(b.shots == 2);
 
-    /* T-0100: вне радиуса ствола (4 тайла) — молчит. */
+    /* T-0115: вне радиуса ствола (3 тайла) — молчит. */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 6, 4); /* dx=5 от (1,4) — вне радиуса 4 */
+    put_mob(&m, 0, 6, 4); /* dx=5 от (1,4) — вне радиуса 3 */
     wah_battle_init(&b, &MAP, 1u);
     run_pinned(&b, &m, &w, &g, 1500, 100, 1, 4, 6, 4);
     b.hp[0] = 500u;
     CHECK(b.shots == 0);
-    run_pinned(&b, &m, &w, &g, 1200, 100, 1, 4, 5, 4); /* dx=4 — выстрел */
+    run_pinned(&b, &m, &w, &g, 1200, 100, 1, 4, 4, 4); /* dx=3 — выстрел */
     CHECK(b.shots >= 1);
 }
 
@@ -186,15 +186,15 @@ static void test_overheat(void)
     game_init(&g, 42u, 0u);
     CHECK(wah_walk_init(&w, &MAP) == 1);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 4); /* dx=4 */
+    put_mob(&m, 0, 4, 4); /* T-0115: dx=3 */
     wah_battle_init(&b, &MAP, 1u);
     run_b(&b, &m, &w, &g, 10, 10, 1, 4);
     b.hp[0] = 1000u;
 
     /* heat до 100 -> ПЕРЕГРЕВ 6 с (T-0100: выстрел раз в 1.1 с, heat +8). */
-    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 4, 5, 4); /* beam 1010 */
+    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 4, 4, 4); /* beam 1010 */
     b.heat = 99.0;
-    run_pinned(&b, &m, &w, &g, 100, 10, 1, 4, 5, 4); /* выстрел на 1.1 с */
+    run_pinned(&b, &m, &w, &g, 100, 10, 1, 4, 4, 4); /* выстрел на 1.1 с */
     CHECK(b.overheats == 1u);
     CHECK(b.heat == 100.0);
     CHECK(b.overheat_ms > 0.0 && b.overheat_ms <= WAH_BATTLE_OVERHEAT_MS);
@@ -202,14 +202,14 @@ static void test_overheat(void)
 
     /* Пока ПЕРЕГРЕВ — выстрелов нет. */
     shots0 = b.shots;
-    run_pinned(&b, &m, &w, &g, 5800, 100, 1, 4, 5, 4);
+    run_pinned(&b, &m, &w, &g, 5800, 100, 1, 4, 4, 4);
     CHECK(b.shots == shots0);
     CHECK(b.overheat_ms > 0.0);
-    run_pinned(&b, &m, &w, &g, 300, 100, 1, 4, 5, 4);
+    run_pinned(&b, &m, &w, &g, 300, 100, 1, 4, 4, 4);
     CHECK(b.overheat_ms == 0.0);
     CHECK(b.heat == 0.0);
     /* после ПЕРЕГРЕВА автоогонь снова работает */
-    run_pinned(&b, &m, &w, &g, 1300, 100, 1, 4, 5, 4);
+    run_pinned(&b, &m, &w, &g, 1300, 100, 1, 4, 4, 4);
     CHECK(b.shots > shots0);
 }
 
@@ -246,17 +246,17 @@ static void test_cooling(void)
 
         game_init(&g, 42u, 0u);
         CHECK(wah_mission_init(&m2, &MAP, 1, 1u) == 1);
-        put_mob(&m2, 0, 5, 1);
+        put_mob(&m2, 0, 4, 1);
         wah_battle_init(&b, &MAP, 1u);
         run_b(&b, &m2, &w, &g, 10, 10, 1, 1);
         b.hp[0] = 500u;
         (void)wah_battle_toggle_cooling(&b);
         for (i = 0; i < 30; i++) {
-            run_pinned(&b, &m2, &w, &g, 100, 100, 1, 1, 5, 1);
+            run_pinned(&b, &m2, &w, &g, 100, 100, 1, 1, 4, 1);
         }
         CHECK(b.shots == 0);
         (void)wah_battle_toggle_cooling(&b);
-        run_pinned(&b, &m2, &w, &g, 1300, 100, 1, 1, 5, 1);
+        run_pinned(&b, &m2, &w, &g, 1300, 100, 1, 1, 4, 1);
         CHECK(b.shots >= 1);
     }
 }
@@ -440,17 +440,17 @@ static void test_crit(void)
     CHECK(wah_walk_init(&w, &MAP) == 1);
     w.door_closed[0] = 1u; /* закрытая дверь режет LOS */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1); /* d=4, за дверью (5,1) */
+    put_mob(&m, 0, 6, 1); /* T-0115: d=3 от (3,1), за дверью (5,1) */
     wah_battle_init(&b, &MAP, 1u);
-    run_b(&b, &m, &w, &g, 10, 10, 1, 1);
+    run_b(&b, &m, &w, &g, 10, 10, 3, 1);
     b.hp[0] = 100u;
 
-    run_b(&b, &m, &w, &g, 1200, 100, 1, 1); /* ствол заряжен, цели не видно */
+    run_b(&b, &m, &w, &g, 1200, 100, 3, 1); /* ствол заряжен, цели не видно */
     CHECK(b.shots == 0);
     CHECK(b.beam_ms == WAH_BATTLE_BEAM_PERIOD_MS);
 
     w.door_closed[0] = 0u; /* дверь открыта: моб вошёл в видимость */
-    wah_battle_update(&b, &m, &w, &g, 100.0, 1, 1);
+    wah_battle_update(&b, &m, &w, &g, 100.0, 3, 1);
     CHECK(b.shots == 1);
     CHECK(b.crits == 1u); /* окно крита 0.3 с */
     CHECK(b.hp[0] == (uint16_t)(100 - 2 * wdmg));
@@ -514,10 +514,74 @@ static void test_wall_blocks_shot(void)
     CHECK(b.shots == 0u); /* сквозь стену не стреляет */
     /* Стреляем в ту же сторону, но по цели в коридоре (4,1)->(6,1) — бьёт. */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 6, 1);
+    put_mob(&m, 0, 5, 1);
     wah_battle_init(&b, &MAP, 1u);
-    run_pinned(&b, &m, &w, &g, 1200, 100, 2, 1, 6, 1);
+    run_pinned(&b, &m, &w, &g, 1200, 100, 2, 1, 5, 1);
     CHECK(b.shots >= 1u);
+}
+
+
+/* T-0115: лаг реакции по направлению (0/600/1200 мс) и дальность 3. */
+static void test_t0115_lag(void)
+{
+    wah_game g;
+    wah_walk w;
+    wah_mission m;
+    wah_battle b;
+
+    game_init(&g, 42u, 0u);
+    CHECK(wah_walk_init(&w, &MAP) == 1);
+    CHECK(WAH_BATTLE_RANGE_TILES == 3);
+    CHECK(w.dir == WAH_MAP_DIR_E);
+
+    /* Спереди (цель на востоке, dx=3): лаг 0 — выстрел сразу. */
+    CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
+    put_mob(&m, 0, 4, 4);
+    wah_battle_init(&b, &MAP, 1u);
+    run_pinned(&b, &m, &w, &g, 10, 10, 1, 4, 4, 4);
+    b.hp[0] = 500u;
+    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+    run_pinned(&b, &m, &w, &g, 10, 10, 1, 4, 4, 4);
+    CHECK(b.contacted[0] == 1u);
+    CHECK(b.react_ms[0] == 0.0);
+    CHECK(b.shots == 1);
+    /* Далее обычный интервал 1100 мс. */
+    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 4, 4, 4);
+    CHECK(b.shots == 1);
+    run_pinned(&b, &m, &w, &g, 150, 10, 1, 4, 4, 4);
+    CHECK(b.shots == 2);
+
+    /* Сбоку (цель строго на север от (1,4), facing E): лаг 600 мс. */
+    CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
+    put_mob(&m, 0, 1, 1);
+    wah_battle_init(&b, &MAP, 1u);
+    run_pinned(&b, &m, &w, &g, 10, 10, 1, 4, 1, 1);
+    b.hp[0] = 500u;
+    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+    run_pinned(&b, &m, &w, &g, 10, 10, 1, 4, 1, 1);
+    CHECK(b.contacted[0] == 1u);
+    CHECK(b.react_ms[0] >= 590.0 && b.react_ms[0] <= 600.0);
+    CHECK(b.shots == 0);
+    run_pinned(&b, &m, &w, &g, 500, 10, 1, 4, 1, 1);
+    CHECK(b.shots == 0);
+    run_pinned(&b, &m, &w, &g, 150, 10, 1, 4, 1, 1);
+    CHECK(b.shots == 1);
+
+    /* Сзади (цель на западе от (4,4), facing E): лаг 1200 мс. */
+    CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
+    put_mob(&m, 0, 1, 4);
+    wah_battle_init(&b, &MAP, 1u);
+    run_pinned(&b, &m, &w, &g, 10, 10, 4, 4, 1, 4);
+    b.hp[0] = 500u;
+    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+    run_pinned(&b, &m, &w, &g, 10, 10, 4, 4, 1, 4);
+    CHECK(b.contacted[0] == 1u);
+    CHECK(b.react_ms[0] >= 1190.0 && b.react_ms[0] <= 1200.0);
+    CHECK(b.shots == 0);
+    run_pinned(&b, &m, &w, &g, 1050, 10, 4, 4, 1, 4);
+    CHECK(b.shots == 0);
+    run_pinned(&b, &m, &w, &g, 200, 10, 4, 4, 1, 4);
+    CHECK(b.shots == 1);
 }
 
 int main(void)
@@ -534,6 +598,7 @@ int main(void)
     test_adjacent();
     test_wall_blocks_shot();
     test_melee_wait_frac();
+    test_t0115_lag();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

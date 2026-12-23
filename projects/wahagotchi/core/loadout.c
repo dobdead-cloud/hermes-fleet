@@ -12,7 +12,7 @@ static const wah_weapon_def g_weapons[WAH_W_COUNT] = {
     { "shotgun", "ДРОБОВИК", WAH_LSLOT_MAIN, 1u, 16u, 1u, 4u, 6u, 0u },
     { "bolter", "БОЛТЕР", WAH_LSLOT_MAIN, 1u, 22u, 1u, 8u, 9u, 0u },
     { "storm_bolter", "ШТУРМБОЛТЕР", WAH_LSLOT_MAIN, 1u, 18u, 2u, 8u, 5u, 0u },
-    { "heavy_bolter", "ТЯЖ. БОЛТЕР", WAH_LSLOT_MAIN, 1u, 26u, 2u, 10u, 11u, 0u },
+    { "heavy_bolter", "ТЯЖ. БОЛТЕР", WAH_LSLOT_MAIN, 1u, 26u, 2u, 10u, 20u, 0u }, /* T-0115: heat 11→20 */
     { "flamer", "ОГНЕМЕТ", WAH_LSLOT_MAIN, 1u, 14u, 1u, 4u, 7u, 0u },
     { "missile_launcher", "РАКЕТНИЦА", WAH_LSLOT_MAIN, 2u, 40u, 1u, 12u, 14u, 0u },
     { "assault_cannon", "ШТУРМ-ПУШКА", WAH_LSLOT_MAIN, 2u, 20u, 3u, 9u, 8u, 0u },

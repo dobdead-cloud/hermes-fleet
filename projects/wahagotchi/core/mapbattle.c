@@ -88,14 +88,21 @@ void wah_battle_apply_loadout(wah_battle *b, const wah_loadout *lo,
     }
     b->use_loadout = 1u;
     b->beam_period_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+    b->w_burst_ms = 0;
+    b->burst_left = 0;
+    b->burst_ms = 0.0;
     if (ranged >= 0 && (w = wah_loadout_weapon_at(ranged)) != NULL) {
         b->w_damage = (int)w->damage;
         b->w_burst = (int)w->burst;
-        /* T-0100: дальность ствола в миссии — min(оружие, 4). */
+        /* T-0100: дальность ствола в миссии — min(оружие, 3) (T-0115: 4→3). */
         b->w_range = ((int)w->range < (int)WAH_BATTLE_RANGE_TILES)
                          ? (int)w->range
                          : (int)WAH_BATTLE_RANGE_TILES;
         b->w_heat = (int)w->heat;
+        /* T-0115: тяжёлый болтер — очередь 2 выстрела через 600 мс. */
+        if (ranged == (int)WAH_W_HEAVY_BOLTER && w->burst > 1u) {
+            b->w_burst_ms = (int)WAH_BATTLE_HEAVY_BURST_MS;
+        }
     } else {
         b->w_damage = 0;
         b->w_burst = 1;
@@ -452,6 +459,12 @@ static void wave_reset(wah_battle *b)
     b->parry_active = 0u;
     b->parry_target = -1;
     b->parry_ms = 0.0;
+    b->burst_left = 0;
+    b->burst_ms = 0.0;
+    for (i = 0; i < (int)WAH_MAP_MAX_ALIENS; i++) {
+        b->react_ms[i] = 0.0;
+        b->contacted[i] = 0u;
+    }
 }
 
 static void hit_mob(wah_battle *b, wah_mission *m, int idx, int dmg)
@@ -498,6 +511,9 @@ static int find_shot_target(wah_battle *b, wah_mission *m, int px, int py,
         if (!m->mobs[i].alive || !b->vis[i]) {
             continue;
         }
+        if (b->react_ms[i] > 0.0) {
+            continue; /* T-0115: лаг реакции на первый контакт ещё идёт */
+        }
         dx = (int)m->mobs[i].x - px;
         dy = (int)m->mobs[i].y - py;
         /* T-0107: генокрад вплотную (соседний тайл) — ближний бой, не цель
@@ -530,8 +546,30 @@ static void battle_add_heat(wah_battle *b, int heat)
     }
 }
 
+/* T-0115: лаг реакции по направлению на первого контакта.
+ * facing = walk.dir (0=N,1=E,2=S,3=W): спереди ±45° — 0, сбоку — 600,
+ * сзади — 1200 мс. (dx,dy) — от бойца к цели. */
+static double react_delay_ms(int facing, int dx, int dy)
+{
+    int fx = (int)DX[facing & 3];
+    int fy = (int)DY[facing & 3];
+    int dot = dx * fx + dy * fy;
+    int len2 = dx * dx + dy * dy;
+
+    if (len2 <= 0) {
+        return 0.0;
+    }
+    if (dot > 0 && dot * dot * 2 >= len2) {
+        return 0.0; /* спереди (±45°) */
+    }
+    if (dot < 0 && dot * dot * 2 > len2) {
+        return WAH_BATTLE_REACT_REAR_MS; /* сзади */
+    }
+    return WAH_BATTLE_REACT_SIDE_MS; /* сбоку */
+}
+
 static int auto_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int px,
-                     int py)
+                     int py, int max_shots)
 {
     int best;
     int fired = 0;
@@ -542,6 +580,9 @@ static int auto_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int px,
     double crit_ms = b->use_loadout ? b->crit_ms : WAH_BATTLE_CRIT_MS;
     int s;
 
+    if (max_shots > 0 && max_shots < burst) {
+        burst = max_shots;
+    }
     if (b->use_loadout) {
         base_dmg = pct_apply(base_dmg, b->relic_damage_pct);
         base_heat = pct_apply(base_heat, b->relic_heat_pct);
@@ -652,6 +693,9 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
     if (dt_ms < 0.0) {
         dt_ms = 0.0;
     }
+    if (w != NULL) {
+        b->facing = (uint8_t)(w->dir & 3u); /* T-0115 */
+    }
 
     /* Новая волна: сброс состояния по мобам. */
     if (m->phase == WAH_WAVE_SPAWN && b->prev_phase != WAH_WAVE_SPAWN) {
@@ -678,6 +722,8 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
                                                     WAH_BATTLE_DOOR_HITS_MIN + 1)));
         b->door_bx[i] = -1;
         b->door_by[i] = -1;
+        b->react_ms[i] = 0.0;
+        b->contacted[i] = 0u;
     }
     if ((int)m->mob_count > (int)b->mob_seen) {
         b->mob_seen = m->mob_count;
@@ -727,6 +773,16 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
         }
     }
 
+    /* T-0115: таймеры лага реакции на первый контакт. */
+    for (i = 0; i < (int)m->mob_count; i++) {
+        if (b->react_ms[i] > 0.0) {
+            b->react_ms[i] -= dt_ms;
+            if (b->react_ms[i] < 0.0) {
+                b->react_ms[i] = 0.0;
+            }
+        }
+    }
+
     /* Видимость (LOS) по каждому живому мобу: окно крита 0.3 с. */
     for (i = 0; i < (int)m->mob_count; i++) {
         int seen;
@@ -746,6 +802,31 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
         } else {
             b->vis[i] = 0u;
             b->vis_ms[i] = 0.0;
+        }
+    }
+
+    /* T-0115: цель впервые вошла в дальность (и видна) — лаг по направлению. */
+    {
+        int range = b->use_loadout ? b->w_range : WAH_BATTLE_RANGE_TILES;
+        int r2 = range * range;
+
+        for (i = 0; i < (int)m->mob_count; i++) {
+            int dx;
+            int dy;
+
+            if (!m->mobs[i].alive || !b->vis[i] || b->contacted[i]) {
+                continue;
+            }
+            dx = (int)m->mobs[i].x - px;
+            dy = (int)m->mobs[i].y - py;
+            if ((dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy) <= 1) {
+                continue; /* вплотную — ближний бой, не цель автоогня */
+            }
+            if (dx * dx + dy * dy > r2) {
+                continue;
+            }
+            b->contacted[i] = 1u;
+            b->react_ms[i] = react_delay_ms((int)b->facing, dx, dy);
         }
     }
 
@@ -918,21 +999,46 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
 
         /* Автоогонь: ближайший в LOS и радиусе (вплотную — не цель, там [B]).
          * T-0107: генокрад вплотную больше не глушит ствол целиком — по
-         * остальным видимым целям в радиусе автоогонь продолжается. */
+         * остальным видимым целям в радиусе автоогонь продолжается.
+         * T-0115: тяжёлый болтер — 2 выстрела в очереди через 600 мс
+         * (второй выстрел идёт отдельным таймером, волна-очередь 1100 мс). */
         if (!b->cooling && b->overheat_ms <= 0.0) {
             double period = (b->use_loadout && b->beam_period_ms > 0.0)
                                 ? b->beam_period_ms
                                 : WAH_BATTLE_BEAM_PERIOD_MS;
+            int spaced = (b->use_loadout && b->w_burst_ms > 0 &&
+                          b->w_burst > 1) ? 1 : 0;
+
+            if (b->burst_left > 0) {
+                b->burst_ms -= dt_ms;
+                while (b->burst_left > 0 && b->burst_ms <= 0.0) {
+                    if (!auto_shot(b, m, g, px, py, 1)) {
+                        b->burst_left = 0;
+                        break;
+                    }
+                    b->burst_left--;
+                    b->burst_ms += (double)b->w_burst_ms;
+                    if (b->overheat_ms > 0.0) {
+                        b->burst_left = 0;
+                        break;
+                    }
+                }
+            }
             b->beam_ms += dt_ms;
             while (b->beam_ms >= period) {
-                if (!auto_shot(b, m, g, px, py)) {
+                if (!auto_shot(b, m, g, px, py, spaced ? 1 : 0)) {
                     b->beam_ms = period; /* ствол готов */
                     break;
                 }
                 b->beam_ms -= period;
                 if (b->overheat_ms > 0.0) {
                     b->beam_ms = 0.0;
+                    b->burst_left = 0;
                     break;
+                }
+                if (spaced) {
+                    b->burst_left = b->w_burst - 1;
+                    b->burst_ms = (double)b->w_burst_ms;
                 }
             }
         }

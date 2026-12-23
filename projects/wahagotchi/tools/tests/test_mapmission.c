@@ -808,6 +808,71 @@ static void test_t0114(void)
     }
 }
 
+
+/* T-0115: пока идёт засада — таймер миссии и таймеры волны стоят. */
+static void test_t0115(void)
+{
+    wah_mission m;
+    double t0;
+    double w0;
+
+    /* IDLE: timer_ms до следующей волны стоит. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 1, 9u) == 1);
+    m.phase = WAH_WAVE_IDLE;
+    m.timer_ms = 5000.0;
+    m.ambush_active = 1u;
+    m.ambush_left = 1u;
+    m.mobs[0].alive = 1u;
+    m.mobs[0].x = 2u;
+    m.mobs[0].y = 2u;
+    m.mob_count = 1u;
+    t0 = m.time_left_ms;
+    w0 = m.timer_ms;
+    wah_mission_update(&m, 1000.0, 5, 5);
+    CHECK(m.time_left_ms == t0);
+    CHECK(m.timer_ms == w0);
+    CHECK(m.phase == WAH_WAVE_IDLE);
+
+    /* SPAWN: спавн и таймер спавна стоят. */
+    m.phase = WAH_WAVE_SPAWN;
+    m.wave_total = 5u;
+    m.wave_spawned = 0u;
+    m.spawn_ms = 0.0;
+    wah_mission_update(&m, 5000.0, 5, 5);
+    CHECK(m.wave_spawned == 0u);
+    CHECK(m.spawn_ms == 0.0);
+    CHECK(m.time_left_ms == t0);
+
+    /* HUNT: таймаут волны hunt_ms стоит. */
+    m.phase = WAH_WAVE_HUNT;
+    m.wave_alive = 1u;
+    m.wave_spawned = 5u;
+    m.hunt_ms = 100.0;
+    wah_mission_update(&m, 3000.0, 5, 5);
+    CHECK(m.hunt_ms == 100.0);
+    CHECK(m.phase == WAH_WAVE_HUNT);
+    CHECK(m.time_left_ms == t0);
+
+    /* Засада кончилась — таймеры снова тикают. */
+    m.ambush_active = 0u;
+    m.ambush_left = 0u;
+    m.phase = WAH_WAVE_IDLE;
+    m.timer_ms = 5000.0;
+    t0 = m.time_left_ms;
+    wah_mission_update(&m, 1000.0, 5, 5);
+    CHECK(m.time_left_ms == t0 - 1000.0);
+    CHECK(m.timer_ms == 4000.0);
+
+    /* Провал по таймеру во время засады не наступает. */
+    m.ambush_active = 1u;
+    m.ambush_left = 1u;
+    m.time_left_ms = 500.0;
+    m.failed = 0u;
+    wah_mission_update(&m, 1000.0, 5, 5);
+    CHECK(m.failed == 0u);
+    CHECK(m.time_left_ms == 500.0);
+}
+
 int main(void)
 {
     test_table();
@@ -819,6 +884,7 @@ int main(void)
     test_t0105();
     test_t0113();
     test_t0114();
+    test_t0115();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

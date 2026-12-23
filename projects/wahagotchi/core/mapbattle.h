@@ -17,9 +17,14 @@
  * тайл — ждать 0.2 с, закрытую дверь ломают 3..5 ударов по 0.8 с.
  * Числа черновые (TZ: тюнить после первого прогона). */
 
-/* T-0100: интервал выстрела 1100 мс, дальность 4 тайла (было 600 / 8). */
+/* T-0100: интервал выстрела 1100 мс; T-0115: дальность 3 тайла. */
 #define WAH_BATTLE_BEAM_PERIOD_MS 1100.0
-#define WAH_BATTLE_RANGE_TILES 4       /* радиус ствола, тайлов */
+#define WAH_BATTLE_RANGE_TILES 3       /* радиус ствола, тайлов (T-0115: 4→3) */
+/* T-0115: тяжёлый болтер — 2 выстрела в очереди с интервалом 600 мс;
+ * лаг реакции на первый контакт по направлению (facing = walk.dir). */
+#define WAH_BATTLE_HEAVY_BURST_MS 600.0
+#define WAH_BATTLE_REACT_SIDE_MS 600.0
+#define WAH_BATTLE_REACT_REAR_MS 1200.0
 #define WAH_BATTLE_HEAT_MAX 100.0
 #define WAH_BATTLE_OVERHEAT_MS 6000.0
 #define WAH_BATTLE_COOL_PASSIVE_PS 8.0  /* пассивное охлаждение, heat/с */
@@ -77,6 +82,13 @@ typedef struct {
     int8_t door_by[WAH_MAP_MAX_ALIENS];
     uint8_t mob_seen;
 
+    /* T-0115: лаг реакции на первый контакт (facing = walk.dir). */
+    uint8_t facing;
+    double react_ms[WAH_MAP_MAX_ALIENS];
+    uint8_t contacted[WAH_MAP_MAX_ALIENS];
+    int burst_left;
+    double burst_ms;
+
     uint8_t prev_phase;
 
     /* Луч/вспышка выстрела для рендера (игровое время, мс). */
@@ -104,6 +116,7 @@ typedef struct {
     int w_burst;
     int w_range;
     int w_heat;
+    int w_burst_ms;   /* T-0115: интервал выстрелов очереди (0 — залпом) */
     int w_melee_damage;
     double w_melee_delay_ms;
     double melee_cd_ms;

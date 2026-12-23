@@ -89,7 +89,7 @@ static void test_catalog(void)
         } else {
             ranged_count++;
             CHECK(w->range >= 3u && w->range <= 12u);
-            CHECK(w->heat >= 4u && w->heat <= 15u);
+            CHECK(w->heat >= 4u && w->heat <= 20u); /* T-0115: тяж. болтер 20 */
             CHECK(w->melee_delay_ms == 0u);
         }
         if (w->hands >= 2u) {
@@ -421,7 +421,7 @@ static void test_kits(void)
     CHECK(wah_loadout_kit_apply(&lo, 1) == 1);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
-    CHECK(b.w_damage == 14 && b.w_range == 4 && b.w_heat == 7);
+    CHECK(b.w_damage == 14 && b.w_range == WAH_BATTLE_RANGE_TILES && b.w_heat == 7);
 
     /* Терминатор, штурм-пушка: 20×3/9/8. */
     wah_loadout_default(&lo, WAH_RANK_TERMINATOR);
@@ -528,11 +528,11 @@ static void test_battle_scout(void)
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.use_loadout == 1u);
-    CHECK(b.w_damage == 16 && b.w_burst == 1 && b.w_range == 4 && b.w_heat == 6);
+    CHECK(b.w_damage == 16 && b.w_burst == 1 && b.w_range == WAH_BATTLE_RANGE_TILES && b.w_heat == 6);
     CHECK(b.w_melee_damage == 18 && b.w_melee_delay_ms == 300.0);
     CHECK(b.crit_ms == 300.0 && b.beam_period_ms == WAH_BATTLE_BEAM_PERIOD_MS);
 
-    /* Радиус 4: цель на дистанции 5 не обстреливается. */
+    /* T-0115: радиус 3 — цель на дистанции 4+ не обстреливается. */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 6, 1, 30);
     fix_mob(&b, &m, 0, 100);
@@ -544,8 +544,8 @@ static void test_battle_scout(void)
     CHECK(b.shots == 0);
     CHECK(b.beam_ms >= 600.0); /* ствол заряжен и ждёт */
 
-    /* Цель на дистанции 4 (5,1): крит в окне 300 мс — 16*2 = 32. */
-    m.mobs[0].x = 5u;
+    /* Цель на дистанции 3 (4,1): крит в окне 300 мс — 16*2 = 32. */
+    m.mobs[0].x = 4u;
     m.mobs[0].y = 1u;
     b.vis[0] = 0u;
     b.vis_ms[0] = 0.0;
@@ -560,7 +560,7 @@ static void test_battle_scout(void)
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1, 30);
+    put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
     b.vis_ms[0] = 400.0;
@@ -589,7 +589,7 @@ static void test_battle_bolter_burst(void)
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.w_damage == 22 && b.w_burst == 1 && b.w_range == WAH_BATTLE_RANGE_TILES && b.w_heat == 9);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1, 30); /* дистанция 4 — предел радиуса */
+    put_mob(&m, 0, 4, 1, 30); /* T-0115: дистанция 3 — предел радиуса */
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
     b.vis_ms[0] = 400.0;
@@ -603,7 +603,7 @@ static void test_battle_bolter_burst(void)
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.w_burst == 2 && b.w_damage == 18 && b.w_heat == 5);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1, 30); /* T-0100: радиус 4 */
+    put_mob(&m, 0, 4, 1, 30); /* T-0115: радиус 3 */
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
     b.vis_ms[0] = 400.0;
@@ -643,7 +643,7 @@ static void test_battle_relics(void)
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.relic_damage_pct == 20);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1, 30);
+    put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
     b.vis_ms[0] = 400.0;
@@ -657,7 +657,7 @@ static void test_battle_relics(void)
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.relic_heat_pct == -50);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1, 30);
+    put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
     b.vis_ms[0] = 400.0;
@@ -692,7 +692,7 @@ static void test_battle_relics(void)
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.crit_ms > 374.0 && b.crit_ms < 376.0);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1, 30);
+    put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 1.0, 1, 1);
     b.vis_ms[0] = 350.0;
@@ -704,7 +704,7 @@ static void test_battle_relics(void)
     wah_battle_init(&b2, &MAP, 1u);
     wah_battle_apply_loadout(&b2, &lo, &re);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 5, 1, 30);
+    put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b2, &m, 0, 100);
     (void)wah_battle_update(&b2, &m, &w, &g, 1.0, 1, 1);
     b2.vis_ms[0] = 350.0;
@@ -835,6 +835,56 @@ static void test_battle_melee(void)
     CHECK(b.w_melee_damage == 32 && b.w_melee_delay_ms == 450.0);
 }
 
+
+/* T-0115: тяжёлый болтер — heat 20 за выстрел, очередь 2 выстрела через 600 мс. */
+static void test_battle_heavy_t0115(void)
+{
+    wah_loadout lo;
+    wah_relic_effect re;
+    wah_battle b;
+    wah_mission m;
+    wah_walk w;
+    wah_game g;
+
+    memset(&re, 0, sizeof(re));
+    CHECK(wah_walk_init(&w, &MAP) == 1);
+    game_init(&g, 42u, 0u);
+    wah_loadout_default(&lo, WAH_RANK_DEVASTATOR);
+    CHECK(wah_loadout_kit_apply(&lo, 0) == 1);
+    wah_battle_init(&b, &MAP, 1u);
+    wah_battle_apply_loadout(&b, &lo, &re);
+    CHECK(b.w_damage == 26 && b.w_burst == 2 &&
+          b.w_range == WAH_BATTLE_RANGE_TILES && b.w_heat == 20);
+    CHECK(b.w_burst_ms == (int)WAH_BATTLE_HEAVY_BURST_MS);
+
+    CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
+    put_mob(&m, 0, 4, 1, 30); /* dx=3 — в радиусе 3, спереди (facing E) */
+    fix_mob(&b, &m, 0, 500);
+    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    b.hp[0] = 500u;
+    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    CHECK(b.shots == 1);
+    CHECK(b.heat == 20.0);
+    CHECK(b.burst_left == 1);
+    CHECK(b.hp[0] == (uint16_t)(500u - 52u)); /* первый в окне крита: 26×2 */
+
+    /* Второй выстрел очереди — через 600 мс, не раньше. */
+    for (int i = 0; i < 59; i++) {
+        (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+        m.mobs[0].x = 4u;
+        m.mobs[0].y = 1u;
+    }
+    CHECK(b.shots == 1);
+    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    m.mobs[0].x = 4u;
+    m.mobs[0].y = 1u;
+    CHECK(b.shots == 2);
+    CHECK(b.burst_left == 0);
+    CHECK(b.hp[0] == (uint16_t)(500u - 78u)); /* 52 (крит) + 26 (вне окна) */
+    CHECK(b.heat > 30.0 && b.heat <= 40.0);
+}
+
 int main(void)
 {
     test_catalog();
@@ -846,6 +896,7 @@ int main(void)
     test_battle_bolter_burst();
     test_battle_relics();
     test_battle_melee();
+    test_battle_heavy_t0115();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

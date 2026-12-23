@@ -1024,14 +1024,17 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
         return;
     }
     /* T-0100: общий таймер миссии тикает всегда (на плашке-паузе эмулятор
-     * update не зовёт). Ноль — провал «ВРЕМЯ ВЫШЛО». */
-    m->time_left_ms -= dt_ms;
-    if (m->time_left_ms <= 0.0) {
-        m->time_left_ms = 0.0;
-        m->failed = 1u;
-        m->phase = WAH_WAVE_IDLE;
-        m->ambush_active = 0u;
-        return;
+     * update не зовёт). T-0115: пока идёт засада (ambush_active) — таймер
+     * миссии и таймеры волны стоят. Ноль — провал «ВРЕМЯ ВЫШЛО». */
+    if (!m->ambush_active) {
+        m->time_left_ms -= dt_ms;
+        if (m->time_left_ms <= 0.0) {
+            m->time_left_ms = 0.0;
+            m->failed = 1u;
+            m->phase = WAH_WAVE_IDLE;
+            m->ambush_active = 0u;
+            return;
+        }
     }
     /* Цель миссии: выход открыт — и боец в exit-зоне. */
     if (wah_mission_exit_open(m) && wah_mission_exit_zone_hit(m->def, px, py)) {
@@ -1039,11 +1042,12 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
         m->phase = WAH_WAVE_IDLE;
         return;
     }
+    /* T-0115: пока засадники живы — фаза волны и её таймеры не тикают. */
+    if (m->ambush_active) {
+        return;
+    }
     switch (m->phase) {
     case WAH_WAVE_IDLE:
-        if (m->ambush_active) {
-            break; /* T-0100: засада — таймер волны стоит */
-        }
         m->timer_ms -= dt_ms;
         if (m->timer_ms <= 0.0) {
             m->timer_ms = 0.0;
