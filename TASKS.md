@@ -1289,7 +1289,7 @@ Issue: #85
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0122 | agent: vm | status: review
+### T-0122 | agent: vm | status: done (ревью: принято — relic_utility.py, selftest 33/0, цифры воспроизведены; рекомендации — на утверждение владельца)
 
 Issue: #86
 
