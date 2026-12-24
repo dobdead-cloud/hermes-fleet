@@ -1535,7 +1535,7 @@ Issue: #95
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0132 | agent: vm | status: todo
+### T-0132 | agent: vm | status: doing
 
 Issue: #96
 
