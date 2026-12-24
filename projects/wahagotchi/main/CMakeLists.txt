@@ -24,6 +24,7 @@ idf_component_register(
          "${WAH_ROOT}/core/fsm.c"
          "${WAH_ROOT}/core/game.c"
          "${WAH_ROOT}/core/model.c"
+         "${WAH_ROOT}/core/nav.c"
          "${WAH_ROOT}/core/patrol.c"
          "${WAH_ROOT}/core/progression.c"
          "${WAH_ROOT}/core/radar.c"

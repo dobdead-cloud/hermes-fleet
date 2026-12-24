@@ -45,15 +45,9 @@ enum {
     IC_PAGE_COGITATOR
 };
 
-static const char *const PAGE_TITLES[EMU_PAGE_COUNT] = {
-    "МОСТИК", "ВЫСАДКА", "РИТУАЛ", "ДОСЬЕ",
-    "РЕЛИКВАРИЙ", "ХРОНИКА", "КОГИТАТОР"
-};
-
 static const int PAGE_ICONS[EMU_PAGE_COUNT] = {
     IC_PAGE_BRIDGE, IC_PAGE_SORTIE, IC_PAGE_RITUAL,
-    IC_PAGE_DOSSIER, IC_PAGE_RELIQUARY, IC_PAGE_CHRONICLE,
-    IC_PAGE_COGITATOR
+    IC_PAGE_RELIQUARY, IC_PAGE_CHRONICLE, IC_PAGE_COGITATOR
 };
 
 /* ==== Кадр и примитивы ==== */
@@ -1244,6 +1238,10 @@ static uint32_t norm_cp(uint32_t cp)
         return '<';
     case 0x00BBu:
         return '>';
+    case 0x203Au: /* › — разделитель хлебных крошек (T-0130) */
+        return '>';
+    case 0x2039u:
+        return '<';
     case 0x2014u:
     case 0x2013u:
     case 0x2212u:
@@ -1441,22 +1439,48 @@ static void draw_tri(Emu *e, int x, int y, int dir, uint16_t color)
     }
 }
 
+/* T-0130: хлебные крошки подэкрана («ВЫСАДКА › МИССИИ») и своя рамка/панель
+ * — визуально «вложенный экран»; индикатор разделов N/6 скрыт. */
+static void render_crumb_header(Emu *e, const char *crumb)
+{
+    fb_rect(e, 0, 0, EMU_W, 18, EMU_COL_PANEL);
+    fb_frame(e, 1, 1, EMU_W - 2, 16, EMU_COL_GOLD);
+    fb_text_center(e, 5, crumb, EMU_COL_GOLD_BRIGHT, 1);
+    fb_rect(e, 0, 17, EMU_W, 1, EMU_COL_GOLD);
+}
+
 static void render_page_header(Emu *e, int page)
 {
-    fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
-    draw_icon(e, PAGE_ICONS[page], 3, 2, 100);
-    fb_text(e, 23, 4, PAGE_TITLES[page], EMU_COL_FG, 2);
-    fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
+    char buf[64];
+    char crumb[64];
+
+    if (emu_nav_crumb(e, crumb, sizeof(crumb))) {
+        render_crumb_header(e, crumb);
+        return;
+    }
+    /* T-0130: верхний уровень — «РАЗДЕЛ N/6 · ИМЯ». */
+    fb_rect(e, 0, 0, EMU_W, 18, EMU_COL_DARK);
+    draw_icon(e, PAGE_ICONS[page], 3, 1, 100);
+    wah_nav_top_label(page, buf, sizeof(buf));
+    fb_text_center(e, 5, buf, EMU_COL_FG, 1);
+    fb_rect(e, 0, 17, EMU_W, 1, EMU_COL_FG_DIM);
 }
 
 static void render_footer(Emu *e, const char *hint)
 {
     char buf[24];
+    int depth = emu_nav_depth(e);
     int w;
     uint16_t tri_c = color_shade(EMU_COL_FG, 75);
 
+    /* T-0130: верх — всегда «A/C — РАЗДЕЛЫ»; подэкран — своя подсказка или
+     * стандартная «A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД». */
+    hint = wah_nav_hint(depth, hint);
     if (hint != NULL && hint[0] != '\0') {
         fb_text_center(e, 211, hint, color_shade(EMU_COL_FG, 70), 1);
+    }
+    if (depth != 0) {
+        return; /* T-0130: индикатор разделов N/6 в подэкранах скрыт */
     }
     snprintf(buf, sizeof(buf), "%d/%d", e->page + 1, EMU_PAGE_COUNT);
     w = emu_utf8_chars(buf) * 6;
@@ -1604,15 +1628,12 @@ static void render_bridge(Emu *e)
     int xp_pct;
 
     draw_bg(e, WAH_V3_GEN_BG_BRIDGE);
-    fb_rect(e, 0, 0, EMU_W, 18, EMU_COL_DARK);
-    draw_icon(e, IC_PAGE_BRIDGE, 3, 1, 100);
-    fb_text(e, 23, 5, "МОСТИК", EMU_COL_FG, 1);
+    render_page_header(e, EMU_PAGE_BRIDGE);
     if (fsm_indicator_x5(&e->g)) {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
         uint16_t c = phase ? EMU_COL_GOLD : EMU_COL_GOLD_BRIGHT;
         fb_text_right(e, 236, 5, "[X5]", c, 1);
     }
-    fb_rect(e, 0, 17, EMU_W, 1, EMU_COL_FG_DIM);
 
     fb_text(e, 4, 19, m->name[0] ? m->name : "БРАТ БЕЗЫМЯННЫЙ", EMU_COL_WHITE, 2);
     snprintf(buf, sizeof(buf), "%s  LV %u", wah_rank_name(m->rank), (unsigned)m->level);
@@ -1721,13 +1742,14 @@ static void render_bridge(Emu *e)
     render_quote(e, 4, 166, 232, 30);
 
     if (m->activeActionType == WAH_ACTION_PATROL) {
-        /* T-0131: подсказка отзыва патруля прямо в Логове (долгое [C]). */
-        fb_text_center(e, 199, "ДОЛГО [C] — ОТОЗВАТЬ", EMU_COL_RED_BRIGHT, 1);
+        /* T-0130: [B] на Мостике — Досье; [B] не занят отзывом (отзыв — долгое [C]). */
+        fb_text_center(e, 199, EMU_HINT_BRIDGE_PATROL, EMU_COL_RED_BRIGHT, 1);
+    } else {
+        fb_text_center(e, 199,
+                       (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u)
+                           ? EMU_HINT_BRIDGE : EMU_HINT_BRIDGE_DOSSIER,
+                       EMU_COL_FG, 1);
     }
-    fb_text_center(e, 210,
-                   (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u)
-                       ? EMU_HINT_BRIDGE : EMU_HINT_BRIDGE_DOSSIER,
-                   EMU_COL_FG, 1);
     render_footer(e, NULL);
 }
 
@@ -1836,7 +1858,7 @@ static void render_sortie_list(Emu *e)
             fb_text_center(e, 182, IDESC[cur], EMU_COL_FG, 1);
         }
     }
-    render_footer(e, "[A/C] ВЫБОР [B] ДАЛЕЕ ДОЛГО [B] НАЗАД");
+    render_footer(e, NULL);
 }
 
 static void render_sortie_missions(Emu *e)
@@ -1895,7 +1917,7 @@ static void render_sortie_missions(Emu *e)
                                blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 2);
             }
         }
-        render_footer(e, "ДОЛГО [B] НАЗАД");
+    render_footer(e, NULL);
         return;
     }
 
@@ -1929,7 +1951,7 @@ static void render_sortie_missions(Emu *e)
             fb_text_center(e, 182, MDESC[(cur >= 1) ? (cur - 1) : 0], EMU_COL_STEEL, 1);
         }
     }
-    render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");
+    render_footer(e, NULL);
 }
 
 static void render_mission_menu(Emu *e);
@@ -1993,7 +2015,7 @@ static void render_mission_menu(Emu *e)
             draw_tri(e, 8, y + 8, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
         }
     }
-    render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");
+    render_footer(e, NULL);
 }
 
 /* T-0105: брифинг миссии — после выбора (до СБОРа/старта): карта/миссия,
@@ -2010,9 +2032,7 @@ static void render_mission_brief(Emu *e)
     char buf[64];
 
     draw_bg(e, WAH_V3_GEN_BG_BRIDGE);
-    fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
-    fb_text(e, 6, 4, "БРИФИНГ", EMU_COL_GOLD_BRIGHT, 2);
-    fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
+    render_page_header(e, EMU_PAGE_SORTIE); /* T-0130: крошки «ВЫСАДКА › БРИФИНГ» */
     no = e->mission_cursor + 1;
     if (no < 1 || no > WAH_MISSION_COUNT) {
         no = 1;
@@ -2082,10 +2102,14 @@ static void render_mission_brief(Emu *e)
                  (int)md->width, (int)md->height);
         fb_text(e, 8, 168, buf, EMU_COL_STEEL, 1);
     }
-    fb_rect(e, 0, 209, EMU_W, 31, EMU_COL_BG);
-    fb_rect(e, 0, 209, EMU_W, 1, EMU_COL_FG_DIM);
-    fb_text_center(e, 216, "[B] НАЧАТЬ", EMU_COL_GOLD_BRIGHT, 1);
-    fb_text_center(e, 228, "[C] НАЗАД", EMU_COL_FG, 1);
+    {
+        int blink = ((int)(e->now_ms / 450.0)) & 1;
+        fb_text_center(e, 190, "[B] НАЧАТЬ",
+                       blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
+    }
+    /* T-0130: подсказка подэкрана «A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД»
+     * (назад — долгое [B] или [C]). */
+    render_footer(e, NULL);
 }
 
 /* ==== 3/7 РИТУАЛ ==== */
@@ -2389,7 +2413,7 @@ static void render_ritual(Emu *e)
                                           : (idx == 3 ? "[A]/[C] 6/12 Ч  [B] НАЧАТЬ"
                                                       : "[B] ПРИМЕНИТЬ"),
                        blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
-        render_footer(e, "ДОЛГО [B] НАЗАД");
+    render_footer(e, NULL);
         return;
     }
 
@@ -2454,10 +2478,10 @@ static void render_ritual(Emu *e)
         if (locked) {
             render_footer(e, "РИТУАЛ ИДЁТ  ДОЛГО [B] НАЗАД");
         } else {
-            render_footer(e, "[A/C] ВЫБОР [B] КАРТОЧКА ДОЛГО [B] НАЗАД");
+            render_footer(e, NULL);
         }
     } else {
-        render_footer(e, "[A/C] СТРАНИЦА [B] ВЫБОР");
+        render_footer(e, NULL);
     }
 }
 
@@ -2529,11 +2553,13 @@ static int render_dossier_relics(Emu *e, int *y)
 
 static void dossier_footer(Emu *e, int scrollable)
 {
+    (void)scrollable;
     if (e->g.state == ST_LIST) {
-        render_footer(e, scrollable ? "[A/C] ЛИСТАТЬ  ДОЛГО [B] НАЗАД"
-                                    : "ДОЛГО [B] НАЗАД");
+        /* T-0130: подэкран Мостика — стандартная подсказка подэкрана
+         * («A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД»); [A]/[C] листают сводку. */
+        render_footer(e, NULL);
     } else {
-        render_footer(e, "[A/C] СТРАНИЦА [B] ВЫБОР");
+        render_footer(e, NULL);
     }
 }
 
@@ -2558,7 +2584,7 @@ static void render_dossier(Emu *e)
     }
     w = wah_combat_weapon(br);
     draw_bg(e, WAH_V3_GEN_BG_COGITATOR);
-    render_page_header(e, EMU_PAGE_DOSSIER);
+    render_page_header(e, EMU_PAGE_BRIDGE);
     if (m->rank == WAH_RANK_DEATH_COMPANY) {
         /* T-0079 аудит: Рота Смерти — своё досье, без «золотого доспеха/перьев»
          * Сангвинарной гвардии (base_rank по уровню их подставлял). */
@@ -2762,8 +2788,8 @@ static void render_reliquary(Emu *e)
         fb_text(e, 8, 164, buf, EMU_COL_STEEL, 1);
         fb_text(e, 8, 176, "ИЩИТЕ В ВЫЛАЗКАХ И ПАТРУЛЯХ", EMU_COL_STEEL, 1);
     }
-    render_footer(e, in_list ? "[A/C] КУРСОР [B] ВКЛАДКА ДОЛГО [B] ВЫХОД"
-                             : "[A/C] СТРАНИЦА [B] ОТКРЫТЬ");
+    (void)in_list;
+    render_footer(e, NULL);
 }
 
 /* ==== 6/7 ХРОНИКА ==== */
@@ -2952,8 +2978,8 @@ static void render_chronicle(Emu *e)
             fb_text_center(e, 195, buf, color_shade(EMU_COL_FG, 70), 1);
         }
     }
-    render_footer(e, in_list ? "[A/C] СКРОЛЛ [B] ВКЛАДКА ДОЛГО [B] ВЫХОД"
-                             : "[A/C] СТРАНИЦА [B] ОТКРЫТЬ");
+    (void)in_list;
+    render_footer(e, NULL);
 }
 
 /* ==== 7/7 КОГИТАТОР ==== */
@@ -3002,8 +3028,7 @@ static void render_cogitator(Emu *e)
         int phase = ((int)(e->now_ms / 500.0)) & 1;
         fb_text_right(e, 236, 6, "[X5]", phase ? EMU_COL_GOLD : EMU_COL_GOLD_BRIGHT, 1);
     }
-    render_footer(e, in_list ? "[A/C] ВЫБОР [B] ИЗМЕНИТЬ ДОЛГО [B] НАЗАД"
-                             : "[A/C] СТРАНИЦА [B] ВЫБОР");
+    render_footer(e, NULL);
 }
 
 /* ==== Приказ дня ==== */
@@ -4601,10 +4626,7 @@ static void render_loadout(Emu *e)
     const char *buff_line = NULL;
 
     fb_clear(e, EMU_COL_BG);
-    fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
-    fb_text(e, 6, 4, "СБОР", EMU_COL_GOLD_BRIGHT, 2);
-    fb_text_right(e, 236, 6, wah_rank_name(m->rank), EMU_COL_FG, 1);
-    fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
+    render_page_header(e, EMU_PAGE_SORTIE); /* T-0130: крошки «ВЫСАДКА › СБОР» */
     draw_fighter_sprite(e, 2, 24, 1, 100);
 
     wah_loadout_relic_effect(&e->g.progress, (int)e->loadout.relic, &re);
@@ -4758,7 +4780,7 @@ static void render_loadout(Emu *e)
                        ? (blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD)
                        : EMU_COL_FG,
                    1);
-    fb_text_center(e, 229, "[A/C] СТРОКА [B] ВЫБОР ДОЛГО [B] НАЗАД",
+    fb_text_center(e, 229, EMU_HINT_SUB,
                    color_shade(EMU_COL_FG, 70), 1);
     render_toast(e);
 }
@@ -5217,6 +5239,58 @@ static void render_map(Emu *e)
     }
 }
 
+/* T-0130: рамка «вложенного экрана» и короткая шторка перехода. */
+static void render_nested_frame(Emu *e)
+{
+    uint16_t c = EMU_COL_GOLD;
+
+    if (emu_nav_depth(e) == 0) {
+        return;
+    }
+    /* рамка вложенного экрана: снизу и по краям шапки (крошки уже с золотой рамкой) */
+    fb_rect(e, 0, 207, EMU_W, 1, c);
+}
+
+static void render_nav_curtain(Emu *e)
+{
+    double t;
+    int h;
+
+    if (!emu_nav_anim_active(e)) {
+        return;
+    }
+    t = (e->now_ms - e->nav_anim_start_ms) / EMU_NAV_ANIM_MS;
+    if (t < 0.0) {
+        t = 0.0;
+    }
+    if (t > 1.0) {
+        t = 1.0;
+    }
+    h = (int)((double)EMU_H * (1.0 - t));
+    if (h <= 0) {
+        return;
+    }
+    if (e->nav_anim_dir > 0) {
+        /* вход в подэкран: шторка уходит вверх, край — золотом */
+        fb_rect(e, 0, 0, EMU_W, h, EMU_COL_BG);
+        if (h < EMU_H) {
+            fb_rect(e, 0, h, EMU_W, 1, EMU_COL_GOLD_BRIGHT);
+        }
+    } else {
+        /* выход назад: шторка поднимается снизу */
+        fb_rect(e, 0, EMU_H - h, EMU_W, h, EMU_COL_BG);
+        if (h < EMU_H) {
+            fb_rect(e, 0, EMU_H - h - 1, EMU_W, 1, EMU_COL_GOLD_BRIGHT);
+        }
+    }
+}
+
+static void render_nav_overlay(Emu *e)
+{
+    render_nested_frame(e);
+    render_nav_curtain(e);
+}
+
 void emu_render(Emu *e)
 {
     if (e == NULL) {
@@ -5229,18 +5303,21 @@ void emu_render(Emu *e)
     if (e->mission_menu_active) {
         /* T-0088: экран выбора миссии кампании. */
         render_mission_menu(e);
+        render_nav_overlay(e);
         apply_brightness(e);
         return;
     }
     if (e->loadout_active) {
         /* T-0085: экран СБОР перед миссией. */
         render_loadout(e);
+        render_nav_overlay(e);
         apply_brightness(e);
         return;
     }
     if (e->mission_brief_active) {
         /* T-0105: брифинг миссии (после выбора, до СБОРа/старта). */
         render_mission_brief(e);
+        render_nav_overlay(e);
         apply_brightness(e);
         return;
     }
@@ -5293,9 +5370,6 @@ void emu_render(Emu *e)
         case EMU_PAGE_RITUAL:
             render_ritual(e);
             break;
-        case EMU_PAGE_DOSSIER:
-            render_dossier(e);
-            break;
         case EMU_PAGE_RELIQUARY:
             render_reliquary(e);
             break;
@@ -5312,14 +5386,19 @@ void emu_render(Emu *e)
         break;
     case ST_LIST:
         switch (e->page) {
+        case EMU_PAGE_BRIDGE:
+            /* T-0130: подэкран Досье на Мостике. */
+            if (e->dossier_open) {
+                render_dossier(e);
+            } else {
+                render_bridge(e);
+            }
+            break;
         case EMU_PAGE_SORTIE:
             render_sortie(e);
             break;
         case EMU_PAGE_RITUAL:
             render_ritual(e);
-            break;
-        case EMU_PAGE_DOSSIER:
-            render_dossier(e);
             break;
         case EMU_PAGE_RELIQUARY:
             render_reliquary(e);
@@ -5372,6 +5451,7 @@ void emu_render(Emu *e)
     if (e->patrol_cancel_confirm) {
         render_patrol_cancel_confirm(e); /* T-0131: подтверждение отзыва патруля */
     }
+    render_nav_overlay(e);
     apply_brightness(e);
 }
 

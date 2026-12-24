@@ -237,6 +237,82 @@ static void sync_after_core(Emu *e)
     }
 }
 
+/* T-0130: навигация — глубина «раздел / внутри».
+ * Верхний уровень: ST_MAIN любой страницы (раздел меню). Подэкран: ST_LIST
+ * (списки ВЫСАДКИ/миссии/ритуал/Досье/Реликварий/Хроника/Когитатор), бриф,
+ * СБОР и список миссий кампании. */
+int emu_nav_sub(const Emu *e)
+{
+    if (e == NULL) {
+        return WAH_NAV_SUB_NONE;
+    }
+    if (e->mission_brief_active) {
+        return WAH_NAV_SUB_BRIEF;
+    }
+    if (e->loadout_active) {
+        return WAH_NAV_SUB_LOADOUT;
+    }
+    if (e->mission_menu_active) {
+        return WAH_NAV_SUB_SORTIE_MISSIONS;
+    }
+    if (e->g.state != ST_LIST) {
+        return WAH_NAV_SUB_NONE;
+    }
+    switch (e->page) {
+    case EMU_PAGE_BRIDGE:
+        return e->dossier_open ? WAH_NAV_SUB_DOSSIER : WAH_NAV_SUB_NONE;
+    case EMU_PAGE_SORTIE:
+        if (e->sortie_screen == 0) {
+            return WAH_NAV_SUB_SORTIE_LIST;
+        }
+        if (e->sortie_screen == 2) {
+            return WAH_NAV_SUB_SORTIE_MISSIONS;
+        }
+        return (e->sortie_mode == 0) ? WAH_NAV_SUB_SORTIE_RAID : WAH_NAV_SUB_SORTIE_PATROL;
+    case EMU_PAGE_RITUAL:
+        return WAH_NAV_SUB_RITUAL_SELECT;
+    case EMU_PAGE_RELIQUARY:
+        return WAH_NAV_SUB_RELIQUARY;
+    case EMU_PAGE_CHRONICLE:
+        return WAH_NAV_SUB_CHRONICLE;
+    case EMU_PAGE_COGITATOR:
+        return WAH_NAV_SUB_COGITATOR;
+    default:
+        return WAH_NAV_SUB_NONE;
+    }
+}
+
+int emu_nav_depth(const Emu *e)
+{
+    return (emu_nav_sub(e) != WAH_NAV_SUB_NONE) ? 1 : 0;
+}
+
+int emu_nav_crumb(const Emu *e, char *out, size_t cap)
+{
+    int sub = emu_nav_sub(e);
+
+    if (out != NULL && cap > 0u) {
+        out[0] = '\0';
+    }
+    if (sub == WAH_NAV_SUB_NONE) {
+        return 0;
+    }
+    wah_nav_crumbs(sub, out, cap);
+    return 1;
+}
+
+/* T-0130: короткая шторка перехода (вход в подэкран / выход назад). */
+int emu_nav_anim_active(const Emu *e)
+{
+    if (e == NULL || e->nav_anim_dir == 0) {
+        return 0;
+    }
+    if (e->nav_prev_depth != emu_nav_depth(e)) {
+        return 0; /* глубина сменилась без кадра — шторка стартует в emu_update */
+    }
+    return ((e->now_ms - e->nav_anim_start_ms) < EMU_NAV_ANIM_MS) ? 1 : 0;
+}
+
 int emu_save(Emu *e)
 {
     uint8_t buf[WAH_SAVE_BLOB_MAX];
@@ -312,6 +388,10 @@ void emu_reset_progress(Emu *e)
     e->cog_cursor = 0;
     e->cog_confirm = 0;
     e->patrol_cancel_confirm = 0;
+    e->dossier_open = 0;
+    e->nav_prev_depth = 0;
+    e->nav_anim_dir = 0;
+    e->nav_anim_start_ms = 0.0;
     e->memorial_cursor = 0;
     e->splash_active = 0;
     e->splash_done = 0;
@@ -1576,10 +1656,13 @@ static void handle_short_ac(Emu *e, int button)
             }
             break;
         }
-        case EMU_PAGE_DOSSIER:
-            e->dossier_scroll += delta;
-            if (e->dossier_scroll < 0) {
-                e->dossier_scroll = 0;
+        case EMU_PAGE_BRIDGE:
+            /* T-0130: подэкран Досье — [A]/[C] листают сводку реликвий. */
+            if (e->dossier_open) {
+                e->dossier_scroll += delta;
+                if (e->dossier_scroll < 0) {
+                    e->dossier_scroll = 0;
+                }
             }
             break;
         case EMU_PAGE_RELIQUARY:
@@ -1966,11 +2049,13 @@ static void handle_short_b(Emu *e)
             }
             /* T-0125: доступ в миссии с Мостика убран. [B] на Мостике — карточка
              * «Приказ дня», когда приказ активен/готов; иначе (доп. 24.12, владелец) —
-             * открывается ДОСЬЕ, без тоста. */
+             * открывается подэкран ДОСЬЕ (T-0130: раздел остаётся МОСТИК, назад —
+             * на Мостик), без тоста. */
             if (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u) {
                 fsm_open_order(&e->g);
             } else {
-                e->page = EMU_PAGE_DOSSIER;
+                fsm_open_list(&e->g);
+                e->dossier_open = 1;
                 e->dossier_scroll = 0;
             }
             break;
@@ -2000,14 +2085,10 @@ static void handle_short_b(Emu *e)
             }
             break;
         }
-        case EMU_PAGE_DOSSIER:
         case EMU_PAGE_RELIQUARY:
         case EMU_PAGE_CHRONICLE:
         case EMU_PAGE_COGITATOR:
             fsm_open_list(&e->g);
-            if (e->page == EMU_PAGE_DOSSIER) {
-                e->dossier_scroll = 0;
-            }
             if (e->page == EMU_PAGE_COGITATOR) {
                 e->cog_confirm = 0;
             }
@@ -2112,8 +2193,8 @@ static void handle_short_b(Emu *e)
             }
             break;
         }
-        case EMU_PAGE_DOSSIER:
-            break;
+        case EMU_PAGE_BRIDGE:
+            break; /* T-0130: подэкран Досье — [B] ничего не делает (долгое [B] — назад) */
         case EMU_PAGE_RELIQUARY:
             e->relic_tab = (e->relic_tab + 1) % 4;
             e->relic_cursor = 0;
@@ -2274,7 +2355,12 @@ static void handle_long_b(Emu *e)
         }
         break;
     case ST_LIST:
-        if (e->page == EMU_PAGE_SORTIE && e->sortie_screen == 1) {
+        if (e->page == EMU_PAGE_BRIDGE && e->dossier_open) {
+            /* T-0130: из Досье назад — на Мостик (раздел), а не в «меню Досье». */
+            e->dossier_open = 0;
+            e->dossier_scroll = 0;
+            fsm_to_main(&e->g);
+        } else if (e->page == EMU_PAGE_SORTIE && e->sortie_screen == 1) {
             /* T-0079b/T-0125: со второго экрана — назад к списку ВЫСАДКИ. */
             e->sortie_screen = 0;
             e->sortie_list_cursor = (e->sortie_mode == 0) ? 1 : 2;
@@ -2473,6 +2559,17 @@ void emu_update(Emu *e, double dt_ms)
     }
     e->now_ms += dt_ms;
     e->frames++;
+
+    /* T-0130: глубина навигации сменилась — запустить шторку входа/выхода. */
+    {
+        int depth = emu_nav_depth(e);
+        if (depth != e->nav_prev_depth) {
+            e->nav_prev_depth = depth;
+            e->nav_anim_dir = (depth > 0) ? 1 : -1;
+            e->nav_anim_start_ms = e->now_ms;
+            e->nav_anims++;
+        }
+    }
 
     ritual_quick_update(e);
     ritual_trial_update(e); /* T-0079d: 3 импульса испытания Чаши/Молитвы */

@@ -10,6 +10,7 @@
 #include "mapbattle.h"
 #include "loadout.h"
 #include "model.h"
+#include "nav.h"
 #include "progression.h"
 #include "radar.h"
 
@@ -80,8 +81,14 @@
 #define EMU_TRIAL_BAR_Y 118
 #define EMU_TRIAL_BAR_W 180
 #define EMU_TRIAL_BAR_H 14
-#define EMU_HINT_BRIDGE "[A/C] МЕНЮ  [B] ПРИКАЗ"
-#define EMU_HINT_BRIDGE_DOSSIER "[A/C] МЕНЮ  [B] ДОСЬЕ"
+/* T-0130: подсказки навигации. Верхний уровень раздела — «A/C — РАЗДЕЛЫ»,
+ * подэкран — «A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД» (WAH_NAV_*). */
+#define EMU_HINT_TOP WAH_NAV_HINT_TOP
+#define EMU_HINT_SUB WAH_NAV_HINT_SUB
+#define EMU_NAV_ANIM_MS 180.0 /* шторка входа/выхода подэкрана, реальные мс */
+#define EMU_HINT_BRIDGE "[B] — ПРИКАЗ ДНЯ"
+#define EMU_HINT_BRIDGE_DOSSIER "[B] — ДОСЬЕ"
+#define EMU_HINT_BRIDGE_PATROL "[B] ДОСЬЕ · ДОЛГО [C] ОТОЗВАТЬ"
 #define EMU_SORTIE_TITLE_FULL "ВЫСАДКА НА СКИТАЛЬЦА"
 #define EMU_SORTIE_TITLE_SHORT "ВЫСАДКА"
 #define EMU_SCALE_HP "ЗДОР"
@@ -158,12 +165,13 @@ typedef enum {
 #define EMU_PLAQUE_SUBTYPE_BROTHER 0x0600u
 
 /* T-0125: карусель из 7 страниц — КАМПАНИЯ убрана, список миссий живёт
- * внутри ВЫСАДКИ (первый пункт «МИССИИ»). */
+ * внутри ВЫСАДКИ (первый пункт «МИССИИ»).
+ * T-0130: вкладка ДОСЬЕ убрана из меню — 6 разделов; досье открывается
+ * с Мостика [B] как подэкран (EMU_PAGE_BRIDGE + dossier_open). */
 typedef enum {
     EMU_PAGE_BRIDGE = 0,
     EMU_PAGE_SORTIE,
     EMU_PAGE_RITUAL,
-    EMU_PAGE_DOSSIER,
     EMU_PAGE_RELIQUARY,
     EMU_PAGE_CHRONICLE,
     EMU_PAGE_COGITATOR,
@@ -308,7 +316,13 @@ typedef struct Emu {
     double boot_ms;
     unsigned long frames;
 
-    int page; /* текущая страница карусели 0..6 */
+    int page; /* текущая страница карусели 0..5 (T-0130: 6 разделов) */
+    /* T-0130: навигация — Досье как подэкран Мостика и шторка перехода. */
+    int dossier_open;      /* 1 — открыт подэкран ДОСЬЕ (МОСТИК › ДОСЬЕ) */
+    int nav_prev_depth;    /* глубина прошлого кадра (0 верх / 1 подэкран) */
+    int nav_anim_dir;      /* 0 нет, +1 вход в подэкран, -1 выход */
+    double nav_anim_start_ms;
+    unsigned nav_anims;    /* счётчик переходов (самотест) */
     int sortie_cursor;
     /* T-0125: 0 — список ВЫСАДКИ (МИССИИ / ЗАЧИСТКА СКИТАЛЬЦА / ПОИСКОВАЯ МИССИЯ),
      * 1 — миссии режима (радар/патрули), 2 — список миссий кампании (6). */
@@ -462,6 +476,12 @@ int emu_marine_anim_frame(int state, double now_ms);
 int emu_splash_active(const Emu *e);
 int emu_splash_phase(const Emu *e);
 double emu_splash_elapsed_ms(const Emu *e);
+
+/* T-0130: модель навигации эмулятора (emu_core.c). */
+int emu_nav_depth(const Emu *e); /* 0 — верхний раздел, 1 — подэкран */
+int emu_nav_sub(const Emu *e);   /* wah_nav_sub текущего экрана */
+int emu_nav_crumb(const Emu *e, char *out, size_t cap); /* 1 и крошки «A › Б» */
+int emu_nav_anim_active(const Emu *e); /* 1 — идёт шторка входа/выхода */
 
 /* Отрисовка/утилиты (emu_render.c). */
 int emu_utf8_chars(const char *s);

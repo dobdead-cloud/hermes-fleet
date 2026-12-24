@@ -149,6 +149,7 @@ static void shot_emu(TestCtx *t, Emu *e, const char *name)
         return;
     }
     e->toast_until_ms = 0.0; /* чистый кадр для отчёта/приёмки */
+    e->nav_anim_dir = 0;     /* T-0130: без шторки перехода на снимке */
     emu_render(e);
     snprintf(path, sizeof(path), "%s/%02d_%s.bmp", t->shots, t->shot_no++, name);
     emu_save_bmp(e, path);
@@ -980,13 +981,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "A: локализация 4 шкал");
     t_check(&t, strchr(EMU_SCALE_HP, '%') == NULL && strchr(EMU_SCALE_RG, '%') == NULL,
             "A: шкалы без %");
-    t_check(&t, emu_utf8_chars(EMU_HINT_BRIDGE) * 6 <= EMU_W &&
+    t_check(&t, emu_utf8_chars(EMU_HINT_TOP) * 6 <= EMU_W &&
+                  emu_utf8_chars(EMU_HINT_SUB) * 6 <= EMU_W &&
+                  emu_utf8_chars(EMU_HINT_BRIDGE) * 6 <= EMU_W &&
                   emu_utf8_chars(EMU_HINT_BRIDGE_DOSSIER) * 6 <= EMU_W,
-            "A: подсказка Мостика не обрезана");
-    t_check(&t, strstr(EMU_HINT_BRIDGE, "[A/C] МЕНЮ") != NULL &&
-                  strstr(EMU_HINT_BRIDGE, "[B] ПРИКАЗ") != NULL &&
-                  strstr(EMU_HINT_BRIDGE_DOSSIER, "[B] ДОСЬЕ") != NULL,
-            "A: подсказка [A/C] МЕНЮ  [B] ПРИКАЗ / [B] ДОСЬЕ");
+            "A: подсказки навигации не обрезаны (верх/подэкран/Мостик)");
+    t_check(&t, strcmp(EMU_HINT_TOP, "A/C — РАЗДЕЛЫ") == 0 &&
+                  strcmp(EMU_HINT_SUB, "A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД") == 0 &&
+                  strstr(EMU_HINT_BRIDGE, "[B]") != NULL &&
+                  strstr(EMU_HINT_BRIDGE_DOSSIER, "ДОСЬЕ") != NULL,
+            "A: T-0130 подсказки: верх «A/C — РАЗДЕЛЫ», подэкран «A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД»");
     t_check(&t, strcmp(EMU_SORTIE_TITLE_SHORT, "ВЫСАДКА") == 0 &&
                   strcmp(EMU_SORTIE_TITLE_FULL, "ВЫСАДКА НА СКИТАЛЬЦА") == 0,
             "A: название 2/7 ВЫСАДКА НА СКИТАЛЬЦА / ВЫСАДКА");
@@ -1039,15 +1043,18 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] из приказа -> ST_MAIN");
     e.g.progress.dailyQuestClaimed = 1u;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MAIN && e.mission_menu_active == 0 &&
-                  e.mission_brief_active == 0 && e.page == EMU_PAGE_DOSSIER &&
-                  e.dossier_scroll == 0,
-            "A: T-0125 приказ сдан — [B] на Мостике открывает ДОСЬЕ");
+    t_check(&t, e.g.state == ST_LIST && e.mission_menu_active == 0 &&
+                  e.mission_brief_active == 0 && e.page == EMU_PAGE_BRIDGE &&
+                  e.dossier_open == 1 && e.dossier_scroll == 0 &&
+                  emu_nav_depth(&e) == 1,
+            "A: T-0130 приказ сдан — [B] на Мостике открывает ДОСЬЕ (подэкран Мостика)");
     t_check(&t, strstr(e.toast, "В РАЗДЕЛЕ ВЫСАДКА") == NULL,
             "A: T-0125 [B] на Мостике — без тоста про ВЫСАДКУ");
     t_frames(&t, 2, 0);
     t_shot(&t, "t0125_bridge_dossier");
-    e.page = EMU_PAGE_BRIDGE;
+    t_hold(&t, SDLK_SPACE, 1100.0); /* T-0130: долгое [B] в Досье — назад на Мостик */
+    t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE && e.dossier_open == 0,
+            "A: T-0130 долгое [B] в Досье — назад на Мостик");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_SLEEP, "A: долгое [B] на Мостике -> сон");
     t_shot(&t, "sleep");
@@ -1057,28 +1064,28 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_MAIN, "A: заголовок снова -> ST_MAIN");
     e.g.progress.dailyQuestProgress = 0u;
 
-    /* T-0125: 7 страниц по кругу (КАМПАНИЯ убрана из меню) */
+    /* T-0125/T-0130: 6 разделов по кругу (КАМПАНИЯ и ДОСЬЕ убраны из меню) */
     {
         int p;
         static const char *const PAGE_SHOTS[EMU_PAGE_COUNT] = {
-            "bridge_page", "sortie", "ritual", "dossier",
+            "bridge_page", "sortie", "ritual",
             "reliquary", "chronicle", "cogitator"
         };
-        t_check(&t, EMU_PAGE_COUNT == 7, "A: T-0125 меню из 7 страниц");
-        t_check(&t, e.page == 0, "A: снова 1/7");
+        t_check(&t, EMU_PAGE_COUNT == 6, "A: T-0130 меню из 6 разделов");
+        t_check(&t, e.page == 0, "A: снова 1/6");
         for (p = 1; p < EMU_PAGE_COUNT; p++) {
             t_tap(&t, SDLK_RIGHT);
             t_check(&t, e.page == p, "A: [C] листает карусель вперёд");
             t_shot(&t, PAGE_SHOTS[p]);
         }
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.page == 0, "A: 7/7 -> 1/7 по кругу");
+        t_check(&t, e.page == 0, "A: 6/6 -> 1/6 по кругу");
         t_tap(&t, SDLK_LEFT);
-        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 1/7 -> 7/7 по кругу");
+        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 1/6 -> 6/6 по кругу");
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.page == EMU_PAGE_COUNT - 2, "A: [A] листает назад");
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 6/7 -> 7/7");
+        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 5/6 -> 6/6");
     }
 
     /* Когитатор: T-0132 «УСКОРЕНИЕ ×5» (1 ↔ 5), маркер [X5] на Мостике */
@@ -2646,8 +2653,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         int p;
         static const char *const SHOT_NAMES[EMU_PAGE_COUNT] = {
             "t0066_menu_bridge", "t0066_menu_sortie", "t0066_menu_ritual",
-            "t0066_menu_dossier", "t0066_menu_reliquary",
-            "t0066_menu_chronicle", "t0066_menu_cogitator"
+            "t0066_menu_reliquary", "t0066_menu_chronicle", "t0066_menu_cogitator"
         };
         for (p = 0; p < EMU_PAGE_COUNT; p++) {
             e.g.state = ST_MAIN;
@@ -4694,8 +4700,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         /* T-0125: [C] с Мостика — ВЫСАДКА (2/7); страницы КАМПАНИИ в меню нет. */
         t_tap(&t, SDLK_RIGHT);
         t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE &&
-                        EMU_PAGE_COUNT == 7,
-                "U: T-0125 [C] с Мостика — ВЫСАДКА (2/7), КАМПАНИИ в меню нет");
+                        EMU_PAGE_COUNT == 6,
+                "U: T-0125 [C] с Мостика — ВЫСАДКА (2/6), КАМПАНИИ в меню нет");
         t_check(&t, emu_mission_unlocked(&e, 1) == 1 &&
                         emu_mission_unlocked(&e, 2) == 0,
                 "U: миссия 1 открыта, 2 закрыта (замок)");
@@ -4790,17 +4796,26 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE,
                 "U: долгое [B] со списка ВЫСАДКИ — назад в карусель");
 
-        /* T-0125 (доп. 24.12): [B] на Мостике открывает ДОСЬЕ (не миссии). */
+        /* T-0125 (доп. 24.12) / T-0130: [B] на Мостике открывает ДОСЬЕ
+         * (подэкран Мостика, не миссии); назад — на Мостик. */
         e.page = EMU_PAGE_BRIDGE;
         e.mission_menu_active = 0;
+        e.dossier_open = 0;
+        e.g.state = ST_MAIN;
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
-                        e.g.state == ST_MAIN && e.page == EMU_PAGE_DOSSIER,
-                "U: T-0125 [B] на Мостике открывает ДОСЬЕ (не миссии)");
+                        e.g.state == ST_LIST && e.page == EMU_PAGE_BRIDGE &&
+                        e.dossier_open == 1,
+                "U: T-0130 [B] на Мостике открывает ДОСЬЕ (подэкран, не миссии)");
         t_shot(&t, "t0125_bridge_dossier");
+        t_hold(&t, SDLK_SPACE, 1100.0); /* долгое [B] — назад на Мостик */
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE &&
+                        e.dossier_open == 0,
+                "U: T-0130 из Досье назад — на Мостик");
 
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
+        e.dossier_open = 0;
         e.g.progress.missionsDone = 0u;
         WAH_PRINTF("selftest: U T-0094 campaign page (carousel/head/list/locked/loadout/tut3/legacy)=ok\n");
     }
@@ -5845,9 +5860,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_frames(&t, 1, 0);
         /* Досье Дредноута: «САРКОФАГ: HP 220 / 220  AR 140 / 140». */
         e.g.state = ST_LIST;
-        e.page = EMU_PAGE_DOSSIER;
+        e.page = EMU_PAGE_BRIDGE;
+        e.dossier_open = 1;
         t_frames(&t, 1, 0);
         t_shot(&t, "t0108_dossier_dread_full");
+        e.dossier_open = 0;
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
 
@@ -5895,6 +5912,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 1,
                 "A7: T-0108 карточка Апотекариона открыта");
+        t_frames(&t, 8, 0); /* T-0130: дождаться конца шторки перехода */
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, 22, 56, 224, 165, EMU_COL_WHITE) > 0,
                 "A7: T-0108 на карточке строка «АПОТЕКАРИОН: НЕДОСТУПЕН»");
@@ -6575,10 +6593,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z5: T-0103 — процедура завершена (+10 HP), боец свободен");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
-                        e.g.state == ST_MAIN && e.page == EMU_PAGE_DOSSIER,
-                "Z5: T-0103 — после процедуры [B] на Мостике миссии не открывает (ДОСЬЕ)");
+                        e.g.state == ST_LIST && e.page == EMU_PAGE_BRIDGE &&
+                        e.dossier_open == 1,
+                "Z5: T-0130 — после процедуры [B] на Мостике миссии не открывает (подэкран ДОСЬЕ)");
 
         /* Ремонт — та же блокировка и своя строка «ЗАНЯТ: РЕМОНТ (01:00)». */
+        e.dossier_open = 0;
+        e.g.state = ST_MAIN;
         e.g.marine.armor = 20u;
         e.page = EMU_PAGE_RITUAL;
         e.ritual_cursor = 0;
@@ -7203,7 +7224,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         e.mission_cursor = 3; /* cmp01 */
         e.mission_brief_active = 1;
-        t_frames(&t, 1, 0);
+        t_frames(&t, 8, 0); /* T-0130: дождаться конца шторки перехода */
         emu_render(&e);
         t_check(&t, e.mission_brief_active == 1,
                 "Z9: T-0113 — бриф cmp01 открыт");
@@ -8140,16 +8161,17 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, !t_sum_has(&sum, "ПАРИРОВАНИЕ БЕЗ ЖАЖДЫ"),
                 "Z15: T-0121 флага «парирование без жажды» нет");
 
-        /* Скрины: Досье с реликвиями (верх), без реликвий, Рота/Дредноут. */
-        e.page = EMU_PAGE_DOSSIER;
+        /* Скрины: Досье с реликвиями (T-0130: подэкран Мостика), без реликвий, Рота/Дредноут. */
+        e.g.state = ST_LIST;
+        e.page = EMU_PAGE_BRIDGE;
+        e.dossier_open = 1;
+        e.dossier_scroll = 0;
         t_frames(&t, 1, 0);
         emu_render(&e);
+        t_check(&t, e.g.state == ST_LIST && e.dossier_scroll == 0,
+                "Z15: T-0118 Досье — подэкран Мостика, скролл 0");
         t_shot(&t, "t0118_dossier_relics_top");
 
-        /* [B] открывает список; [A]/[C] листают сводку, если не влезла. */
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.state == ST_LIST && e.dossier_scroll == 0,
-                "Z15: T-0118 [B] открыл Досье, скролл 0");
         e.dossier_scroll = 0;
         for (i = 0; i < 40; i++) {
             (void)wah_relic_unlock(&e.g.progress, (uint8_t)i);
@@ -8195,16 +8217,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_render(&e);
         t_shot(&t, "t0118_dossier_dreadnought");
 
-        /* Без реликвий: «РЕЛИКВИЙ НЕТ». */
+        /* Без реликвий: «РЕЛИКВИЙ НЕТ». T-0130: Досье — подэкран Мостика (Мостик [B]). */
         emu_init(&e, seed + 213u, NULL, 1);
         emu_finish_boot(&e);
-        t_tap(&t, SDLK_SPACE);
-        e.page = EMU_PAGE_DOSSIER;
-        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE); /* TITLE -> MAIN (Мостик) */
+        t_tap(&t, SDLK_SPACE); /* [B] на Мостике -> подэкран ДОСЬЕ */
         t_frames(&t, 1, 0);
         emu_render(&e);
-        t_check(&t, e.g.state == ST_LIST && e.dossier_scroll == 0,
-                "Z15: T-0118 пустое Досье в списке");
+        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_BRIDGE &&
+                        e.dossier_open == 1 && e.dossier_scroll == 0,
+                "Z15: T-0130 пустое Досье открыто с Мостика (подэкран)");
         t_shot(&t, "t0118_dossier_no_relics");
         WAH_PRINTF("selftest: Z15 T-0118 dossier relic summary/aggregate/scroll/none=ok\n");
     }
@@ -8627,11 +8649,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE,
                 "Z19: MAIN на Мостике");
 
-        t_check(&t, EMU_PAGE_COUNT == 7 && EMU_PAGE_SORTIE == 1 &&
-                        EMU_PAGE_RITUAL == 2 && EMU_PAGE_DOSSIER == 3 &&
-                        EMU_PAGE_RELIQUARY == 4 && EMU_PAGE_CHRONICLE == 5 &&
-                        EMU_PAGE_COGITATOR == 6,
-                "Z19: T-0125 меню из 7 страниц (индексы пересчитаны)");
+        t_check(&t, EMU_PAGE_COUNT == 6 && EMU_PAGE_SORTIE == 1 &&
+                        EMU_PAGE_RITUAL == 2 && EMU_PAGE_RELIQUARY == 3 &&
+                        EMU_PAGE_CHRONICLE == 4 && EMU_PAGE_COGITATOR == 5,
+                "Z19: T-0130 меню из 6 разделов (ДОСЬЕ вкладкой не является)");
         for (i = 1; i <= 6; i++) {
             t_check(&t, strcmp(emu_mission_name(i), NAMES[i - 1]) == 0 &&
                             emu_mission_map(i) != NULL &&
@@ -8642,18 +8663,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(emu_mission_name(7), "?") == 0,
                 "Z19: T-0125 вне 1..6 — «?»");
 
-        /* 1) С Мостика миссии недоступны: [B] открывает ДОСЬЕ (не миссии). */
+        /* 1) С Мостика миссии недоступны: [B] открывает ДОСЬЕ (подэкран
+         * Мостика, T-0130); долгое [B] — назад на Мостик. */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_DOSSIER &&
+        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_BRIDGE &&
+                        e.dossier_open == 1 &&
                         e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
                         e.loadout_active == 0 && e.map_active == 0,
-                "Z19: T-0125 [B] на Мостике открывает ДОСЬЕ, миссии недоступны");
+                "Z19: T-0130 [B] на Мостике открывает ДОСЬЕ (подэкран), миссии недоступны");
         emu_render(&e);
         t_shot(&t, "t0125_bridge_dossier");
-        t_tap(&t, SDLK_LEFT); /* ДОСЬЕ -> РИТУАЛ */
-        t_tap(&t, SDLK_LEFT); /* РИТУАЛ -> ВЫСАДКА */
-        t_tap(&t, SDLK_LEFT); /* ВЫСАДКА -> МОСТИК */
-        t_check(&t, e.page == EMU_PAGE_BRIDGE, "Z19: T-0125 назад на Мостик (1/7)");
+        t_hold(&t, SDLK_SPACE, 1100.0); /* долгое [B] в Досье — назад на Мостик */
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE &&
+                        e.dossier_open == 0,
+                "Z19: T-0130 из Досье назад — Мостик (раздел 1/6)");
         emu_render(&e);
         t_shot(&t, "t0125_menu");
 
@@ -8897,7 +8920,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_RIGHT); /* ЗАЧИСТКА СКИТАЛЬЦА */
         t_tap(&t, SDLK_SPACE);
-        t_frames(&t, 2, 0);
+        t_frames(&t, 8, 0); /* T-0130: дождаться конца шторки перехода */
         t_check(&t, e.sortie_screen == 1 && e.g.state == ST_LIST,
                 "Z21: T-0129 — экран описания ЗАЧИСТКИ СКИТАЛЬЦА");
         emu_render(&e);
@@ -9362,6 +9385,188 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: Z24 T-0133 tracer + fade 1300 (lit 7222, 50%%=3611)=ok\n");
     }
 
+    /* ==== Z25. T-0130: навигация «раздел / внутри» — 6 разделов (без ДОСЬЕ),
+     * заголовок «РАЗДЕЛ N/6 · ИМЯ» и подсказка «A/C — РАЗДЕЛЫ» наверху;
+     * подэкраны с крошками («ВЫСАДКА › МИССИИ») и подсказкой «A/C — ВЫБОР ·
+     * B — ОК · ДОЛГОЕ B — НАЗАД», индикатор N/6 скрыт, A/C внутри не листает
+     * разделы; Досье — подэкран Мостика ([B]), назад из Досье — на Мостик;
+     * шторка перехода при входе/выходе ==== */
+    {
+        char crumb[64];
+        int i;
+
+        emu_init(&e, seed + 230u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE); /* TITLE -> MAIN, Мостик */
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE &&
+                        emu_nav_depth(&e) == 0 &&
+                        emu_nav_crumb(&e, crumb, sizeof(crumb)) == 0,
+                "Z25: верхний уровень — Мостик, крошек нет");
+        t_check(&t, strcmp(wah_nav_hint(emu_nav_depth(&e), NULL), "A/C — РАЗДЕЛЫ") == 0,
+                "Z25: подсказка верхнего уровня «A/C — РАЗДЕЛЫ»");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 40, 2, 200, 15, EMU_COL_FG) > 20,
+                "Z25: заголовок «РАЗДЕЛ 1/6 · МОСТИК» в шапке верхнего уровня");
+        t_check(&t, zone_color_pixels(&e, 90, 222, 150, 234, EMU_COL_FG) > 5,
+                "Z25: индикатор «1/6» внизу на верхнем уровне");
+        t_shot(&t, "t0130_menu_bridge");
+
+        /* 6 разделов по кругу; пункта ДОСЬЕ в меню нет. */
+        t_check(&t, EMU_PAGE_COUNT == 6 && wah_nav_page_count() == 6,
+                "Z25: T-0130 в меню 6 разделов");
+        for (i = 0; i < EMU_PAGE_COUNT; i++) {
+            t_check(&t, strstr(wah_nav_page_title(i), "ДОСЬЕ") == NULL,
+                    "Z25: пункта ДОСЬЕ в верхнем меню нет");
+        }
+        t_tap(&t, SDLK_RIGHT); /* ВЫСАДКА 2/6 */
+        t_check(&t, e.page == EMU_PAGE_SORTIE && e.g.state == ST_MAIN &&
+                        emu_nav_depth(&e) == 0,
+                "Z25: ВЫСАДКА — верхний уровень (раздел 2/6)");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_shot(&t, "t0130_menu_sortie");
+        for (i = 2; i < 6; i++) {
+            t_tap(&t, SDLK_RIGHT);
+        }
+        t_check(&t, e.page == EMU_PAGE_COGITATOR &&
+                        strcmp(wah_nav_page_title(e.page), "КОГИТАТОР") == 0,
+                "Z25: [C] x4 — 6/6 КОГИТАТОР");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.page == EMU_PAGE_BRIDGE, "Z25: 6/6 -> 1/6 по кругу");
+        t_tap(&t, SDLK_RIGHT); /* снова ВЫСАДКА */
+        t_check(&t, e.page == EMU_PAGE_SORTIE, "Z25: 1/6 -> 2/6 ВЫСАДКА");
+
+        /* ВЫСАДКА [B] -> подэкран «ВЫСАДКА › ВЫБОР»: крошки, подсказка, N/6 скрыт. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE &&
+                        emu_nav_depth(&e) == 1 && emu_nav_sub(&e) == WAH_NAV_SUB_SORTIE_LIST &&
+                        emu_nav_crumb(&e, crumb, sizeof(crumb)) == 1 &&
+                        strcmp(crumb, "ВЫСАДКА › ВЫБОР") == 0,
+                "Z25: подэкран ВЫСАДКИ — крошки «ВЫСАДКА › ВЫБОР»");
+        t_check(&t, strcmp(wah_nav_hint(emu_nav_depth(&e), NULL),
+                           "A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД") == 0,
+                "Z25: подсказка подэкрана «A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД»");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 2, 2, 238, 16, EMU_COL_GOLD) > 20,
+                "Z25: крошки в золотой рамке (вложенный экран)");
+        t_check(&t, zone_color_pixels(&e, 90, 222, 150, 234, EMU_COL_FG) == 0,
+                "Z25: индикатор «N/6» в подэкране скрыт");
+        t_shot(&t, "t0130_sortie_list_crumbs");
+        /* A/C внутри — только пункты экрана, раздел ВЫСАДКА не меняется. */
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_LEFT);
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.page == EMU_PAGE_SORTIE && e.g.state == ST_LIST &&
+                        e.sortie_list_cursor == 2,
+                "Z25: A/C внутри листают только пункты (курсор 0->1->0->2), раздел не сменён");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.sortie_list_cursor == 1 && e.page == EMU_PAGE_SORTIE,
+                "Z25: курсор 2->1, раздел ВЫСАДКА");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.sortie_list_cursor == 0 && e.page == EMU_PAGE_SORTIE,
+                "Z25: курсор снова 0 МИССИИ, раздел ВЫСАДКА");
+
+        /* МИССИИ -> список миссий: крошки «ВЫСАДКА › МИССИИ». */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 2 &&
+                        emu_nav_sub(&e) == WAH_NAV_SUB_SORTIE_MISSIONS &&
+                        emu_nav_crumb(&e, crumb, sizeof(crumb)) == 1 &&
+                        strcmp(crumb, "ВЫСАДКА › МИССИИ") == 0,
+                "Z25: список миссий — крошки «ВЫСАДКА › МИССИИ»");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_shot(&t, "t0130_mission_list_crumbs");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.page == EMU_PAGE_SORTIE && e.sortie_screen == 2 &&
+                        e.mission_cursor == 1,
+                "Z25: A/C в списке миссий — только курсор, раздел не меняется");
+        t_tap(&t, SDLK_LEFT);
+
+        /* Бриф миссии 1: крошки «ВЫСАДКА › БРИФИНГ», долгое B — назад в список. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 1 && emu_nav_depth(&e) == 1 &&
+                        emu_nav_crumb(&e, crumb, sizeof(crumb)) == 1 &&
+                        strcmp(crumb, "ВЫСАДКА › БРИФИНГ") == 0,
+                "Z25: бриф — крошки «ВЫСАДКА › БРИФИНГ»");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_shot(&t, "t0130_brief_crumbs");
+        t_hold(&t, SDLK_SPACE, 1100.0); /* долгое B — назад */
+        t_check(&t, e.mission_brief_active == 0 && e.g.state == ST_LIST &&
+                        e.sortie_screen == 2,
+                "Z25: долгое B в брифе — назад в список миссий");
+
+        /* Назад наверх: список миссий -> список ВЫСАДКИ -> карусель -> Мостик. */
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.sortie_screen == 0 && e.g.state == ST_LIST,
+                "Z25: долгое B из списка миссий — список ВЫСАДКИ");
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE &&
+                        emu_nav_depth(&e) == 0,
+                "Z25: долгое B со списка ВЫСАДКИ — верхний уровень (2/6)");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.page == EMU_PAGE_BRIDGE && e.g.state == ST_MAIN,
+                "Z25: [A] — Мостик (1/6)");
+
+        /* Досье: Мостик [B] -> подэкран «МОСТИК › ДОСЬЕ». */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_BRIDGE &&
+                        e.dossier_open == 1 && emu_nav_depth(&e) == 1 &&
+                        emu_nav_crumb(&e, crumb, sizeof(crumb)) == 1 &&
+                        strcmp(crumb, "МОСТИК › ДОСЬЕ") == 0,
+                "Z25: Досье открывается с Мостика [B] — крошки «МОСТИК › ДОСЬЕ»");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_shot(&t, "t0130_dossier_sub");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.page == EMU_PAGE_BRIDGE && e.dossier_open == 1 &&
+                        e.g.state == ST_LIST && e.dossier_scroll == 0,
+                "Z25: A/C в Досье — только сводка, раздел МОСТИК не меняется");
+        t_hold(&t, SDLK_SPACE, 1100.0); /* долгое B — назад на Мостик */
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE &&
+                        e.dossier_open == 0 && emu_nav_depth(&e) == 0,
+                "Z25: из Досье назад — на Мостик (раздел 1/6)");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_shot(&t, "t0130_dossier_back_bridge");
+
+        /* Шторка перехода: вход в подэкран и выход назад. */
+        {
+            unsigned a0 = e.nav_anims;
+            char path[700];
+            e.g.progress.dailyQuestClaimed = 1u;
+            t_tap(&t, SDLK_SPACE); /* Досье */
+            t_frames(&t, 1, 0);
+            t_check(&t, e.nav_anims > a0 && emu_nav_anim_active(&e) == 1 &&
+                            e.nav_anim_dir > 0,
+                    "Z25: вход в подэкран — шторка перехода (dir +1)");
+            emu_render(&e);
+            t_check(&t, e.fb[24 * EMU_W + 120] == EMU_COL_BG,
+                    "Z25: шторка входа закрывает верх экрана");
+            t_frames(&t, 3, 0); /* середина шторки: верх ещё закрыт, низ открыт */
+            emu_render(&e);
+            t_check(&t, e.fb[40 * EMU_W + 120] == EMU_COL_BG &&
+                            candles_zone_pixels(&e, 0, 150, 239, 205) > 100,
+                    "Z25: шторка на середине — верх закрыт, низ подэкрана уже виден");
+            if (t.shots != NULL && t.shots[0] != '\0') {
+                snprintf(path, sizeof(path), "%s/%02d_t0130_curtain.bmp", t.shots,
+                         t.shot_no++);
+                emu_save_bmp(&e, path);
+            }
+            t_frames(&t, 8, 0);
+            t_check(&t, emu_nav_anim_active(&e) == 0,
+                    "Z25: шторка гаснет через ~180 мс");
+            t_hold(&t, SDLK_SPACE, 1100.0); /* долгое B — назад на Мостик */
+            t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE &&
+                            e.dossier_open == 0 && e.nav_anim_dir < 0,
+                    "Z25: выход из Досье — назад на Мостик, шторка dir -1");
+        }
+        WAH_PRINTF("selftest: Z25 T-0130 nav (6 sections/crumbs/hints/inner A-C/dossier->bridge/curtain)=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();
@@ -9472,7 +9677,7 @@ static int run_benchmark(double seconds, uint64_t seed)
 
 static void print_help(const char *argv0)
 {
-    printf("Вахагочи — SDL2-эмулятор v3 (240x240 x3, 7 страниц, радар v3)\n");
+    printf("Вахагочи — SDL2-эмулятор v3 (240x240 x3, 6 разделов, радар v3)\n");
     printf("Запуск: %s [опции]\n", argv0);
     printf("Опции:\n");
     printf("  --seed N          зерно генератора (по умолчанию 20261217)\n");
