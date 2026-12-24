@@ -106,7 +106,8 @@ int main(void)
     CHECK(g.marine.rage == 11u && g.marine.rageFrac == 0u);
     CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 1);
 
-    /* --- 6. Реликвия «Слеза Сангвиния» (−25% пассивного RG): 25×0.75 = 18 сотых --- */
+    /* --- 6. T-0127: «Слеза Сангвиния» больше не режет пассивный RG
+     * (эффект — −25% Ярости в бою): пассивный RG остаётся 25 сотых --- */
     game_init(&g, 6u, 0u);
     g.marine.level = 1u;
     (void)wah_relic_unlock(&g.progress, 30u);

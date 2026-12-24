@@ -458,7 +458,7 @@ static void test_relics(void)
     CHECK(wah_relic_unlock(&p, 31) == 1); /* Данте: +20% XP/HP/AR (T-0121) */
     CHECK(wah_relic_unlock(&p, 24) == 1); /* Катафракт: -10% урон по броне */
     CHECK(wah_relic_unlock(&p, 20) == 1); /* Клинок Чемпиона: окно парирования */
-    CHECK(wah_relic_unlock(&p, 26) == 1); /* Грозовой коготь: крит +10% (T-0122) */
+    CHECK(wah_relic_unlock(&p, 26) == 1); /* Грозовой коготь: крит +12% (T-0127) */
 
     CHECK(wah_loadout_default_relic(&p) == 39);
 
@@ -470,13 +470,13 @@ static void test_relics(void)
     CHECK(re.heat_pct == -50 && re.damage_pct == 0);
 
     wah_loadout_relic_effect(&p, 11, &re);
-    CHECK(re.cooling_pct == 8);
+    CHECK(re.cooling_pct == 20); /* T-0127: было +8% */
 
     wah_loadout_relic_effect(&p, 26, &re);
-    CHECK(re.crit_pct == 10);
+    CHECK(re.crit_pct == 12); /* T-0127: было +10% */
 
     wah_loadout_relic_effect(&p, 24, &re);
-    CHECK(re.armor_taken_pct == -10);
+    CHECK(re.armor_taken_pct == -15); /* T-0127: было −10% */
 
     /* T-0121: у Клинка Чемпиона и Маски в миссии эффектов нет (окно
      * парирования — только на радаре, идеальный прицел — только радар). */
@@ -671,7 +671,7 @@ static void test_battle_relics(void)
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
     CHECK(b.shots == 1 && b.heat == 3.0);
 
-    /* Охлаждение +8%: пассивное 8 -> 8.64/с. */
+    /* T-0127: охлаждение +20% (8 -> 9.6/с) и нагрев −15%; 50 − 9.6 = 40.4 */
     wah_loadout_relic_effect(&p, 11, &re);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
@@ -680,7 +680,7 @@ static void test_battle_relics(void)
     for (i = 0; i < 10; i++) {
         (void)wah_battle_update(&b, &m, &w, NULL, 100.0, 1, 1);
     }
-    CHECK(b.heat > 41.0 && b.heat < 41.7);
+    CHECK(b.heat > 38.0 && b.heat < 41.0);
     /* без реликвии — 42.0 */
     memset(&re, 0, sizeof(re));
     wah_battle_init(&b2, &MAP, 1u);
@@ -692,12 +692,12 @@ static void test_battle_relics(void)
     }
     CHECK(b2.heat > 41.5 && b2.heat < 42.5);
 
-    /* T-0122: Грозовой коготь +10% окна крита: crit_ms 300 → 330; при
+    /* T-0127: Грозовой коготь +12% окна крита: crit_ms 300 → 336; при
      * vis_ms 320 выстрел критом (без реликвии — обычный). */
     wah_loadout_relic_effect(&p, 26, &re);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
-    CHECK(b.crit_ms > 329.0 && b.crit_ms < 331.0);
+    CHECK(b.crit_ms > 335.0 && b.crit_ms < 337.0);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);

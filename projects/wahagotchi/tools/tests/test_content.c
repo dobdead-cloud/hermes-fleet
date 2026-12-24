@@ -153,19 +153,23 @@ int main(void)
     }
     /* T-0121: новые параметры RELICS_V2 в контенте. */
     {
-        /* T-0122 (владелец 24.12): ауспекс −10% кулдаун, коготь +10% крит, Маска — DIM_NO_MISS */
-        CHECK(relic_has_param(&wch_relics[1], WCH_RP_AUSPEX_COOLDOWN_PCT, -10));
-        CHECK(relic_has_param(&wch_relics[26], WCH_RP_CRIT_WINDOW_BONUS_PCT, 10));
+        /* T-0127 (владелец 24.12, T-0122): числа обновлены по утверждённой таблице */
+        CHECK(relic_has_param(&wch_relics[1], WCH_RP_AUSPEX_COOLDOWN_PCT, -30));
+        CHECK(relic_has_param(&wch_relics[26], WCH_RP_CRIT_WINDOW_BONUS_PCT, 12));
         CHECK(relic_has_param(&wch_relics[34], WCH_RP_DIM_NO_MISS, 1));
-        CHECK(relic_has_param(&wch_relics[3], WCH_RP_TIMER_REPAIR_PCT, -5));
-        CHECK(relic_has_param(&wch_relics[6], WCH_RP_TIMER_HEAL_PCT, -5));
-        CHECK(relic_has_param(&wch_relics[10], WCH_RP_MELEE_BLOCK_PCT, 6)); /* Печать чистоты */
+        CHECK(relic_has_param(&wch_relics[3], WCH_RP_TIMER_REPAIR_PCT, -15));
+        CHECK(relic_has_param(&wch_relics[6], WCH_RP_TIMER_HEAL_PCT, -15));
+        CHECK(relic_has_param(&wch_relics[10], WCH_RP_MELEE_BLOCK_PCT, 15)); /* Печать чистоты */
         CHECK(relic_has_param(&wch_relics[13], WCH_RP_TIMER_PRAYER_PCT, -10));
-        CHECK(relic_has_param(&wch_relics[16], WCH_RP_EVAC_CHANCE_PCT, 10)); /* Медальон */
+        CHECK(relic_has_param(&wch_relics[16], WCH_RP_EVAC_CHANCE_PCT, 15)); /* Медальон */
         CHECK(relic_has_param(&wch_relics[18], WCH_RP_PATROL_DAMAGE_REDUCE_PCT, -10));
-        CHECK(relic_has_param(&wch_relics[22], WCH_RP_RELIC_FIND_MISSION_PCT, 8));
+        CHECK(relic_has_param(&wch_relics[22], WCH_RP_RELIC_FIND_MISSION_PCT, 3));
         CHECK(relic_has_param(&wch_relics[23], WCH_RP_PRAYER_RAGE_EXTRA, 2)); /* Чаша жреца */
         CHECK(relic_has_param(&wch_relics[38], WCH_RP_INSTANT_FINISH_PCT, 15)); /* Хроника */
+        /* T-0127: новые ключи #12 (нагрев), #31 (Ярость в бою), #40 (магазин) */
+        CHECK(relic_has_param(&wch_relics[11], WCH_RP_HEAT_GAIN_PCT, -15));
+        CHECK(relic_has_param(&wch_relics[30], WCH_RP_COMBAT_RAGE_ALL_PCT, -25));
+        CHECK(relic_has_param(&wch_relics[39], WCH_RP_AMMO_MAX_BONUS, 5));
     }
 
     /* Достижения: 12, ссылка на Патриарха жива. */

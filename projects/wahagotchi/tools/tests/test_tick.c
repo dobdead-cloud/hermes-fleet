@@ -70,7 +70,7 @@ int main(void)
     CHECK(g.marine.thirst == 100u);
     CHECK(g.marine.rage == 0u && g.marine.rageFrac == 25u); /* T-0120: 25 сотых/ч */
 
-    /* Слеза Сангвиния (#31 index 30): −25% к пассивному TH и RG */
+    /* T-0127: Слеза Сангвиния (#31) — −25% к пассивному TH; RG в бою, не пассивный */
     game_init(&g, 6u, 0u);
     (void)wah_relic_unlock(&g.progress, 30u);
     g.marine.thirst = 99u;
@@ -79,7 +79,7 @@ int main(void)
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 18u); /* T-0120: 25×0.75=18 сотых/ч */
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 25u); /* T-0127: пассивный RG не режется */
 
     /* Матрица: зачистка одна 2 мин (T-0097), патрули по рангу (6/11/16/21/26/31) */
     game_init(&g, 7u, 0u);

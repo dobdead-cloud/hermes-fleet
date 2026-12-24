@@ -89,17 +89,17 @@ int main(void)
     }
     /* Новые ключи RELICS_V2 на своих реликвиях */
     CHECK(wch_relics[1].params[0].key == WCH_RP_AUSPEX_COOLDOWN_PCT &&
-          wch_relics[1].params[0].value == -10);   /* #2 Треснувший ауспекс */
+          wch_relics[1].params[0].value == -30);   /* #2 Треснувший ауспекс (T-0127) */
     CHECK(wch_relics[3].params[0].key == WCH_RP_TIMER_REPAIR_PCT &&
-          wch_relics[3].params[0].value == -5);    /* #4 Инфопланшет */
+          wch_relics[3].params[0].value == -15);   /* #4 Инфопланшет (T-0127) */
     CHECK(wch_relics[6].params[0].key == WCH_RP_TIMER_HEAL_PCT &&
-          wch_relics[6].params[0].value == -5);    /* #7 Фляга с амасеком */
+          wch_relics[6].params[0].value == -15);   /* #7 Фляга с амасеком (T-0127) */
     CHECK(wch_relics[10].params[0].key == WCH_RP_MELEE_BLOCK_PCT &&
-          wch_relics[10].params[0].value == 6);    /* #11 Печать чистоты */
+          wch_relics[10].params[0].value == 15);   /* #11 Печать чистоты (T-0127) */
     CHECK(wch_relics[13].params[0].key == WCH_RP_TIMER_PRAYER_PCT &&
           wch_relics[13].params[0].value == -10);  /* #14 Резцовый нож */
     CHECK(wch_relics[16].params[0].key == WCH_RP_EVAC_CHANCE_PCT &&
-          wch_relics[16].params[0].value == 10);   /* #17 Медальон Апотекария */
+          wch_relics[16].params[0].value == 15);   /* #17 Медальон Апотекария (T-0127) */
     CHECK(wch_relics[18].params[1].key == WCH_RP_PATROL_DAMAGE_REDUCE_PCT &&
           wch_relics[18].params[1].value == -10);  /* #19 Компас навигатора */
     CHECK(wch_relics[20].params[0].key == WCH_RP_PARRY_WINDOW_PCT &&
@@ -114,23 +114,23 @@ int main(void)
     /* --- 2. Сумма всех полученных реликвий, слотов нет --- */
     game_init(&g, 1u, 0u);
     (void)wah_relic_unlock(&g.progress, 15u); /* +3% окно крита */
-    CHECK(wah_relic_param_sum(&g.progress, WCH_RP_CRIT_WINDOW_BONUS_PCT) == 3);
-    (void)wah_relic_unlock(&g.progress, 26u); /* +10% окно крита */
-    CHECK(wah_relic_param_sum(&g.progress, WCH_RP_CRIT_WINDOW_BONUS_PCT) == 13);
+    CHECK(wah_relic_param_sum(&g.progress, WCH_RP_CRIT_WINDOW_BONUS_PCT) == 8);
+    (void)wah_relic_unlock(&g.progress, 26u); /* +12% окно крита (T-0127) */
+    CHECK(wah_relic_param_sum(&g.progress, WCH_RP_CRIT_WINDOW_BONUS_PCT) == 20);
     for (i = 0; i < 40; i++) {
         (void)wah_relic_unlock(&g.progress, (uint8_t)i);
     }
     CHECK(wah_relic_count(&g.progress) == 40u);
     CHECK(wah_relic_param_sum(&g.progress, WCH_RP_XP_BONUS_PCT) == 28); /* 3+5+20 */
-    CHECK(wah_relic_param_sum(&g.progress, WCH_RP_HEAT_GAIN_PCT) == -50);
+    CHECK(wah_relic_param_sum(&g.progress, WCH_RP_HEAT_GAIN_PCT) == -65); /* −15 −50 */
 
     /* --- 3. Кап шансов 75% --- */
     CHECK(wah_relic_chance_cap(100) == 75);
     CHECK(wah_relic_chance_cap(75) == 75);
     CHECK(wah_relic_chance_cap(37) == 37);
     CHECK(wah_relic_chance_cap(-5) == 0);
-    CHECK(wah_relic_chance_sum(&g.progress, WCH_RP_MELEE_BLOCK_PCT) == 6);
-    CHECK(wah_relic_chance_sum(&g.progress, WCH_RP_EVAC_CHANCE_PCT) == 10);
+    CHECK(wah_relic_chance_sum(&g.progress, WCH_RP_MELEE_BLOCK_PCT) == 15);
+    CHECK(wah_relic_chance_sum(&g.progress, WCH_RP_EVAC_CHANCE_PCT) == 15);
 
     /* --- 4. Тусклая цель: база 50%, с Маской Героя (DIM_NO_MISS) — 100% --- */
     {

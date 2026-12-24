@@ -81,15 +81,15 @@ int main(void)
         CHECK(w->jam_clear == exp_jam[i]);
     }
 
-    /* Окно крита и реликвии */
+    /* Окно крита и реликвии (T-0127: числа утверждены владельцем) */
     game_init(&g, 1u, 1000u);
     CHECK(wah_combat_crit_window_ms(&g) == 225u);
     CHECK(wah_combat_cooling_pct(&g) == 12u);
-    (void)wah_relic_unlock(&g.progress, 15u); /* #16 Катализатор: +3% окно */
-    (void)wah_relic_unlock(&g.progress, 26u); /* #27 Коготь: +10% окно (T-0122) */
-    CHECK(wah_combat_crit_window_ms(&g) == 255u); /* 225 × 1.13, округл. вверх */
-    (void)wah_relic_unlock(&g.progress, 11u); /* #12 +8% охлаждение */
-    CHECK(wah_combat_cooling_pct(&g) == 13u);
+    (void)wah_relic_unlock(&g.progress, 15u); /* #16 Катализатор: +8% окно (T-0127) */
+    (void)wah_relic_unlock(&g.progress, 26u); /* #27 Коготь: +12% окно (T-0127) */
+    CHECK(wah_combat_crit_window_ms(&g) == 270u); /* 225 × 1.20, округл. вверх */
+    (void)wah_relic_unlock(&g.progress, 11u); /* #12 +20% охлаждение (T-0127) */
+    CHECK(wah_combat_cooling_pct(&g) == 15u); /* 12 × 1.20 = 14.4 → вверх 15 */
     (void)wah_relic_unlock(&g.progress, 37u); /* #38 луч +15%, затухание +15% */
     CHECK(wah_combat_beam_period_ms(&g) == 5000u * 100u / 115u);
     CHECK(wah_combat_fade_ms(&g) == 1150u);/* T-0121: было +50% (1500), теперь +15% */
@@ -389,12 +389,12 @@ int main(void)
     CHECK(g.radar.auspex_ms == 0u);
 
     game_init(&g, 21u, 1000u);
-    (void)wah_relic_unlock(&g.progress, 27u); /* #28 Сердце Реактора −20% */
+    (void)wah_relic_unlock(&g.progress, 27u); /* #28 Сердце Реактора −35% (T-0127) */
     g.marine.rank = WAH_RANK_SERGEANT;
     g.marine.level = 12u;
     CHECK(start_radar(&g, 2u));
     CHECK(wah_radar_press_c_short(&g) == 1);
-    CHECK(g.radar.auspex_ready_ms == 36000u);
+    CHECK(g.radar.auspex_ready_ms == 29250u); /* T-0127: −35% (45 с → 29.25 с) */
 
     /* Эвакуация удержанием [C] 3 с: 30% XP, без рекв., +15% RG */
     game_init(&g, 22u, 1000u);

@@ -105,20 +105,20 @@ int main(void)
     CHECK(wah_max_hp(&p, &m) == 100u);
     CHECK(wah_max_armor(&p, &m) == 40u);
 
-    /* #18 (+10 HP), #29 (+15 HP/+15 AR), #32 (+20% HP/AR), #6 (+5 AR), #13 (+10 AR) */
+    /* T-0127: #18 +15 HP, #29 +20 HP/+20 AR, #32 +20% HP/AR, #6 +10 AR, #13 +15 AR */
     CHECK(wah_relic_unlock(&p, 17u) == 1);
     CHECK(wah_relic_unlock(&p, 28u) == 1);
     CHECK(wah_relic_unlock(&p, 31u) == 1);
     CHECK(wah_relic_unlock(&p, 5u) == 1);
     CHECK(wah_relic_unlock(&p, 12u) == 1);
-    /* HP: (100+10+15)*1.2 = 150; AR (скаут): (40+15+5+10)*1.2 = 84 */
-    CHECK(wah_max_hp(&p, &m) == 150u);
-    CHECK(wah_max_armor(&p, &m) == 84u);
+    /* HP: (100+15+20)*1.2 = 162; AR (скаут): (40+20+10+15)*1.2 = 102 */
+    CHECK(wah_max_hp(&p, &m) == 162u);
+    CHECK(wah_max_armor(&p, &m) == 102u);
     m.rank = WAH_RANK_DEVASTATOR;
-    /* AR (силовой доспех): (100+30)*1.2 = 156 */
-    CHECK(wah_max_armor(&p, &m) == 156u);
+    /* AR (силовой доспех): (100+45)*1.2 = 174 */
+    CHECK(wah_max_armor(&p, &m) == 174u);
     CHECK(wah_relic_param_sum(&p, WCH_RP_HP_MAX_PCT) == 20);
-    CHECK(wah_relic_param_sum(&p, WCH_RP_ARMOR_MAX_BONUS) == 30);
+    CHECK(wah_relic_param_sum(&p, WCH_RP_ARMOR_MAX_BONUS) == 45);
     CHECK(wah_relic_param_has(&p, WCH_RP_GUARD_KEY) == 0);
 
     /* Имена: без повтора подряд, 24 имени из контента */

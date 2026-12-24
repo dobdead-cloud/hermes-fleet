@@ -36,13 +36,13 @@ int main(void)
     CHECK(game_ritual_repair(&g, 1300u) == -2); /* не хватает реквизиции */
     CHECK(g.marine.armor == 10u);
 
-    /* T-0121: Инфопланшет техножреца (#4 index 3) — −5% к времени ремонта;
+    /* T-0127: Инфопланшет техножреца (#4 index 3) — −15% к времени ремонта;
      * скидки на цену нет (11 рекв. за 10 AR). */
     game_init(&g, 2u, 1000u);
     (void)wah_relic_unlock(&g.progress, 3u);
     g.progress.requisitionPoints = 100u;
     g.marine.armor = 20u;
-    CHECK(game_ritual_repair_sec(&g, 10) == 57u); /* 60 − 5% */
+    CHECK(game_ritual_repair_sec(&g, 10) == 51u); /* 60 − 15% */
     CHECK(game_ritual_repair(&g, 1000u) == 0);
     CHECK(g.marine.armor == 30u);
     CHECK(g.progress.requisitionPoints == 89u); /* 11, без скидки */
@@ -267,12 +267,12 @@ int main(void)
     CHECK(game_daily_claim(&g) == -1);
 
     game_init(&g, 11u, 0u);
-    (void)wah_relic_unlock(&g.progress, 9u); /* #10 +5% */
+    (void)wah_relic_unlock(&g.progress, 9u); /* #10 +50% (T-0127) */
     g.progress.requisitionPoints = 0u;
     (void)game_daily_assign(&g, 2u);
     game_daily_progress(&g, 2u);
     CHECK(game_daily_claim(&g) == 0);
-    CHECK(g.marine.xp == 42u);
+    CHECK(g.marine.xp == 60u); /* T-0127: 40 × +50% */
     CHECK(g.progress.requisitionPoints == 15u);
 
     /* В 60x награда Приказа дня: XP ×5, реквизиция не умножается */
