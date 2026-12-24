@@ -40,7 +40,6 @@
         "beam_speed_pct": { "$ref": "#/$defs/param_value" },
         "blip_fade_pct": { "$ref": "#/$defs/param_value" },
         "heat_gain_pct": { "$ref": "#/$defs/param_value" },
-        "dim_hit_pct": { "$ref": "#/$defs/param_value" },
         "timer_heal_pct": { "$ref": "#/$defs/param_value" },
         "timer_repair_pct": { "$ref": "#/$defs/param_value" },
         "timer_prayer_pct": { "$ref": "#/$defs/param_value" },
@@ -50,7 +49,8 @@
         "melee_block_pct": { "$ref": "#/$defs/param_value" },
         "patrol_damage_reduce_pct": { "$ref": "#/$defs/param_value" },
         "prayer_rage_extra": { "$ref": "#/$defs/param_value" },
-        "relic_find_mission_pct": { "$ref": "#/$defs/param_value" }
+        "relic_find_mission_pct": { "$ref": "#/$defs/param_value" },
+        "dim_no_miss": { "$ref": "#/$defs/param_value" }
       }
     },
     "entry": {

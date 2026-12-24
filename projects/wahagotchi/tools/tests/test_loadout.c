@@ -454,15 +454,16 @@ static void test_relics(void)
     CHECK(wah_relic_unlock(&p, 0) == 1);  /* тир 1 */
     CHECK(wah_relic_unlock(&p, 39) == 1); /* тир 4 */
     CHECK(wah_relic_unlock(&p, 11) == 1); /* Охладитель плазмы +8% */
-    CHECK(wah_relic_unlock(&p, 34) == 1); /* Маска Героя: крит +25% */
-    CHECK(wah_relic_unlock(&p, 31) == 1); /* Данте: +20% урон/HP/AR/XP */
+    CHECK(wah_relic_unlock(&p, 34) == 1); /* Маска Героя: DIM_NO_MISS (T-0122) */
+    CHECK(wah_relic_unlock(&p, 31) == 1); /* Данте: +20% XP/HP/AR (T-0121) */
     CHECK(wah_relic_unlock(&p, 24) == 1); /* Катафракт: -10% урон по броне */
-    CHECK(wah_relic_unlock(&p, 20) == 1); /* Клинок Чемпиона: парир. +5% AR */
+    CHECK(wah_relic_unlock(&p, 20) == 1); /* Клинок Чемпиона: окно парирования */
+    CHECK(wah_relic_unlock(&p, 26) == 1); /* Грозовой коготь: крит +10% (T-0122) */
 
     CHECK(wah_loadout_default_relic(&p) == 39);
 
     wah_loadout_relic_effect(&p, 31, &re);
-    CHECK(re.damage_pct == 20 && re.hp_pct == 20 && re.ar_pct == 20);
+    CHECK(re.damage_pct == 0 && re.hp_pct == 20 && re.ar_pct == 20);
     CHECK(re.hp_bonus == 0 && re.ar_bonus == 0);
 
     wah_loadout_relic_effect(&p, 39, &re);
@@ -471,14 +472,18 @@ static void test_relics(void)
     wah_loadout_relic_effect(&p, 11, &re);
     CHECK(re.cooling_pct == 8);
 
-    wah_loadout_relic_effect(&p, 34, &re);
-    CHECK(re.crit_pct == 25);
+    wah_loadout_relic_effect(&p, 26, &re);
+    CHECK(re.crit_pct == 10);
 
     wah_loadout_relic_effect(&p, 24, &re);
     CHECK(re.armor_taken_pct == -10);
 
+    /* T-0121: у Клинка Чемпиона и Маски в миссии эффектов нет (окно
+     * парирования — только на радаре, идеальный прицел — только радар). */
     wah_loadout_relic_effect(&p, 20, &re);
-    CHECK(re.parry_ar_pct == 5 && re.parry_no_thirst == 1);
+    CHECK(re.damage_pct == 0 && re.armor_taken_pct == 0);
+    wah_loadout_relic_effect(&p, 34, &re);
+    CHECK(re.crit_pct == 0);
 
     /* Неподнятая реликвия — нули. */
     wah_loadout_relic_effect(&p, 4, &re);
@@ -488,12 +493,12 @@ static void test_relics(void)
     CHECK(strcmp(txt, "ВНЕ МИССИЙ") == 0);
     wah_loadout_relic_effect(&p, 31, &re);
     wah_loadout_effect_text(&re, txt, sizeof(txt));
-    CHECK(strstr(txt, "УРОН") != NULL && strstr(txt, "20%") != NULL);
+    CHECK(strstr(txt, "HP") != NULL && strstr(txt, "20%") != NULL);
 
     /* Число миссионных параметров. */
-    CHECK(wah_loadout_relic_mission_params(31) == 3);
+    CHECK(wah_loadout_relic_mission_params(31) == 2); /* hp_pct + ar_pct */
     CHECK(wah_loadout_relic_mission_params(39) == 1);
-    CHECK(wah_loadout_relic_mission_params(20) == 2);
+    CHECK(wah_loadout_relic_mission_params(20) == 0);
     CHECK(wah_loadout_relic_mission_params(0) == 0);
     CHECK(wah_loadout_relic_mission_params(-1) == 0);
 
@@ -629,19 +634,20 @@ static void test_battle_relics(void)
     CHECK(wah_walk_init(&w, &MAP) == 1);
     game_init(&g, 42u, 0u);
     wah_progress_init(&p);
-    CHECK(wah_relic_unlock(&p, 31) == 1); /* Данте: +20% урон/HP/AR */
+    CHECK(wah_relic_unlock(&p, 31) == 1); /* Данте: +20% XP/HP/AR (T-0121) */
     CHECK(wah_relic_unlock(&p, 39) == 1); /* Первый Капитан: -50% нагрев */
     CHECK(wah_relic_unlock(&p, 11) == 1); /* Охладитель плазмы: +8% остывание */
-    CHECK(wah_relic_unlock(&p, 34) == 1); /* Маска Героя: окно крита +25% */
+    CHECK(wah_relic_unlock(&p, 26) == 1); /* Грозовой коготь: крит +10% (T-0122) */
     CHECK(wah_relic_unlock(&p, 24) == 1); /* Катафракт: -10% урон по броне */
-    CHECK(wah_relic_unlock(&p, 20) == 1); /* Клинок Чемпиона: парир. +5% AR */
+    CHECK(wah_relic_unlock(&p, 20) == 1); /* Клинок Чемпиона: парир. окно */
     wah_loadout_default(&lo, WAH_RANK_SCOUT);
 
-    /* Урон +20%: 16 -> 20 (19.2 с округлением вверх). */
+    /* T-0121: баффов урона у реликвий нет — Данте (+20% XP/HP/AR) урон не
+     * меняет: 16 урона, как без реликвии. */
     wah_loadout_relic_effect(&p, 31, &re);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
-    CHECK(b.relic_damage_pct == 20);
+    CHECK(b.relic_damage_pct == 0);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
@@ -649,7 +655,7 @@ static void test_battle_relics(void)
     b.vis_ms[0] = 400.0;
     b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
-    CHECK(b.hp[0] == 80u);
+    CHECK(b.hp[0] == 84u); /* 100 − 16 */
 
     /* Нагрев -50%: 6 -> 3. */
     wah_loadout_relic_effect(&p, 39, &re);
@@ -686,20 +692,21 @@ static void test_battle_relics(void)
     }
     CHECK(b2.heat > 41.5 && b2.heat < 42.5);
 
-    /* Окно крита +25%: crit_ms 375; при vis_ms 350 выстрел критом. */
-    wah_loadout_relic_effect(&p, 34, &re);
+    /* T-0122: Грозовой коготь +10% окна крита: crit_ms 300 → 330; при
+     * vis_ms 320 выстрел критом (без реликвии — обычный). */
+    wah_loadout_relic_effect(&p, 26, &re);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
-    CHECK(b.crit_ms > 374.0 && b.crit_ms < 376.0);
+    CHECK(b.crit_ms > 329.0 && b.crit_ms < 331.0);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 1.0, 1, 1);
-    b.vis_ms[0] = 350.0;
+    b.vis_ms[0] = 320.0;
     b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
     (void)wah_battle_update(&b, &m, &w, &g, 1.0, 1, 1);
     CHECK(b.shots == 1 && b.crits == 1u && b.hp[0] == 68u);
-    /* без реликвии при том же vis_ms 350 крита нет */
+    /* без реликвии при том же vis_ms 320 крита нет */
     memset(&re, 0, sizeof(re));
     wah_battle_init(&b2, &MAP, 1u);
     wah_battle_apply_loadout(&b2, &lo, &re);
@@ -707,7 +714,7 @@ static void test_battle_relics(void)
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b2, &m, 0, 100);
     (void)wah_battle_update(&b2, &m, &w, &g, 1.0, 1, 1);
-    b2.vis_ms[0] = 350.0;
+    b2.vis_ms[0] = 320.0;
     b2.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
     (void)wah_battle_update(&b2, &m, &w, &g, 1.0, 1, 1);
     CHECK(b2.shots == 1 && b2.crits == 0u && b2.hp[0] == 84u);
@@ -743,23 +750,27 @@ static void test_battle_relics(void)
     CHECK(b.dmg_taken > 0u && b2.dmg_taken > 0u);
     CHECK(b.dmg_taken < b2.dmg_taken);
 
-    /* Парирование +5% AR. */
+    /* T-0121: парирование больше не восстанавливает AR (реликвия 20 — окно
+     * парирования на радаре, в миссии пусто): броня после парирования та же. */
     wah_loadout_relic_effect(&p, 20, &re);
     game_init(&g, 42u, 0u);
     {
         uint16_t mar = wah_max_armor(&g.progress, &g.marine);
         g.marine.armor = (uint16_t)(mar > 20u ? (mar - 20u) : 0u);
     }
-    wah_battle_init(&b, &MAP, 1u);
-    wah_battle_apply_loadout(&b, &lo, &re);
-    CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 2, 4, 30);
-    fix_mob(&b, &m, 0, 200);
-    b.parry_active = 1u;
-    b.parry_target = 0;
-    b.parry_ms = 400.0;
-    CHECK(wah_battle_press_b(&b, &m, &g) == 1);
-    CHECK(g.marine.armor > (uint16_t)(wah_max_armor(&g.progress, &g.marine) - 20u));
+    {
+        uint16_t before = g.marine.armor;
+        wah_battle_init(&b, &MAP, 1u);
+        wah_battle_apply_loadout(&b, &lo, &re);
+        CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
+        put_mob(&m, 0, 2, 4, 30);
+        fix_mob(&b, &m, 0, 200);
+        b.parry_active = 1u;
+        b.parry_target = 0;
+        b.parry_ms = 400.0;
+        CHECK(wah_battle_press_b(&b, &m, &g) == 1);
+        CHECK(g.marine.armor == before);
+    }
 }
 
 static void test_battle_melee(void)

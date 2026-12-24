@@ -1055,17 +1055,12 @@ int wah_combat_press_b(wah_game *g)
             }
         }
         /* T-0104: тусклая цель (вне окна яркости, видна ауспексом) — 50% на
-         * попадание; промах = missed++ без урона. T-0121: реликвия «Треснувший
-         * ауспекс» поднимает шанс (+5% → 55%), потолок 75%. */
+         * попадание; промах = missed++ без урона. T-0122 (владелец 24.12):
+         * «Посмертная маска Героя» (DIM_NO_MISS) — идеальный прицел: по тусклой
+         * цели в пределах луча попадание 100%, штраф 50% снят. */
         if (!r->melee_only && !wah_combat_blip_bright(g, b)) {
-            int dim = 50 + (int)wah_relic_param_sum(&g->progress, WCH_RP_DIM_HIT_PCT);
-            if (dim > 75) {
-                dim = 75;
-            }
-            if (dim < 0) {
-                dim = 0;
-            }
-            if (wah_rng_bounded(&g->rng, 100u) >= (uint32_t)dim) {
+            if (!wah_relic_param_has(&g->progress, WCH_RP_DIM_NO_MISS) &&
+                wah_rng_bounded(&g->rng, 100u) >= 50u) {
                 r->missed++;
                 r->crit_streak = 0u;
                 wah_combat_add_heat(g, (int)w->heat);

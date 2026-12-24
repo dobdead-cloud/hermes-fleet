@@ -3777,8 +3777,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.battle.w_damage == 20 && e.battle.w_burst == 1 &&
                         e.battle.w_range == WAH_BATTLE_RANGE_TILES &&
                         e.battle.w_heat == 8 &&
-                        e.battle.relic_damage_pct == 20,
-                "R: набор 2 + реликвия 31 дошли до боя (пистолет 20/1/4/8, +20% урон)");
+                        e.battle.relic_damage_pct == 0,
+                "R: набор 2 + реликвия 31 дошли до боя (пистолет 20/1/4/8; T-0121 — без баффа урона)");
         t_check(&t, e.battle.w_melee_damage == 18 &&
                         e.battle.w_melee_delay_ms == 300.0,
                 "R: нож набора 2 в бою — 18 / 300 мс");
@@ -3984,8 +3984,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.loadout.relic == 31, "R90: цикл [B] — 31 (Данте)");
         emu_render(&e);
         t_check(&t, e.fb[176 * EMU_W + 4] == EMU_COL_FG_DIM &&
-                        e.fb[198 * EMU_W + 4] == EMU_COL_FG_DIM,
-                "R90: эффект Данте — две строки (рамка 176..198)");
+                        e.fb[189 * EMU_W + 4] == EMU_COL_FG_DIM &&
+                        e.fb[190 * EMU_W + 4] == EMU_COL_BG,
+                "R90: эффект Данте — одна строка (HP +20%, AR +20%; рамка 176..189)");
         t_shot(&t, "t0090_relic_dante");
 
         /* Долгое [B] на СБОРе — назад, карта не стартует. */
@@ -6374,12 +6375,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         game_ritual_repair_choice(&e.g, e.epoch, 10) == 0 &&
                         e.g.marine.armor == 40u,
                 "Z4: T-0103 — кулдауна нет: новый ремонт сразу");
-        t_check(&t, game_ritual_apothecary_sec(10) == 60u &&
-                        game_ritual_apothecary_sec(100) == 600u &&
-                        game_ritual_apothecary_sec(600) == 3600u &&
-                        game_ritual_apothecary_sec(1000) == 3600u &&
-                        game_ritual_repair_sec(30) == 180u &&
-                        game_ritual_repair_sec(600) == 3600u,
+        t_check(&t, game_ritual_apothecary_sec(NULL, 10) == 60u &&
+                        game_ritual_apothecary_sec(NULL, 100) == 600u &&
+                        game_ritual_apothecary_sec(NULL, 600) == 3600u &&
+                        game_ritual_apothecary_sec(NULL, 1000) == 3600u &&
+                        game_ritual_repair_sec(NULL, 30) == 180u &&
+                        game_ritual_repair_sec(NULL, 600) == 3600u,
                 "Z4: T-0103 — 60 с за 10 HP/AR и потолок 3600 с");
         e.g.marine.hp = 40u;
         e.g.progress.requisitionPoints = 100u;
@@ -7743,7 +7744,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z12: T-0116 цена 90 HP = 19 рекв. (10 + 90/10)");
         t_check(&t, game_ritual_apothecary_cost(&e.g, 10) == 11,
                 "Z12: T-0116 цена 10 HP = 11 рекв.");
-        t_check(&t, game_ritual_apothecary_sec(90) == 540u,
+        t_check(&t, game_ritual_apothecary_sec(NULL, 90) == 540u,
                 "Z12: T-0116 время 90 HP = 540 с (9 мин)");
         e.page = EMU_PAGE_RITUAL;
         t_tap(&t, SDLK_SPACE); /* в список ритуалов */
@@ -7784,7 +7785,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z12: T-0116 Ремонт: недостаёт 13 AR → потолок 20 AR");
         t_check(&t, game_ritual_repair_cost(&e.g, 20) == 12,
                 "Z12: T-0116 Ремонт: цена 20 AR = 12 рекв. (10 + 2)");
-        t_check(&t, game_ritual_repair_sec(20) == 120u,
+        t_check(&t, game_ritual_repair_sec(NULL, 20) == 120u,
                 "Z12: T-0116 Ремонт: время 20 AR = 120 с (2 мин)");
         e.page = EMU_PAGE_RITUAL;
         t_tap(&t, SDLK_SPACE);
@@ -8004,30 +8005,32 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, sum.relic_count == 0u && sum.line_count == 0u,
                 "Z15: T-0118 без реликвий — сводка пуста (РЕЛИКВИЙ НЕТ)");
 
-        /* Агрегат: 5 реликвий → XP +2+5=+7%, крит +3%, урон +2%, AR +5. */
-        wah_relic_unlock(&e.g.progress, 0u);  /* Жетон 10-й роты: XP +2% */
-        wah_relic_unlock(&e.g.progress, 1u);  /* Треснувший ауспекс: крит +3% */
-        wah_relic_unlock(&e.g.progress, 2u);  /* Гильза болтера: урон +2% */
+        /* T-0121: агрегат 5 реликвий v2 → XP +3+5=+8%, ауспекс −10%,
+         * окно крита +2%, AR +5 (баффов урона у реликвий больше нет). */
+        wah_relic_unlock(&e.g.progress, 0u);  /* Жетон 10-й роты: XP +3% */
+        wah_relic_unlock(&e.g.progress, 1u);  /* Треснувший ауспекс: ауспекс −10% */
+        wah_relic_unlock(&e.g.progress, 2u);  /* Гильза болтера: окно крита +2% */
         wah_relic_unlock(&e.g.progress, 5u);  /* Осколок керамита: AR +5 */
         wah_relic_unlock(&e.g.progress, 14u); /* Фрагмент штандарта: XP +5% */
         wah_relic_summary_build(&e.g.progress, &sum);
         t_check(&t, sum.relic_count == 5u, "Z15: T-0118 счётчик реликвий 5");
         t_check(&t, sum.line_count == 4u, "Z15: T-0118 сводка — 4 строки");
-        t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +7%"),
-                "Z15: T-0118 XP суммирован 2+5");
-        t_check(&t, t_sum_has(&sum, "ОКНО КРИТА +3%"), "Z15: T-0118 окно крита +3%");
-        t_check(&t, t_sum_has(&sum, "УРОН +2%"), "Z15: T-0118 урон +2%");
+        t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +8%"),
+                "Z15: T-0121 XP суммирован 3+5");
+        t_check(&t, t_sum_has(&sum, "ПЕРЕЗАРЯДКА АУСПЕКС -10%"),
+                "Z15: T-0122 ауспекс −10% кулдаун");
+        t_check(&t, t_sum_has(&sum, "ОКНО КРИТА +2%"), "Z15: T-0121 окно крита +2%");
         t_check(&t, t_sum_has(&sum, "МАКС AR +5"), "Z15: T-0118 макс AR +5");
 
-        /* Флаг-реликвия: Клинок Чемпиона — парирование +5% AR и без жажды. */
+        /* T-0121: Клинок Чемпиона — окно парирования +15% (флаг-строки AR/жажды нет). */
         wah_relic_unlock(&e.g.progress, 20u);
         wah_relic_summary_build(&e.g.progress, &sum);
-        t_check(&t, sum.relic_count == 6u && sum.line_count == 6u,
-                "Z15: T-0118 флаг-реликвия добавляет 2 строки");
-        t_check(&t, t_sum_has(&sum, "ПАРИРОВАНИЕ: AR +5%"),
-                "Z15: T-0118 парирование AR +5%");
-        t_check(&t, t_sum_has(&sum, "ПАРИРОВАНИЕ БЕЗ ЖАЖДЫ"),
-                "Z15: T-0118 флаг без жажды");
+        t_check(&t, sum.relic_count == 6u && sum.line_count == 5u,
+                "Z15: T-0121 Клинок Чемпиона добавляет 1 строку");
+        t_check(&t, t_sum_has(&sum, "ОКНО ПАРИРОВАНИЯ +15%"),
+                "Z15: T-0121 окно парирования +15%");
+        t_check(&t, !t_sum_has(&sum, "ПАРИРОВАНИЕ БЕЗ ЖАЖДЫ"),
+                "Z15: T-0121 флага «парирование без жажды» нет");
 
         /* Скрины: Досье с реликвиями (верх), без реликвий, Рота/Дредноут. */
         e.page = EMU_PAGE_DOSSIER;
@@ -8044,12 +8047,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             (void)wah_relic_unlock(&e.g.progress, (uint8_t)i);
         }
         wah_relic_summary_build(&e.g.progress, &sum);
-        t_check(&t, sum.relic_count == 40u && sum.line_count == 38u,
-                "Z15: T-0118 все 40 реликвий — 38 агрегированных строк");
+        t_check(&t, sum.relic_count == 40u && sum.line_count == 37u,
+                "Z15: T-0121 все 40 реликвий — 37 агрегированных строк");
         t_check(&t, t_sum_has(&sum, "МАКС HP +25"),
                 "Z15: T-0118 МАКС HP +10+15=+25");
-        t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +27%"),
-                "Z15: T-0118 XP +2+5+20=+27%");
+        t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +28%"),
+                "Z15: T-0121 XP +3+5+20=+28%");
+        t_check(&t, t_sum_has(&sum, "ИДЕАЛЬНЫЙ ПРИЦЕЛ (ТУСКЛАЯ 100%)"),
+                "Z15: T-0121 флаг Маски Героя");
         t_check(&t, t_sum_has(&sum, "СПАСЕНИЕ В ДРЕДНОУТА 100%"),
                 "Z15: T-0118 флаг гарантии дредноута");
         emu_render(&e); /* первый кадр — клампит скролл по видимым строкам */
@@ -8215,6 +8220,141 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.g.marine.rage == 20u,
                 "Z16: T-0119 — оффлайн 6 ч: завершена, Жажда 0, Ярость −5");
         WAH_PRINTF("selftest: Z16 T-0119 chalice/prayer 6-12h/choose/clamp/sleep=ok\n");
+    }
+
+    /* ==== Z17. T-0121: реликвии v2 — таймеры ритуалов, Маска Героя
+     * (DIM_NO_MISS = 100% по тусклой), эвакуация с 1 HP, окно парирования,
+     * шансы/кап 75%, Молитва с доп. Яростью ==== */
+    {
+        int k;
+
+        emu_init(&e, seed + 219u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "Z17: T-0121 Мостик");
+
+        /* Таймеры: база 60 с; с реликвиями −5% (ремонт/лечение) и −10% (Молитва). */
+        t_check(&t, game_ritual_repair_sec(&e.g, 10) == 60u &&
+                        game_ritual_apothecary_sec(&e.g, 10) == 60u &&
+                        game_ritual_art_duration_sec(&e.g, 6u) == 21600u,
+                "Z17: T-0121 базовые таймеры 60 с / 6 ч");
+        wah_relic_unlock(&e.g.progress, 3u);  /* Инфопланшет: ремонт −5% */
+        wah_relic_unlock(&e.g.progress, 6u);  /* Фляга: лечение −5% */
+        wah_relic_unlock(&e.g.progress, 13u); /* Резцовый нож: Молитва −10% */
+        t_check(&t, game_ritual_repair_sec(&e.g, 10) == 57u &&
+                        game_ritual_apothecary_sec(&e.g, 10) == 57u &&
+                        game_ritual_art_duration_sec(&e.g, 6u) == 19440u &&
+                        game_ritual_art_duration_sec(&e.g, 12u) == 38880u,
+                "Z17: T-0121 таймеры: ремонт 57, лечение 57, Молитва 19440/38880 с");
+        t_check(&t, game_prayer_rg_relief(&e.g, 6u) == 5 &&
+                        game_prayer_rg_relief(&e.g, 12u) == 12,
+                "Z17: T-0121 Молитва без бонусов: −5/−12 Ярости");
+        wah_relic_unlock(&e.g.progress, 23u); /* Чаша жреца: +2 (6 ч) / +5 (12 ч) */
+        t_check(&t, game_prayer_rg_relief(&e.g, 6u) == 7 &&
+                        game_prayer_rg_relief(&e.g, 12u) == 17,
+                "Z17: T-0121 Чаша жреца: Молитва −7 / −17 Ярости");
+
+        /* Окно парирования: 400 мс → 460 мс с Клинком Чемпиона (+15%). */
+        t_check(&t, wah_combat_parry_window_ms(&e.g) == 400u,
+                "Z17: T-0121 окно парирования 400 мс");
+        wah_relic_unlock(&e.g.progress, 20u);
+        t_check(&t, wah_combat_parry_window_ms(&e.g) == 460u,
+                "Z17: T-0121 окно парирования +15% → 460 мс");
+
+        /* Шансы: эвакуация 10%, блок удара 6%, мгновенное 15%, кап 75%. */
+        t_check(&t, wah_relic_chance_sum(&e.g.progress, WCH_RP_EVAC_CHANCE_PCT) == 0,
+                "Z17: T-0121 эвакуация без Медальона — 0%");
+        wah_relic_unlock(&e.g.progress, 16u); /* Медальон: эвакуация 10% */
+        wah_relic_unlock(&e.g.progress, 10u); /* Печать чистоты: блок 6% */
+        wah_relic_unlock(&e.g.progress, 38u); /* Хроника: мгновенное 15% */
+        t_check(&t, wah_relic_chance_sum(&e.g.progress, WCH_RP_EVAC_CHANCE_PCT) == 10 &&
+                        wah_relic_chance_sum(&e.g.progress, WCH_RP_MELEE_BLOCK_PCT) == 6 &&
+                        wah_relic_chance_sum(&e.g.progress, WCH_RP_INSTANT_FINISH_PCT) == 15,
+                "Z17: T-0121 шансы: эвакуация 10%, блок 6%, мгновенное 15%");
+        t_check(&t, wah_relic_chance_cap(120) == 75 && wah_relic_chance_cap(37) == 37 &&
+                        wah_relic_chance_cap(-5) == 0,
+                "Z17: T-0121 кап шансов 75%");
+
+        /* Эвакуация Медальона: на переборе сидов — hp 1 и отчёт EVAC (без Дредноута). */
+        {
+            wah_game tmp;
+            int found_evac = 0;
+
+            for (k = 0; k < 2000 && found_evac == 0; k++) {
+                game_init(&tmp, (uint64_t)(9000 + k), 1000u);
+                (void)wah_relic_unlock(&tmp.progress, 16u);
+                tmp.state = ST_SORTIE;
+                wah_radar_start(&tmp, 2u, 1000u);
+                tmp.marine.activeActionType = WAH_ACTION_SORTIE;
+                tmp.marine.hp = 0u;
+                if (wah_progression_handle_zero_hp(&tmp) == 1 &&
+                    tmp.radar.status == WAH_RADAR_EVAC && tmp.marine.hp == 1u &&
+                    tmp.report.kind == WAH_REPORT_EVAC) {
+                    found_evac = 1;
+                }
+            }
+            t_check(&t, found_evac == 1,
+                    "Z17: T-0121 эвакуация Медальона: 1 HP + отчёт «тяжёлое ранение»");
+        }
+
+        /* Тусклая цель: с Маской Героя (DIM_NO_MISS) 10 выстрелов — 0 промахов. */
+        emu_init(&e, seed + 220u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
+        t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
+                "Z17: T-0121 вылазка стартовала");
+        (void)wah_relic_unlock(&e.g.progress, 34u); /* Маска Героя: DIM_NO_MISS */
+        clear_radar_blips(&e.g);
+        set_blip(&e.g, 0, WAH_BLIP_SWARM, 0u, 900u, 90u, 0u, 99999u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.heat = 0u;
+        e.g.radar.missed = 0u;
+        for (k = 0; k < 10; k++) {
+            radar_aim(&e, 0);
+            e.g.radar.auspex_ms = 3000u; /* тусклый виден ауспексом */
+            e.g.radar.heat = 0u;
+            e.g.radar.ammo = e.g.radar.ammo_max;
+            e.g.radar.reload_until_ms = 0u;
+            e.g.radar.blips[0].lit = 0u;
+            e.g.radar.blips[0].lit_age_ms = 99999u;
+            t_tap(&t, SDLK_SPACE);
+        }
+        t_check(&t, e.g.radar.missed == 0u && e.g.radar.blips[0].hp < 900u,
+                "Z17: T-0121 Маска Героя: тусклая цель — 10/10 попаданий, 0 промахов");
+
+        /* Блок удара генокрада: 6% — за 400 касаний центра броня иногда цела. */
+        emu_init(&e, seed + 221u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        {
+            int blocked = 0;
+
+            for (k = 0; k < 400; k++) {
+                uint16_t ar0;
+
+                game_init(&e.g, (uint64_t)(6000 + k), 1000u);
+                (void)wah_relic_unlock(&e.g.progress, 10u);
+                e.g.state = ST_SORTIE;
+                e.page = EMU_PAGE_SORTIE;
+                wah_radar_start(&e.g, 2u, 1000u);
+                clear_radar_blips(&e.g);
+                set_blip(&e.g, 0, WAH_BLIP_SINGLE, 2u, 30u, 0u, 1u, 0u);
+                e.g.radar.blip_count = 1u;
+                ar0 = e.g.marine.armor;
+                wah_combat_center_attack(&e.g, 0u);
+                if (e.g.marine.armor == ar0) {
+                    blocked++;
+                }
+            }
+            t_check(&t, blocked > 5 && blocked < 60,
+                    "Z17: T-0121 блок удара генокрада: ~6% (броня цела)");
+        }
+        WAH_PRINTF("selftest: Z17 T-0121 relics v2 timers/dim100/evac/parry/block/chances=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

@@ -1316,9 +1316,15 @@ static void ritual_apply_selected(Emu *e)
         }
         e->ritual_repair_ar = ar;
         e->ritual_quick_kind = 1;
-        e->ritual_quick_until_ms =
-            e->now_ms + (double)game_ritual_repair_sec(ar) * 1000.0 /
-                            (double)game_time_scale(&e->g);
+        {
+            uint32_t sec = game_ritual_repair_sec(&e->g, ar);
+            /* T-0121: «Хроника Девятого легиона» — шанс мгновенного завершения. */
+            if (game_ritual_instant_roll(&e->g)) {
+                sec = 0u;
+            }
+            e->ritual_quick_until_ms =
+                e->now_ms + (double)sec * 1000.0 / (double)game_time_scale(&e->g);
+        }
         e->ritual_card = 0;
         emu_toast(e, "РИТУАЛ НАЧАТ");
         e->dirty = 1;
@@ -1333,9 +1339,15 @@ static void ritual_apply_selected(Emu *e)
         }
         e->ritual_apoth_hp = hp;
         e->ritual_quick_kind = 2;
-        e->ritual_quick_until_ms =
-            e->now_ms + (double)game_ritual_apothecary_sec(hp) * 1000.0 /
-                            (double)game_time_scale(&e->g);
+        {
+            uint32_t sec = game_ritual_apothecary_sec(&e->g, hp);
+            /* T-0121: «Хроника Девятого легиона» — шанс мгновенного завершения. */
+            if (game_ritual_instant_roll(&e->g)) {
+                sec = 0u;
+            }
+            e->ritual_quick_until_ms =
+                e->now_ms + (double)sec * 1000.0 / (double)game_time_scale(&e->g);
+        }
         e->ritual_card = 0;
         emu_toast(e, "РИТУАЛ НАЧАТ");
         e->dirty = 1;

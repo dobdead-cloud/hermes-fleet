@@ -131,7 +131,7 @@ int main(void)
     game_set_time_scale(&g, 60u, 0u);
     CHECK(game_ritual_art_start_choice(&g, 0u, 6u, 3) == 0);
     CHECK(g.marine.actionEndEpoch == 360u);
-    CHECK(game_ritual_art_duration_sec(12u) == 43200u);
+    CHECK(game_ritual_art_duration_sec(NULL, 12u) == 43200u);
 
     /* --- 8. Дредноут: Жажда всё равно в ноль (без ×0.5 сброса) --- */
     game_init(&g, 11u, 1000u);
@@ -143,17 +143,24 @@ int main(void)
     CHECK(g.marine.thirst == 0u);
     CHECK(g.marine.rage == 25u);
 
-    /* --- 9. Реликвии: «эффективность Искусства/Молитвы» +25% → −6 / −15 --- */
+    /* --- 9. T-0121: «эффективность ритуала» снята; Чаша Сангвинарного жреца
+     * (#24 index 23) даёт Молитве доп. −2 (6 ч) / −5 (12 ч) Ярости --- */
     game_init(&g, 12u, 1000u);
-    (void)wah_relic_unlock(&g.progress, 38u); /* Хроника Девятого легиона +25% */
-    CHECK(game_prayer_rg_relief(&g, 6u) == 6);
-    CHECK(game_prayer_rg_relief(&g, 12u) == 15);
+    (void)wah_relic_unlock(&g.progress, 23u); /* Чаша Сангвинарного жреца */
+    CHECK(game_prayer_rg_relief(&g, 6u) == 7);  /* 5 + 2 */
+    CHECK(game_prayer_rg_relief(&g, 12u) == 17); /* 12 + 5 */
     g.marine.thirst = 80u;
     g.marine.rage = 40u;
     CHECK(game_ritual_art_start_choice(&g, 1000u, 12u, 3) == 0);
     game_art_complete(&g);
     CHECK(g.marine.thirst == 0u);
-    CHECK(g.marine.rage == 25u); /* 40 − 15 */
+    CHECK(g.marine.rage == 23u); /* 40 − 17 */
+    /* Хроника Девятого легиона (#39 index 38) — теперь 15% мгновенного
+     * завершения, а не бонус к Ярости: длительность 12 ч не меняет. */
+    game_init(&g, 12u, 1000u);
+    (void)wah_relic_unlock(&g.progress, 38u);
+    CHECK(game_prayer_rg_relief(&g, 6u) == 5);
+    CHECK(game_prayer_rg_relief(&g, 12u) == 12);
 
     /* --- 10. Рота Смерти: Молитва запрещена, RG не снимается --- */
     game_init(&g, 13u, 1000u);

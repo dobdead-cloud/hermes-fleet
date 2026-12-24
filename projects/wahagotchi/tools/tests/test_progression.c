@@ -87,9 +87,9 @@ int main(void)
     CHECK(g.marine.lastUpdateEpoch == 100u);
     CHECK(wah_progression_award_xp(&g, 10u) == 50u);
     CHECK(g.marine.xp == 60u);
-    (void)wah_relic_unlock(&g.progress, 0u); /* #1 +2% XP */
-    CHECK(wah_progression_award_xp(&g, 10u) == 51u);
-    CHECK(g.marine.xp == 111u);
+    (void)wah_relic_unlock(&g.progress, 0u); /* #1 +3% XP (T-0121) */
+    CHECK(wah_progression_award_xp(&g, 10u) == 52u); /* 50 × 1.03, округл. вверх */
+    CHECK(g.marine.xp == 112u);
 
     /* T-0072: Рота Смерти — ремонт/Апотекарион (+50% цена), Чаша/Молитва закрыты */
     game_init(&g, 6u, 0u);

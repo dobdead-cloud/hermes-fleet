@@ -36,14 +36,16 @@ int main(void)
     CHECK(game_ritual_repair(&g, 1300u) == -2); /* не хватает реквизиции */
     CHECK(g.marine.armor == 10u);
 
-    /* Инфопланшет техножреца (#4 index 3): −5% к цене ремонта */
+    /* T-0121: Инфопланшет техножреца (#4 index 3) — −5% к времени ремонта;
+     * скидки на цену нет (11 рекв. за 10 AR). */
     game_init(&g, 2u, 1000u);
     (void)wah_relic_unlock(&g.progress, 3u);
     g.progress.requisitionPoints = 100u;
     g.marine.armor = 20u;
+    CHECK(game_ritual_repair_sec(&g, 10) == 57u); /* 60 − 5% */
     CHECK(game_ritual_repair(&g, 1000u) == 0);
     CHECK(g.marine.armor == 30u);
-    CHECK(g.progress.requisitionPoints == 90u); /* T-0116: 11 − 5% = 10 */
+    CHECK(g.progress.requisitionPoints == 89u); /* 11, без скидки */
 
     /* T-0116: Апотекарион: 10 рекв. + 1 за каждые 10 HP (10 HP = 11 рекв.) */
     game_init(&g, 3u, 1000u);
@@ -63,13 +65,14 @@ int main(void)
     g.progress.requisitionPoints = 5u;
     CHECK(game_ritual_apothecary(&g, 1000u) == -2);
 
-    /* Медальон Апотекария (#17 index 16): +10% к восстановлению */
+    /* T-0121: Медальон Апотекария (#17 index 16) — теперь шанс эвакуации при
+     * 0 HP; объём лечения без бонуса (10 HP → 10 HP). */
     game_init(&g, 4u, 1000u);
     (void)wah_relic_unlock(&g.progress, 16u);
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 40u;
     CHECK(game_ritual_apothecary(&g, 1000u) == 0);
-    CHECK(g.marine.hp == 51u); /* 11 HP */
+    CHECK(g.marine.hp == 50u); /* 10 HP, без бонуса */
     CHECK(g.progress.requisitionPoints == 89u); /* T-0116: 10 HP = 11 рекв. */
 
     /* T-0102/T-0103: Апотекарион — выбор HP шагом 10, время 60 с × (HP/10),
@@ -78,11 +81,11 @@ int main(void)
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 40u; /* недостаёт 60 */
     CHECK(game_ritual_apothecary_max_choice(&g) == 60); /* T-0116: до недостающего HP */
-    CHECK(game_ritual_apothecary_sec(10) == 60u);
-    CHECK(game_ritual_apothecary_sec(30) == 180u);
-    CHECK(game_ritual_apothecary_sec(50) == 300u);
-    CHECK(game_ritual_apothecary_sec(600) == 3600u);
-    CHECK(game_ritual_apothecary_sec(1000) == 3600u); /* потолок 1 час */
+    CHECK(game_ritual_apothecary_sec(NULL, 10) == 60u);
+    CHECK(game_ritual_apothecary_sec(NULL, 30) == 180u);
+    CHECK(game_ritual_apothecary_sec(NULL, 50) == 300u);
+    CHECK(game_ritual_apothecary_sec(NULL, 600) == 3600u);
+    CHECK(game_ritual_apothecary_sec(NULL, 1000) == 3600u); /* потолок 1 час */
     CHECK(game_ritual_apothecary_heal(&g, 30) == 30);
     CHECK(game_ritual_apothecary_cost(&g, 30) == 13); /* 10 + 3 */
     CHECK(game_ritual_apothecary_choice(&g, 1000u, 30) == 0);
@@ -98,10 +101,10 @@ int main(void)
     g.progress.requisitionPoints = 100u;
     g.marine.armor = 10u; /* недостаёт 30 (скаут: макс. броня 40) */
     CHECK(game_ritual_repair_max_choice(&g) == 30);
-    CHECK(game_ritual_repair_sec(10) == 60u);
-    CHECK(game_ritual_repair_sec(30) == 180u);
-    CHECK(game_ritual_repair_sec(600) == 3600u);
-    CHECK(game_ritual_repair_sec(1000) == 3600u); /* потолок 1 час */
+    CHECK(game_ritual_repair_sec(NULL, 10) == 60u);
+    CHECK(game_ritual_repair_sec(NULL, 30) == 180u);
+    CHECK(game_ritual_repair_sec(NULL, 600) == 3600u);
+    CHECK(game_ritual_repair_sec(NULL, 1000) == 3600u); /* потолок 1 час */
     CHECK(game_ritual_repair_heal(&g, 20) == 20);
     CHECK(game_ritual_repair_cost(&g, 20) == 12); /* 10 + 2 */
     CHECK(game_ritual_repair_choice(&g, 1000u, 10) == 0);
@@ -114,11 +117,11 @@ int main(void)
     CHECK(game_ritual_repair_choice(&g, 1000u, 10) == -3); /* уже полна */
     CHECK(game_ritual_repair_max_choice(&g) == 0);
     game_init(&g, 7u, 1000u);
-    (void)wah_relic_unlock(&g.progress, 16u); /* Медальон: +10% */
+    (void)wah_relic_unlock(&g.progress, 16u); /* Медальон: эвакуация, не +10% */
     g.progress.requisitionPoints = 100u;
     g.marine.hp = 40u;
-    CHECK(game_ritual_apothecary_heal(&g, 30) == 33);
-    CHECK(game_ritual_apothecary_cost(&g, 30) == 13); /* T-0116: за выбор 30, не за 33 */
+    CHECK(game_ritual_apothecary_heal(&g, 30) == 30);
+    CHECK(game_ritual_apothecary_cost(&g, 30) == 13); /* T-0116: за выбор 30 */
     /* Недостаёт 5 HP — потолок выбора 10 (шаг 10, округление вверх). */
     game_init(&g, 8u, 1000u);
     g.progress.requisitionPoints = 100u;
@@ -147,7 +150,8 @@ int main(void)
     CHECK(game_ritual_chalice(&g, 1000u) == -2);
     CHECK(g.marine.thirst == 15u);
 
-    /* Чаша Сангвинарного жреца (#24 index 23): T-0117 — RG не снижается */
+    /* T-0121: Чаша Сангвинарного жреца (#24 index 23) — Молитва дополнительно
+     * −2 Ярости (6 ч) / −5 (12 ч); сама Красная чаша RG не снижает (T-0117). */
     game_init(&g, 7u, 1000u);
     (void)wah_relic_unlock(&g.progress, 23u);
     g.progress.requisitionPoints = 50u;
@@ -156,6 +160,8 @@ int main(void)
     CHECK(game_ritual_chalice(&g, 1000u) == 0);
     CHECK(g.marine.thirst == 10u);
     CHECK(g.marine.rage == 30u);
+    CHECK(game_prayer_rg_relief(&g, 6u) == 7);  /* 5 + 2 */
+    CHECK(game_prayer_rg_relief(&g, 12u) == 17); /* 12 + 5 */
 
     /* Красная чаша с RG 99 — T-0117: RG остаётся 99, броска срыва нет */
     game_init(&g, 5u, 1000u);
@@ -183,7 +189,8 @@ int main(void)
     CHECK(g.marine.prayerHours == 12u);
     CHECK(g.marine.actionEndEpoch - 1900u == 43200u); /* T-0119: 12 ч */
 
-    /* Хроника Девятого легиона (#39 index 38): +25% к Ритуалу → RG −5×1.25=−6 */
+    /* T-0121: Хроника Девятого легиона (#39 index 38) — 15% мгновенного
+     * завершения; бонусов «эффективность ритуала» нет: 6 ч → −5 Ярости. */
     game_init(&g, 9u, 0u);
     (void)wah_relic_unlock(&g.progress, 38u);
     g.marine.thirst = 80u;
@@ -192,7 +199,7 @@ int main(void)
     g.marine.prayerHours = 6u;
     game_art_complete(&g);
     CHECK(g.marine.thirst == 0u); /* T-0119: Жажда в ноль */
-    CHECK(g.marine.rage == 24u);  /* T-0119: 5 × 1.25 = 6 */
+    CHECK(g.marine.rage == 25u);  /* −5 без бонуса */
 
     /* T-0079d: Красная чаша — испытание на 3 импульса (hits из 3).
      * 3/3 — полный эффект T-0078, промах — слабее сброс и +1 Ярости. */

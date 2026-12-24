@@ -46,9 +46,10 @@ RELIC_PARAMS = [
     "auspex_cooldown_pct", "tier4_loot_bonus_pct", "passive_rage_pct", "hp_max_pct",
     "armor_max_pct", "guard_key", "center_autokill_single", "miss_no_rage",
     "dread_save_guarantee", "beam_speed_pct", "blip_fade_pct", "heat_gain_pct",
-    "dim_hit_pct", "timer_heal_pct", "timer_repair_pct", "timer_prayer_pct",
+    "timer_heal_pct", "timer_repair_pct", "timer_prayer_pct",
     "instant_finish_pct", "evac_chance_pct", "parry_window_pct", "melee_block_pct",
     "patrol_damage_reduce_pct", "prayer_rage_extra", "relic_find_mission_pct",
+    "dim_no_miss",
 ]
 RP = {k: i for i, k in enumerate(RELIC_PARAMS)}
 RP_ENUM = {k: "WCH_RP_" + k.upper() for k in RELIC_PARAMS}
