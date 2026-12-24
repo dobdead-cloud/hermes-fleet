@@ -1515,7 +1515,7 @@ Issue: #94
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0131 | agent: vm | status: todo
+### T-0131 | agent: home | status: review (worker:home взял 14:01, сдал 14:17; ветка fleet/issue-95, коммит 996bf4c)
 
 Issue: #95
 
