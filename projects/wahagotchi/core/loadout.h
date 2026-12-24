@@ -81,11 +81,7 @@ typedef struct {
     int ar_bonus;          /* WCH_RP_ARMOR_MAX_BONUS */
     int hp_pct;            /* WCH_RP_HP_MAX_PCT */
     int ar_pct;            /* WCH_RP_ARMOR_MAX_PCT */
-    int swarm_pct;         /* WCH_RP_SWARM_DAMAGE_PCT */
     int armor_taken_pct;   /* WCH_RP_ARMOR_DAMAGE_TAKEN_PCT */
-    int parry_ar_pct;      /* WCH_RP_PARRY_AR_RESTORE_PCT */
-    uint8_t parry_no_thirst;      /* WCH_RP_PARRY_NO_THIRST */
-    uint8_t every3rd_crit_double; /* WCH_RP_EVERY_3RD_CRIT_DOUBLE */
 } wah_relic_effect;
 
 int wah_loadout_weapon_count(void);

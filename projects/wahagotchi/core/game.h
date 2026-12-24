@@ -128,7 +128,7 @@ int game_ritual_repair_heal(const wah_game *g, int choice);
 int game_ritual_repair_cost(const wah_game *g, int choice);
 int game_ritual_repair_max_choice(const wah_game *g);
 int game_ritual_repair_choice(wah_game *g, uint32_t nowEpoch, int choice);
-uint32_t game_ritual_repair_sec(int choice);
+uint32_t game_ritual_repair_sec(const wah_game *g, int choice);
 /* T-0102/T-0103: Апотекарион — выбор объёма HP (шаг 10, до недостающего).
  * Время = 60 с × (HP/10), потолок 3600 с; цена 2 рекв/HP (Рота ×1.5);
  * бонусы реликвий к восстановлению сохраняются; кулдауна после нет. */
@@ -136,7 +136,7 @@ int game_ritual_apothecary_heal(const wah_game *g, int choice);
 int game_ritual_apothecary_cost(const wah_game *g, int choice);
 int game_ritual_apothecary_max_choice(const wah_game *g);
 int game_ritual_apothecary_choice(wah_game *g, uint32_t nowEpoch, int choice);
-uint32_t game_ritual_apothecary_sec(int choice);
+uint32_t game_ritual_apothecary_sec(const wah_game *g, int choice);
 int game_ritual_chalice(wah_game *g, uint32_t nowEpoch);
 /* T-0079d: ритуал-испытание — hits из 3 импульсов (3/3 = полный эффект). */
 int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits);
@@ -148,7 +148,10 @@ int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits);
 #define WAH_PRAYER_HOURS_12 12u
 #define WAH_PRAYER_RG_RELIEF_6 5
 #define WAH_PRAYER_RG_RELIEF_12 12
-uint32_t game_ritual_art_duration_sec(uint8_t hours);
+uint32_t game_ritual_art_duration_sec(const wah_game *g, uint8_t hours);
+/* T-0121: шанс мгновенного завершения лечения/ремонта/Молитвы (15%).
+ * 1 — процедура завершается сразу; ролл только при наличии реликвии. */
+int game_ritual_instant_roll(wah_game *g);
 int game_prayer_rg_relief(const wah_game *g, uint8_t hours);
 int game_ritual_art_start_choice(wah_game *g, uint32_t nowEpoch, uint8_t hours, int hits);
 void game_art_complete(wah_game *g);

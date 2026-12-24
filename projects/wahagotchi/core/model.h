@@ -117,6 +117,8 @@ uint8_t wah_relic_count(const wah_progress *p);
 uint8_t wah_relic_count_tier(const wah_progress *p, uint8_t tier);
 int16_t wah_relic_param_sum(const wah_progress *p, uint8_t key);
 int wah_relic_param_has(const wah_progress *p, uint8_t key);
+/* T-0121: суммарный шанс от реликвий в % — сумма, обрезанная 0..75. */
+int wah_relic_chance_sum(const wah_progress *p, uint8_t key);
 
 /* T-0118: сводка баффов от носимых (открытых) реликвий для экрана Досье. */
 #define WAH_RELIC_SUMMARY_MAX 40

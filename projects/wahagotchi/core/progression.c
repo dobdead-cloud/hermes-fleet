@@ -273,6 +273,17 @@ int wah_progression_handle_zero_hp(wah_game *g)
         }
         return 1;
     }
+    /* T-0121: «Медальон Апотекария» — шанс эвакуации при 0 HP в бою (радар):
+     * боец выживает с 1 HP, вылазка кончается эвакуацией («тяжёлое ранение»).
+     * Ролл после Дредноута: сначала шанс саркофага, потом эвакуация. */
+    if (g->radar.status == WAH_RADAR_ACTIVE) {
+        int evac = wah_relic_chance_sum(&g->progress, WCH_RP_EVAC_CHANCE_PCT);
+        if (evac > 0 && wah_rng_bounded(&g->rng, 100u) < (uint32_t)evac) {
+            g->marine.hp = 1u;
+            wah_radar_finish(g, 1u, 0u);
+            return 1;
+        }
+    }
     if (g->marine.activeActionType == WAH_ACTION_PATROL) {
         wah_progression_kill_marine(g, WAH_DEATH_PATROL);
     } else {

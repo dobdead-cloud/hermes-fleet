@@ -19,6 +19,7 @@ typedef struct {
 const wah_weapon *wah_combat_weapon(uint8_t base_rank);
 uint8_t wah_combat_jam_clear(const struct wah_game *g);
 uint16_t wah_combat_crit_window_ms(const struct wah_game *g);
+uint32_t wah_combat_parry_window_ms(const struct wah_game *g);
 uint32_t wah_combat_beam_period_ms(const struct wah_game *g);
 uint32_t wah_combat_fade_ms(const struct wah_game *g);
 uint32_t wah_combat_cooling_pct(const struct wah_game *g);

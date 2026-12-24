@@ -234,7 +234,6 @@ int game_ritual_repair(wah_game *g, uint32_t nowEpoch)
 /* T-0103: сколько AR отремонтирует выбор (бонус Ритуала и обрезка по maxar). */
 int game_ritual_repair_heal(const wah_game *g, int choice)
 {
-    int all_bonus;
     int amount;
     uint16_t maxar;
     int avail;
@@ -250,11 +249,8 @@ int game_ritual_repair_heal(const wah_game *g, int choice)
     if (choice > avail) {
         choice = avail;
     }
-    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-    if (all_bonus < 0) {
-        all_bonus = 0;
-    }
-    amount = choice * (100 + all_bonus) / 100;
+    /* T-0121: бонусов «эффективность ритуалов» больше нет — объём = выбор. */
+    amount = choice;
     if (amount < 1) {
         amount = 1;
     }
@@ -267,16 +263,14 @@ int game_ritual_repair_heal(const wah_game *g, int choice)
 int game_ritual_repair_cost(const wah_game *g, int choice)
 {
     int cost;
-    int cost_pct;
 
     if (g == NULL || choice <= 0) {
         return 0;
     }
     /* T-0116: цена — 10 рекв. + 1 рекв. за каждые 10 единиц объёма (округление
-     * вверх), а не 1 рекв./AR. Цена за выбранный объём. */
+     * вверх), а не 1 рекв./AR. Цена за выбранный объём.
+     * T-0121: скидок на цену ремонта у реликвий нет (Инфопланшет — время). */
     cost = 10 + (choice + 9) / 10;
-    cost_pct = wah_relic_param_sum(&g->progress, WCH_RP_REPAIR_COST_PCT);
-    cost = cost * (100 + cost_pct) / 100;
     if (cost < 1) {
         cost = 1;
     }
@@ -301,7 +295,34 @@ int game_ritual_repair_max_choice(const wah_game *g)
     return ((avail + 9) / 10) * 10;
 }
 
-uint32_t game_ritual_repair_sec(int choice)
+/* T-0121: таймер процедуры с бонусом реликвий (TIMER_*_PCT, отрицательный —
+ * быстрее); множитель применяется к базе после потолка, минимум 1 с. */
+static uint32_t ritual_timer_apply(const wah_game *g, uint8_t key, uint32_t sec)
+{
+    int pct;
+    int v;
+
+    if (g == NULL || sec == 0u) {
+        return sec;
+    }
+    pct = (int)wah_relic_param_sum(&g->progress, key);
+    if (pct < -95) {
+        pct = -95;
+    }
+    if (pct > 1000) {
+        pct = 1000;
+    }
+    if (pct == 0) {
+        return sec;
+    }
+    v = (int)((int64_t)sec * (100 + pct) / 100);
+    if (v < 1) {
+        v = 1;
+    }
+    return (uint32_t)v;
+}
+
+uint32_t game_ritual_repair_sec(const wah_game *g, int choice)
 {
     uint32_t sec;
 
@@ -312,7 +333,7 @@ uint32_t game_ritual_repair_sec(int choice)
     if (sec > WAH_RITUAL_MAX_SEC) {
         sec = WAH_RITUAL_MAX_SEC; /* T-0103: потолок 1 час */
     }
-    return sec;
+    return ritual_timer_apply(g, (uint8_t)WCH_RP_TIMER_REPAIR_PCT, sec);
 }
 
 int game_ritual_repair_choice(wah_game *g, uint32_t nowEpoch, int choice)
@@ -363,8 +384,6 @@ int game_ritual_apothecary(wah_game *g, uint32_t nowEpoch)
 /* T-0102: сколько HP вылечит выбор (с бонусами реликвий и обрезкой по maxhp). */
 int game_ritual_apothecary_heal(const wah_game *g, int choice)
 {
-    int heal_bonus;
-    int all_bonus;
     int amount;
     uint16_t maxhp;
     int avail;
@@ -380,15 +399,8 @@ int game_ritual_apothecary_heal(const wah_game *g, int choice)
     if (choice > avail) {
         choice = avail;
     }
-    heal_bonus = wah_relic_param_sum(&g->progress, WCH_RP_HEAL_BONUS_PCT);
-    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-    if (heal_bonus < 0) {
-        heal_bonus = 0;
-    }
-    if (all_bonus < 0) {
-        all_bonus = 0;
-    }
-    amount = choice * (100 + heal_bonus) * (100 + all_bonus) / 10000;
+    /* T-0121: реликвии больше не увеличивают объём лечения — только время. */
+    amount = choice;
     if (amount < 1) {
         amount = 1;
     }
@@ -436,7 +448,7 @@ int game_ritual_apothecary_max_choice(const wah_game *g)
     return ((avail + 9) / 10) * 10;
 }
 
-uint32_t game_ritual_apothecary_sec(int choice)
+uint32_t game_ritual_apothecary_sec(const wah_game *g, int choice)
 {
     uint32_t sec;
 
@@ -447,7 +459,7 @@ uint32_t game_ritual_apothecary_sec(int choice)
     if (sec > WAH_RITUAL_MAX_SEC) {
         sec = WAH_RITUAL_MAX_SEC; /* T-0103: потолок 1 час */
     }
-    return sec;
+    return ritual_timer_apply(g, (uint8_t)WCH_RP_TIMER_HEAL_PCT, sec);
 }
 
 int game_ritual_apothecary_choice(wah_game *g, uint32_t nowEpoch, int choice)
@@ -499,7 +511,6 @@ int game_ritual_apothecary_choice(wah_game *g, uint32_t nowEpoch, int choice)
 int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits)
 {
     int rc;
-    int all_bonus;
     int drop;
     const uint32_t cost = 20u;
 
@@ -525,11 +536,8 @@ int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits)
     }
     wah_curse_src_reset(g); /* T-0080: копилки источников — с чистого листа */
     g->progress.requisitionPoints -= cost;
-    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-    if (all_bonus < 0) {
-        all_bonus = 0;
-    }
-    drop = 40 * (100 + all_bonus) / 100; /* T-0078: −40 TH (× бонус Ритуала) */
+    /* T-0121: бонусов «эффективность ритуалов» нет — Чаша даёт ровно −40 TH. */
+    drop = 40; /* T-0078: −40 TH */
     drop = drop * (3 + hits) / 6;        /* T-0079d: 3/3 — полный, 0/3 — половина */
     if (drop < 1) {
         drop = 1;
@@ -555,10 +563,29 @@ int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
     return game_ritual_art_start_choice(g, nowEpoch, WAH_PRAYER_HOURS_6, hits);
 }
 
-uint32_t game_ritual_art_duration_sec(uint8_t hours)
+uint32_t game_ritual_art_duration_sec(const wah_game *g, uint8_t hours)
 {
-    /* T-0119: 6 или 12 игровых часов (всё остальное трактуется как 6). */
-    return (hours == WAH_PRAYER_HOURS_12) ? (12u * 3600u) : (6u * 3600u);
+    uint32_t sec;
+
+    /* T-0119: 6 или 12 игровых часов (всё остальное трактуется как 6).
+     * T-0121: время Молитвы режется реликвией (Резцовый нож −10%). */
+    sec = (hours == WAH_PRAYER_HOURS_12) ? (12u * 3600u) : (6u * 3600u);
+    return ritual_timer_apply(g, (uint8_t)WCH_RP_TIMER_PRAYER_PCT, sec);
+}
+
+/* T-0121: шанс мгновенного завершения лечения/ремонта/Молитвы. */
+int game_ritual_instant_roll(wah_game *g)
+{
+    int chance;
+
+    if (g == NULL) {
+        return 0;
+    }
+    chance = wah_relic_chance_sum(&g->progress, WCH_RP_INSTANT_FINISH_PCT);
+    if (chance <= 0) {
+        return 0;
+    }
+    return (wah_rng_bounded(&g->rng, 100u) < (uint32_t)chance) ? 1 : 0;
 }
 
 /* T-0119: сколько Ярости снимет Молитва выбранной длительности —
@@ -566,24 +593,24 @@ uint32_t game_ritual_art_duration_sec(uint8_t hours)
  * и «Ритуал»; минимум 1. */
 int game_prayer_rg_relief(const wah_game *g, uint8_t hours)
 {
-    int art_bonus;
-    int all_bonus;
     int relief;
+    int extra;
 
     relief = (hours == WAH_PRAYER_HOURS_12) ? WAH_PRAYER_RG_RELIEF_12
                                             : WAH_PRAYER_RG_RELIEF_6;
     if (g == NULL) {
         return relief;
     }
-    art_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ART_BONUS_PCT);
-    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-    if (art_bonus < 0) {
-        art_bonus = 0;
+    /* T-0121: «Чаша Сангвинарного жреца» — доп. −2 Ярости (6 ч) / −5 (12 ч):
+     * в ключе PRAYER_RAGE_EXTRA лежит добавка за 6 ч, за 12 ч — ×2.5. */
+    extra = (int)wah_relic_param_sum(&g->progress, WCH_RP_PRAYER_RAGE_EXTRA);
+    if (extra > 0) {
+        if (hours == WAH_PRAYER_HOURS_12) {
+            relief += (extra * 5 + 1) / 2;
+        } else {
+            relief += extra;
+        }
     }
-    if (all_bonus < 0) {
-        all_bonus = 0;
-    }
-    relief = relief * (100 + art_bonus + all_bonus) / 100;
     if (relief < 1) {
         relief = 1;
     }
@@ -617,7 +644,7 @@ int game_ritual_art_start_choice(wah_game *g, uint32_t nowEpoch, uint8_t hours, 
         hits = 3;
     }
     ts = game_time_scale(g);
-    dur = game_ritual_art_duration_sec(hours) / ts; /* T-0119: таймер по игровому времени */
+    dur = game_ritual_art_duration_sec(g, hours) / ts; /* T-0119: таймер по игровому времени */
     if (dur < 1u) {
         dur = 1u;
     }
@@ -632,6 +659,11 @@ int game_ritual_art_start_choice(wah_game *g, uint32_t nowEpoch, uint8_t hours, 
     /* T-0119: в хронике #4 — выбранные часы (6/12), а не секунды (12 ч > i16). */
     game_chronicle_add(g, WAH_CHRON_RITUAL, 4, (int16_t)hours);
     ritual_cooldown_set(g, 3, nowEpoch);
+    /* T-0121: «Хроника Девятого легиона» — шанс мгновенного завершения. */
+    if (game_ritual_instant_roll(g)) {
+        g->marine.actionEndEpoch = nowEpoch;
+        game_art_complete(g);
+    }
     return 0;
 }
 

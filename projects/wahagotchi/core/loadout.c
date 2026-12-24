@@ -536,13 +536,7 @@ void wah_loadout_relic_effect(const wah_progress *p, int relic, wah_relic_effect
     out->ar_bonus = param_of(r, (uint8_t)WCH_RP_ARMOR_MAX_BONUS);
     out->hp_pct = param_of(r, (uint8_t)WCH_RP_HP_MAX_PCT);
     out->ar_pct = param_of(r, (uint8_t)WCH_RP_ARMOR_MAX_PCT);
-    out->swarm_pct = param_of(r, (uint8_t)WCH_RP_SWARM_DAMAGE_PCT);
     out->armor_taken_pct = param_of(r, (uint8_t)WCH_RP_ARMOR_DAMAGE_TAKEN_PCT);
-    out->parry_ar_pct = param_of(r, (uint8_t)WCH_RP_PARRY_AR_RESTORE_PCT);
-    out->parry_no_thirst =
-        (uint8_t)(param_of(r, (uint8_t)WCH_RP_PARRY_NO_THIRST) != 0 ? 1 : 0);
-    out->every3rd_crit_double = (uint8_t)(
-        param_of(r, (uint8_t)WCH_RP_EVERY_3RD_CRIT_DOUBLE) != 0 ? 1 : 0);
 }
 
 int wah_loadout_relic_mission_params(int relic)
@@ -565,11 +559,7 @@ int wah_loadout_relic_mission_params(int relic)
         case WCH_RP_ARMOR_MAX_BONUS:
         case WCH_RP_HP_MAX_PCT:
         case WCH_RP_ARMOR_MAX_PCT:
-        case WCH_RP_SWARM_DAMAGE_PCT:
         case WCH_RP_ARMOR_DAMAGE_TAKEN_PCT:
-        case WCH_RP_PARRY_AR_RESTORE_PCT:
-        case WCH_RP_PARRY_NO_THIRST:
-        case WCH_RP_EVERY_3RD_CRIT_DOUBLE:
             n++;
             break;
         default:
@@ -628,18 +618,6 @@ void wah_loadout_effect_text(const wah_relic_effect *re, char *out, size_t cap)
     }
     if (re->armor_taken_pct != 0) {
         APPEND_FMT("%sБРОНЯ %d%%", n > 0 ? ", " : "", re->armor_taken_pct);
-    }
-    if (re->swarm_pct != 0) {
-        APPEND_FMT("%sСТАЯ +%d%%", n > 0 ? ", " : "", re->swarm_pct);
-    }
-    if (re->parry_ar_pct != 0) {
-        APPEND_FMT("%sПАРИР. +%d%% AR", n > 0 ? ", " : "", re->parry_ar_pct);
-    }
-    if (re->parry_no_thirst) {
-        APPEND_FMT("%sПАРИР. БЕЗ ЖАЖДЫ", n > 0 ? ", " : "");
-    }
-    if (re->every3rd_crit_double) {
-        APPEND_FMT("%s3-Й КРИТ X2", n > 0 ? ", " : "");
     }
 #undef APPEND_FMT
     if (n == 0) {

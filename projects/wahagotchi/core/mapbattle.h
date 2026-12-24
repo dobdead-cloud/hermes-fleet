@@ -126,9 +126,6 @@ typedef struct {
     int relic_cooling_pct;
     int relic_heat_pct;
     int relic_armor_taken_pct;
-    int relic_parry_ar_pct;
-    int relic_swarm_pct;
-    uint8_t relic_every3rd_crit;
     uint8_t dc_dmg_x15; /* Рота Смерти: урон x1.5 (как в combat.c) */
     uint32_t crit_seq;
 } wah_battle;

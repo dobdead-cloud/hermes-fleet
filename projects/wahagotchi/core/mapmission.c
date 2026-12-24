@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "content.h"
 #include "curse.h"
 #include "game.h"
 #include "progression.h"
@@ -1262,10 +1263,18 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
         relic = wah_progression_grant_relic_tier(g, tier);
     } else {
         uint32_t roll;
+        uint32_t chance;
 
+        /* T-0121: база 15% + реликвии «шанс найти реликвию в миссиях»
+         * (Когитатор +8, Кровь «Греха Проклятия» +15), итог не выше 75%. */
+        chance = (uint32_t)(15 + wah_relic_chance_sum(&g->progress,
+                                                      WCH_RP_RELIC_FIND_MISSION_PCT));
+        if (chance > 75u) {
+            chance = 75u;
+        }
         roll = ms_rand(m) % 100u + 1u;
         m->reward_relic_roll = (uint8_t)roll;
-        if (roll <= 15u) {
+        if (roll <= chance) {
             relic = wah_progression_grant_relic_tier(g, tier);
         }
     }

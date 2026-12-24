@@ -308,11 +308,27 @@ int wah_relic_param_has(const wah_progress *p, uint8_t key)
     return v != 0;
 }
 
+/* T-0121: шансы от реликвий складываются, потолок 75%. */
+int wah_relic_chance_sum(const wah_progress *p, uint8_t key)
+{
+    int v = (int)wah_relic_param_sum(p, key);
+
+    if (v < 0) {
+        v = 0;
+    }
+    if (v > 75) {
+        v = 75;
+    }
+    return v;
+}
+
 /* T-0118: сводка баффов от реликвий — агрегат по всем носимым (открытым).
- * Порядок строк: сначала ключевые боевые параметры, флаги — в конце. */
+ * Порядок строк: сначала ключевые боевые параметры, флаги — в конце.
+ * T-0121: таблица под реликвии v2 (боевые, шансы, таймеры, флаги);
+ * kind 3 — снижение (печатается «−N» без знака плюс). */
 typedef struct {
     uint8_t key;
-    uint8_t kind; /* 0 — целое, 1 — процент, 2 — флаг (без числа) */
+    uint8_t kind; /* 0 — целое, 1 — процент, 2 — флаг (без числа), 3 — снижение */
     const char *label;
 } wah_relic_sum_row;
 
@@ -324,33 +340,33 @@ static const wah_relic_sum_row g_relic_sum_rows[] = {
     { WCH_RP_DAMAGE_BONUS_PCT, 1, "УРОН" },
     { WCH_RP_XP_BONUS_PCT, 1, "ПОЛУЧАЕМЫЙ XP" },
     { WCH_RP_CRIT_WINDOW_BONUS_PCT, 1, "ОКНО КРИТА" },
+    { WCH_RP_DIM_HIT_PCT, 1, "ПОПАСТЬ ПО ТУСКЛОЙ" },
     { WCH_RP_COOLING_BONUS_PCT, 1, "ОХЛАЖДЕНИЕ" },
     { WCH_RP_HEAT_GAIN_PCT, 1, "НАГРЕВ ОРУЖИЯ" },
-    { WCH_RP_SWARM_DAMAGE_PCT, 1, "УРОН ПО СТАЕ" },
-    { WCH_RP_HEAL_BONUS_PCT, 1, "ЛЕЧЕНИЕ В АПОТЕК." },
-    { WCH_RP_REPAIR_COST_PCT, 1, "СТОИМОСТЬ РЕМОНТА" },
-    { WCH_RP_RITUAL_ALL_BONUS_PCT, 1, "РИТУАЛ: ВСЕ" },
-    { WCH_RP_RITUAL_ART_BONUS_PCT, 1, "РИТУАЛ: ИСКУССТВО" },
+    { WCH_RP_PARRY_WINDOW_PCT, 1, "ОКНО ПАРИРОВАНИЯ" },
+    { WCH_RP_MELEE_BLOCK_PCT, 1, "БЛОК УДАРА ГЕНОКРАДА" },
+    { WCH_RP_EVAC_CHANCE_PCT, 1, "ЭВАКУАЦИЯ ПРИ 0 HP" },
+    { WCH_RP_TIMER_HEAL_PCT, 1, "ВРЕМЯ ЛЕЧЕНИЯ" },
+    { WCH_RP_TIMER_REPAIR_PCT, 1, "ВРЕМЯ РЕМОНТА" },
+    { WCH_RP_TIMER_PRAYER_PCT, 1, "ВРЕМЯ МОЛИТВЫ" },
+    { WCH_RP_INSTANT_FINISH_PCT, 1, "МГНОВЕННО: РИТУАЛ" },
+    { WCH_RP_PRAYER_RAGE_EXTRA, 3, "МОЛИТВА: ДОП. ЯРОСТЬ" },
     { WCH_RP_DAY_ORDER_REWARD_PCT, 1, "НАГРАДА ПРИКАЗА" },
-    { WCH_RP_PATROL_LOOT_BONUS_PCT, 1, "ДРОП В ПАТРУЛЕ" },
+    { WCH_RP_PATROL_LOOT_BONUS_PCT, 1, "РЕЛИКВИЯ В ПАТРУЛЕ" },
+    { WCH_RP_RELIC_FIND_MISSION_PCT, 1, "РЕЛИКВИЯ В МИССИЯХ" },
     { WCH_RP_TIER4_LOOT_BONUS_PCT, 1, "ДРОП ТИРА IV" },
     { WCH_RP_PATROL_DURATION_PCT, 1, "ДЛИТЕЛЬНОСТЬ ПАТРУЛЯ" },
+    { WCH_RP_PATROL_DAMAGE_REDUCE_PCT, 1, "УРОН В ПАТРУЛЕ" },
     { WCH_RP_PASSIVE_THIRST_PCT, 1, "ПАССИВНАЯ ЖАЖДА" },
     { WCH_RP_POST_BATTLE_THIRST_PCT, 1, "ЖАЖДА ПОСЛЕ БОЯ" },
     { WCH_RP_PASSIVE_RAGE_PCT, 1, "ПАССИВНАЯ ЯРОСТЬ" },
     { WCH_RP_COMBAT_RAGE_GROWTH_PCT, 1, "РОСТ ЯРОСТИ В БОЮ" },
-    { WCH_RP_CENTER_RAGE_GROWTH_PCT, 1, "РОСТ ЯРОСТИ К ЦЕНТРУ" },
     { WCH_RP_ARMOR_DAMAGE_TAKEN_PCT, 1, "ВХОДЯЩИЙ УРОН ПО AR" },
     { WCH_RP_FALL_RESIST_BONUS_PCT, 1, "РЕЗИСТ СРЫВУ" },
     { WCH_RP_DREAD_SAVE_BONUS_PCT, 1, "СПАСЕНИЕ В ДРЕДНОУТА" },
     { WCH_RP_AUSPEX_COOLDOWN_PCT, 1, "ПЕРЕЗАРЯДКА АУСПЕКС" },
-    { WCH_RP_PARRY_AR_RESTORE_PCT, 1, "ПАРИРОВАНИЕ: AR" },
     { WCH_RP_BEAM_SPEED_PCT, 1, "СКОРОСТЬ ЛУЧА РАДАРА" },
     { WCH_RP_BLIP_FADE_PCT, 1, "УГАСАНИЕ БЛИПОВ" },
-    { WCH_RP_PARRY_NO_THIRST, 2, "ПАРИРОВАНИЕ БЕЗ ЖАЖДЫ" },
-    { WCH_RP_SWARM_HIGHLIGHT, 2, "СТАИ НА РАДАРЕ ВИДНЫ" },
-    { WCH_RP_CHALICE_NO_RAGE, 2, "ЧАША БЕЗ ЯРОСТИ" },
-    { WCH_RP_EVERY_3RD_CRIT_DOUBLE, 2, "КАЖДЫЙ 3-Й КРИТ X2" },
     { WCH_RP_CENTER_AUTOKILL_SINGLE, 2, "АВТОКАЗНЬ ОДИНОЧНЫХ" },
     { WCH_RP_MISS_NO_RAGE, 2, "ПРОМАХ БЕЗ ЯРОСТИ" },
     { WCH_RP_DREAD_SAVE_GUARANTEE, 2, "СПАСЕНИЕ В ДРЕДНОУТА 100%" },
@@ -384,6 +400,9 @@ void wah_relic_summary_build(const wah_progress *p, wah_relic_summary *out)
             snprintf(out->lines[n], WAH_RELIC_SUMMARY_LINE, "%s", row->label);
         } else if (row->kind == 1u) {
             snprintf(out->lines[n], WAH_RELIC_SUMMARY_LINE, "%s %+d%%", row->label, (int)v);
+        } else if (row->kind == 3u) {
+            int av = (int)v < 0 ? -(int)v : (int)v;
+            snprintf(out->lines[n], WAH_RELIC_SUMMARY_LINE, "%s −%d", row->label, av);
         } else {
             snprintf(out->lines[n], WAH_RELIC_SUMMARY_LINE, "%s %+d", row->label, (int)v);
         }

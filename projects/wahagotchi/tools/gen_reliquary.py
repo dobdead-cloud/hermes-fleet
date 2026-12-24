@@ -16,11 +16,7 @@ MISSION_KEYS = {
     "WCH_RP_ARMOR_MAX_BONUS": ("ar_flat", "БРОНЯ %+d"),
     "WCH_RP_HP_MAX_PCT": ("hp_pct", "HP %+d%%"),
     "WCH_RP_ARMOR_MAX_PCT": ("ar_pct", "БРОНЯ %+d%%"),
-    "WCH_RP_SWARM_DAMAGE_PCT": ("swarm", "СТАЯ %+d%%"),
     "WCH_RP_ARMOR_DAMAGE_TAKEN_PCT": ("armor_taken", "УРОН ПО БРОНЕ %+d%%"),
-    "WCH_RP_PARRY_AR_RESTORE_PCT": ("parry_ar", "ПАРИР. +%d%% AR"),
-    "WCH_RP_PARRY_NO_THIRST": ("parry_no_thirst", "ПАРИР. БЕЗ ЖАЖДЫ"),
-    "WCH_RP_EVERY_3RD_CRIT_DOUBLE": ("crit3", "3-Й КРИТ X2"),
 }
 
 params = {}
@@ -47,13 +43,7 @@ for m in re.finditer(
     for k, v in plist:
         if k in MISSION_KEYS:
             _, fmt = MISSION_KEYS[k]
-            if k == "WCH_RP_PARRY_NO_THIRST":
-                eff.append(fmt)
-            elif k == "WCH_RP_EVERY_3RD_CRIT_DOUBLE":
-                eff.append(fmt)
-            elif k == "WCH_RP_PARRY_AR_RESTORE_PCT":
-                eff.append(fmt % abs(v))
-            elif fmt.count("%") == 2:
+            if fmt.count("%") == 2:
                 eff.append(fmt % (v, v))
             else:
                 eff.append(fmt % v)

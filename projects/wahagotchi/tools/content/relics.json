@@ -3,43 +3,43 @@
     "id": "token_10th_company",
     "name": "Жетон 10-й роты",
     "tier": 1,
-    "effect": "+2% к получаемому XP.",
+    "effect": "+3% к получаемому XP.",
     "params": {
-      "xp_bonus_pct": 2
+      "xp_bonus_pct": 3
     }
   },
   {
     "id": "cracked_auspex",
     "name": "Треснувший ауспекс",
     "tier": 1,
-    "effect": "+3% к ширине окна идеального выстрела.",
+    "effect": "+5% к шансу попасть по тусклой цели (50% → 55%).",
     "params": {
-      "crit_window_bonus_pct": 3
+      "dim_hit_pct": 5
     }
   },
   {
     "id": "bolter_shell_mk2",
     "name": "Гильза болтера МК II",
     "tier": 1,
-    "effect": "+2% к базовому урону оружия.",
+    "effect": "+2% к шансу крита (окно идеального выстрела).",
     "params": {
-      "damage_bonus_pct": 2
+      "crit_window_bonus_pct": 2
     }
   },
   {
     "id": "techpriest_infoplate",
     "name": "Инфопланшет техножреца",
     "tier": 1,
-    "effect": "−5% к стоимости ремонта брони.",
+    "effect": "−5% к времени ремонта брони.",
     "params": {
-      "repair_cost_pct": -5
+      "timer_repair_pct": -5
     }
   },
   {
     "id": "parchment_oath",
     "name": "Клятва на пергаменте",
     "tier": 1,
-    "effect": "−3% к скорости роста Ярости в бою.",
+    "effect": "−3% к росту Ярости в бою (прорыв и промах).",
     "params": {
       "combat_rage_growth_pct": -3
     }
@@ -57,9 +57,9 @@
     "id": "amasec_flask",
     "name": "Фляга с амасеком",
     "tier": 1,
-    "effect": "+5% к эффективности отдыха/молитвы.",
+    "effect": "−5% к времени лечения в Апотекарионе.",
     "params": {
-      "ritual_art_bonus_pct": 5
+      "timer_heal_pct": -5
     }
   },
   {
@@ -93,9 +93,9 @@
     "id": "chaplain_purity_seal",
     "name": "Печать чистоты Капеллана",
     "tier": 2,
-    "effect": "−6% к росту Ярости при получении урона.",
+    "effect": "6% шанс: удар генокрада без урона (Жажда всё равно растёт).",
     "params": {
-      "center_rage_growth_pct": -6
+      "melee_block_pct": 6
     }
   },
   {
@@ -120,16 +120,16 @@
     "id": "sculptor_knife",
     "name": "Резцовый нож скульптора",
     "tier": 2,
-    "effect": "+15% к эффективности «Искусства/Молитвы».",
+    "effect": "−10% к времени Молитвы.",
     "params": {
-      "ritual_art_bonus_pct": 15
+      "timer_prayer_pct": -10
     }
   },
   {
     "id": "standard_fragment",
     "name": "Фрагмент штандарта",
     "tier": 2,
-    "effect": "+5% к получаемому XP на всех рангах.",
+    "effect": "+5% к получаемому XP.",
     "params": {
       "xp_bonus_pct": 5
     }
@@ -138,18 +138,18 @@
     "id": "lascannon_catalyst",
     "name": "Катализатор лазпушки",
     "tier": 2,
-    "effect": "+10% к урону против Стаи.",
+    "effect": "+3% к шансу крита (окно идеального выстрела).",
     "params": {
-      "swarm_damage_pct": 10
+      "crit_window_bonus_pct": 3
     }
   },
   {
     "id": "apothecary_medallion",
     "name": "Медальон Апотекария",
     "tier": 2,
-    "effect": "+10% к восстановлению HP в Апотекарионе.",
+    "effect": "10% шанс эвакуации при 0 HP в бою: выживает с 1 HP, тяжёлое ранение.",
     "params": {
-      "heal_bonus_pct": 10
+      "evac_chance_pct": 10
     }
   },
   {
@@ -165,9 +165,10 @@
     "id": "warp_navigator_compass",
     "name": "Компас Варп-навигатора",
     "tier": 2,
-    "effect": "−5% к длительности автономных патрулей.",
+    "effect": "−5% к длительности патрулей и −10% к урону в патрулях.",
     "params": {
-      "patrol_duration_pct": -5
+      "patrol_duration_pct": -5,
+      "patrol_damage_reduce_pct": -10
     }
   },
   {
@@ -183,10 +184,9 @@
     "id": "company_champion_blade",
     "name": "Клинок Чемпиона роты",
     "tier": 3,
-    "effect": "Успешное парирование Штурмовика: +5% AR и без роста Жажды.",
+    "effect": "+15% к окну парирования в засаде (больше времени на [B]).",
     "params": {
-      "parry_ar_restore_pct": 5,
-      "parry_no_thirst": 1
+      "parry_window_pct": 15
     }
   },
   {
@@ -202,25 +202,26 @@
     "id": "ancient_cogitator",
     "name": "Древний когитатор",
     "tier": 3,
-    "effect": "Подсвечивает Стаи на радаре красным контуром.",
+    "effect": "+8% к шансу найти реликвию (миссии и патрули).",
     "params": {
-      "swarm_highlight": 1
+      "patrol_loot_bonus_pct": 8,
+      "relic_find_mission_pct": 8
     }
   },
   {
     "id": "sanguinary_priest_chalice",
     "name": "Чаша Сангвинарного жреца",
     "tier": 3,
-    "effect": "«Красная чаша» больше не повышает Ярость.",
+    "effect": "Молитва дополнительно −2 Ярости (6 ч) / −5 (12 ч).",
     "params": {
-      "chalice_no_rage": 1
+      "prayer_rage_extra": 2
     }
   },
   {
     "id": "cataphractii_plate",
     "name": "Бронеплита «Катафракт»",
     "tier": 3,
-    "effect": "−10% к входящему урону по Броне.",
+    "effect": "−10% к входящему урону по Броне (бой и патруль).",
     "params": {
       "armor_damage_taken_pct": -10
     }
@@ -229,7 +230,7 @@
     "id": "librarian_folio",
     "name": "Фолиант Библиариума",
     "tier": 3,
-    "effect": "+12% к сопротивлению срыву при RG = 100%.",
+    "effect": "+12% к сопротивлению срыву в Роту при Ярости 100.",
     "params": {
       "fall_resist_bonus_pct": 12
     }
@@ -238,9 +239,9 @@
     "id": "veteran_storm_claw",
     "name": "Грозовой коготь ветерана",
     "tier": 3,
-    "effect": "Каждое 3-е идеальное попадание наносит ×2 урон.",
+    "effect": "+6% к шансу крита (окно идеального выстрела).",
     "params": {
-      "every_3rd_crit_double": 1
+      "crit_window_bonus_pct": 6
     }
   },
   {
@@ -266,8 +267,10 @@
     "id": "curse_of_curse_blood",
     "name": "Кровь «Греха Проклятия»",
     "tier": 3,
-    "effect": "+15% к шансу выпадения реликвий Тира IV.",
+    "effect": "+15% к шансу найти реликвию везде, включая шанс Тира IV.",
     "params": {
+      "patrol_loot_bonus_pct": 15,
+      "relic_find_mission_pct": 15,
       "tier4_loot_bonus_pct": 15
     }
   },
@@ -285,19 +288,18 @@
     "id": "dante_armor_fragment",
     "name": "Фрагмент доспеха Данте",
     "tier": 4,
-    "effect": "+20% к урону, максимальному запасу HP/AR и XP.",
+    "effect": "+20% к получаемому XP, +20 к HP и +20 к AR.",
     "params": {
-      "damage_bonus_pct": 20,
+      "xp_bonus_pct": 20,
       "hp_max_pct": 20,
-      "armor_max_pct": 20,
-      "xp_bonus_pct": 20
+      "armor_max_pct": 20
     }
   },
   {
     "id": "primarch_wing_feather",
     "name": "Перо из крыла Примарха",
     "tier": 4,
-    "effect": "Обязательный ключ к Сангвинарной гвардии.",
+    "effect": "Обязательный ключ к Сангвинарной гвардии; в пуле IV тира вес ×2, повышенный шанс за победу над Патриархом.",
     "params": {
       "guard_key": 1
     }
@@ -315,7 +317,7 @@
     "id": "hero_death_mask",
     "name": "Посмертная маска Героя",
     "tier": 4,
-    "effect": "+25% к ширине окна идеального выстрела.",
+    "effect": "+25% к шансу крита (окно идеального выстрела).",
     "params": {
       "crit_window_bonus_pct": 25
     }
@@ -324,7 +326,7 @@
     "id": "siege_of_terra_banner",
     "name": "Знамя Осады Терры",
     "tier": 4,
-    "effect": "Нет штрафа Ярости за промахи на радаре.",
+    "effect": "Нет роста Ярости за промахи на радаре.",
     "params": {
       "miss_no_rage": 1
     }
@@ -342,19 +344,19 @@
     "id": "astronomican_crystal",
     "name": "Кристалл Астрономикона",
     "tier": 4,
-    "effect": "Луч радара быстрее на 15%, блипы гаснут дольше.",
+    "effect": "Луч радара быстрее на 15%, блипы гаснут дольше на 15%.",
     "params": {
       "beam_speed_pct": 15,
-      "blip_fade_pct": 50
+      "blip_fade_pct": 15
     }
   },
   {
     "id": "ninth_legion_chronicle",
     "name": "Хроника Девятого легиона",
     "tier": 4,
-    "effect": "+25% к эффективности всех действий в Ритуале.",
+    "effect": "15% шанс мгновенного завершения лечения, ремонта и Молитвы.",
     "params": {
-      "ritual_all_bonus_pct": 25
+      "instant_finish_pct": 15
     }
   },
   {

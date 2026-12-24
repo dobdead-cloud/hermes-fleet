@@ -96,6 +96,22 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
     if (is_dc) {
         ar_dmg = (ar_dmg * 130u + 50u) / 100u; /* T-0072: износ AR ×1.3 в Роте */
     }
+    /* T-0121: «Компас Варп-навигатора» — −10% урон в патрулях (случайный
+     * урон по AR и HP; фиксированный износ снаряжения не режется). */
+    {
+        int red = wah_relic_param_sum(&g->progress, WCH_RP_PATROL_DAMAGE_REDUCE_PCT);
+
+        if (red < -90) {
+            red = -90;
+        }
+        if (red > 0) {
+            red = 0;
+        }
+        if (red != 0) {
+            ar_dmg = (ar_dmg * (uint32_t)(100 + red) + 50u) / 100u;
+            hp_dmg = (hp_dmg * (uint32_t)(100 + red) + 50u) / 100u;
+        }
+    }
 
     /* T-0097: XP: floor(фраги × (12 + 3 × ранг) × 0.5 + 40 × h) */
     base_xp = kills * (24u + 6u * (uint32_t)r) / 4u + 40u * (uint32_t)h;
@@ -105,14 +121,15 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
     g->marine.killsTotal += kills;
     g->marine.sortiesDone++;
 
-    /* Шанс реликвии: 10/12/15% × (100 + бонус)% */
-    loot_bonus = wah_relic_param_sum(&g->progress, WCH_RP_PATROL_LOOT_BONUS_PCT);
-    if (loot_bonus < 0) {
-        loot_bonus = 0;
-    }
+    /* T-0121: «шанс найти реликвию в патруле» — аддитивный бонус к базе
+     * 10/12/15% (Сервочереп +3, Когитатор +8, Кровь +15), итог не выше 75%. */
+    loot_bonus = wah_relic_chance_sum(&g->progress, WCH_RP_PATROL_LOOT_BONUS_PCT);
     chance_pct = (h == 1u) ? 10u : (h == 2u) ? 12u : 15u;
+    chance_pct += (uint32_t)loot_bonus;
+    if (chance_pct > 75u) {
+        chance_pct = 75u;
+    }
     chance_bp = chance_pct * 100u;
-    chance_bp = chance_bp * (uint32_t)(100 + loot_bonus) / 100u;
     if (wah_rng_bounded(&g->rng, 10000u) < chance_bp) {
         uint8_t weights[4] = {0u, 0u, 0u, 0u};
         uint8_t tier;

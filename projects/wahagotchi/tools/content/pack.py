@@ -38,18 +38,17 @@ ACH_TRIGGER = {
     "ritual_art_count": 9, "day_orders_done": 10,
 }
 RELIC_PARAMS = [
-    "xp_bonus_pct", "crit_window_bonus_pct", "damage_bonus_pct", "repair_cost_pct",
-    "combat_rage_growth_pct", "armor_max_bonus", "ritual_art_bonus_pct",
-    "patrol_loot_bonus_pct", "passive_thirst_pct", "day_order_reward_pct",
-    "center_rage_growth_pct", "cooling_bonus_pct", "swarm_damage_pct",
-    "heal_bonus_pct", "hp_max_bonus", "patrol_duration_pct",
-    "post_battle_thirst_pct", "parry_ar_restore_pct", "parry_no_thirst",
-    "dread_save_bonus_pct", "swarm_highlight", "chalice_no_rage",
-    "armor_damage_taken_pct", "fall_resist_bonus_pct", "every_3rd_crit_double",
-    "auspex_cooldown_pct", "tier4_loot_bonus_pct", "passive_rage_pct",
-    "hp_max_pct", "armor_max_pct", "guard_key", "center_autokill_single",
-    "miss_no_rage", "dread_save_guarantee", "beam_speed_pct", "blip_fade_pct",
-    "ritual_all_bonus_pct", "heat_gain_pct",
+    "xp_bonus_pct", "crit_window_bonus_pct", "damage_bonus_pct",
+    "combat_rage_growth_pct", "armor_max_bonus", "patrol_loot_bonus_pct",
+    "passive_thirst_pct", "day_order_reward_pct", "cooling_bonus_pct",
+    "hp_max_bonus", "patrol_duration_pct", "post_battle_thirst_pct",
+    "dread_save_bonus_pct", "armor_damage_taken_pct", "fall_resist_bonus_pct",
+    "auspex_cooldown_pct", "tier4_loot_bonus_pct", "passive_rage_pct", "hp_max_pct",
+    "armor_max_pct", "guard_key", "center_autokill_single", "miss_no_rage",
+    "dread_save_guarantee", "beam_speed_pct", "blip_fade_pct", "heat_gain_pct",
+    "dim_hit_pct", "timer_heal_pct", "timer_repair_pct", "timer_prayer_pct",
+    "instant_finish_pct", "evac_chance_pct", "parry_window_pct", "melee_block_pct",
+    "patrol_damage_reduce_pct", "prayer_rage_extra", "relic_find_mission_pct",
 ]
 RP = {k: i for i, k in enumerate(RELIC_PARAMS)}
 RP_ENUM = {k: "WCH_RP_" + k.upper() for k in RELIC_PARAMS}
@@ -226,6 +225,11 @@ def build(data, source_hash: int):
     for key in ("names", "ranks", "places", "enemies", "relics", "achievements", "day_orders", "lines"):
         h.append("#define WCH_%s_COUNT %uu" % (key.upper(), counts[key]))
     h.append("#define WCH_LINE_TEXT_MAX 5u")
+    h.append("")
+    feather = [i for i, r in enumerate(data["relics"])
+               if r.get("id") == "primarch_wing_feather"]
+    if feather:
+        h.append("#define WCH_RELIC_FEATHER_IDX %uu /* «Перо из крыла Примарха» */" % feather[0])
     h.append("")
     h.append("typedef enum {")
     h.append("    WCH_ENEMY_SINGLE = 0, WCH_ENEMY_SWARM = 1, WCH_ENEMY_JUMPER = 2,")

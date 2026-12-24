@@ -123,10 +123,6 @@ void wah_battle_apply_loadout(wah_battle *b, const wah_loadout *lo,
     b->relic_cooling_pct = (re != NULL) ? re->cooling_pct : 0;
     b->relic_heat_pct = (re != NULL) ? re->heat_pct : 0;
     b->relic_armor_taken_pct = (re != NULL) ? re->armor_taken_pct : 0;
-    b->relic_parry_ar_pct = (re != NULL) ? re->parry_ar_pct : 0;
-    b->relic_swarm_pct = (re != NULL) ? re->swarm_pct : 0;
-    b->relic_every3rd_crit =
-        (re != NULL && re->every3rd_crit_double) ? 1u : 0u;
     {
         int cp = (re != NULL) ? re->crit_pct : 0;
         if (cp < -90) {
@@ -603,12 +599,6 @@ static int auto_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int px,
         if (crit) {
             dmg *= 2;
             b->crits++;
-            if (b->use_loadout && b->relic_every3rd_crit) {
-                b->crit_seq++;
-                if ((b->crit_seq % 3u) == 0u) {
-                    dmg *= 2;
-                }
-            }
         }
         b->shots++;
         b->shot_hits++;
@@ -650,15 +640,6 @@ int wah_battle_press_b(wah_battle *b, wah_mission *m, struct wah_game *g)
         return 0;
     }
     b->parries++;
-    if (b->use_loadout && b->relic_parry_ar_pct > 0 && g != NULL) {
-        uint16_t max_ar = wah_max_armor(&g->progress, &g->marine);
-        uint32_t add = (uint32_t)max_ar * (uint32_t)b->relic_parry_ar_pct / 100u;
-        uint32_t na = (uint32_t)g->marine.armor + add;
-        if (na > (uint32_t)max_ar) {
-            na = (uint32_t)max_ar;
-        }
-        g->marine.armor = (uint16_t)na;
-    }
     /* T-0085: задержка после удара ближнего боя — в окне парирования удар не
      * проходит, пока оружие не готово (парирование при этом состоялось). */
     if (b->use_loadout && b->melee_cd_ms > 0.0) {

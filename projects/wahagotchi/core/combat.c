@@ -244,6 +244,28 @@ uint16_t wah_combat_crit_window_ms(const wah_game *g)
     return (uint16_t)v;
 }
 
+/* T-0121: окно парирования в засаде (база 400 мс × бонус реликвий). */
+uint32_t wah_combat_parry_window_ms(const wah_game *g)
+{
+    int pct = 0;
+    uint32_t v;
+
+    if (g != NULL) {
+        pct = (int)wah_relic_param_sum(&g->progress, WCH_RP_PARRY_WINDOW_PCT);
+    }
+    if (pct < -90) {
+        pct = -90;
+    }
+    if (pct > 400) {
+        pct = 400;
+    }
+    v = WAH_PARRY_WINDOW_MS * (uint32_t)(100 + pct) / 100u;
+    if (v < 100u) {
+        v = 100u;
+    }
+    return v;
+}
+
 uint32_t wah_combat_beam_period_ms(const wah_game *g)
 {
     int speed = 0;
@@ -399,22 +421,9 @@ static void reward_kill(wah_game *g, uint8_t mode)
         wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 5u),
                                        WAH_CURSE_SRC_FRAG); /* T-0112: +0.05 TH за фраг */
     } else {
-        /* T-0117: парирование +1 TH (было +4) */
-        if (!wah_relic_param_has(&g->progress, WCH_RP_PARRY_NO_THIRST)) {
-            wah_curse_add_thirst_src(g, (int)wah_combat_th_gain(g, 1u), WAH_CURSE_SRC_PARRY);
-        }
-        {
-            int apct = wah_relic_param_sum(&g->progress, WCH_RP_PARRY_AR_RESTORE_PCT);
-            if (apct > 0) {
-                uint16_t maxar = wah_max_armor(&g->progress, &g->marine);
-                uint32_t add = (uint32_t)maxar * (uint32_t)apct / 100u;
-                uint32_t na = (uint32_t)g->marine.armor + add;
-                if (na > maxar) {
-                    na = maxar;
-                }
-                g->marine.armor = (uint16_t)na;
-            }
-        }
+        /* T-0117: парирование +1 TH (было +4). T-0121: реликвий на парирование
+         * (AR/«без жажды») больше нет — только штраф Жажды. */
+        wah_curse_add_thirst_src(g, (int)wah_combat_th_gain(g, 1u), WAH_CURSE_SRC_PARRY);
     }
     wah_progression_achievements_sync(g);
 }
@@ -452,11 +461,12 @@ static void add_center_rage(wah_game *g)
     int v;
 
     pct = wah_relic_param_sum(&g->progress, WCH_RP_COMBAT_RAGE_GROWTH_PCT);
-    pct += wah_relic_param_sum(&g->progress, WCH_RP_CENTER_RAGE_GROWTH_PCT);
     if (pct < -90) {
         pct = -90;
     }
     v = (2 * (100 + pct) + 50) / 100; /* T-0117: +2 RG за прорыв к центру (было +4) */
+    /* T-0121: «рост Ярости к центру» отдельным ключом убран — прорыв и промах
+     * считаются по COMBAT_RAGE_GROWTH_PCT (Клятва на пергаменте −3%). */
     if (v < 0) {
         v = 0;
     }
@@ -631,10 +641,20 @@ static void center_resolve(wah_game *g, uint8_t idx)
     g->radar.missed++;
     {
         uint32_t cdmg = (uint32_t)e->center_damage_ar;
+        int block = wah_relic_chance_sum(&g->progress, WCH_RP_MELEE_BLOCK_PCT);
+        int blocked = 0;
+
         if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
             cdmg = (cdmg * 120u + 99u) / 100u; /* T-0072: прорыв к центру +20% в Роте */
         }
-        wah_combat_damage_apply(g, cdmg);
+        /* T-0121: «Печать чистоты Капеллана» — шанс, что удар генокрада пройдёт
+         * без урона (Жажда и Ярость за прорыв всё равно капают). */
+        if (block > 0 && wah_rng_bounded(&g->rng, 100u) < (uint32_t)block) {
+            blocked = 1;
+        }
+        if (!blocked) {
+            wah_combat_damage_apply(g, cdmg);
+        }
     }
     if (g->radar.status != WAH_RADAR_ACTIVE) {
         return;
@@ -673,7 +693,7 @@ void wah_combat_center_attack(wah_game *g, uint8_t idx)
     if (base_rank(g) == WAH_RANK_STORMTROOPER && !g->radar.parry_active) {
         g->radar.parry_active = 1u;
         g->radar.parry_target = (int8_t)idx;
-        g->radar.parry_deadline_ms = g->radar.elapsed_ms + WAH_PARRY_WINDOW_MS;
+        g->radar.parry_deadline_ms = g->radar.elapsed_ms + wah_combat_parry_window_ms(g);
         return;
     }
     center_resolve(g, idx);
@@ -940,7 +960,6 @@ int wah_combat_press_b(wah_game *g)
     int s;
     int any_crit = 0;
     uint8_t kind;
-    int crit_double;
     int hits_any = 0;
     int miss_any = 0;
 
@@ -1036,9 +1055,17 @@ int wah_combat_press_b(wah_game *g)
             }
         }
         /* T-0104: тусклая цель (вне окна яркости, видна ауспексом) — 50% на
-         * попадание; промах = missed++ без урона. */
+         * попадание; промах = missed++ без урона. T-0121: реликвия «Треснувший
+         * ауспекс» поднимает шанс (+5% → 55%), потолок 75%. */
         if (!r->melee_only && !wah_combat_blip_bright(g, b)) {
-            if (wah_rng_bounded(&g->rng, 100u) >= 50u) {
+            int dim = 50 + (int)wah_relic_param_sum(&g->progress, WCH_RP_DIM_HIT_PCT);
+            if (dim > 75) {
+                dim = 75;
+            }
+            if (dim < 0) {
+                dim = 0;
+            }
+            if (wah_rng_bounded(&g->rng, 100u) >= (uint32_t)dim) {
                 r->missed++;
                 r->crit_streak = 0u;
                 wah_combat_add_heat(g, (int)w->heat);
@@ -1047,19 +1074,13 @@ int wah_combat_press_b(wah_game *g)
             }
         }
         kind = b->kind;
-        crit_double = 0;
         if (crit) {
             dc_heal(g, 2u); /* T-0075: идеальное попадание лечит +2 HP */
-            crit_double = wah_relic_param_has(&g->progress, WCH_RP_EVERY_3RD_CRIT_DOUBLE) &&
-                          ((r->crit_hits + 1u) % 3u == 0u);
             r->crit_hits++;
             any_crit = 1;
         }
         if (kind == WAH_BLIP_PATRIARCH) {
             dmg = crit ? 40u : 20u;
-            if (crit_double) {
-                dmg *= 2u;
-            }
         } else {
             bonus = wah_relic_param_sum(&g->progress, WCH_RP_DAMAGE_BONUS_PCT);
             if (bonus < -90) {
@@ -1072,28 +1093,11 @@ int wah_combat_press_b(wah_game *g)
             if (dmg < 1u) {
                 dmg = 1u;
             }
-            if (kind == WAH_BLIP_SWARM) {
-                int spct = wah_relic_param_sum(&g->progress, WCH_RP_SWARM_DAMAGE_PCT);
-                if (spct < 0) {
-                    spct = 0;
-                }
-                if (spct > 0) {
-                    dmg = (dmg * (uint32_t)(100 + spct) + 99u) / 100u;
-                } else {
-                    dmg = dmg * (uint32_t)(100 + spct) / 100u;
-                }
-                if (dmg < 1u) {
-                    dmg = 1u;
-                }
-            }
             if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
                 dmg = dmg * 3u / 2u;
             }
             if (crit) {
                 dmg *= 2u;
-                if (crit_double) {
-                    dmg *= 2u;
-                }
             }
         }
         if (dmg >= (uint32_t)b->hp) {
