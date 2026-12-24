@@ -1316,7 +1316,7 @@ Issue: #86
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0123 | agent: home | status: review
+### T-0123 | agent: home | status: done (ревью: принято — selftest 110/0, ставки сверены с core; баланс не менялся)
 
 Issue: #87
 
