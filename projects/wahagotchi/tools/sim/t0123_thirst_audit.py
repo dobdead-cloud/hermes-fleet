@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """T-0123 — аудит баланса Жажды/Ярости после T-0117/T-0120.
+T-0128 — пересчёт с реальным профилем вылазки 2 мин (20 фрагов, 1 прорыв,
+2 промаха, 1 парирование); числа ядра не менялись.
 
 Почасовая 30-дневная симуляция ПРАВИЛ ЯДРА (core/curse.c, core/tick.c,
 core/patrol.c, core/combat.c, core/radar.c, core/game.c, core/mapmission.c,
@@ -59,9 +61,10 @@ RANK_SCOUT, RANK_STORMTROOPER, RANK_SERGEANT, RANK_GUARD = 0, 2, 4, 6
 RANK_DC, RANK_DREAD_FURIOSO, RANK_DREAD_LIB = 7, 8, 9
 MAX_RAGE = 100
 
-# Стиль дня: вылазка 2 мин = 20 фрагов / 3 прорыва / 1 парирование / 5 промахов
-# (как в tools/sim/t0117_balance.py); миссия = 20 фрагов (только TH, core/mapmission.c).
-SORTIE_2MIN = {"frags": 20, "breach": 3, "parry": 1, "miss": 5}
+# T-0128: реальный профиль вылазки 2 мин — 20 фрагов / 1 прорыв / 1 парирование /
+# 2 промаха (вариант B: числа ядра не меняются, пересчёт аудита). Миссия = 20 фрагов
+# (только TH, core/mapmission.c).
+SORTIE_2MIN = {"frags": 20, "breach": 1, "parry": 1, "miss": 2}
 MISSION_FRAGS = 20
 STYLES = {
     "активный": {"sorties": 2, "mission": MISSION_FRAGS, "patrol_h": 3},
@@ -469,7 +472,7 @@ def analyze(days=30):
                 treat = ("не лечит: TH=100 день %s, RG=100 день %s → %d проверок срыва 75%%"
                          % (st["th_hit_day"], st["rg_hit_day"], checks))
             elif p12["held"]:
-                treat = ("Молитва 12 ч 1/сут (RG +%.0f/−12 = 0 ровно, TH → 0); "
+                treat = ("Молитва 12 ч 1/сут (RG +%.0f/−12 → не выше 0, TH → 0); "
                          "Чаша ~%.1f/сут держит только TH (RG=100 день %s)"
                          % (rg_day, max(1.0, ch["chalice_per_day"]), st["rg_hit_day"]))
             else:
@@ -655,8 +658,8 @@ def selftest():
     c.check(m.th - START_TH_CENTI == 330, "Штурмовик: прорыв 2 → 3 TH ×1.1 → 3.3")
     m = Marine()
     m.sortie(SORTIE_2MIN)
-    c.check(m.th - START_TH_CENTI == 1050, "вылазка 2 мин Скаут: 10.5 TH")
-    c.check(m.rg == 11 and m.rg_frac == 0, "вылазка 2 мин: 3×2 + 5×1 = 11 RG")
+    c.check(m.th - START_TH_CENTI == 500, "вылазка 2 мин Скаут: 5.0 TH (20 фр., 1 прорыв, 1 парир., 2 промаха)")
+    c.check(m.rg == 4 and m.rg_frac == 0, "вылазка 2 мин: 1×2 + 2×1 = 4 RG")
     m = Marine(rank=RANK_GUARD)
     m.patrol(3)
     c.check(m.th - START_TH_CENTI == 1560, "патруль 3 ч Гвардия: 12×1.3 = 15.6 TH")
@@ -679,21 +682,21 @@ def selftest():
 
     # 10. известные точки дневного прогона (старт 15 TH, без лечения, онлайн)
     _, st, d = simulate(STYLES["активный"], RANK_SCOUT, {}, days=30, track=True)
-    c.check(abs(d[0]["th"] - 73.0) < 1e-9 and d[0]["rg"] == 25, "активный Скаут день 1: 73.0 / 25")
-    c.check(st["th_hit_day"] == 2 and st["rg_hit_day"] == 4, "активный Скаут: TH=100 день 2, RG=100 день 4")
-    c.check(st["checks"] == 27, "активный без лечения: 27 проверок за 30 дней (с 4-го)")
+    c.check(abs(d[0]["th"] - 62.0) < 1e-9 and d[0]["rg"] == 11, "активный Скаут день 1: 62.0 (15+47) / 11")
+    c.check(st["th_hit_day"] == 2 and st["rg_hit_day"] == 7, "активный Скаут: TH=100 день 2, RG=100 день 7")
+    c.check(st["checks"] == 24, "активный без лечения: 24 проверки за 30 дней (с 7-го)")
     _, st, d = simulate(STYLES["умеренный"], RANK_SCOUT, {}, days=30, track=True)
-    c.check(abs(d[0]["th"] - 53.5) < 1e-9 and d[1]["rg"] == 24, "умеренный Скаут день 1: 53.5 / 12")
-    c.check(abs(d[1]["th"] - 92.0) < 1e-9, "умеренный Скаут день 2: 92.0")
-    c.check(st["th_hit_day"] == 3 and st["rg_hit_day"] == 7,
-            "умеренный Скаут: TH день 3, RG день 7 (перелив после TH=100)")
+    c.check(abs(d[0]["th"] - 48.0) < 1e-9 and d[0]["rg"] == 5.0, "умеренный Скаут день 1: 48.0 (15+33) / 5")
+    c.check(abs(d[1]["th"] - 81.0) < 1e-9, "умеренный Скаут день 2: 81.0")
+    c.check(st["th_hit_day"] == 3 and st["rg_hit_day"] == 11,
+            "умеренный Скаут: TH день 3, RG день 11 (перелив после TH=100)")
     _, st, d = simulate(STYLES["активный"], RANK_GUARD, {}, days=30, track=True)
-    c.check(abs(d[0]["th"] - 90.7) < 1e-9, "активный Гвардия день 1: 90.7")
-    c.check(st["th_hit_day"] == 2 and st["rg_hit_day"] == 4, "активный Гвардия: TH/ RG день 2/4")
+    c.check(abs(d[0]["th"] - 76.4) < 1e-9, "активный Гвардия день 1: 76.4")
+    c.check(st["th_hit_day"] == 2 and st["rg_hit_day"] == 7, "активный Гвардия: TH/ RG день 2/7")
     _, st, d = simulate(STYLES["умеренный"], RANK_GUARD, {}, days=30, track=True)
-    c.check(abs(d[0]["th"] - 65.15) < 1e-9, "умеренный Гвардия день 1: 65.15")
-    c.check(st["th_hit_day"] == 2 and st["rg_hit_day"] == 7,
-            "умеренный Гвардия: TH день 2, RG день 7")
+    c.check(abs(d[0]["th"] - 58.0) < 1e-9, "умеренный Гвардия день 1: 58.0")
+    c.check(st["th_hit_day"] == 2 and st["rg_hit_day"] == 11,
+            "умеренный Гвардия: TH день 2, RG день 11")
 
     # 11. инварианты: целый RG не убывает в базовом прогоне (сброс доли при капе 100 —
     # как в core/curse.c), 0 ≤ TH ≤ 100, 0 ≤ RG ≤ 100, rageFrac ∈ [0;99]
@@ -721,17 +724,25 @@ def selftest():
                 mono = False
     c.check(mono, "инварианты: целый RG не убывает, 0 ≤ TH ≤ 100, 0 ≤ RG ≤ 100")
 
-    # 12. лечение: Молитва 12 ч/сут держит умеренный день (Гвардия), активный — нет
+    # 12. лечение: Молитва 12 ч/сут держит умеренный (пик RG 5) и активный (пик RG 11) день;
+    # Молитва 6 ч/сут держит умеренный (5−5), но не активный (11−5=+6/сутки)
     _, st_m, dm = simulate(STYLES["умеренный"], RANK_GUARD, {"prayer": 12}, days=30, track=True)
     c.check(st_m["th_peak"] < TH_CAP and st_m["rg_peak"] < MAX_RAGE * 100,
             "умеренный Гвардия + Молитва 12 ч: TH<100 и RG<100 30 дней")
     c.check(st_m["checks"] == 0 and st_m["th_hit_day"] is None and st_m["rg_hit_day"] is None,
             "умеренный + Молитва 12 ч: ноль проверок срыва")
-    c.check(dm[-1]["rg"] == 12.0, "умеренный + Молитва 12 ч: конец дня RG=12 (12−12=0)")
+    c.check(dm[-1]["rg"] == 5.0, "умеренный + Молитва 12 ч: конец дня RG=5 (5−12 → 0)")
     _, st_a, da = simulate(STYLES["активный"], RANK_GUARD, {"prayer": 12}, days=30, track=True)
-    c.check(st_a["rg_hit_day"] == 7, "активный + Молитва 12 ч: RG=100 на 7-й день")
-    c.check(st_a["rg_hit_day"] is not None and st_a["checks"] > 0,
-            "активный: Молитва 12 ч не держит RG")
+    c.check(st_a["rg_hit_day"] is None and st_a["rg_peak"] < MAX_RAGE * 100,
+            "активный + Молитва 12 ч: RG<100 30 дней (11−12 → 0)")
+    c.check(st_a["checks"] == 0 and da[-1]["rg"] == 11.0,
+            "активный + Молитва 12 ч: ноль проверок, пик/конец RG=11")
+    _, st6a, _ = simulate(STYLES["активный"], RANK_GUARD, {"prayer": 6}, days=30, track=True)
+    c.check(st6a["rg_hit_day"] is not None,
+            "активный + Молитва 6 ч: не держит RG (11−5=+6/сутки)")
+    _, st6m, _ = simulate(STYLES["умеренный"], RANK_GUARD, {"prayer": 6}, days=30, track=True)
+    c.check(st6m["rg_hit_day"] is None and st6m["rg_peak"] < MAX_RAGE * 100,
+            "умеренный + Молитва 6 ч: держит RG (5−5 → 0, пик 5)")
 
     # 13. Чаша по порогу держит TH активного Гвардия (но не RG)
     _, st_c, dc = simulate(STYLES["активный"], RANK_GUARD, {"chalice_thr": 60}, days=30, track=True)
@@ -741,8 +752,8 @@ def selftest():
 
     # 14. с реликвией −25% пассивного TH: пассив 0.75/ч Скаут
     _, _, dr = simulate(STYLES["умеренный"], RANK_SCOUT, {}, days=1, pct_th=-25, track=True)
-    # 15 + 10.5 + 4 + 18 = 47.5
-    c.check(abs(dr[0]["th"] - 47.5) < 1e-9, "Слеза Сангвиния −25%: умеренный Скаут 47.5 TH")
+    # 15 + 18 + 5 + 4 = 42 → 15 старт + 27 = 42
+    c.check(abs(dr[0]["th"] - 42.0) < 1e-9, "Слеза Сангвиния −25%: умеренный Скаут 42.0 TH (15+27)")
 
     if c.fails == 0:
         print("T-0123 selftest: PASS (checks=%d, fails=0)" % c.checks)
@@ -759,8 +770,8 @@ def fmt(v):
 
 
 def print_report(res, days):
-    print("T-0123 — аудит баланса Жажды/Ярости (T-0117 / T-0120 / T-0119); "
-          "%d дней, онлайн, без реликвий" % days)
+    print("T-0123/T-0128 — аудит баланса Жажды/Ярости (T-0117 / T-0120 / T-0119); "
+          "%d дней, онлайн, без реликвий, профиль T-0128" % days)
     print()
     print("## Сводка: стиль × ранг (без лечения)")
     print()

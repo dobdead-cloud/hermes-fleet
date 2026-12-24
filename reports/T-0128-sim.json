@@ -1,0 +1,2105 @@
+{
+ "активный": {
+  "Скаут": {
+   "rank": 0,
+   "th_per_day": 47.0,
+   "rg_per_day": 11.0,
+   "th_per_day_relic25": 41.0,
+   "th_hit_day": 2,
+   "rg_hit_day": 7,
+   "daily": [
+    {
+     "day": 1,
+     "th": 62.0,
+     "rg": 11.0
+    },
+    {
+     "day": 2,
+     "th": 100.0,
+     "rg": 24.5
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 41.0
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 57.0
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 73.0
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 89.0
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.0
+    }
+   ],
+   "checks": 24,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 7.333333333333333,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 1.17,
+     "chalice_total": 35,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.0,
+     "th_hit_day": null,
+     "rg_hit_day": 10,
+     "checks": 21
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 46.0,
+     "th_hit_day": null,
+     "rg_hit_day": 16,
+     "checks": 15
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 11.0,
+     "rg_peak": 11.0,
+     "th_peak": 46.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 40.0,
+     "rg_peak": 40.0,
+     "th_peak": 40.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 26.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "жёстко",
+   "treat": "Молитва 12 ч 1/сут (RG +11/−12 → не выше 0, TH → 0); Чаша ~1.2/сут держит только TH (RG=100 день 7)"
+  },
+  "Сержант": {
+   "rank": 4,
+   "th_per_day": 56.4,
+   "rg_per_day": 11.0,
+   "th_per_day_relic25": 49.2,
+   "th_hit_day": 2,
+   "rg_hit_day": 7,
+   "daily": [
+    {
+     "day": 1,
+     "th": 71.4,
+     "rg": 11.0
+    },
+    {
+     "day": 2,
+     "th": 100.0,
+     "rg": 27.0
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 43.0
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 59.0
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 75.0
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 91.0
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.0
+    }
+   ],
+   "checks": 24,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 7.333333333333333,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 1.4,
+     "chalice_total": 42,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.8,
+     "th_hit_day": null,
+     "rg_hit_day": 10,
+     "checks": 21
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 55.2,
+     "th_hit_day": null,
+     "rg_hit_day": 16,
+     "checks": 15
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 11.0,
+     "rg_peak": 11.0,
+     "th_peak": 55.2,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 40.0,
+     "rg_peak": 40.0,
+     "th_peak": 48.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 28.2,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "жёстко",
+   "treat": "Молитва 12 ч 1/сут (RG +11/−12 → не выше 0, TH → 0); Чаша ~1.4/сут держит только TH (RG=100 день 7)"
+  },
+  "Гвардия": {
+   "rank": 6,
+   "th_per_day": 61.4,
+   "rg_per_day": 11.0,
+   "th_per_day_relic25": 53.48,
+   "th_hit_day": 2,
+   "rg_hit_day": 7,
+   "daily": [
+    {
+     "day": 1,
+     "th": 76.4,
+     "rg": 11.0
+    },
+    {
+     "day": 2,
+     "th": 100.0,
+     "rg": 27.0
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 43.0
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 59.0
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 75.0
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 91.0
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.0
+    }
+   ],
+   "checks": 24,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 7.333333333333333,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 1.5,
+     "chalice_total": 45,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.9,
+     "th_hit_day": null,
+     "rg_hit_day": 10,
+     "checks": 21
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 60.1,
+     "th_hit_day": null,
+     "rg_hit_day": 16,
+     "checks": 15
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 11.0,
+     "rg_peak": 11.0,
+     "th_peak": 60.1,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 40.0,
+     "rg_peak": 40.0,
+     "th_peak": 52.3,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 29.3,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "жёстко",
+   "treat": "Молитва 12 ч 1/сут (RG +11/−12 → не выше 0, TH → 0); Чаша ~1.5/сут держит только TH (RG=100 день 7)"
+  }
+ },
+ "умеренный": {
+  "Скаут": {
+   "rank": 0,
+   "th_per_day": 33.0,
+   "rg_per_day": 5.0,
+   "th_per_day_relic25": 27.0,
+   "th_hit_day": 3,
+   "rg_hit_day": 11,
+   "daily": [
+    {
+     "day": 1,
+     "th": 48.0,
+     "rg": 5.0
+    },
+    {
+     "day": 2,
+     "th": 81.0,
+     "rg": 10.0
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 18.75
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 29.75
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 40.75
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 51.75
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 62.75
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 73.75
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 84.75
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 95.75
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.75
+    }
+   ],
+   "checks": 20,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 11.333333333333334,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 0.8,
+     "chalice_total": 24,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.0,
+     "th_hit_day": null,
+     "rg_hit_day": 20,
+     "checks": 11
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 32.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 32.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 26.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 26.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "комфортно",
+   "treat": "Молитва 12 ч 1/сут (RG +5/−12 → не выше 0, TH → 0); Чаша ~1.0/сут держит только TH (RG=100 день 11)"
+  },
+  "Сержант": {
+   "rank": 4,
+   "th_per_day": 39.6,
+   "rg_per_day": 5.0,
+   "th_per_day_relic25": 32.4,
+   "th_hit_day": 3,
+   "rg_hit_day": 11,
+   "daily": [
+    {
+     "day": 1,
+     "th": 54.6,
+     "rg": 5.0
+    },
+    {
+     "day": 2,
+     "th": 94.2,
+     "rg": 10.0
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 20.75
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 31.75
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 42.75
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 53.75
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 64.75
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 75.75
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 86.75
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 97.75
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.75
+    }
+   ],
+   "checks": 20,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 11.333333333333334,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 0.97,
+     "chalice_total": 29,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.8,
+     "th_hit_day": null,
+     "rg_hit_day": 20,
+     "checks": 11
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 38.4,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 38.4,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 31.2,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 28.2,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "комфортно",
+   "treat": "Молитва 12 ч 1/сут (RG +5/−12 → не выше 0, TH → 0); Чаша ~1.0/сут держит только TH (RG=100 день 11)"
+  },
+  "Гвардия": {
+   "rank": 6,
+   "th_per_day": 43.0,
+   "rg_per_day": 5.0,
+   "th_per_day_relic25": 35.08,
+   "th_hit_day": 2,
+   "rg_hit_day": 11,
+   "daily": [
+    {
+     "day": 1,
+     "th": 58.0,
+     "rg": 5.0
+    },
+    {
+     "day": 2,
+     "th": 100.0,
+     "rg": 10.25
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 20.75
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 31.75
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 42.75
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 53.75
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 64.75
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 75.75
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 86.75
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 97.75
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.75
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.75
+    }
+   ],
+   "checks": 20,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 11.333333333333334,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 1.07,
+     "chalice_total": 32,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.9,
+     "th_hit_day": null,
+     "rg_hit_day": 20,
+     "checks": 11
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 41.7,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 41.7,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 5.0,
+     "rg_peak": 5.0,
+     "th_peak": 33.9,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 29.3,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "комфортно",
+   "treat": "Молитва 12 ч 1/сут (RG +5/−12 → не выше 0, TH → 0); Чаша ~1.1/сут держит только TH (RG=100 день 11)"
+  }
+ },
+ "запущенный": {
+  "Скаут": {
+   "rank": 0,
+   "th_per_day": 47.0,
+   "rg_per_day": 11.0,
+   "th_per_day_relic25": 41.0,
+   "th_hit_day": 2,
+   "rg_hit_day": 7,
+   "daily": [
+    {
+     "day": 1,
+     "th": 62.0,
+     "rg": 11.0
+    },
+    {
+     "day": 2,
+     "th": 100.0,
+     "rg": 24.5
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 41.0
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 57.0
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 73.0
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 89.0
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.0
+    }
+   ],
+   "checks": 24,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 7.333333333333333,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 1.17,
+     "chalice_total": 35,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.0,
+     "th_hit_day": null,
+     "rg_hit_day": 10,
+     "checks": 21
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 46.0,
+     "th_hit_day": null,
+     "rg_hit_day": 16,
+     "checks": 15
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 11.0,
+     "rg_peak": 11.0,
+     "th_peak": 46.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 40.0,
+     "rg_peak": 40.0,
+     "th_peak": 40.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 26.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "жёстко",
+   "treat": "не лечит: TH=100 день 2, RG=100 день 7 → 24 проверок срыва 75%"
+  },
+  "Сержант": {
+   "rank": 4,
+   "th_per_day": 56.4,
+   "rg_per_day": 11.0,
+   "th_per_day_relic25": 49.2,
+   "th_hit_day": 2,
+   "rg_hit_day": 7,
+   "daily": [
+    {
+     "day": 1,
+     "th": 71.4,
+     "rg": 11.0
+    },
+    {
+     "day": 2,
+     "th": 100.0,
+     "rg": 27.0
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 43.0
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 59.0
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 75.0
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 91.0
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.0
+    }
+   ],
+   "checks": 24,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 7.333333333333333,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 1.4,
+     "chalice_total": 42,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.8,
+     "th_hit_day": null,
+     "rg_hit_day": 10,
+     "checks": 21
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 55.2,
+     "th_hit_day": null,
+     "rg_hit_day": 16,
+     "checks": 15
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 11.0,
+     "rg_peak": 11.0,
+     "th_peak": 55.2,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 40.0,
+     "rg_peak": 40.0,
+     "th_peak": 48.0,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 28.2,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "жёстко",
+   "treat": "не лечит: TH=100 день 2, RG=100 день 7 → 24 проверок срыва 75%"
+  },
+  "Гвардия": {
+   "rank": 6,
+   "th_per_day": 61.4,
+   "rg_per_day": 11.0,
+   "th_per_day_relic25": 53.48,
+   "th_hit_day": 2,
+   "rg_hit_day": 7,
+   "daily": [
+    {
+     "day": 1,
+     "th": 76.4,
+     "rg": 11.0
+    },
+    {
+     "day": 2,
+     "th": 100.0,
+     "rg": 27.0
+    },
+    {
+     "day": 3,
+     "th": 100.0,
+     "rg": 43.0
+    },
+    {
+     "day": 4,
+     "th": 100.0,
+     "rg": 59.0
+    },
+    {
+     "day": 5,
+     "th": 100.0,
+     "rg": 75.0
+    },
+    {
+     "day": 6,
+     "th": 100.0,
+     "rg": 91.0
+    },
+    {
+     "day": 7,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 8,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 9,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 10,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 11,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 12,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 13,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 14,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 15,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 16,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 17,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 18,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 19,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 20,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 21,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 22,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 23,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 24,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 25,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 26,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 27,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 28,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 29,
+     "th": 100.0,
+     "rg": 100.0
+    },
+    {
+     "day": 30,
+     "th": 100.0,
+     "rg": 100.0
+    }
+   ],
+   "checks": 24,
+   "exp_rolls": 1.333,
+   "p_collapse": 1.0,
+   "exp_collapse_day": 7.333333333333333,
+   "plans": {
+    "Чаша по порогу 60 TH": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 1.5,
+     "chalice_total": 45,
+     "prayer_h_per_day": 0.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 59.9,
+     "th_hit_day": null,
+     "rg_hit_day": 10,
+     "checks": 21
+    },
+    "Молитва 6 ч/сут": {
+     "fit": true,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 6.0,
+     "rg_end": 100.0,
+     "rg_peak": 100.0,
+     "th_peak": 60.1,
+     "th_hit_day": null,
+     "rg_hit_day": 16,
+     "checks": 15
+    },
+    "Молитва 12 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 11.0,
+     "rg_peak": 11.0,
+     "th_peak": 60.1,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 6 ч/сут": {
+     "fit": true,
+     "held": true,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 12.0,
+     "rg_end": 40.0,
+     "rg_peak": 40.0,
+     "th_peak": 52.3,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    },
+    "2× Молитва 12 ч/сут": {
+     "fit": false,
+     "held": false,
+     "chalice_per_day": 0.0,
+     "chalice_total": 0,
+     "prayer_h_per_day": 24.0,
+     "rg_end": 0.0,
+     "rg_peak": 0.0,
+     "th_peak": 29.3,
+     "th_hit_day": null,
+     "rg_hit_day": null,
+     "checks": 0
+    }
+   },
+   "verdict": "жёстко",
+   "treat": "не лечит: TH=100 день 2, RG=100 день 7 → 24 проверок срыва 75%"
+  }
+ }
+}
