@@ -302,7 +302,9 @@ uint32_t wah_combat_fade_ms(const wah_game *g)
     if (g != NULL) {
         pct = wah_relic_param_sum(&g->progress, WCH_RP_BLIP_FADE_PCT);
     }
-    v = 1000u * (uint32_t)(100 + pct) / 100u;
+    /* T-0133: база затухания = WAH_RADAR_FADE_MS (1300 мс, было 1800); реликвия
+     * «Кристалл Астрономикона» масштабирует пропорционально (+15% → 1495). */
+    v = WAH_RADAR_FADE_MS * (uint32_t)(100 + pct) / 100u;
     if (v < 200u) {
         v = 200u;
     }

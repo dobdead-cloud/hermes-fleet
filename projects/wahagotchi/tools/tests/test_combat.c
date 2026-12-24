@@ -92,7 +92,7 @@ int main(void)
     CHECK(wah_combat_cooling_pct(&g) == 15u); /* 12 × 1.20 = 14.4 → вверх 15 */
     (void)wah_relic_unlock(&g.progress, 37u); /* #38 луч +15%, затухание +15% */
     CHECK(wah_combat_beam_period_ms(&g) == 5000u * 100u / 115u);
-    CHECK(wah_combat_fade_ms(&g) == 1150u);/* T-0121: было +50% (1500), теперь +15% */
+    CHECK(wah_combat_fade_ms(&g) == 1495u); /* T-0133: база 1300 ×1.15 (было 1000×1.15) */
     (void)wah_relic_unlock(&g.progress, 39u); /* #40 −50% нагрев */
     CHECK(wah_combat_beam_period_ms(&g) > 4000u && wah_combat_beam_period_ms(&g) < 5000u);
     g.marine.rank = WAH_RANK_TERMINATOR;
