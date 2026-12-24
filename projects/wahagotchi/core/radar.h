@@ -33,10 +33,10 @@
 #define WAH_SPAWN_FIRST_MS 1000u
 #define WAH_SPAWN_INTERVAL_MS 4000u
 /* T-0097 (доработка): XP зачистки плоский, НЕ растёт с рангом.
- * Фраг 2 XP + бонус завершения 40 XP; за 2 мин ~30 блипов (1 с + шаг 4 с)
- * → ~100 XP за заход на любом ранге. */
-#define WAH_SORTIE_XP_FRAG 2u
-#define WAH_SORTIE_XP_BONUS 40u
+ * T-0126: фраг 1 XP + бонус завершения 25 XP (было 2 + 40); 50 киллов = 75 XP
+ * (половина 2 ур. при пороге 150), 2-мин заход (~30 блипов) ≈ 55 XP. */
+#define WAH_SORTIE_XP_FRAG 1u
+#define WAH_SORTIE_XP_BONUS 25u
 #define WAH_BOSS_SPAWN_BASE_MS 270000u
 
 typedef enum {

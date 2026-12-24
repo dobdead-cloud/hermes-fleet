@@ -181,7 +181,7 @@ int main(void)
     CHECK(g.radar.kills == 1u);
     CHECK(g.radar.blips[0].active == 0u);
     CHECK(g.radar.heat == 8u);
-    CHECK(g.radar.xp_frag == 2u); /* T-0097: плоский фраг 2 XP (не растёт с рангом) */
+    CHECK(g.radar.xp_frag == 1u); /* T-0126: плоский фраг 1 XP (не растёт с рангом) */
     CHECK(g.radar.req_frag == 1u);
     CHECK(g.marine.killsTotal == 1u);
     CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 5u); /* T-0112: фраг +0.05 TH */
@@ -289,7 +289,7 @@ int main(void)
     CHECK(g.marine.hp == 100u);
     CHECK(g.marine.thirst == 17u); /* T-0117: 15 + 2 (1 × 1.2 вверх) */
     CHECK(g.radar.kills == 1u);
-    CHECK(g.radar.xp_frag == 2u); /* T-0097: плоский фраг 2 XP — ранг 2 не влияет */
+    CHECK(g.radar.xp_frag == 1u); /* T-0126: плоский фраг 1 XP — ранг 2 не влияет */
 
     /* Парирование: истекло окно — удар по центру */
     game_init(&g, 14u, 1000u);
@@ -401,7 +401,7 @@ int main(void)
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 0u);
     CHECK(wah_radar_press_b(&g) == 1);
-    CHECK(g.radar.xp_frag == 2u);
+    CHECK(g.radar.xp_frag == 1u);
     wah_radar_press_c_hold_begin(&g);
     wah_radar_advance(&g, 2999u);
     CHECK(g.radar.status == WAH_RADAR_ACTIVE);
@@ -411,7 +411,7 @@ int main(void)
     CHECK(g.report.kind == WAH_REPORT_EVAC);
     CHECK(g.report.evac == 1u);
     CHECK(g.report.kills == 1u);
-    CHECK(g.report.xp == 1u); /* T-0097: 30% от 2 с округлением вверх */
+    CHECK(g.report.xp == 1u); /* T-0126: 30% от 1 с округлением вверх */
     CHECK(g.report.req == 0u);
     CHECK(g.progress.requisitionPoints == 0u);
     CHECK(g.marine.xp == 1u);
@@ -479,11 +479,11 @@ int main(void)
     CHECK(g.report.evac == 0u);
     CHECK(g.report.died == 0u);
     CHECK(g.report.kills == 1u);
-    CHECK(g.report.xp == 42u);  /* T-0097: 2 + 40 (плоско) */
+    CHECK(g.report.xp == 26u);  /* T-0126: 1 + 25 (плоско) */
     CHECK(g.report.req == 52u); /* T-0071: (1 + 25) × 2 */
     CHECK(g.progress.requisitionPoints == 52u);
     CHECK(g.marine.sortiesDone == 1u);
-    CHECK(g.marine.xp == 42u);
+    CHECK(g.marine.xp == 26u);
     CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
     CHECK(wah_achievement_has(&g.progress, 2u)); /* Холодный ствол */
 
@@ -495,13 +495,13 @@ int main(void)
     CHECK(g.marine.actionEndEpoch == 1000u + 2u);
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 0u);
     CHECK(wah_radar_press_b(&g) == 1);
-    CHECK(g.radar.xp_frag == 10u); /* T-0097: 2×5 */
+    CHECK(g.radar.xp_frag == 5u); /* T-0126: 1×5 */
     wah_radar_advance(&g, 2000u);
     CHECK(g.report.valid == 1u);
-    CHECK(g.report.xp == 210u); /* T-0097: 10 + 40×5 */
+    CHECK(g.report.xp == 130u); /* T-0126: 5 + 25×5 */
 
     /* T-0097 (доработка): XP зачистки плоский — 1-й и 6-й ранг дают одинаково.
-     * 5 фрагов: 5×2 + 40 = 50 XP на любом ранге. */
+     * T-0126: 5 фрагов: 5×1 + 25 = 30 XP на любом ранге. */
     {
         uint32_t xp_scout;
         uint32_t xp_dev;
@@ -515,7 +515,7 @@ int main(void)
         }
         wah_radar_advance(&g, 120000u);
         xp_scout = g.report.xp;
-        CHECK(xp_scout == 50u); /* 5×2 + 40 */
+        CHECK(xp_scout == 30u); /* T-0126: 5×1 + 25 */
 
         game_init(&g, 28u, 1000u);
         g.marine.rank = WAH_RANK_DEVASTATOR;
