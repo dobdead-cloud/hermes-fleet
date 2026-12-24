@@ -85,14 +85,14 @@ int main(void)
     game_init(&g, 1u, 1000u);
     CHECK(wah_combat_crit_window_ms(&g) == 225u);
     CHECK(wah_combat_cooling_pct(&g) == 12u);
-    (void)wah_relic_unlock(&g.progress, 1u);  /* #2 +3% окно */
-    (void)wah_relic_unlock(&g.progress, 34u); /* #35 +25% окно */
-    CHECK(wah_combat_crit_window_ms(&g) == 288u);
+    (void)wah_relic_unlock(&g.progress, 15u); /* #16 Катализатор: +3% окно */
+    (void)wah_relic_unlock(&g.progress, 26u); /* #27 Коготь: +10% окно (T-0122) */
+    CHECK(wah_combat_crit_window_ms(&g) == 255u); /* 225 × 1.13, округл. вверх */
     (void)wah_relic_unlock(&g.progress, 11u); /* #12 +8% охлаждение */
     CHECK(wah_combat_cooling_pct(&g) == 13u);
-    (void)wah_relic_unlock(&g.progress, 37u); /* #38 луч +15%, затухание +50% */
+    (void)wah_relic_unlock(&g.progress, 37u); /* #38 луч +15%, затухание +15% */
     CHECK(wah_combat_beam_period_ms(&g) == 5000u * 100u / 115u);
-    CHECK(wah_combat_fade_ms(&g) == 1500u);
+    CHECK(wah_combat_fade_ms(&g) == 1150u);/* T-0121: было +50% (1500), теперь +15% */
     (void)wah_relic_unlock(&g.progress, 39u); /* #40 −50% нагрев */
     CHECK(wah_combat_beam_period_ms(&g) > 4000u && wah_combat_beam_period_ms(&g) < 5000u);
     g.marine.rank = WAH_RANK_TERMINATOR;
@@ -214,13 +214,14 @@ int main(void)
     CHECK(g.radar.blips[0].hp == 20u); /* 60 − 20 − 20 */
     CHECK(g.radar.heat == 28u);
 
-    /* Катализатор лазпушки (#16 index 15): +10% урона по Стае */
+    /* T-0121: баффов урона у реликвий нет — Катализатор лазпушки (#16, index 15)
+     * даёт только +3% к окну крита, урон по Стае обычный (20). */
     game_init(&g, 9u, 1000u);
     (void)wah_relic_unlock(&g.progress, 15u);
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SWARM, 0u, 50u, 500u);
     CHECK(wah_radar_press_b(&g) == 2);
-    CHECK(g.radar.blips[0].hp == 28u); /* 50 − 22 */
+    CHECK(g.radar.blips[0].hp == 30u); /* 50 − 20 */
 
     /* Рота Смерти: урон ×1.5 */
     game_init(&g, 10u, 1000u);
@@ -301,7 +302,8 @@ int main(void)
     CHECK(g.marine.rage == 2u);    /* T-0117: пол Ярости отменён, прорыв +2 RG */
     CHECK(g.radar.missed == 1u);
 
-    /* Клинок Чемпиона роты (#21 index 20): парирование +5% AR, без Жажды */
+    /* T-0121: Клинок Чемпиона роты (#21 index 20) — +15% к окну парирования
+     * (400 → 460 мс); бонусов AR и «без Жажды» у реликвий больше нет. */
     game_init(&g, 15u, 1000u);
     g.marine.rank = WAH_RANK_STORMTROOPER;
     g.marine.level = 6u;
@@ -311,9 +313,12 @@ int main(void)
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 2u, 30u, 0u);
     wah_combat_center_attack(&g, 0u);
+    CHECK(g.radar.parry_active == 1u);
+    CHECK(g.radar.parry_deadline_ms == g.radar.elapsed_ms + 460u);
+    CHECK(wah_combat_parry_window_ms(&g) == 460u);
     CHECK(wah_radar_press_b(&g) == 3);
-    CHECK(g.marine.armor == 55u); /* +5% от 100 */
-    CHECK(g.marine.thirst == 15u);
+    CHECK(g.marine.armor == 50u); /* AR не восстанавливается */
+    CHECK(g.marine.thirst == 17u); /* парирование +1 TH ×1.2 (Штурмовик) → +2 */
 
     /* Фуриозо: автоказнь при касании центра; осколок Энкармина (#34) — одиночек */
     game_init(&g, 16u, 1000u);

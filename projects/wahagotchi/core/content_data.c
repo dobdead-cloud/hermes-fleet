@@ -5,7 +5,7 @@
 #include "content.h"
 
 static const wah_content_relic_param g_relic_params_1[] = { { WCH_RP_XP_BONUS_PCT, 3 } };
-static const wah_content_relic_param g_relic_params_2[] = { { WCH_RP_DIM_HIT_PCT, 5 } };
+static const wah_content_relic_param g_relic_params_2[] = { { WCH_RP_AUSPEX_COOLDOWN_PCT, -10 } };
 static const wah_content_relic_param g_relic_params_3[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 2 } };
 static const wah_content_relic_param g_relic_params_4[] = { { WCH_RP_TIMER_REPAIR_PCT, -5 } };
 static const wah_content_relic_param g_relic_params_5[] = { { WCH_RP_COMBAT_RAGE_GROWTH_PCT, -3 } };
@@ -30,7 +30,7 @@ static const wah_content_relic_param g_relic_params_23[] = { { WCH_RP_PATROL_LOO
 static const wah_content_relic_param g_relic_params_24[] = { { WCH_RP_PRAYER_RAGE_EXTRA, 2 } };
 static const wah_content_relic_param g_relic_params_25[] = { { WCH_RP_ARMOR_DAMAGE_TAKEN_PCT, -10 } };
 static const wah_content_relic_param g_relic_params_26[] = { { WCH_RP_FALL_RESIST_BONUS_PCT, 12 } };
-static const wah_content_relic_param g_relic_params_27[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 6 } };
+static const wah_content_relic_param g_relic_params_27[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 10 } };
 static const wah_content_relic_param g_relic_params_28[] = { { WCH_RP_AUSPEX_COOLDOWN_PCT, -20 } };
 static const wah_content_relic_param g_relic_params_29[] = { { WCH_RP_HP_MAX_BONUS, 15 }, { WCH_RP_ARMOR_MAX_BONUS, 15 } };
 static const wah_content_relic_param g_relic_params_30[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 15 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 15 }, { WCH_RP_TIER4_LOOT_BONUS_PCT, 15 } };
@@ -38,7 +38,7 @@ static const wah_content_relic_param g_relic_params_31[] = { { WCH_RP_PASSIVE_TH
 static const wah_content_relic_param g_relic_params_32[] = { { WCH_RP_XP_BONUS_PCT, 20 }, { WCH_RP_HP_MAX_PCT, 20 }, { WCH_RP_ARMOR_MAX_PCT, 20 } };
 static const wah_content_relic_param g_relic_params_33[] = { { WCH_RP_GUARD_KEY, 1 } };
 static const wah_content_relic_param g_relic_params_34[] = { { WCH_RP_CENTER_AUTOKILL_SINGLE, 1 } };
-static const wah_content_relic_param g_relic_params_35[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 25 } };
+static const wah_content_relic_param g_relic_params_35[] = { { WCH_RP_DIM_NO_MISS, 1 } };
 static const wah_content_relic_param g_relic_params_36[] = { { WCH_RP_MISS_NO_RAGE, 1 } };
 static const wah_content_relic_param g_relic_params_37[] = { { WCH_RP_DREAD_SAVE_GUARANTEE, 100 } };
 static const wah_content_relic_param g_relic_params_38[] = { { WCH_RP_BEAM_SPEED_PCT, 15 }, { WCH_RP_BLIP_FADE_PCT, 15 } };
@@ -708,13 +708,13 @@ static const char *const g_line_text_700[] = { "За мной, братья.", "
 const char *const wch_names[WCH_NAMES_COUNT] = { "Лоренцо", "Гидеон", "Клаудио", "Калистарий", "Валенсио", "Гориэль", "Заэль", "Дейно", "Ноктис", "Омнио", "Сципион", "Леон", "Рафаэль", "Аверн", "Маркус", "Лукас", "Рафен", "Аркио", "Кассиан", "Мерос", "Зефон", "Корбуло", "Алактус", "Альфеус" };
 
 const wah_content_rank wch_ranks[WCH_RANKS_COUNT] = {
-    { "scout", 0u, "Скаут", 1u, 2u, 0u, 250u, "лёгкая броня, болт-пистолет и нож", "Базовые выстрелы; парирования нет.", "Начало пути: лёгкая броня и болт-пистолет; актив 2 мин, патруль 1 ч.", 1u, 1u },
-    { "devastator", 1u, "Опустошитель", 3u, 5u, 250u, 1100u, "силовой доспех (полная шкала AR), тяжёлое оружие", "Очередь 2 выстрела, быстрый перегрев.", "Полная шкала AR и тяжёлое оружие; актив 2/3 мин, патруль 1/2 ч.", 3u, 3u },
-    { "stormtrooper", 2u, "Штурмовик", 6u, 8u, 1100u, 2600u, "прыжковый ранец, цепной меч и пистолет", "Парирование в центре [B]: окно 0.4 с, +8% TH; TH в бою растёт на 20% быстрее.", "Прыжковый ранец и цепной меч; актив 2/3 мин, патруль 1/2 ч.", 3u, 3u },
-    { "tactical", 3u, "Тактик", 9u, 11u, 2600u, 4800u, "болтер, широкое окно идеального выстрела", "Широкое окно крита; открываются патрули 3 ч.", "Болтер и тактика: актив 2/3 мин, патруль 1/2/3 ч.", 3u, 7u },
-    { "sergeant", 4u, "Сержант", 12u, 14u, 4800u, 8000u, "штурмболтер и силовой меч", "[C] Ауспекс-импульс: подсветка всех блипов 3.0 с, кулдаун 45 с; актив 5 мин.", "Штурмболтер, силовой меч и Ауспекс-импульс; актив 2/3/5 мин, патруль 1/2/3 ч.", 7u, 7u },
-    { "terminator", 5u, "Терминатор", 15u, 17u, 8000u, 12500u, "терминаторская броня, тяжёлое вооружение", "Высокое поглощение урона и долгая прочистка клина — 5 нажатий [A].", "Терминаторская броня и высокий урон; актив 2/3/5 мин, патруль 1/2/3 ч.", 7u, 7u },
-    { "sanguinary_guard", 6u, "Сангвинарная гвардия", 18u, 20u, 12500u, 20000u, "золотой доспех, крылья, глефа Энкармин", "Условие перехода: без срыва и ≥3 реликвии IV тира, включая «Перо из крыла Примарха».", "Золотой доспех и крылья Сангвиния; актив 2/3/5 мин, патруль 1/2/3 ч.", 7u, 7u }
+    { "scout", 0u, "Скаут", 1u, 5u, 0u, 850u, "лёгкая броня, болт-пистолет и нож", "Базовые выстрелы; парирования нет.", "Начало пути: лёгкая броня и болт-пистолет; зачистка 2 мин, патруль 1 ч.", 1u, 1u },
+    { "devastator", 1u, "Опустошитель", 6u, 10u, 850u, 2050u, "силовой доспех (полная шкала AR), тяжёлое оружие", "Очередь 2 выстрела, быстрый перегрев.", "Полная шкала AR и тяжёлое оружие; зачистка 2 мин, патруль 1/2 ч.", 1u, 3u },
+    { "stormtrooper", 2u, "Штурмовик", 11u, 15u, 2050u, 3800u, "прыжковый ранец, цепной меч и пистолет", "Парирование в центре [B]: окно 0.4 с, +8% TH; TH в бою растёт на 20% быстрее.", "Прыжковый ранец и цепной меч; зачистка 2 мин, патруль 1/2 ч.", 1u, 3u },
+    { "tactical", 3u, "Тактик", 16u, 20u, 3800u, 6250u, "болтер, широкое окно идеального выстрела", "Широкое окно крита; открываются патрули 3 ч.", "Болтер и тактика: зачистка 2 мин, патруль 1/2/3 ч.", 1u, 7u },
+    { "sergeant", 4u, "Сержант", 21u, 25u, 6250u, 9600u, "штурмболтер и силовой меч", "[C] Ауспекс-импульс: подсветка всех блипов 3.0 с, кулдаун 45 с.", "Штурмболтер, силовой меч и Ауспекс-импульс; зачистка 2 мин, патруль 1/2/3 ч.", 1u, 7u },
+    { "terminator", 5u, "Терминатор", 26u, 30u, 9600u, 14200u, "терминаторская броня, тяжёлое вооружение", "Высокое поглощение урона и долгая прочистка клина — 5 нажатий [A].", "Терминаторская броня и высокий урон; зачистка 2 мин, патруль 1/2/3 ч.", 1u, 7u },
+    { "sanguinary_guard", 6u, "Сангвинарная гвардия", 31u, 35u, 14200u, 21000u, "золотой доспех, крылья, глефа Энкармин", "Условие перехода: без срыва и ≥2 реликвии IV тира, включая «Перо из крыла Примарха».", "Золотой доспех и крылья Сангвиния; зачистка 2 мин, патруль 1/2/3 ч.", 1u, 7u }
 };
 
 const wah_content_place wch_places[WCH_PLACES_COUNT] = {
@@ -736,7 +736,7 @@ const wah_content_enemy wch_enemies[WCH_ENEMIES_COUNT] = {
 
 const wah_content_relic wch_relics[WCH_RELICS_COUNT] = {
     { "token_10th_company", "Жетон 10-й роты", 1u, "+3% к получаемому XP.", g_relic_params_1, 1u },
-    { "cracked_auspex", "Треснувший ауспекс", 1u, "+5% к шансу попасть по тусклой цели (50% → 55%).", g_relic_params_2, 1u },
+    { "cracked_auspex", "Треснувший ауспекс", 1u, "−10% к перезарядке Ауспекс-импульса на радаре.", g_relic_params_2, 1u },
     { "bolter_shell_mk2", "Гильза болтера МК II", 1u, "+2% к шансу крита (окно идеального выстрела).", g_relic_params_3, 1u },
     { "techpriest_infoplate", "Инфопланшет техножреца", 1u, "−5% к времени ремонта брони.", g_relic_params_4, 1u },
     { "parchment_oath", "Клятва на пергаменте", 1u, "−3% к росту Ярости в бою (прорыв и промах).", g_relic_params_5, 1u },
@@ -761,7 +761,7 @@ const wah_content_relic wch_relics[WCH_RELICS_COUNT] = {
     { "sanguinary_priest_chalice", "Чаша Сангвинарного жреца", 3u, "Молитва дополнительно −2 Ярости (6 ч) / −5 (12 ч).", g_relic_params_24, 1u },
     { "cataphractii_plate", "Бронеплита «Катафракт»", 3u, "−10% к входящему урону по Броне (бой и патруль).", g_relic_params_25, 1u },
     { "librarian_folio", "Фолиант Библиариума", 3u, "+12% к сопротивлению срыву в Роту при Ярости 100.", g_relic_params_26, 1u },
-    { "veteran_storm_claw", "Грозовой коготь ветерана", 3u, "+6% к шансу крита (окно идеального выстрела).", g_relic_params_27, 1u },
+    { "veteran_storm_claw", "Грозовой коготь ветерана", 3u, "+10% к шансу крита (окно идеального выстрела).", g_relic_params_27, 1u },
     { "reactor_heart", "Сердце Реактора", 3u, "−20% к перезарядке Ауспекс-импульса.", g_relic_params_28, 1u },
     { "angel_wing_relief", "Крыло Ангела (рельеф)", 3u, "+15 к Здоровью и +15 к Броне.", g_relic_params_29, 2u },
     { "curse_of_curse_blood", "Кровь «Греха Проклятия»", 3u, "+15% к шансу найти реликвию везде, включая шанс Тира IV.", g_relic_params_30, 3u },
@@ -769,7 +769,7 @@ const wah_content_relic wch_relics[WCH_RELICS_COUNT] = {
     { "dante_armor_fragment", "Фрагмент доспеха Данте", 4u, "+20% к получаемому XP, +20 к HP и +20 к AR.", g_relic_params_32, 3u },
     { "primarch_wing_feather", "Перо из крыла Примарха", 4u, "Обязательный ключ к Сангвинарной гвардии; в пуле IV тира вес ×2, повышенный шанс за победу над Патриархом.", g_relic_params_33, 1u },
     { "encarmine_shard", "Энкармин-осколок", 4u, "Автоказнь одиночных врагов при касании центра.", g_relic_params_34, 1u },
-    { "hero_death_mask", "Посмертная маска Героя", 4u, "+25% к шансу крита (окно идеального выстрела).", g_relic_params_35, 1u },
+    { "hero_death_mask", "Посмертная маска Героя", 4u, "Идеальный прицел: по тусклой цели (50%) в пределах луча — попадание 100%.", g_relic_params_35, 1u },
     { "siege_of_terra_banner", "Знамя Осады Терры", 4u, "Нет роста Ярости за промахи на радаре.", g_relic_params_36, 1u },
     { "furioso_sarcophagus", "Саркофаг Фуриозо", 4u, "100% гарантия спасения в Дредноута при первой гибели.", g_relic_params_37, 1u },
     { "astronomican_crystal", "Кристалл Астрономикона", 4u, "Луч радара быстрее на 15%, блипы гаснут дольше на 15%.", g_relic_params_38, 2u },

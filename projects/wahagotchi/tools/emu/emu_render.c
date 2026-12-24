@@ -2303,7 +2303,7 @@ static void render_ritual(Emu *e)
             }
             fixed = game_ritual_repair_heal(&e->g, ar);
             cost = game_ritual_repair_cost(&e->g, ar);
-            sec = game_ritual_repair_sec(ar);
+            sec = game_ritual_repair_sec(&e->g, ar);
             snprintf(ap[0], sizeof(ap[0]), "РЕМОНТ: %d AR (%u МИН)", ar,
                      (unsigned)(sec / 60u));
             snprintf(ap[1], sizeof(ap[1]), "БРОНЯ: +%d (ДО МАКС.)", fixed);
@@ -2338,7 +2338,7 @@ static void render_ritual(Emu *e)
                 }
                 healed = game_ritual_apothecary_heal(&e->g, hp);
                 cost = game_ritual_apothecary_cost(&e->g, hp);
-                sec = game_ritual_apothecary_sec(hp);
+                sec = game_ritual_apothecary_sec(&e->g, hp);
                 snprintf(ap[0], sizeof(ap[0]), "ЛЕЧИТЬ: %d HP (%u МИН)", hp,
                          (unsigned)(sec / 60u));
                 snprintf(ap[1], sizeof(ap[1]), "ЗДОР: +%d (ДО МАКС.)", healed);

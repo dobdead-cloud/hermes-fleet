@@ -340,7 +340,6 @@ static const wah_relic_sum_row g_relic_sum_rows[] = {
     { WCH_RP_DAMAGE_BONUS_PCT, 1, "УРОН" },
     { WCH_RP_XP_BONUS_PCT, 1, "ПОЛУЧАЕМЫЙ XP" },
     { WCH_RP_CRIT_WINDOW_BONUS_PCT, 1, "ОКНО КРИТА" },
-    { WCH_RP_DIM_HIT_PCT, 1, "ПОПАСТЬ ПО ТУСКЛОЙ" },
     { WCH_RP_COOLING_BONUS_PCT, 1, "ОХЛАЖДЕНИЕ" },
     { WCH_RP_HEAT_GAIN_PCT, 1, "НАГРЕВ ОРУЖИЯ" },
     { WCH_RP_PARRY_WINDOW_PCT, 1, "ОКНО ПАРИРОВАНИЯ" },
@@ -370,7 +369,8 @@ static const wah_relic_sum_row g_relic_sum_rows[] = {
     { WCH_RP_CENTER_AUTOKILL_SINGLE, 2, "АВТОКАЗНЬ ОДИНОЧНЫХ" },
     { WCH_RP_MISS_NO_RAGE, 2, "ПРОМАХ БЕЗ ЯРОСТИ" },
     { WCH_RP_DREAD_SAVE_GUARANTEE, 2, "СПАСЕНИЕ В ДРЕДНОУТА 100%" },
-    { WCH_RP_GUARD_KEY, 2, "КЛЮЧ ГВАРДИИ (ПЕРО)" }
+    { WCH_RP_GUARD_KEY, 2, "КЛЮЧ ГВАРДИИ (ПЕРО)" },
+    { WCH_RP_DIM_NO_MISS, 2, "ИДЕАЛЬНЫЙ ПРИЦЕЛ (ТУСКЛАЯ 100%)" }
 };
 
 void wah_relic_summary_build(const wah_progress *p, wah_relic_summary *out)

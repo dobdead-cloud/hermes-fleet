@@ -6374,12 +6374,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         game_ritual_repair_choice(&e.g, e.epoch, 10) == 0 &&
                         e.g.marine.armor == 40u,
                 "Z4: T-0103 — кулдауна нет: новый ремонт сразу");
-        t_check(&t, game_ritual_apothecary_sec(10) == 60u &&
-                        game_ritual_apothecary_sec(100) == 600u &&
-                        game_ritual_apothecary_sec(600) == 3600u &&
-                        game_ritual_apothecary_sec(1000) == 3600u &&
-                        game_ritual_repair_sec(30) == 180u &&
-                        game_ritual_repair_sec(600) == 3600u,
+        t_check(&t, game_ritual_apothecary_sec(NULL, 10) == 60u &&
+                        game_ritual_apothecary_sec(NULL, 100) == 600u &&
+                        game_ritual_apothecary_sec(NULL, 600) == 3600u &&
+                        game_ritual_apothecary_sec(NULL, 1000) == 3600u &&
+                        game_ritual_repair_sec(NULL, 30) == 180u &&
+                        game_ritual_repair_sec(NULL, 600) == 3600u,
                 "Z4: T-0103 — 60 с за 10 HP/AR и потолок 3600 с");
         e.g.marine.hp = 40u;
         e.g.progress.requisitionPoints = 100u;
@@ -7743,7 +7743,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z12: T-0116 цена 90 HP = 19 рекв. (10 + 90/10)");
         t_check(&t, game_ritual_apothecary_cost(&e.g, 10) == 11,
                 "Z12: T-0116 цена 10 HP = 11 рекв.");
-        t_check(&t, game_ritual_apothecary_sec(90) == 540u,
+        t_check(&t, game_ritual_apothecary_sec(NULL, 90) == 540u,
                 "Z12: T-0116 время 90 HP = 540 с (9 мин)");
         e.page = EMU_PAGE_RITUAL;
         t_tap(&t, SDLK_SPACE); /* в список ритуалов */
@@ -7784,7 +7784,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z12: T-0116 Ремонт: недостаёт 13 AR → потолок 20 AR");
         t_check(&t, game_ritual_repair_cost(&e.g, 20) == 12,
                 "Z12: T-0116 Ремонт: цена 20 AR = 12 рекв. (10 + 2)");
-        t_check(&t, game_ritual_repair_sec(20) == 120u,
+        t_check(&t, game_ritual_repair_sec(NULL, 20) == 120u,
                 "Z12: T-0116 Ремонт: время 20 AR = 120 с (2 мин)");
         e.page = EMU_PAGE_RITUAL;
         t_tap(&t, SDLK_SPACE);

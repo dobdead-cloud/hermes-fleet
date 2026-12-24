@@ -140,15 +140,32 @@ int main(void)
         int idx_dante = find_relic("dante_armor_fragment");
         CHECK(idx_blade >= 0 && idx_feather >= 0 && idx_dante >= 0);
         CHECK(wch_relics[idx_blade].tier == 3u);
-        CHECK(relic_has_param(&wch_relics[idx_blade], WCH_RP_PARRY_AR_RESTORE_PCT, 5));
-        CHECK(relic_has_param(&wch_relics[idx_blade], WCH_RP_PARRY_NO_THIRST, 1));
+        /* T-0121: Клинок Чемпиона — окно парирования +15% (парир. AR убрано) */
+        CHECK(relic_has_param(&wch_relics[idx_blade], WCH_RP_PARRY_WINDOW_PCT, 15));
         CHECK(wch_relics[idx_feather].tier == 4u);
         CHECK(relic_has_param(&wch_relics[idx_feather], WCH_RP_GUARD_KEY, 1));
         CHECK(wch_relics[idx_dante].tier == 4u);
-        CHECK(relic_has_param(&wch_relics[idx_dante], WCH_RP_DAMAGE_BONUS_PCT, 20));
+        /* T-0121: Данте — XP/HP/AR +20%, бафф урона убран */
         CHECK(relic_has_param(&wch_relics[idx_dante], WCH_RP_HP_MAX_PCT, 20));
         CHECK(relic_has_param(&wch_relics[idx_dante], WCH_RP_ARMOR_MAX_PCT, 20));
         CHECK(relic_has_param(&wch_relics[idx_dante], WCH_RP_XP_BONUS_PCT, 20));
+        CHECK(!relic_has_param(&wch_relics[idx_dante], WCH_RP_DAMAGE_BONUS_PCT, 20));
+    }
+    /* T-0121: новые параметры RELICS_V2 в контенте. */
+    {
+        /* T-0122 (владелец 24.12): ауспекс −10% кулдаун, коготь +10% крит, Маска — DIM_NO_MISS */
+        CHECK(relic_has_param(&wch_relics[1], WCH_RP_AUSPEX_COOLDOWN_PCT, -10));
+        CHECK(relic_has_param(&wch_relics[26], WCH_RP_CRIT_WINDOW_BONUS_PCT, 10));
+        CHECK(relic_has_param(&wch_relics[34], WCH_RP_DIM_NO_MISS, 1));
+        CHECK(relic_has_param(&wch_relics[3], WCH_RP_TIMER_REPAIR_PCT, -5));
+        CHECK(relic_has_param(&wch_relics[6], WCH_RP_TIMER_HEAL_PCT, -5));
+        CHECK(relic_has_param(&wch_relics[10], WCH_RP_MELEE_BLOCK_PCT, 6)); /* Печать чистоты */
+        CHECK(relic_has_param(&wch_relics[13], WCH_RP_TIMER_PRAYER_PCT, -10));
+        CHECK(relic_has_param(&wch_relics[16], WCH_RP_EVAC_CHANCE_PCT, 10)); /* Медальон */
+        CHECK(relic_has_param(&wch_relics[18], WCH_RP_PATROL_DAMAGE_REDUCE_PCT, -10));
+        CHECK(relic_has_param(&wch_relics[22], WCH_RP_RELIC_FIND_MISSION_PCT, 8));
+        CHECK(relic_has_param(&wch_relics[23], WCH_RP_PRAYER_RAGE_EXTRA, 2)); /* Чаша жреца */
+        CHECK(relic_has_param(&wch_relics[38], WCH_RP_INSTANT_FINISH_PCT, 15)); /* Хроника */
     }
 
     /* Достижения: 12, ссылка на Патриарха жива. */
