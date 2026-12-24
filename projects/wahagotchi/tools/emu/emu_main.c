@@ -7942,6 +7942,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             }
         }
         t_check(&t, got_resist == 1, "Z14: T-0117 успех броска найден");
+        /* T-0117 доп.: модификатор Жажды от ранга ×(1 + 0.05·ранг) */
+        t_check(&t, wah_curse_th_rank_pct(&e.g) == 100,
+                "Z14: T-0117 доп. — Скаут ×1.00");
+        e.g.marine.level = 31u;
+        e.g.marine.rank = WAH_RANK_SANGUINARY_GUARD;
+        t_check(&t, wah_curse_th_rank_pct(&e.g) == 130,
+                "Z14: T-0117 доп. — Сангвинарная гвардия ×1.30");
         /* Скрины: Мостик с ЖАЖДА/ЯРОСТЬ и вылазка с «на грани» */
         emu_init(&e, seed + 211u, NULL, 1);
         emu_finish_boot(&e);

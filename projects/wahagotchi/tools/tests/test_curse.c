@@ -229,7 +229,7 @@ int main(void)
     wah_curse_src_reset(&g);
     wah_curse_add_thirst_src(&g, 5, WAH_CURSE_SRC_BREACH);
     wah_curse_add_rage_src(&g, 4, WAH_CURSE_SRC_BREACH);
-    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_BREACH) == 250);
+    CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_BREACH) == 325); /* 5 ×1.30 (ранг 6) /2 */
     CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_BREACH) == 2);
     wah_curse_src_reset(&g);
     CHECK(wah_curse_th_src_centi(&g, WAH_CURSE_SRC_BREACH) == 0);

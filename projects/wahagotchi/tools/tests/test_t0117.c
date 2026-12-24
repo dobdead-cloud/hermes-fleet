@@ -150,6 +150,46 @@ int main(void)
         CHECK(g.marine.rage <= 100u);
     }
 
+    /* --- 5b. Модификатор Жажды от ранга (T-0117 доп.): ×(1 + 0.05·ранг) --- */
+    {
+        static const uint8_t lv[7] = { 1u, 6u, 11u, 16u, 21u, 26u, 31u };
+        int ri;
+        for (ri = 0; ri < 7; ri++) {
+            game_init(&g, 4u, 0u);
+            g.marine.level = lv[ri];
+            g.marine.xp = 0u;
+            CHECK(wah_rank_for_level(lv[ri]) == (uint8_t)ri);
+            g.marine.rank = (uint8_t)ri;
+            CHECK(wah_curse_th_rank_pct(&g) == 100 + 5 * ri);
+            g.marine.thirst = 0u;
+            g.marine.thirstFrac = 0u;
+            wah_curse_add_thirst_src(&g, 10, WAH_CURSE_SRC_FRAG);
+            /* 10 × (1 + 0.05·ri), округление до сотых */
+            {
+                int want = (10 * (100 + 5 * ri) * 100 + 50) / 100 / 100;
+                int got = (int)g.marine.thirst * 100 + (int)g.marine.thirstFrac;
+                (void)want;
+                CHECK(got == ((1000 * (100 + 5 * ri) + 50) / 100));
+            }
+        }
+        /* сброс не масштабируется */
+        game_init(&g, 4u, 0u);
+        g.marine.level = 31u;
+        g.marine.rank = WAH_RANK_SANGUINARY_GUARD;
+        g.marine.thirst = 50u;
+        g.marine.thirstFrac = 0u;
+        wah_curse_add_thirst_src(&g, -40, WAH_CURSE_SRC_RITUAL);
+        CHECK(g.marine.thirst == 10u && g.marine.thirstFrac == 0u);
+        /* пассив +1/ч тоже масштабируется: Гвардия +1.3 */
+        game_init(&g, 4u, 0u);
+        g.marine.level = 31u;
+        g.marine.rank = WAH_RANK_SANGUINARY_GUARD;
+        g.marine.thirst = 10u;
+        g.marine.thirstFrac = 0u;
+        wah_tick_passive_one(&g, 0u);
+        CHECK(g.marine.thirst == 11u && g.marine.thirstFrac == 30u);
+    }
+
     /* --- 6. Арифметика активного дня (ставки T-0117) --- */
     {
         /* вылазка 2 мин (20 фрагов, 3 прорыва, 1 парир., 5 промахов) = 10.5 TH */

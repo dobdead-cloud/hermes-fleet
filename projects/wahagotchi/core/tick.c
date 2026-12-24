@@ -118,7 +118,8 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
         pct_rg = -90;
     }
 
-    th_add = 100 * (100 + pct_th) / 100; /* T-0071: +1 TH / 45 мин */
+    th_add = 100 * (100 + pct_th) / 100; /* T-0071: +1 TH / 60 мин */
+    th_add = th_add * wah_curse_th_rank_pct(g) / 100; /* T-0117 доп.: ×(1+0.05·ранг) */
     if (rank == WAH_RANK_DREADNOUGHT_FURIOSO || rank == WAH_RANK_DREADNOUGHT_LIB) {
         th_add /= 2; /* T-0079a: Дредноут (оба подтипа) копит TH ×0.5 */
     }

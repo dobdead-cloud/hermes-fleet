@@ -132,7 +132,7 @@ int main(void)
     g.state = ST_SORTIE;
     put_blip(&g, 0u, 30u);
     CHECK(wah_radar_press_b(&g) == 1);
-    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 6u); /* 5 × 1.2 = 6 */
+    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 7u); /* T-0117: 6 ×1.10 (ранг 2) = 6.6 → 7 */
 
     /* Прорыв к центру: +2 TH (Скаут) — ставка T-0117 */
     game_init(&g, 14u, 1000u);

@@ -76,6 +76,22 @@ void wah_curse_note_rage(wah_game *g, int delta, uint8_t src)
     src_add(g->rgSrc, src, delta);
 }
 
+/* T-0117 доп.: множитель прироста Жажды от ранга: ×(1 + 0.05·ранг),
+ * Скаут ×1.00 … Гвардия ×1.30. Сброс (отрицательные) не масштабируется. */
+int wah_curse_th_rank_pct(const wah_game *g)
+{
+    uint8_t r;
+
+    if (g == NULL) {
+        return 100;
+    }
+    r = wah_marine_base_rank(&g->marine);
+    if (r > WAH_RANK_SANGUINARY_GUARD) {
+        r = WAH_RANK_SANGUINARY_GUARD;
+    }
+    return 100 + 5 * (int)r;
+}
+
 /* T-0071: дробный прирост Жажды (сотые доли TH): +0.5 TH за промах. */
 void wah_curse_add_thirst_centi_src(wah_game *g, int centi, uint8_t src)
 {
@@ -84,6 +100,12 @@ void wah_curse_add_thirst_centi_src(wah_game *g, int centi, uint8_t src)
 
     if (g == NULL) {
         return;
+    }
+    if (centi > 0) {
+        int pct = wah_curse_th_rank_pct(g);
+        if (pct != 100) {
+            centi = (centi * pct + 50) / 100; /* T-0117 доп.: ×(1+0.05·ранг) */
+        }
     }
     if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
         g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {

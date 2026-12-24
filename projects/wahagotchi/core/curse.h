@@ -48,6 +48,7 @@ int wah_curse_on_edge(const struct wah_game *g);
  * идёт разница «было/стало». */
 void wah_curse_note_th_centi(struct wah_game *g, int centi, uint8_t src);
 void wah_curse_note_rage(struct wah_game *g, int delta, uint8_t src);
+int wah_curse_th_rank_pct(const struct wah_game *g); /* T-0117 доп.: 100+5·ранг */
 int wah_curse_roll(struct wah_game *g);
 int wah_curse_on_rage(struct wah_game *g);
 int wah_curse_check_rage_online(struct wah_game *g);
