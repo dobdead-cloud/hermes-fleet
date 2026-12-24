@@ -1365,7 +1365,7 @@ Issue: #88
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0125 | agent: vm | status: todo
+### T-0125 | agent: laptop | status: todo
 
 Issue: #89
 
@@ -1395,7 +1395,7 @@ Issue: #89
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0126 | agent: vm | status: todo
+### T-0126 | agent: home | status: todo
 
 Issue: #90
 
@@ -1415,7 +1415,7 @@ Issue: #90
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0127 | agent: vm | status: todo
+### T-0127 | agent: laptop | status: todo
 
 Issue: #91
 
