@@ -169,12 +169,13 @@ int main(void)
     CHECK(wah_combat_parry(&g) == 3);
     CHECK(g.marine.thirst == 17u); /* 15 + ceil(1×1.2) = 17 */
 
-    /* Промах в пустоту: +0.5 TH — не менялся */
+    /* T-0124: промах в пустоту (без крестика) — холостой: ни TH, ни Ярости.
+     * Промах по тусклой цели в луче — только heat и missed++ (T-0111), без TH. */
     game_init(&g, 17u, 1000u);
     wah_radar_start(&g, 2u, 1000u);
     g.state = ST_SORTIE;
-    CHECK(wah_radar_press_b(&g) == 0);
-    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 50u);
+    CHECK(wah_radar_press_b(&g) == 4); /* T-0124: холостой */
+    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 0u);
 
     /* Миссия на карте: 20 фрагов → +1.00 TH (по 0.05) */
     game_init(&g, 18u, 1000u);

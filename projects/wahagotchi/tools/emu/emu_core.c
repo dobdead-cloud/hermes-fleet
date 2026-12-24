@@ -2111,6 +2111,9 @@ static void handle_short_b(Emu *e)
             emu_flash(e, "ПОПАДАНИЕ", EMU_COL_FG, 350.0);
         } else if (res == 3) {
             emu_flash(e, "ПАРИРОВАНИЕ!", EMU_COL_GOLD_BRIGHT, 750.0);
+        } else if (res == 4) {
+            /* T-0124: без крестика — холостой (ни патрона, ни нагрева, ни штрафа). */
+            emu_flash(e, "ХОЛОСТОЙ", EMU_COL_FG, 250.0);
         } else if (res == 0) {
             emu_flash(e, "ПРОМАХ", EMU_COL_RED_BRIGHT, 400.0);
         } else if (res == -2) {

@@ -3214,68 +3214,83 @@ static void render_radar(Emu *e)
         fb_circle(e, cx, cy, 82, color_shade(EMU_COL_BLUE, 70));
     }
 
-    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
-        const wah_blip *b = &r->blips[i];
-        int state;
-        double radius;
-        double pos;
-        double ang;
-        int bx;
-        int by;
-        int pulse;
-        int br;
-        uint16_t col;
+    /* T-0124: круги-индикаторы состояния вокруг целей отменены; остаётся только
+     * затухание (цвет блипа: яркая/тусклая/еле видно). Крестик — на цели под лучом. */
+    {
+        int aim = wah_combat_aim_target(&e->g);
+        for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+            const wah_blip *b = &r->blips[i];
+            int state;
+            double radius;
+            double pos;
+            double ang;
+            int bx;
+            int by;
+            int pulse;
+            int br;
+            uint16_t col;
+            int crit_now;
 
-        if (!b->active || b->venting) {
-            continue;
-        }
-        if (b->kind == WAH_BLIP_PATRIARCH) {
-            boss_idx = i;
-        }
-        /* T-0111: кольцо-индикатор состояния — яркое (2, 100%), тусклое (1, 50%),
-         * «еле видно» (0, попасть нельзя: рисуется еле-еле, без кольца). */
-        state = (int)wah_radar_blip_state(r, b);
-        if (state >= 2) {
-            col = EMU_COL_PURPLE; /* T-0098: вплотную — яркий, без затухания */
-            visible = 1;
-        } else if (state == 1) {
-            col = color_shade(EMU_COL_PURPLE, 60);
-            visible = 1;
-        } else {
-            col = color_shade(EMU_COL_PURPLE, 22);
-        }
-        if (b->lit && b->lit_age_ms < crit_window) {
-            crit_ready = 1;
-        }
-        pos = blip_smooth_pos(&e->g, b);
-        radius = blip_radius_pos(r, pos);
-        if (radius < 0.0) {
-            radius = 0.0;
-        }
-        ang = (double)(b->angle % 360u) * PI_D / 180.0;
-        bx = cx + (int)(sin(ang) * radius + 0.5);
-        by = cy - (int)(cos(ang) * radius + 0.5);
-        pulse = ((int)(e->now_ms / 180.0)) & 1;
-        br = blip_base_radius(b->kind);
-        if (b->kind == WAH_BLIP_SWARM && pulse) {
-            br++;
-        }
-        /* v3.3: только фиолетовые круги (#9B30FF -> #1A052E -> #000000) */
-        fb_fill_circle(e, bx, by, br, col);
-        if (state >= 2) {
-            fb_circle(e, bx, by, br + 2, EMU_COL_PURPLE); /* яркое кольцо — 100% */
-        } else if (state == 1) {
-            fb_circle(e, bx, by, br + 2, color_shade(EMU_COL_PURPLE, 55)); /* тусклое — 50% */
-        }
-        if (b->kind == WAH_BLIP_SHOOTER) {
-            fb_circle(e, bx, by, br + 1, color_shade(col, 80));
-        } else if (b->kind == WAH_BLIP_PATRIARCH) {
-            fb_circle(e, bx, by, br + 2, color_shade(col, 75));
-            fb_circle(e, bx, by, br + 3, color_shade(EMU_COL_PURPLE, 55));
-        }
-        if (b->lit && b->lit_age_ms < crit_window) {
-            fb_circle(e, bx, by, br + 4, EMU_COL_WHITE);
-            fb_px(e, bx, by - br - 7, EMU_COL_GOLD_BRIGHT);
+            if (!b->active || b->venting) {
+                continue;
+            }
+            if (b->kind == WAH_BLIP_PATRIARCH) {
+                boss_idx = i;
+            }
+            /* T-0111: состояние — яркое (2, 100%), тусклое (1, 50%),
+             * «еле видно» (0, попасть нельзя: рисуется еле-еле). */
+            state = (int)wah_radar_blip_state(r, b);
+            if (state >= 2) {
+                col = EMU_COL_PURPLE; /* T-0098: вплотную — яркий, без затухания */
+                visible = 1;
+            } else if (state == 1) {
+                col = color_shade(EMU_COL_PURPLE, 60);
+                visible = 1;
+            } else {
+                col = color_shade(EMU_COL_PURPLE, 22);
+            }
+            if (b->lit && b->lit_age_ms < crit_window) {
+                crit_ready = 1;
+            }
+            pos = blip_smooth_pos(&e->g, b);
+            radius = blip_radius_pos(r, pos);
+            if (radius < 0.0) {
+                radius = 0.0;
+            }
+            ang = (double)(b->angle % 360u) * PI_D / 180.0;
+            bx = cx + (int)(sin(ang) * radius + 0.5);
+            by = cy - (int)(cos(ang) * radius + 0.5);
+            pulse = ((int)(e->now_ms / 180.0)) & 1;
+            br = blip_base_radius(b->kind);
+            if (b->kind == WAH_BLIP_SWARM && pulse) {
+                br++;
+            }
+            /* v3.3: только фиолетовые круги (#9B30FF -> #1A052E -> #000000) */
+            fb_fill_circle(e, bx, by, br, col);
+            if (b->kind == WAH_BLIP_SHOOTER) {
+                fb_circle(e, bx, by, br + 1, color_shade(col, 80));
+            } else if (b->kind == WAH_BLIP_PATRIARCH) {
+                fb_circle(e, bx, by, br + 2, color_shade(col, 75));
+                fb_circle(e, bx, by, br + 3, color_shade(EMU_COL_PURPLE, 55));
+            }
+            /* T-0124: крестик-прицел на выбранной цели (перекрестие, без кругов):
+             * белый; в окне крита (T-0098) — золотой. */
+            if (i == aim) {
+                uint16_t ccol;
+                int t0;
+                int t1;
+
+                crit_now = (b->lit && b->lit_age_ms < crit_window) ? 1 : 0;
+                ccol = crit_now ? EMU_COL_GOLD_BRIGHT : EMU_COL_WHITE;
+                /* T-0124: штрихи 3 px на br+2..br+5 — крестик цели на внешнем
+                 * кольце (R=78) не залезает на обод радара (R=88). */
+                t0 = br + 2;
+                t1 = br + 5;
+                fb_line(e, bx - t1, by, bx - t0, by, ccol);
+                fb_line(e, bx + t0, by, bx + t1, by, ccol);
+                fb_line(e, bx, by - t1, bx, by - t0, ccol);
+                fb_line(e, bx, by + t0, bx, by + t1, ccol);
+            }
         }
     }
 

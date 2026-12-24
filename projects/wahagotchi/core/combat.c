@@ -830,123 +830,48 @@ static int blip_crit_ready(const wah_game *g, const wah_blip *b)
     return 0;
 }
 
-/* T-0111: автоогонь сначала добивает ближних (вплотную, вне зависимости от луча),
- * а потом уже дальних по лучу. */
-static int find_target(const wah_game *g, int *crit_out)
+/* T-0124: ключ дистанции цели — больше = ближе к центру (ring растёт к центру,
+ * micro — микро-шаг 1/4 кольца; максимум micro = 4×2 = 8, поэтому шаг 8). */
+#define WAH_AIM_KEY_SCALE 8
+
+static int blip_aim_key(const wah_blip *b)
 {
-    int best_pb = -1;
-    int best_pb_crit = -1;
-    int best_crit = -1;
-    int best_vis = -1;
-    int i;
-
-    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
-        const wah_blip *b = &g->radar.blips[i];
-        int pb;
-
-        if (!blip_visible(g, b)) {
-            continue;
-        }
-        pb = (int)wah_radar_blip_point_blank(&g->radar, b);
-        /* T-0104: стрельба только по лучу; в ближнем бою — только вплотную. */
-        if (g->radar.melee_only) {
-            if (!pb) {
-                continue;
-            }
-        } else if (!pb && !wah_combat_blip_in_beam(g, b)) {
-            continue;
-        }
-        if (pb) {
-            if (best_pb < 0 || b->ring > g->radar.blips[best_pb].ring) {
-                best_pb = i;
-            }
-            if (blip_crit_ready(g, b) &&
-                (best_pb_crit < 0 || b->ring > g->radar.blips[best_pb_crit].ring)) {
-                best_pb_crit = i;
-            }
-            continue;
-        }
-        if (best_vis < 0 || b->ring > g->radar.blips[best_vis].ring) {
-            best_vis = i;
-        }
-        if (blip_crit_ready(g, b)) {
-            if (best_crit < 0 || b->ring > g->radar.blips[best_crit].ring) {
-                best_crit = i;
-            }
-        }
-    }
-    if (best_pb_crit >= 0) {
-        *crit_out = 1;
-        return best_pb_crit;
-    }
-    if (best_pb >= 0) {
-        *crit_out = blip_crit_ready(g, &g->radar.blips[best_pb]);
-        return best_pb;
-    }
-    if (best_crit >= 0) {
-        *crit_out = 1;
-        return best_crit;
-    }
-    *crit_out = 0;
-    return best_vis;
+    return (int)b->ring * WAH_AIM_KEY_SCALE + (int)b->micro;
 }
 
-static int find_next_visible(const wah_game *g, int exclude)
+/* T-0124: цель под крестиком — ближайшая к центру активная цель В СЕКТОРЕ луча,
+ * по которой можно ударить (яркая/тусклая; «еле видно» — не цель; в ближнем бою —
+ * только вплотную). Приоритет «ring 1 вне луча» из T-0111 отменён: вне сектора
+ * крестика нет вообще. Возвращает индекс блипа или -1. */
+int wah_combat_aim_target(const wah_game *g)
 {
-    int best_pb = -1;
     int best = -1;
+    int best_key = -1;
     int i;
 
+    if (g == NULL) {
+        return -1;
+    }
     for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
         const wah_blip *b = &g->radar.blips[i];
-        int pb;
+        int key;
 
-        if (i == exclude) {
-            continue;
-        }
         if (!blip_visible(g, b)) {
             continue;
         }
-        pb = (int)wah_radar_blip_point_blank(&g->radar, b);
-        if (g->radar.melee_only) {
-            if (!pb) {
-                continue;
-            }
-        } else if (!pb && !wah_combat_blip_in_beam(g, b)) {
+        if (g->radar.melee_only && !wah_radar_blip_point_blank(&g->radar, b)) {
             continue;
         }
-        if (pb) {
-            if (best_pb < 0 || b->ring > g->radar.blips[best_pb].ring) {
-                best_pb = i;
-            }
+        if (!wah_combat_blip_in_beam(g, b)) {
             continue;
         }
-        if (best < 0 || b->ring > g->radar.blips[best].ring) {
+        key = blip_aim_key(b);
+        if (key > best_key) {
+            best_key = key;
             best = i;
         }
     }
-    return (best_pb >= 0) ? best_pb : best;
-}
-
-/* T-0111: в секторе луча есть только «еле видно» — выстрел холостой
- * (патрон не тратится, урона нет, штрафа промаха нет). */
-static int barely_in_beam(const wah_game *g)
-{
-    int i;
-
-    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
-        const wah_blip *b = &g->radar.blips[i];
-        if (!b->active || b->venting) {
-            continue;
-        }
-        if (wah_radar_blip_state(&g->radar, b) != 0u) {
-            continue;
-        }
-        if (wah_combat_blip_in_beam(g, b)) {
-            return 1;
-        }
-    }
-    return 0;
+    return best;
 }
 
 int wah_combat_press_b(wah_game *g)
@@ -987,43 +912,13 @@ int wah_combat_press_b(wah_game *g)
         r->reload_until_ms = r->elapsed_ms + (uint32_t)r->reload_ms;
         return -2;
     }
-    idx = find_target(g, &crit);
+    idx = wah_combat_aim_target(g);
     if (idx < 0) {
-        if (r->melee_only) {
-            return 0; /* T-0104: без ствола замах по воздуху — без нагрева и штрафа */
-        }
-        if (barely_in_beam(g)) {
-            return 0; /* T-0111: цель «еле видно» — патрон не тратится, урона 0 */
-        }
-        /* выстрел в пустоту: нагрев +10, +0.5 TH, RG +3 (штраф) */
-        if (r->ammo_max > 0u && r->ammo > 0u) {
-            r->ammo--;
-            if (r->ammo == 0u) {
-                r->reload_until_ms = r->elapsed_ms + (uint32_t)r->reload_ms;
-            }
-        }
-        wah_combat_add_heat(g, 10);
-        wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 50u),
-                                       WAH_CURSE_SRC_MISS);
-        if (!wah_relic_param_has(&g->progress, WCH_RP_MISS_NO_RAGE)) {
-            int pct = wah_relic_param_sum(&g->progress, WCH_RP_COMBAT_RAGE_GROWTH_PCT);
-            int v;
-            if (pct < -90) {
-                pct = -90;
-            }
-            v = (1 * (100 + pct) + 50) / 100; /* T-0117: промах +1 RG (было +3) */
-            if (v < 0) {
-                v = 0;
-            }
-            wah_curse_add_rage_src(g, v, WAH_CURSE_SRC_MISS);
-            (void)wah_curse_on_rage(g);
-            if (g->newRecruit) {
-                wah_radar_finish(g, 0u, 1u);
-            }
-        }
-        r->crit_streak = 0u;
-        return 0;
+        /* T-0124: крестика нет — холостой (4): патрон не тратится, урона нет,
+         * ни нагрева, ни Жажды/Ярости за промах. */
+        return 4;
     }
+    crit = blip_crit_ready(g, &r->blips[idx]);
 
     br = base_rank(g);
     w = wah_combat_weapon(br);
@@ -1038,11 +933,12 @@ int wah_combat_press_b(wah_game *g)
         }
         b = &g->radar.blips[idx];
         if (!b->active) {
-            idx = find_next_visible(g, -1);
+            idx = wah_combat_aim_target(g); /* T-0124: крестик пересчитан */
             if (idx < 0) {
                 break;
             }
             b = &g->radar.blips[idx];
+            crit = blip_crit_ready(g, b);
         }
         /* T-0104: выстрел −1 патрон; магазин 0 → ПЕРЕЗАРЯДКА 2/3 с. */
         if (r->ammo_max > 0u) {
@@ -1128,10 +1024,11 @@ int wah_combat_press_b(wah_game *g)
             }
             reward_kill(g, 0u);
             if (s + 1 < shots) {
-                idx = find_next_visible(g, -1);
+                idx = wah_combat_aim_target(g); /* T-0124: следующая по дальности */
                 if (idx < 0) {
                     break;
                 }
+                crit = blip_crit_ready(g, &g->radar.blips[idx]);
             }
         }
         if (r->jammed) {

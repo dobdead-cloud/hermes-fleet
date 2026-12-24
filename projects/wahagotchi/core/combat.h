@@ -40,6 +40,8 @@ uint32_t wah_combat_reload_ms(int weapon_id);
 void wah_combat_radar_default_loadout(struct wah_game *g);
 void wah_combat_radar_loadout(struct wah_game *g, int weapon_id);
 int wah_combat_blip_in_beam(const struct wah_game *g, const wah_blip *b);
+/* T-0124: цель под крестиком — ближайшая в секторе луча (индекс или -1). */
+int wah_combat_aim_target(const struct wah_game *g);
 uint8_t wah_combat_blip_bright(const struct wah_game *g, const wah_blip *b);
 uint8_t wah_combat_radar_reloading(const struct wah_game *g);
 void wah_combat_radar_reload_step(struct wah_game *g);

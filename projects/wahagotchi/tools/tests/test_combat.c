@@ -112,15 +112,19 @@ int main(void)
     CHECK(g.radar.rings == 4u);
     CHECK(g.radar.duration_ms == 300000u);
 
-    /* Выстрел в пустоту: нагрев +10, RG +3; клин и прочистка 3×A */
+    /* T-0124: без цели в луче (крестика нет) — холостой, ни нагрева, ни штрафа;
+     * клин и прочистка 3×A — теперь на стрельбе по цели в луче. */
     game_init(&g, 3u, 1000u);
     CHECK(start_radar(&g, 2u));
-    CHECK(wah_radar_press_b(&g) == 0);
-    CHECK(g.radar.heat == 10u);
-    CHECK(g.marine.rage == 1u); /* T-0117: промах +1 RG (было +3) */
-    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 50u); /* T-0071: +0.5 TH за промах */
-    for (i = 0; i < 9; i++) {
-        (void)wah_radar_press_b(&g);
+    CHECK(wah_radar_press_b(&g) == 4); /* T-0124: пусто — холостой */
+    CHECK(g.radar.heat == 0u);
+    CHECK(g.marine.rage == 0u);
+    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 0u);
+    CHECK(g.radar.ammo == g.radar.ammo_max);
+    add_blip(&g, WAH_BLIP_SINGLE, 0u, 10000u, 0u);
+    g.radar.heat = 80u;
+    for (i = 0; i < 3; i++) {
+        (void)wah_radar_press_b(&g); /* 80 + 8×3 = 104 → кламп 100, клин */
     }
     CHECK(g.radar.heat == 100u);
     CHECK(g.radar.jammed == 1u);
@@ -155,15 +159,18 @@ int main(void)
     wah_radar_advance(&g, 300u);
     CHECK(g.radar.elapsed_ms == 2300u);
     CHECK(g.radar.ammo == g.radar.ammo_max && g.radar.reload_until_ms == 0u);
-    CHECK(wah_radar_press_b(&g) == 0);
-    CHECK(g.radar.heat == 30u);
+    add_blip(&g, WAH_BLIP_SINGLE, 0u, 10000u, 0u); /* T-0124: стрелять только по цели в луче */
+    g.radar.beam_angle = 0u;
+    CHECK(wah_radar_press_b(&g) >= 1);
+    CHECK(g.radar.heat == 28u); /* 20 + 8 за выстрел */
 
-    /* Иммунитет к штрафу Ярости за промах: Знамя Осады Терры (#36 index 35) */
+    /* T-0124: промах в пустоту без цели — без штрафа; Знамя Осады Терры
+     * (#36 index 35) снимает Ярость за промах по тусклой цели (T-0117). */
     game_init(&g, 4u, 1000u);
     (void)wah_relic_unlock(&g.progress, 35u);
     CHECK(start_radar(&g, 2u));
-    CHECK(wah_radar_press_b(&g) == 0);
-    CHECK(g.radar.heat == 10u);
+    CHECK(wah_radar_press_b(&g) == 4); /* T-0124: холостой */
+    CHECK(g.radar.heat == 0u);
     CHECK(g.marine.rage == 0u);
 
     /* Крит/обычное попадание, награды за фраг */
@@ -197,7 +204,7 @@ int main(void)
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 20000u);
     CHECK(wah_radar_blip_state(&g.radar, &g.radar.blips[0]) == 0u);
-    CHECK(wah_radar_press_b(&g) == 0);
+    CHECK(wah_radar_press_b(&g) == 4); /* T-0124: «еле видно» — не цель, холостой */
     CHECK(g.radar.heat == 0u);
     CHECK(g.radar.ammo == g.radar.ammo_max);
     CHECK(g.radar.missed == 0u);
