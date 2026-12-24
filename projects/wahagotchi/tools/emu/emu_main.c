@@ -171,6 +171,18 @@ static void t_shot_toast(TestCtx *t, const char *name)
     emu_save_bmp(t->e, path);
 }
 
+/* T-0118: есть ли строка в сводке реликвий. */
+static int t_sum_has(const wah_relic_summary *s, const char *text)
+{
+    int i;
+    for (i = 0; i < (int)s->line_count; i++) {
+        if (strcmp(s->lines[i], text) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void t_push_key(SDL_Keycode key, int down)
 {
     SDL_Event ev;
@@ -7967,6 +7979,114 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_render(&e);
         t_shot(&t, "t0117_sortie_rage100");
         WAH_PRINTF("selftest: Z14 T-0117 rage never drops/roll24h/spill12/rates=ok\n");
+    }
+
+    /* ==== Z15. T-0118: Досье — сводка баффов от носимых реликвий
+     * (агрегат по ключам, «РЕЛИКВИЙ НЕТ» без реликвий, скролл [A]/[C]) ==== */
+    {
+        wah_relic_summary sum;
+        int i;
+
+        emu_init(&e, seed + 212u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "Z15: T-0118 Мостик");
+
+        /* Пусто: 0 реликвий — строк нет, экран рисует «РЕЛИКВИЙ НЕТ». */
+        wah_relic_summary_build(&e.g.progress, &sum);
+        t_check(&t, sum.relic_count == 0u && sum.line_count == 0u,
+                "Z15: T-0118 без реликвий — сводка пуста (РЕЛИКВИЙ НЕТ)");
+
+        /* Агрегат: 5 реликвий → XP +2+5=+7%, крит +3%, урон +2%, AR +5. */
+        wah_relic_unlock(&e.g.progress, 0u);  /* Жетон 10-й роты: XP +2% */
+        wah_relic_unlock(&e.g.progress, 1u);  /* Треснувший ауспекс: крит +3% */
+        wah_relic_unlock(&e.g.progress, 2u);  /* Гильза болтера: урон +2% */
+        wah_relic_unlock(&e.g.progress, 5u);  /* Осколок керамита: AR +5 */
+        wah_relic_unlock(&e.g.progress, 14u); /* Фрагмент штандарта: XP +5% */
+        wah_relic_summary_build(&e.g.progress, &sum);
+        t_check(&t, sum.relic_count == 5u, "Z15: T-0118 счётчик реликвий 5");
+        t_check(&t, sum.line_count == 4u, "Z15: T-0118 сводка — 4 строки");
+        t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +7%"),
+                "Z15: T-0118 XP суммирован 2+5");
+        t_check(&t, t_sum_has(&sum, "ОКНО КРИТА +3%"), "Z15: T-0118 окно крита +3%");
+        t_check(&t, t_sum_has(&sum, "УРОН +2%"), "Z15: T-0118 урон +2%");
+        t_check(&t, t_sum_has(&sum, "МАКС AR +5"), "Z15: T-0118 макс AR +5");
+
+        /* Флаг-реликвия: Клинок Чемпиона — парирование +5% AR и без жажды. */
+        wah_relic_unlock(&e.g.progress, 20u);
+        wah_relic_summary_build(&e.g.progress, &sum);
+        t_check(&t, sum.relic_count == 6u && sum.line_count == 6u,
+                "Z15: T-0118 флаг-реликвия добавляет 2 строки");
+        t_check(&t, t_sum_has(&sum, "ПАРИРОВАНИЕ: AR +5%"),
+                "Z15: T-0118 парирование AR +5%");
+        t_check(&t, t_sum_has(&sum, "ПАРИРОВАНИЕ БЕЗ ЖАЖДЫ"),
+                "Z15: T-0118 флаг без жажды");
+
+        /* Скрины: Досье с реликвиями (верх), без реликвий, Рота/Дредноут. */
+        e.page = EMU_PAGE_DOSSIER;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0118_dossier_relics_top");
+
+        /* [B] открывает список; [A]/[C] листают сводку, если не влезла. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.dossier_scroll == 0,
+                "Z15: T-0118 [B] открыл Досье, скролл 0");
+        e.dossier_scroll = 0;
+        for (i = 0; i < 40; i++) {
+            (void)wah_relic_unlock(&e.g.progress, (uint8_t)i);
+        }
+        wah_relic_summary_build(&e.g.progress, &sum);
+        t_check(&t, sum.relic_count == 40u && sum.line_count == 38u,
+                "Z15: T-0118 все 40 реликвий — 38 агрегированных строк");
+        t_check(&t, t_sum_has(&sum, "МАКС HP +25"),
+                "Z15: T-0118 МАКС HP +10+15=+25");
+        t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +27%"),
+                "Z15: T-0118 XP +2+5+20=+27%");
+        t_check(&t, t_sum_has(&sum, "СПАСЕНИЕ В ДРЕДНОУТА 100%"),
+                "Z15: T-0118 флаг гарантии дредноута");
+        emu_render(&e); /* первый кадр — клампит скролл по видимым строкам */
+        t_check(&t, e.dossier_scroll == 0, "Z15: T-0118 скролл наверху");
+        t_shot(&t, "t0118_dossier_relics_all");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        emu_render(&e);
+        t_check(&t, e.dossier_scroll == 3, "Z15: T-0118 [C] листает сводку вниз (+3)");
+        t_shot(&t, "t0118_dossier_relics_scroll");
+        for (i = 0; i < 60; i++) {
+            t_tap(&t, SDLK_RIGHT);
+        }
+        emu_render(&e);
+        t_check(&t, e.dossier_scroll > 3 && e.dossier_scroll < (int)sum.line_count,
+                "Z15: T-0118 скролл зажат по последней строке");
+        t_shot(&t, "t0118_dossier_relics_bottom");
+        t_tap(&t, SDLK_LEFT);
+        t_check(&t, e.dossier_scroll > 0 && e.dossier_scroll < (int)sum.line_count,
+                "Z15: T-0118 [A] листает сводку вверх");
+
+        /* Рота Смерти и Дредноут — тот же блок реликвий. */
+        e.g.marine.rank = WAH_RANK_DEATH_COMPANY;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0118_dossier_death_company");
+        e.g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0118_dossier_dreadnought");
+
+        /* Без реликвий: «РЕЛИКВИЙ НЕТ». */
+        emu_init(&e, seed + 213u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.page = EMU_PAGE_DOSSIER;
+        t_tap(&t, SDLK_SPACE);
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_check(&t, e.g.state == ST_LIST && e.dossier_scroll == 0,
+                "Z15: T-0118 пустое Досье в списке");
+        t_shot(&t, "t0118_dossier_no_relics");
+        WAH_PRINTF("selftest: Z15 T-0118 dossier relic summary/aggregate/scroll/none=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

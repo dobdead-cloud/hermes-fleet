@@ -117,6 +117,16 @@ uint8_t wah_relic_count_tier(const wah_progress *p, uint8_t tier);
 int16_t wah_relic_param_sum(const wah_progress *p, uint8_t key);
 int wah_relic_param_has(const wah_progress *p, uint8_t key);
 
+/* T-0118: сводка баффов от носимых (открытых) реликвий для экрана Досье. */
+#define WAH_RELIC_SUMMARY_MAX 40
+#define WAH_RELIC_SUMMARY_LINE 80
+typedef struct {
+    uint8_t relic_count;
+    uint8_t line_count;
+    char lines[WAH_RELIC_SUMMARY_MAX][WAH_RELIC_SUMMARY_LINE];
+} wah_relic_summary;
+void wah_relic_summary_build(const wah_progress *p, wah_relic_summary *out);
+
 int wah_achievement_has(const wah_progress *p, uint8_t idx);
 int wah_achievement_unlock(wah_progress *p, uint8_t idx);
 

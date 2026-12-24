@@ -2468,6 +2468,71 @@ static void put_line(Emu *e, int *y, const char *text, uint16_t color)
     *y += 9;
 }
 
+/* T-0118: блок «РЕЛИКВИИ: N» — сводка баффов от носимых реликвий.
+ * Возвращает 1, если строки не влезли и листаются [A]/[C]. */
+static int render_dossier_relics(Emu *e, int *y)
+{
+    wah_relic_summary sum;
+    int avail;
+    int visible;
+    int max_start;
+    int start;
+    int hy;
+    int i;
+    int used;
+    char buf[48];
+
+    wah_relic_summary_build(&e->g.progress, &sum);
+    hy = *y;
+    snprintf(buf, sizeof(buf), "РЕЛИКВИИ: %u", (unsigned)sum.relic_count);
+    put_line(e, y, buf, EMU_COL_GOLD_BRIGHT);
+    if (sum.line_count == 0u) {
+        put_line(e, y, "РЕЛИКВИЙ НЕТ", EMU_COL_STEEL);
+        return 0;
+    }
+    avail = (205 - *y) / 9;
+    visible = avail;
+    if (visible > 4) {
+        visible = 4;
+    }
+    if (visible < 1) {
+        visible = 1;
+    }
+    max_start = (int)sum.line_count - visible;
+    if (max_start < 0) {
+        max_start = 0;
+    }
+    start = e->dossier_scroll;
+    if (start > max_start) {
+        start = max_start;
+    }
+    if (start < 0) {
+        start = 0;
+    }
+    e->dossier_scroll = start;
+    used = 0;
+    for (i = 0; i < visible && start + i < (int)sum.line_count; i++) {
+        put_line(e, y, sum.lines[start + i], EMU_COL_FG);
+        used++;
+    }
+    if (max_start > 0) {
+        snprintf(buf, sizeof(buf), "%d-%d/%u", start + 1, start + used,
+                 (unsigned)sum.line_count);
+        fb_text_right(e, 236, hy, buf, EMU_COL_STEEL, 1);
+    }
+    return max_start > 0 ? 1 : 0;
+}
+
+static void dossier_footer(Emu *e, int scrollable)
+{
+    if (e->g.state == ST_LIST) {
+        render_footer(e, scrollable ? "[A/C] ЛИСТАТЬ  ДОЛГО [B] НАЗАД"
+                                    : "ДОЛГО [B] НАЗАД");
+    } else {
+        render_footer(e, "[A/C] СТРАНИЦА [B] ВЫБОР");
+    }
+}
+
 static void render_dossier(Emu *e)
 {
     const wah_marine *m = &e->g.marine;
@@ -2478,6 +2543,7 @@ static void render_dossier(Emu *e)
     int n = 0;
     int i;
     int y = 25;
+    int scrollable = 0;
     uint16_t maxhp = wah_max_hp(&e->g.progress, m);
     uint16_t maxar = wah_max_armor(&e->g.progress, m);
     uint32_t cur_xp;
@@ -2506,7 +2572,8 @@ static void render_dossier(Emu *e)
         put_line(e, &y, "СПОСОБНОСТЬ:", EMU_COL_STEEL);
         put_line(e, &y, "ЧЁРНАЯ ЯРОСТЬ: ВИДИТ ТОЛЬКО ГОРА", EMU_COL_RED_BRIGHT);
         put_line(e, &y, "ПУТЬ В ГВАРДИЮ ЗАКРЫТ", EMU_COL_GOLD);
-        render_footer(e, e->g.state == ST_LIST ? "ДОЛГО [B] НАЗАД" : "[A/C] СТРАНИЦА [B] ВЫБОР");
+        scrollable = render_dossier_relics(e, &y);
+        dossier_footer(e, scrollable);
         return;
     }
     if (m->rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
@@ -2538,7 +2605,8 @@ static void render_dossier(Emu *e)
         } else {
             put_line(e, &y, "ВТОРОЙ ШАНС: ПОЛНЫЕ БАРЫ", EMU_COL_FG);
         }
-        render_footer(e, e->g.state == ST_LIST ? "ДОЛГО [B] НАЗАД" : "[A/C] СТРАНИЦА [B] ВЫБОР");
+        scrollable = render_dossier_relics(e, &y);
+        dossier_footer(e, scrollable);
         return;
     }
 
@@ -2616,7 +2684,8 @@ static void render_dossier(Emu *e)
         put_line(e, &y, "ВЫСШАЯ СТУПЕНЬ ДОСТИГНУТА", EMU_COL_FG);
     }
 
-    render_footer(e, e->g.state == ST_LIST ? "ДОЛГО [B] НАЗАД" : "[A/C] СТРАНИЦА [B] ВЫБОР");
+    scrollable = render_dossier_relics(e, &y);
+    dossier_footer(e, scrollable);
 }
 
 /* ==== 5/7 РЕЛИКВАРИЙ ==== */

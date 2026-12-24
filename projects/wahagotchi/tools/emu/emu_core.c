@@ -306,6 +306,7 @@ void emu_reset_progress(Emu *e)
     e->relic_cursor = 0;
     e->chron_tab = 0;
     e->chron_scroll = 0;
+    e->dossier_scroll = 0;
     e->cog_cursor = 0;
     e->cog_confirm = 0;
     e->memorial_cursor = 0;
@@ -1496,6 +1497,10 @@ static void handle_short_ac(Emu *e, int button)
             break;
         }
         case EMU_PAGE_DOSSIER:
+            e->dossier_scroll += delta;
+            if (e->dossier_scroll < 0) {
+                e->dossier_scroll = 0;
+            }
             break;
         case EMU_PAGE_RELIQUARY:
             e->relic_cursor = iwrap(e->relic_cursor + delta, 10);
@@ -1924,6 +1929,9 @@ static void handle_short_b(Emu *e)
         case EMU_PAGE_CHRONICLE:
         case EMU_PAGE_COGITATOR:
             fsm_open_list(&e->g);
+            if (e->page == EMU_PAGE_DOSSIER) {
+                e->dossier_scroll = 0;
+            }
             if (e->page == EMU_PAGE_COGITATOR) {
                 e->cog_confirm = 0;
             }

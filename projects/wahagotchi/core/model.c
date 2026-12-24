@@ -308,6 +308,90 @@ int wah_relic_param_has(const wah_progress *p, uint8_t key)
     return v != 0;
 }
 
+/* T-0118: сводка баффов от реликвий — агрегат по всем носимым (открытым).
+ * Порядок строк: сначала ключевые боевые параметры, флаги — в конце. */
+typedef struct {
+    uint8_t key;
+    uint8_t kind; /* 0 — целое, 1 — процент, 2 — флаг (без числа) */
+    const char *label;
+} wah_relic_sum_row;
+
+static const wah_relic_sum_row g_relic_sum_rows[] = {
+    { WCH_RP_HP_MAX_BONUS, 0, "МАКС HP" },
+    { WCH_RP_HP_MAX_PCT, 1, "МАКС HP" },
+    { WCH_RP_ARMOR_MAX_BONUS, 0, "МАКС AR" },
+    { WCH_RP_ARMOR_MAX_PCT, 1, "МАКС AR" },
+    { WCH_RP_DAMAGE_BONUS_PCT, 1, "УРОН" },
+    { WCH_RP_XP_BONUS_PCT, 1, "ПОЛУЧАЕМЫЙ XP" },
+    { WCH_RP_CRIT_WINDOW_BONUS_PCT, 1, "ОКНО КРИТА" },
+    { WCH_RP_COOLING_BONUS_PCT, 1, "ОХЛАЖДЕНИЕ" },
+    { WCH_RP_HEAT_GAIN_PCT, 1, "НАГРЕВ ОРУЖИЯ" },
+    { WCH_RP_SWARM_DAMAGE_PCT, 1, "УРОН ПО СТАЕ" },
+    { WCH_RP_HEAL_BONUS_PCT, 1, "ЛЕЧЕНИЕ В АПОТЕК." },
+    { WCH_RP_REPAIR_COST_PCT, 1, "СТОИМОСТЬ РЕМОНТА" },
+    { WCH_RP_RITUAL_ALL_BONUS_PCT, 1, "РИТУАЛ: ВСЕ" },
+    { WCH_RP_RITUAL_ART_BONUS_PCT, 1, "РИТУАЛ: ИСКУССТВО" },
+    { WCH_RP_DAY_ORDER_REWARD_PCT, 1, "НАГРАДА ПРИКАЗА" },
+    { WCH_RP_PATROL_LOOT_BONUS_PCT, 1, "ДРОП В ПАТРУЛЕ" },
+    { WCH_RP_TIER4_LOOT_BONUS_PCT, 1, "ДРОП ТИРА IV" },
+    { WCH_RP_PATROL_DURATION_PCT, 1, "ДЛИТЕЛЬНОСТЬ ПАТРУЛЯ" },
+    { WCH_RP_PASSIVE_THIRST_PCT, 1, "ПАССИВНАЯ ЖАЖДА" },
+    { WCH_RP_POST_BATTLE_THIRST_PCT, 1, "ЖАЖДА ПОСЛЕ БОЯ" },
+    { WCH_RP_PASSIVE_RAGE_PCT, 1, "ПАССИВНАЯ ЯРОСТЬ" },
+    { WCH_RP_COMBAT_RAGE_GROWTH_PCT, 1, "РОСТ ЯРОСТИ В БОЮ" },
+    { WCH_RP_CENTER_RAGE_GROWTH_PCT, 1, "РОСТ ЯРОСТИ К ЦЕНТРУ" },
+    { WCH_RP_ARMOR_DAMAGE_TAKEN_PCT, 1, "ВХОДЯЩИЙ УРОН ПО AR" },
+    { WCH_RP_FALL_RESIST_BONUS_PCT, 1, "РЕЗИСТ СРЫВУ" },
+    { WCH_RP_DREAD_SAVE_BONUS_PCT, 1, "СПАСЕНИЕ В ДРЕДНОУТА" },
+    { WCH_RP_AUSPEX_COOLDOWN_PCT, 1, "ПЕРЕЗАРЯДКА АУСПЕКС" },
+    { WCH_RP_PARRY_AR_RESTORE_PCT, 1, "ПАРИРОВАНИЕ: AR" },
+    { WCH_RP_BEAM_SPEED_PCT, 1, "СКОРОСТЬ ЛУЧА РАДАРА" },
+    { WCH_RP_BLIP_FADE_PCT, 1, "УГАСАНИЕ БЛИПОВ" },
+    { WCH_RP_PARRY_NO_THIRST, 2, "ПАРИРОВАНИЕ БЕЗ ЖАЖДЫ" },
+    { WCH_RP_SWARM_HIGHLIGHT, 2, "СТАИ НА РАДАРЕ ВИДНЫ" },
+    { WCH_RP_CHALICE_NO_RAGE, 2, "ЧАША БЕЗ ЯРОСТИ" },
+    { WCH_RP_EVERY_3RD_CRIT_DOUBLE, 2, "КАЖДЫЙ 3-Й КРИТ X2" },
+    { WCH_RP_CENTER_AUTOKILL_SINGLE, 2, "АВТОКАЗНЬ ОДИНОЧНЫХ" },
+    { WCH_RP_MISS_NO_RAGE, 2, "ПРОМАХ БЕЗ ЯРОСТИ" },
+    { WCH_RP_DREAD_SAVE_GUARANTEE, 2, "СПАСЕНИЕ В ДРЕДНОУТА 100%" },
+    { WCH_RP_GUARD_KEY, 2, "КЛЮЧ ГВАРДИИ (ПЕРО)" }
+};
+
+void wah_relic_summary_build(const wah_progress *p, wah_relic_summary *out)
+{
+    size_t i;
+    uint8_t n = 0u;
+
+    if (out == NULL) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    if (p == NULL) {
+        return;
+    }
+    out->relic_count = wah_relic_count(p);
+    for (i = 0u; i < sizeof(g_relic_sum_rows) / sizeof(g_relic_sum_rows[0]); i++) {
+        const wah_relic_sum_row *row = &g_relic_sum_rows[i];
+        int16_t v = wah_relic_param_sum(p, row->key);
+
+        if (v == 0) {
+            continue;
+        }
+        if (n >= (uint8_t)WAH_RELIC_SUMMARY_MAX) {
+            break;
+        }
+        if (row->kind == 2u) {
+            snprintf(out->lines[n], WAH_RELIC_SUMMARY_LINE, "%s", row->label);
+        } else if (row->kind == 1u) {
+            snprintf(out->lines[n], WAH_RELIC_SUMMARY_LINE, "%s %+d%%", row->label, (int)v);
+        } else {
+            snprintf(out->lines[n], WAH_RELIC_SUMMARY_LINE, "%s %+d", row->label, (int)v);
+        }
+        n++;
+    }
+    out->line_count = n;
+}
+
 int wah_achievement_has(const wah_progress *p, uint8_t idx)
 {
     if (p == NULL || idx >= (uint8_t)WAH_ACHIEVEMENTS_MAX) {

@@ -327,6 +327,7 @@ typedef struct Emu {
     int relic_cursor;
     int chron_tab;
     int chron_scroll;
+    int dossier_scroll; /* T-0118: скролл сводки реликвий на экране Досье */
     int cog_cursor;
     int cog_confirm;
     int brightness_idx;
