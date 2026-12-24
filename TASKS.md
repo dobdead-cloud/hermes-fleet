@@ -1415,7 +1415,7 @@ Issue: #90
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0127 | agent: vm | status: review
+### T-0127 | agent: vm | status: done (ревью: принято — selftest 1755/0, юнит-тесты 23/23, relic_utility 33/0 воспроизведены; числа сверены с T-0122; #36 на решение владельца)
 
 Issue: #91
 
