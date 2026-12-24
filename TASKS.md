@@ -1443,7 +1443,7 @@ Issue: #91
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0128 | agent: home | status: todo
+### T-0128 | agent: home | status: review
 
 Issue: #92
 
