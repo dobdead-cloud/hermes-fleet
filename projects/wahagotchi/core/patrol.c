@@ -241,6 +241,58 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
     wah_progression_achievements_sync(g);
 }
 
+/* T-0131: досрочный отзыв автономного патруля (1–3 ч). Награды — ноль
+ * (XP, рекв., фраги, реликвии), штрафы как при эвакуации: TH +5 (источник
+ * ЭВАК), RG +3 (как эвакуация), HP = min(текущее, 20% maxHP); таймер
+ * остановлен, отчёт — сводка с «ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН». */
+int wah_patrol_cancel(wah_game *g)
+{
+    uint32_t maxhp;
+    uint32_t cap;
+    uint8_t h;
+
+    if (g == NULL || g->marine.activeActionType != WAH_ACTION_PATROL) {
+        return -1;
+    }
+    h = g->marine.actionParam;
+    if (h < 1u) {
+        h = 1u;
+    }
+    if (h > 3u) {
+        h = 3u;
+    }
+    /* Штрафы эвакуации: Жажда +5, Ярость +3 (источник — эвакуация). */
+    wah_curse_add_thirst_src(g, WAH_PATROL_CANCEL_TH, WAH_CURSE_SRC_EVAC);
+    wah_curse_add_rage_src(g, WAH_PATROL_CANCEL_RG, WAH_CURSE_SRC_EVAC);
+    /* Тяжёлое ранение: HP не выше 20% maxHP, не ниже 1. */
+    maxhp = (uint32_t)wah_max_hp(&g->progress, &g->marine);
+    cap = maxhp * WAH_PATROL_CANCEL_HP_PCT / 100u;
+    if (maxhp > 0u && cap < 1u) {
+        cap = 1u;
+    }
+    if ((uint32_t)g->marine.hp > cap) {
+        g->marine.hp = (uint16_t)cap;
+    }
+    /* Сводка: награды обнулены, как при эвакуации. */
+    g->report.valid = 1u;
+    g->report.kind = WAH_REPORT_PATROL_CANCEL;
+    g->report.sector = game_pick_sector(g);
+    g->report.evac = 1u;
+    g->report.died = 0u;
+    g->report.duration_h = h;
+    g->report.kills = 0u;
+    g->report.missed = 0u;
+    g->report.ar_dmg = 0u;
+    g->report.hp_dmg = 0u;
+    g->report.xp = 0u;
+    g->report.req = 0u;
+    g->report.relic = -1;
+    g->marine.activeActionType = WAH_ACTION_RESULT;
+    g->marine.actionParam = 0u;
+    g->marine.actionEndEpoch = g->marine.lastUpdateEpoch;
+    return 0;
+}
+
 void wah_patrol_complete(wah_game *g)
 {
     wah_patrol_complete_ex(g, 0u);

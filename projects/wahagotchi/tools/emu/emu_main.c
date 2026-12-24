@@ -8998,6 +8998,139 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: Z21 T-0129 crosshair-on-melee/damage-nearest-then-beam/two-melee/no-target=ok\n");
     }
 
+    /* ==== Z22. T-0131: отзыв патруля — ОТОЗВАТЬ? [B] ДА / [C] НЕТ, 0 наград,
+     * TH +5, HP = min(текущее, 20% maxHP), RG +3, патруль снят, боец свободен ==== */
+    {
+        int maxhp;
+        int cap;
+        uint32_t req0;
+        uint32_t xp0;
+        uint32_t kills0;
+        uint32_t sorties0;
+
+        emu_init(&e, seed + 260u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE); /* TITLE -> MAIN */
+        e.g.marine.hp = 80u;
+        e.g.marine.armor = 50u;
+        e.g.marine.thirst = 20u;
+        e.g.marine.rage = 10u;
+        e.g.progress.requisitionPoints = 7u;
+        e.g.marine.xp = 0u;
+        e.g.marine.killsTotal = 0u;
+        e.g.marine.sortiesDone = 0u;
+        req0 = e.g.progress.requisitionPoints;
+        xp0 = e.g.marine.xp;
+        kills0 = e.g.marine.killsTotal;
+        sorties0 = e.g.marine.sortiesDone;
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE); /* список ВЫСАДКИ */
+        t_sortie_pick_mode(&t, 2); /* ПОИСКОВАЯ МИССИЯ */
+        t_check(&t, e.sortie_screen == 1 && e.sortie_mode == 1,
+                "Z22: экран поисковой миссии (патрули)");
+        t_tap(&t, SDLK_SPACE); /* патруль 1 ч -> заставка «ВЫСАДКА» */
+        t_tap(&t, SDLK_SPACE); /* [B] скип заставки */
+        t_check(&t, e.g.state == ST_PATROL_AWAY &&
+                        e.g.marine.activeActionType == WAH_ACTION_PATROL &&
+                        e.g.marine.actionParam == 1u,
+                "Z22: патруль 1 ч активен");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 195, 239, 206, EMU_COL_RED_BRIGHT) > 0,
+                "Z22: экран патруля — подсказка «ДОЛГО [B] — ОТОЗВАТЬ»");
+        t_shot(&t, "t0131_patrol_away");
+        t_hold(&t, SDLK_SPACE, 1100.0); /* долгое [B] */
+        t_check(&t, e.patrol_cancel_confirm == 1 &&
+                        e.g.marine.activeActionType == WAH_ACTION_PATROL &&
+                        e.g.state == ST_PATROL_AWAY,
+                "Z22: долгое [B] — подтверждение «ОТОЗВАТЬ?»");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 20, 62, 219, 173, EMU_COL_RED_BRIGHT) > 0 &&
+                        zone_color_pixels(&e, 20, 62, 219, 173, EMU_COL_GOLD_BRIGHT) > 0,
+                "Z22: модалка ОТОЗВАТЬ? [B] ДА / [C] НЕТ нарисована");
+        t_shot(&t, "t0131_confirm");
+        t_tap(&t, SDLK_RIGHT); /* [C] НЕТ */
+        t_check(&t, e.patrol_cancel_confirm == 0 &&
+                        e.g.marine.activeActionType == WAH_ACTION_PATROL &&
+                        e.g.state == ST_PATROL_AWAY && e.g.marine.thirst == 20u &&
+                        e.g.marine.hp == 80u,
+                "Z22: [C] НЕТ — патруль не отменён");
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.patrol_cancel_confirm == 1, "Z22: повторно открыта модалка");
+        t_tap(&t, SDLK_SPACE); /* [B] ДА */
+        t_check(&t, e.patrol_cancel_confirm == 0 && e.g.state == ST_RESULT &&
+                        e.g.report.valid == 1u &&
+                        e.g.report.kind == WAH_REPORT_PATROL_CANCEL &&
+                        e.g.report.evac == 1u,
+                "Z22: [B] ДА — патруль отозван, сводка");
+        t_check(&t, e.g.report.xp == 0u && e.g.report.req == 0u &&
+                        e.g.report.kills == 0u && e.g.report.missed == 0u &&
+                        e.g.report.ar_dmg == 0u && e.g.report.hp_dmg == 0u &&
+                        e.g.report.relic == -1,
+                "Z22: награды 0 (XP/рекв/фраги/урон/реликвии)");
+        t_check(&t, e.g.progress.requisitionPoints == req0 && e.g.marine.xp == xp0 &&
+                        e.g.marine.killsTotal == kills0 &&
+                        e.g.marine.sortiesDone == sorties0,
+                "Z22: счётчики наград не изменились");
+        maxhp = (int)wah_max_hp(&e.g.progress, &e.g.marine);
+        cap = maxhp * (int)WAH_PATROL_CANCEL_HP_PCT / 100;
+        if (maxhp > 0 && cap == 0) {
+            cap = 1;
+        }
+        t_check(&t, e.g.marine.hp == (uint16_t)cap && e.g.marine.hp <= 80u,
+                "Z22: HP = min(80, 20% maxHP) — тяжёлое ранение");
+        t_check(&t, e.g.marine.thirst == 25u && e.g.marine.rage == 13u &&
+                        wah_curse_rg_src(&e.g, WAH_CURSE_SRC_EVAC) == 3 &&
+                        e.g.marine.activeActionType == WAH_ACTION_RESULT &&
+                        e.g.marine.actionParam == 0u &&
+                        e.g.marine.actionEndEpoch == e.g.marine.lastUpdateEpoch,
+                "Z22: TH +5, RG +3 (ЭВАК), таймер/счётчик патруля сняты");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 168, 239, 180, EMU_COL_RED_BRIGHT) > 0,
+                "Z22: сводка — «ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН»");
+        t_shot(&t, "t0131_result_cancel");
+        t_tap(&t, SDLK_RIGHT); /* [C] ПРОДОЛЖИТЬ */
+        t_check(&t, e.g.state == ST_MAIN && e.g.marine.activeActionType == WAH_ACTION_NONE,
+                "Z22: после сводки патруль снят, боец свободен");
+        t_check(&t, fsm_start_patrol(&e.g, 1u, e.epoch) == 0,
+                "Z22: после отмены снова можно в патруль");
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 196, 239, 205, EMU_COL_RED_BRIGHT) > 0,
+                "Z22: в Логове на Мостике подсказка «ДОЛГО [C] — ОТОЗВАТЬ»");
+        t_shot(&t, "t0131_bridge_patrol");
+        t_hold(&t, SDLK_RIGHT, 1100.0); /* долгое [C] */
+        t_check(&t, e.patrol_cancel_confirm == 1 && e.g.state == ST_MAIN,
+                "Z22: долгое [C] в Логове — подтверждение ОТОЗВАТЬ?");
+        t_tap(&t, SDLK_RIGHT); /* [C] НЕТ */
+        t_check(&t, e.patrol_cancel_confirm == 0 &&
+                        e.g.marine.activeActionType == WAH_ACTION_PATROL,
+                "Z22: [C] НЕТ в Логове — патруль жив");
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE); /* список ВЫСАДКИ (активное задание) */
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0,
+                "Z22: список ВЫСАДКИ при активном патруле");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 0, 176, 239, 192, EMU_COL_RED_BRIGHT) > 0,
+                "Z22: в списке активное задание — «[B] ОТОЗВАТЬ»");
+        t_shot(&t, "t0131_list_recall");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.patrol_cancel_confirm == 1 && e.g.state == ST_LIST,
+                "Z22: [B] в списке активных заданий — ОТОЗВАТЬ?");
+        e.g.marine.hp = 10u; /* ниже потолка 20% — остаётся 10 */
+        t_tap(&t, SDLK_SPACE); /* [B] ДА */
+        t_check(&t, e.g.state == ST_RESULT &&
+                        e.g.report.kind == WAH_REPORT_PATROL_CANCEL &&
+                        e.g.marine.hp == 10u,
+                "Z22: HP 10 < 20% — остаётся 10; сводка отзыва");
+        t_tap(&t, SDLK_RIGHT); /* [C] ПРОДОЛЖИТЬ */
+        t_check(&t, e.g.state == ST_MAIN && e.g.marine.activeActionType == WAH_ACTION_NONE,
+                "Z22: патруль снят, боец свободен");
+        t_check(&t, fsm_start_sortie(&e.g, 2u, e.epoch) == 0,
+                "Z22: после отмены снова можно в вылазку");
+        WAH_PRINTF("selftest: Z22 T-0131 recall patrol (confirm/0 rewards/TH+5/HP20/RG+3/freed)=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();

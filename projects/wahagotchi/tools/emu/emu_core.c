@@ -311,6 +311,7 @@ void emu_reset_progress(Emu *e)
     e->dossier_scroll = 0;
     e->cog_cursor = 0;
     e->cog_confirm = 0;
+    e->patrol_cancel_confirm = 0;
     e->memorial_cursor = 0;
     e->splash_active = 0;
     e->splash_done = 0;
@@ -1379,11 +1380,46 @@ static void ritual_apply_selected(Emu *e)
     e->dirty = 1;
 }
 
+/* T-0131: отзыв активного патруля — подтверждение «ОТОЗВАТЬ? [B] ДА / [C] НЕТ».
+ * Доступно на экране активного патруля (долгое [B]), в Логове на Мостике
+ * (долгое [C]) и в списке ВЫСАДКИ, пока патруль идёт ([B] — ОТОЗВАТЬ). */
+static void patrol_cancel_yes(Emu *e)
+{
+    if (e == NULL) {
+        return;
+    }
+    e->patrol_cancel_confirm = 0;
+    if (wah_patrol_cancel(&e->g) == 0) {
+        fsm_set_state(&e->g, ST_RESULT);
+        e->dirty = 1;
+    }
+    sync_after_core(e);
+}
+
+static void handle_long_c(Emu *e)
+{
+    if (e == NULL || e->patrol_cancel_confirm) {
+        return;
+    }
+    if (e->g.state == ST_MAIN && e->g.marine.activeActionType == WAH_ACTION_PATROL) {
+        e->patrol_cancel_confirm = 1;
+        e->dirty = 1;
+    }
+}
+
 static void handle_short_ac(Emu *e, int button)
 {
     int delta = (button == EMU_BTN_A) ? -1 : 1;
 
     if (e == NULL) {
+        return;
+    }
+    if (e->patrol_cancel_confirm) {
+        /* Модалка отзыва: [C] НЕТ — закрыть, [A] игнорируется. */
+        if (button == EMU_BTN_C) {
+            e->patrol_cancel_confirm = 0;
+            e->dirty = 1;
+        }
         return;
     }
     if (e->rankup_active) {
@@ -1692,6 +1728,10 @@ static int map_plaque_dismiss(Emu *e)
 static void handle_short_b(Emu *e)
 {
     if (e == NULL) {
+        return;
+    }
+    if (e->patrol_cancel_confirm) {
+        patrol_cancel_yes(e); /* [B] ДА — отозвать патруль */
         return;
     }
     if (e->loadout_active) {
@@ -2005,6 +2045,12 @@ static void handle_short_b(Emu *e)
             if (e->sortie_screen == 0) {
                 /* T-0125: список ВЫСАДКИ — [B] входит в выбранный пункт:
                  * 0 МИССИИ, 1 ЗАЧИСТКА СКИТАЛЬЦА (радар), 2 ПОИСКОВАЯ МИССИЯ (патруль). */
+                if (e->g.marine.activeActionType == WAH_ACTION_PATROL) {
+                    /* T-0131: активное задание — пункт «ОТОЗВАТЬ» (подтверждение). */
+                    e->patrol_cancel_confirm = 1;
+                    e->dirty = 1;
+                    break;
+                }
                 if (emu_busy_toast(e)) {
                     break; /* T-0103 (доп. 23.12): высадки/поисковые закрыты */
                 }
@@ -2187,6 +2233,9 @@ static void handle_long_b(Emu *e)
     if (e == NULL) {
         return;
     }
+    if (e->patrol_cancel_confirm) {
+        return; /* T-0131: в модалке отзыва долгое [B] ничего не делает */
+    }
     if (e->loadout_active) {
         emu_loadout_close(e);
         return;
@@ -2249,6 +2298,13 @@ static void handle_long_b(Emu *e)
         break; /* T-0101: итоги закрываются только [C] ДАЛЬШЕ, долгое [B] не работает */
     case ST_SLEEP:
         fsm_wake(&e->g, e->epoch);
+        e->dirty = 1;
+        break;
+    case ST_PATROL_AWAY:
+        /* T-0131: долгое [B] на экране активного патруля — «ОТОЗВАТЬ?» */
+        if (e->g.marine.activeActionType == WAH_ACTION_PATROL) {
+            e->patrol_cancel_confirm = 1;
+        }
         e->dirty = 1;
         break;
     default:
@@ -2631,6 +2687,14 @@ void emu_update(Emu *e, double dt_ms)
         e->btn_long_fired[EMU_BTN_B] = 1;
         handle_long_b(e);
     }
+    /* T-0131: долгое [C] (1 с) в Логове на Мостике — отзыв патруля. */
+    if (e->g.state == ST_MAIN && e->btn_down[EMU_BTN_C] &&
+        !e->btn_long_fired[EMU_BTN_C] &&
+        e->now_ms - e->btn_down_ms[EMU_BTN_C] >= 1000.0 &&
+        !e->btn_suppress[EMU_BTN_C]) {
+        e->btn_long_fired[EMU_BTN_C] = 1;
+        handle_long_c(e);
+    }
     /* Автоповтор A/C. */
     for (i = 0; i < EMU_BTN_COUNT; i++) {
         if (i == EMU_BTN_B || !e->btn_down[i] || e->btn_suppress[i] ||
@@ -2687,6 +2751,11 @@ void emu_update(Emu *e, double dt_ms)
             }
         }
         sync_after_core(e);
+        if (e->patrol_cancel_confirm &&
+            e->g.marine.activeActionType != WAH_ACTION_PATROL) {
+            e->patrol_cancel_confirm = 0; /* патруль завершился сам — модалку закрыть */
+            e->dirty = 1;
+        }
         /* T-0096: клин/перегрев — крупное сообщение по центру радара на 1–2 с. */
         if (e->g.state == ST_SORTIE && e->g.radar.status == WAH_RADAR_ACTIVE) {
             if (e->g.radar.jammed && !e->radar_prev_jammed) {
