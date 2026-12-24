@@ -1607,10 +1607,10 @@ static void render_bridge(Emu *e)
     fb_rect(e, 0, 0, EMU_W, 18, EMU_COL_DARK);
     draw_icon(e, IC_PAGE_BRIDGE, 3, 1, 100);
     fb_text(e, 23, 5, "МОСТИК", EMU_COL_FG, 1);
-    if (fsm_indicator_60x(&e->g)) {
+    if (fsm_indicator_x5(&e->g)) {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
         uint16_t c = phase ? EMU_COL_GOLD : EMU_COL_GOLD_BRIGHT;
-        fb_text_right(e, 236, 5, "[60x]", c, 1);
+        fb_text_right(e, 236, 5, "[X5]", c, 1);
     }
     fb_rect(e, 0, 17, EMU_W, 1, EMU_COL_FG_DIM);
 
@@ -2973,9 +2973,9 @@ static void render_cogitator(Emu *e)
     snprintf(sub[0], sizeof(sub[0]), "ПОДСВЕТКА ЭКРАНА");
     snprintf(value[1], sizeof(value[1]), "ЗВУК: %s", e->sound_on ? "ВКЛ" : "ВЫКЛ");
     snprintf(sub[1], sizeof(sub[1]), "СИНТЕЗ КВАДРАТНЫХ ВОЛН");
-    snprintf(value[2], sizeof(value[2]), "ВРЕМЯ: %s",
-             (game_time_scale(&e->g) == 60u) ? "60x" : "1x");
-    snprintf(sub[2], sizeof(sub[2]), "ТЕСТ-РЕЖИМ: ТАЙМЕРЫ /60, XP X5");
+    snprintf(value[2], sizeof(value[2]), "УСКОРЕНИЕ: %s",
+             (game_time_scale(&e->g) == 5u) ? "X5" : "X1");
+    snprintf(sub[2], sizeof(sub[2]), "XP X5 · ЛЕЧЕНИЯ И ПАТРУЛИ /5");
     if (e->cog_confirm) {
         snprintf(value[3], sizeof(value[3]), "СБРОС: [B] ПОДТВЕРДИТЬ");
     } else {
@@ -2998,9 +2998,9 @@ static void render_cogitator(Emu *e)
         fb_text(e, 32, y + 5, value[i], col, 1);
         fb_text(e, 32, y + 19, sub[i], EMU_COL_STEEL, 1);
     }
-    if (game_time_scale(&e->g) == 60u) {
+    if (game_time_scale(&e->g) == 5u) {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
-        fb_text_right(e, 236, 6, "[60x]", phase ? EMU_COL_GOLD : EMU_COL_GOLD_BRIGHT, 1);
+        fb_text_right(e, 236, 6, "[X5]", phase ? EMU_COL_GOLD : EMU_COL_GOLD_BRIGHT, 1);
     }
     render_footer(e, in_list ? "[A/C] ВЫБОР [B] ИЗМЕНИТЬ ДОЛГО [B] НАЗАД"
                              : "[A/C] СТРАНИЦА [B] ВЫБОР");

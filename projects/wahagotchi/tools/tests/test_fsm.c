@@ -135,13 +135,13 @@ int main(void)
     fsm_title_status(&g, status, sizeof(status));
     CHECK(strcmp(status, "НОВЫЙ РЕКРУТ") == 0);
 
-    /* Условие индикатора [60x] и переключение timeScale */
-    CHECK(fsm_indicator_60x(&g) == 0);
-    game_set_time_scale(&g, 60u, 9000u);
-    CHECK(fsm_indicator_60x(&g) == 1);
+    /* Условие индикатора [X5] и переключение timeScale (T-0132: 1 ↔ 5) */
+    CHECK(fsm_indicator_x5(&g) == 0);
+    game_set_time_scale(&g, 5u, 9000u);
+    CHECK(fsm_indicator_x5(&g) == 1);
     CHECK(g.marine.lastUpdateEpoch == 9000u);
     game_set_time_scale(&g, 1u, 9500u);
-    CHECK(fsm_indicator_60x(&g) == 0);
+    CHECK(fsm_indicator_x5(&g) == 0);
 
     /* sync_priorities: BOOT → TITLE */
     g.state = ST_BOOT;

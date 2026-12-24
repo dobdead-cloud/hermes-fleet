@@ -55,7 +55,8 @@ uint8_t game_time_scale(const wah_game *g)
     if (g == NULL) {
         return 1u;
     }
-    return (g->progress.timeScale == 60u) ? 60u : 1u;
+    /* T-0132: режим «УСКОРЕНИЕ ×5» — множитель 5 (было 60). */
+    return (g->progress.timeScale == 5u) ? 5u : 1u;
 }
 
 void game_set_time_scale(wah_game *g, uint8_t ts, uint32_t nowEpoch)
@@ -63,7 +64,7 @@ void game_set_time_scale(wah_game *g, uint8_t ts, uint32_t nowEpoch)
     if (g == NULL) {
         return;
     }
-    if (ts != 1u && ts != 60u) {
+    if (ts != 1u && ts != 5u) {
         return;
     }
     g->progress.timeScale = ts;
@@ -83,7 +84,8 @@ uint32_t game_scaled_seconds(const wah_game *g, uint32_t baseSec)
 
 uint32_t game_xp_mult(const wah_game *g)
 {
-    return (game_time_scale(g) == 60u) ? 5u : 1u;
+    /* T-0132: XP ×5 при включённом режиме «УСКОРЕНИЕ ×5». */
+    return (game_time_scale(g) == 5u) ? 5u : 1u;
 }
 
 int game_is_death_company(const wah_game *g)
@@ -127,9 +129,10 @@ uint8_t game_patrol_mask(const wah_game *g)
 uint32_t game_sortie_duration_ms(const wah_game *g, uint8_t duration_min)
 {
     uint32_t base = (uint32_t)duration_min * 60000u;
-    uint32_t ts = game_time_scale(g);
 
-    return base / (uint32_t)ts;
+    (void)g;
+    /* T-0132: вылазка/радар режимом «УСКОРЕНИЕ ×5» не ускоряется (×1). */
+    return base;
 }
 
 uint32_t game_patrol_duration_sec(const wah_game *g, uint8_t hours)
@@ -150,7 +153,7 @@ uint32_t game_patrol_duration_sec(const wah_game *g, uint8_t hours)
         }
         base = (uint32_t)v;
     }
-    base = base / ts;
+    base = base / ts; /* T-0132: в режиме «УСКОРЕНИЕ ×5» патруль в 5 раз быстрее */
     if (base < 1u) {
         base = 1u;
     }
@@ -644,7 +647,7 @@ int game_ritual_art_start_choice(wah_game *g, uint32_t nowEpoch, uint8_t hours, 
         hits = 3;
     }
     ts = game_time_scale(g);
-    dur = game_ritual_art_duration_sec(g, hours) / ts; /* T-0119: таймер по игровому времени */
+    dur = game_ritual_art_duration_sec(g, hours) / ts; /* T-0132: в «УСКОРЕНИЕ ×5» таймер Логова /5 */
     if (dur < 1u) {
         dur = 1u;
     }

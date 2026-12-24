@@ -98,6 +98,9 @@ void game_chronicle_add(wah_game *g, uint8_t kind, int16_t a, int16_t b);
 void game_tick(wah_game *g, uint32_t nowEpoch);
 void game_tick_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline);
 
+/* T-0132: «УСКОРЕНИЕ ×5» (timeScale 1 ↔ 5). Масштаб ускоряет ТОЛЬКО XP, таймеры
+ * Логова и длительность патрулей; тики TH/RG, радар, миссии, сон, оффлайн и Рота
+ * Смерти идут по обычному времени (×1). */
 uint8_t game_time_scale(const wah_game *g);
 void game_set_time_scale(wah_game *g, uint8_t ts, uint32_t nowEpoch);
 uint32_t game_scaled_seconds(const wah_game *g, uint32_t baseSec);

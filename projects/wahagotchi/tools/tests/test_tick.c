@@ -21,15 +21,15 @@ int main(void)
     wah_game g;
     wah_tick_result res;
 
-    /* Интервал пассивного тика: 60 мин / 60 с при 60x (T-0075) */
+    /* Интервал пассивного тика: всегда 60 мин, «УСКОРЕНИЕ ×5» его не трогает (T-0132) */
     game_init(&g, 1u, 1000u);
     CHECK(wah_tick_interval_sec(&g) == 3600u);
-    game_set_time_scale(&g, 60u, 5000u);
-    CHECK(g.progress.timeScale == 60u);
+    game_set_time_scale(&g, 5u, 5000u);
+    CHECK(g.progress.timeScale == 5u);
     CHECK(g.marine.lastUpdateEpoch == 5000u);
-    CHECK(wah_tick_interval_sec(&g) == 60u);
+    CHECK(wah_tick_interval_sec(&g) == 3600u);
     game_set_time_scale(&g, 30u, 6000u); /* недопустимое значение игнорируется */
-    CHECK(g.progress.timeScale == 60u);
+    CHECK(g.progress.timeScale == 5u);
     CHECK(g.marine.lastUpdateEpoch == 5000u);
 
     /* T-0075: оффлайн 72 ч — TH +0.5/60 мин (15→51), перелива нет, кап RG 75 */
@@ -51,14 +51,17 @@ int main(void)
     CHECK(g.marine.thirst == 16u);
     CHECK(g.marine.rage == 0u);
 
-    /* 60x: пассивный тик каждые 60 с (300 с = 5 тиков = +5 TH) */
+    /* T-0132: «УСКОРЕНИЕ ×5» пассивный тик НЕ ускоряет — 300 с = 0 тиков, 3600 с = 1 */
     game_init(&g, 4u, 0u);
-    game_set_time_scale(&g, 60u, 0u);
+    game_set_time_scale(&g, 5u, 0u);
     g.marine.thirst = 15u;
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 300u, 0u, &res);
-    CHECK(res.ticks == 5u);
-    CHECK(g.marine.thirst == 20u);
+    CHECK(res.ticks == 0u);
+    CHECK(g.marine.thirst == 15u);
+    wah_tick_advance_ex(&g, 3600u, 0u, &res);
+    CHECK(res.ticks == 1u);
+    CHECK(g.marine.thirst == 16u);
 
     /* T-0117/T-0120: перелив TH==100 → RG +1 за 4 ч (25 сотых / 60 мин онлайн) */
     game_init(&g, 5u, 0u);
@@ -132,13 +135,13 @@ int main(void)
     CHECK(g.progress.requisitionPoints == g.report.req);
     CHECK(g.marine.lastUpdateEpoch == 3601u);
 
-    /* Патруль 1 ч в 60x: 60 с, XP ×5 */
+    /* Патруль 1 ч в «УСКОРЕНИЕ ×5»: 720 с (3600/5), XP ×5 */
     game_init(&g, 9u, 0u);
-    game_set_time_scale(&g, 60u, 0u);
+    game_set_time_scale(&g, 5u, 0u);
     g.marine.lastUpdateEpoch = 0u;
     CHECK(wah_patrol_start(&g, 1u, 0u) == 0);
-    CHECK(g.marine.actionEndEpoch == 60u);
-    wah_tick_advance_ex(&g, 61u, 1u, &res);
+    CHECK(g.marine.actionEndEpoch == 720u);
+    wah_tick_advance_ex(&g, 721u, 1u, &res);
     CHECK(res.patrol_done == 1u);
     CHECK(g.report.valid == 1u);
     CHECK(g.report.xp == ((uint32_t)g.report.kills * 6u + 40u) * 5u);
@@ -162,12 +165,12 @@ int main(void)
         CHECK(g.marine.rage == 15u);
     }
 
-    /* Искусство 60x: 6 ч / 60 = 6 мин (360 с) */
+    /* Искусство ×5: 6 ч / 5 = 4320 с */
     game_init(&g, 11u, 0u);
-    game_set_time_scale(&g, 60u, 0u);
+    game_set_time_scale(&g, 5u, 0u);
     CHECK(game_ritual_art_start(&g, 0u) == 0);
     CHECK(g.marine.activeActionType == WAH_ACTION_RITUAL_ART);
-    CHECK(g.marine.actionEndEpoch == 360u);
+    CHECK(g.marine.actionEndEpoch == 4320u);
     {
         uint32_t end = g.marine.actionEndEpoch;
         wah_tick_advance_ex(&g, end, 0u, &res);

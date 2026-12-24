@@ -54,7 +54,7 @@ void fsm_dc_screen_ack(struct wah_game *g);
 void fsm_memorial_successor(struct wah_game *g);
 void fsm_new_recruit_ack(struct wah_game *g);
 void fsm_sync_priorities(struct wah_game *g);
-int fsm_indicator_60x(const struct wah_game *g);
+int fsm_indicator_x5(const struct wah_game *g);
 void fsm_title_status(const struct wah_game *g, char *out, size_t cap);
 
 #endif /* WAH_FSM_H */

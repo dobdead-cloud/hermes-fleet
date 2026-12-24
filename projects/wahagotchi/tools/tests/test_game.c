@@ -275,9 +275,9 @@ int main(void)
     CHECK(g.marine.xp == 60u); /* T-0127: 40 × +50% */
     CHECK(g.progress.requisitionPoints == 22u); /* T-0127: 15 × +50% */
 
-    /* В 60x награда Приказа дня: XP ×5, реквизиция не умножается */
+    /* В «УСКОРЕНИЕ ×5» награда Приказа дня: XP ×5, реквизиция не умножается */
     game_init(&g, 12u, 0u);
-    game_set_time_scale(&g, 60u, 0u);
+    game_set_time_scale(&g, 5u, 0u);
     (void)game_daily_assign(&g, 1u);
     game_daily_progress(&g, 1u);
     CHECK(game_daily_claim(&g) == 0);

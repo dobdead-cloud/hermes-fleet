@@ -487,16 +487,16 @@ int main(void)
     CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
     CHECK(wah_achievement_has(&g.progress, 2u)); /* Холодный ствол */
 
-    /* timeScale 60: вылазка 2 мин → 2 с, XP ×5 */
+    /* T-0132: «УСКОРЕНИЕ ×5» — вылазка 2 мин остаётся 120000 мс (радар ×1), XP ×5 */
     game_init(&g, 26u, 1000u);
-    game_set_time_scale(&g, 60u, 1000u);
+    game_set_time_scale(&g, 5u, 1000u);
     CHECK(start_radar(&g, 2u));
-    CHECK(g.radar.duration_ms == 2000u);
-    CHECK(g.marine.actionEndEpoch == 1000u + 2u);
+    CHECK(g.radar.duration_ms == 120000u);
+    CHECK(g.marine.actionEndEpoch == 1000u + 120u);
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 0u);
     CHECK(wah_radar_press_b(&g) == 1);
     CHECK(g.radar.xp_frag == 5u); /* T-0126: 1×5 */
-    wah_radar_advance(&g, 2000u);
+    wah_radar_advance(&g, 120000u);
     CHECK(g.report.valid == 1u);
     CHECK(g.report.xp == 130u); /* T-0126: 5 + 25×5 */
 

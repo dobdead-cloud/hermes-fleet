@@ -19,7 +19,8 @@ static void fill_game(wah_game *g)
     int i;
 
     game_init(g, 0x123456789ABCDEF0ULL, 1000u);
-    g->progress.timeScale = 60u;
+    /* T-0132: «УСКОРЕНИЕ ×5» — timeScale 5 (legacy 60 мигрирует в 5, см. ниже) */
+    g->progress.timeScale = 5u;
     g->progress.requisitionPoints = 321u;
     g->progress.dailyQuestType = 5u;
     g->progress.dailyQuestProgress = 3u;
@@ -153,7 +154,7 @@ int main(void)
     CHECK(save_deserialize(&g2, buf, len) == 0);
     CHECK(g2.state == ST_TITLE);
     CHECK(g2.progress.saveVersion == 8u); /* T-0119 */
-    CHECK(g2.progress.timeScale == 60u);
+    CHECK(g2.progress.timeScale == 5u); /* T-0132: «УСКОРЕНИЕ ×5» */
     CHECK(g2.progress.requisitionPoints == 321u);
     CHECK(g2.progress.dailyQuestType == 5u);
     CHECK(g2.progress.dailyQuestProgress == 3u);
@@ -246,6 +247,20 @@ int main(void)
     len2 = save_serialize(&g2, buf2, sizeof(buf2));
     CHECK(len2 == len);
     CHECK(memcmp(buf, buf2, len) == 0);
+
+    /* T-0132: старый сейв с 60 (60x) при чтении мигрирует в 5 («УСКОРЕНИЕ ×5») */
+    {
+        static uint8_t legacy[WAH_SAVE_BLOB_MAX];
+        size_t llen;
+
+        game_init(&g2, 7u, 0u);
+        g2.progress.timeScale = 60u;
+        llen = save_serialize(&g2, legacy, sizeof(legacy));
+        CHECK(llen > 0u);
+        game_init(&g2, 8u, 0u);
+        CHECK(save_deserialize(&g2, legacy, llen) == 0);
+        CHECK(g2.progress.timeScale == 5u);
+    }
 
     /* v2: несовпадение версии → чистый сброс (новый Скаут) */
     buf[4] = 2u;

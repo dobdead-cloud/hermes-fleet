@@ -78,12 +78,12 @@ int main(void)
     CHECK(g.marine.rank == WAH_RANK_TERMINATOR);
     CHECK(g.marine.level == 31u);
 
-    /* XP: timeScale 60 → ×5; бонус реликвий */
+    /* XP: «УСКОРЕНИЕ ×5» (timeScale 5) → ×5; бонус реликвий */
     game_init(&g, 5u, 0u);
     CHECK(wah_progression_award_xp(&g, 10u) == 10u);
     CHECK(g.marine.xp == 10u);
-    game_set_time_scale(&g, 60u, 100u);
-    CHECK(g.progress.timeScale == 60u);
+    game_set_time_scale(&g, 5u, 100u);
+    CHECK(g.progress.timeScale == 5u);
     CHECK(g.marine.lastUpdateEpoch == 100u);
     CHECK(wah_progression_award_xp(&g, 10u) == 50u);
     CHECK(g.marine.xp == 60u);

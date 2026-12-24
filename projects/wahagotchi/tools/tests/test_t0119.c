@@ -126,11 +126,11 @@ int main(void)
     CHECK(g.marine.thirst == 0u);
     CHECK(g.marine.rage == 28u); /* −12 */
 
-    /* 60x: 6 ч / 60 = 360 с, 12 ч / 60 = 720 с */
+    /* «УСКОРЕНИЕ ×5»: 6 ч / 5 = 4320 с */
     game_init(&g, 10u, 0u);
-    game_set_time_scale(&g, 60u, 0u);
+    game_set_time_scale(&g, 5u, 0u);
     CHECK(game_ritual_art_start_choice(&g, 0u, 6u, 3) == 0);
-    CHECK(g.marine.actionEndEpoch == 360u);
+    CHECK(g.marine.actionEndEpoch == 4320u);
     CHECK(game_ritual_art_duration_sec(NULL, 12u) == 43200u);
 
     /* --- 8. Дредноут: Жажда всё равно в ноль (без ×0.5 сброса) --- */

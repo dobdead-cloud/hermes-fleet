@@ -176,7 +176,7 @@ void wah_radar_start(wah_game *g, uint8_t duration_min, uint32_t nowEpoch)
     r->status = WAH_RADAR_ACTIVE;
     r->duration_min = duration_min;
     r->rings = (duration_min == 5u) ? 4u : 3u;
-    r->scale = game_time_scale(g);
+    r->scale = 1u; /* T-0132: радар/вылазка режимом «УСКОРЕНИЕ ×5» не ускоряются */
     r->sector = game_pick_sector(g);
     g->selectedSector = r->sector;
     r->duration_ms = game_sortie_duration_ms(g, duration_min);

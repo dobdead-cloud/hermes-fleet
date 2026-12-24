@@ -284,12 +284,13 @@ void fsm_sync_priorities(wah_game *g)
     }
 }
 
-int fsm_indicator_60x(const wah_game *g)
+int fsm_indicator_x5(const wah_game *g)
 {
     if (g == NULL) {
         return 0;
     }
-    return g->progress.timeScale == 60u;
+    /* T-0132: маркер [X5] при включённом «УСКОРЕНИЕ ×5». */
+    return g->progress.timeScale == 5u;
 }
 
 void fsm_title_status(const wah_game *g, char *out, size_t cap)

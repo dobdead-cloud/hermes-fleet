@@ -2133,9 +2133,10 @@ static void handle_short_b(Emu *e)
                 emu_toast(e, e->sound_on ? "ЗВУК: ВКЛ" : "ЗВУК: ВЫКЛ");
                 break;
             case 2: {
-                uint8_t ts = (game_time_scale(&e->g) == 60u) ? 1u : 60u;
+                /* T-0132: «УСКОРЕНИЕ ×5» — тот же переключатель, 1 ↔ 5. */
+                uint8_t ts = (game_time_scale(&e->g) == 5u) ? 1u : 5u;
                 game_set_time_scale(&e->g, ts, e->epoch);
-                emu_toast(e, ts == 60u ? "ВРЕМЯ: 60x" : "ВРЕМЯ: 1x");
+                emu_toast(e, ts == 5u ? "УСКОРЕНИЕ: X5" : "УСКОРЕНИЕ: X1");
                 (void)emu_save(e);
                 break;
             }

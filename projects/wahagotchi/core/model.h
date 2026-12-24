@@ -85,7 +85,7 @@ typedef struct {
 typedef struct {
     uint8_t saveVersion;
     uint8_t lastNameIndex;
-    uint8_t timeScale;         /* 1 или 60 */
+    uint8_t timeScale;         /* 1 или WAH_TIME_SCALE_ACCEL (5); T-0132: было 1/60 */
     uint8_t relicsUnlocked[WAH_RELIC_BYTES];
     uint16_t achievementsUnlocked; /* 12 бит */
     uint32_t requisitionPoints;

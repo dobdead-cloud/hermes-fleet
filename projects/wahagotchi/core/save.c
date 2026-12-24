@@ -634,7 +634,11 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
         return -7;
     }
     tmp.progress.saveVersion = (uint8_t)WAH_SAVE_VERSION;
-    if (tmp.progress.timeScale != 60u) {
+    /* T-0132: старый сейв с 60 (60x) переводим в 5 — «УСКОРЕНИЕ ×5» остаётся
+     * включённым; любые другие значения — выключен (1). */
+    if (tmp.progress.timeScale == 60u) {
+        tmp.progress.timeScale = 5u;
+    } else if (tmp.progress.timeScale != 5u) {
         tmp.progress.timeScale = 1u;
     }
     if (tmp.radar.parry_target < (int8_t)-1) {

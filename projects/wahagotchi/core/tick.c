@@ -11,9 +11,9 @@
 
 uint32_t wah_tick_interval_sec(const wah_game *g)
 {
-    uint32_t ts = (g != NULL) ? game_time_scale(g) : 1u;
-
-    return WAH_PASSIVE_TICK_SEC / ts;
+    /* T-0132: пассивный тик TH/RG всегда 60 мин — «УСКОРЕНИЕ ×5» его не трогает. */
+    (void)g;
+    return WAH_PASSIVE_TICK_SEC;
 }
 
 /* T-0072: выгорание тела в Роте Смерти — −3 HP каждые 2 ч (7200 игровых сек);
@@ -34,7 +34,7 @@ static void dc_apply_time(wah_game *g, uint32_t real_dt, uint8_t offline)
     if (g == NULL || g->marine.rank != WAH_RANK_DEATH_COMPANY || real_dt == 0u) {
         return;
     }
-    ts = game_time_scale(g);
+    ts = 1u; /* T-0132: выгорание Роты Смерти «УСКОРЕНИЕ ×5» не ускоряет */
     if (ts < 1u) {
         ts = 1u;
     }
