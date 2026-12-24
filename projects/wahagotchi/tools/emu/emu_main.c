@@ -8925,6 +8925,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z21: T-0129 — ближний (ring 1) виден всегда");
         t_check(&t, wah_combat_aim_target(&e.g) == 1,
                 "Z21: T-0129 — крестик на ближнем вне луча (приоритет ближних)");
+        e.flash_until_ms = 0u; /* убрать «ХОЛОСТОЙ» от тапов старта для чистого скрина */
+        e.flash_text[0] = '\0';
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, 74 - 14, 122 - 14, 74 + 14, 122 + 14, EMU_COL_WHITE) > 8 &&
                         zone_color_pixels(&e, 198 - 14, 122 - 14, 198 + 14, 122 + 14,
@@ -8945,6 +8947,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.blips[1].active == 0u && wah_combat_aim_target(&e.g) == 0,
                 "Z21: T-0129 — ближний убит: крестик на дальнем в луче");
+        e.flash_until_ms = 0u;
+        e.flash_text[0] = '\0';
+        emu_render(&e);
+        t_shot(&t, "t0129_crosshair_beam_next");
         e.g.radar.blips[0].lit = 1u;
         e.g.radar.blips[0].lit_age_ms = 0u;
         t_tap(&t, SDLK_SPACE);
@@ -8965,6 +8971,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z21: T-0129 — оба ближних вне луча");
         t_check(&t, wah_combat_aim_target(&e.g) == 1,
                 "Z21: T-0129 — из двух ближних крестик на ближайшем (ring 2)");
+        e.flash_until_ms = 0u;
+        e.flash_text[0] = '\0';
+        emu_render(&e);
+        t_shot(&t, "t0129_two_melee_nearest");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.blips[0].hp == 100u,
                 "Z21: T-0129 — выстрел бьёт ближайшего (ring 2)");
