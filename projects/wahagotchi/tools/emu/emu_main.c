@@ -8130,8 +8130,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             (void)wah_relic_unlock(&e.g.progress, (uint8_t)i);
         }
         wah_relic_summary_build(&e.g.progress, &sum);
-        t_check(&t, sum.relic_count == 40u && sum.line_count == 37u,
-                "Z15: T-0121 все 40 реликвий — 37 агрегированных строк");
+        t_check(&t, sum.relic_count == 40u && sum.line_count == 38u,
+                "Z15: T-0127 все 40 реликвий — 38 агрегированных строк");
         t_check(&t, t_sum_has(&sum, "МАКС HP +35"),
                 "Z15: T-0127 МАКС HP +15+20=+35");
         t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +28%"),
