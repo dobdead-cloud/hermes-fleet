@@ -264,7 +264,13 @@ static void format_remaining(char *out, size_t cap, double ms)
         ms = 0.0;
     }
     sec = (int)((ms + 999.0) / 1000.0);
-    snprintf(out, cap, "ОСТАЛОСЬ: %02d:%02d", sec / 60, sec % 60);
+    if (sec >= 3600) {
+        /* T-0119: Молитва 6/12 ч — часы:минуты:секунды, а не 360:00. */
+        snprintf(out, cap, "ОСТАЛОСЬ: %d:%02d:%02d", sec / 3600,
+                 (sec % 3600) / 60, sec % 60);
+    } else {
+        snprintf(out, cap, "ОСТАЛОСЬ: %02d:%02d", sec / 60, sec % 60);
+    }
 }
 
 /* ==== Ассеты v3 (4bpp, 16 цветов) ==== */
@@ -2232,14 +2238,14 @@ static void render_ritual(Emu *e)
           "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 2/ЗДОР (РОТА: ×1.5)" },
         { "ЖАЖДА: -40", "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
           "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 3 С (00:03)", "ЦЕНА: 20 РЕКВ." },
-        { "ЖАЖДА: -15", "ЯРОСТЬ: БЕЗ ИЗМЕНЕНИЙ (+1/ПРОМАХ)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
-          "БРОНЯ: БЕЗ ИЗМЕНЕНИЙ", "ВРЕМЯ: 15-30 МИН", "ЦЕНА: 0 РЕКВ." }
+        { "МОЛИТВА: 6 Ч", "ЖАЖДА: В НОЛЬ (СБРОС)", "ЯРОСТЬ: -5 (+1/ПРОМАХ)", "ЗДОР: БЕЗ ИЗМЕНЕНИЙ",
+          "ВРЕМЯ: 6 Ч", "ЦЕНА: 0 РЕКВ." }
     };
     static const char *const SHORT_LINES[4] = {
         "РЕМОНТ: ВЫБОР AR ШАГОМ 10, 1 РЕКВ/AR",
         "АПОТЕКАРИОН: ВЫБОР HP ШАГОМ 10, 2 РЕКВ/HP",
         "ЧАША: ЖАЖДА -40, 20 РЕКВ.",
-        "МОЛИТВА: ЖАЖДА -15, 15-30 М"
+        "МОЛИТВА: 6/12 Ч, ЖАЖДА 0, RG -5/-12"
     };
     int act = emu_ritual_active_kind(e);
     int locked = (act != 0) ? 1 : 0;
@@ -2345,6 +2351,22 @@ static void render_ritual(Emu *e)
                 lines[5] = ap[5];
             }
         }
+        if (idx == 3) {
+            /* T-0119: Молитва — выбор 6/12 ч; Жажда в ноль, Ярость −5/−12. */
+            int hours = (e->ritual_prayer_hours == 12) ? 12 : 6;
+            int relief = game_prayer_rg_relief(&e->g, (uint8_t)hours);
+
+            snprintf(ap[0], sizeof(ap[0]), "МОЛИТВА: %d Ч", hours);
+            snprintf(ap[1], sizeof(ap[1]), "ЖАЖДА: В НОЛЬ (СБРОС)");
+            snprintf(ap[2], sizeof(ap[2]), "ЯРОСТЬ: -%d (+1/ПРОМАХ)", relief);
+            snprintf(ap[4], sizeof(ap[4]), "ВРЕМЯ: %d Ч", hours);
+            snprintf(ap[5], sizeof(ap[5]), "ЦЕНА: 0 РЕКВ.");
+            lines[0] = ap[0];
+            lines[1] = ap[1];
+            lines[2] = ap[2];
+            lines[4] = ap[4];
+            lines[5] = ap[5];
+        }
         fb_frame(e, 8, 22, 224, 176, EMU_COL_GOLD);
         fb_frame(e, 11, 25, 218, 170, EMU_COL_FG_DIM);
         fb_text_center(e, 30, NAMES[idx], EMU_COL_GOLD_BRIGHT, 2);
@@ -2383,7 +2405,8 @@ static void render_ritual(Emu *e)
             fb_text_center(e, 164, "ОТКАТ", EMU_COL_GOLD_BRIGHT, 1);
         }
         fb_text_center(e, 178, (idx == 0 || idx == 1) ? "[A]/[C] +-10  [B] НАЧАТЬ"
-                                          : "[B] ПРИМЕНИТЬ",
+                                          : (idx == 3 ? "[A]/[C] 6/12 Ч  [B] НАЧАТЬ"
+                                                      : "[B] ПРИМЕНИТЬ"),
                        blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 1);
         render_footer(e, "ДОЛГО [B] НАЗАД");
         return;

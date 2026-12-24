@@ -142,33 +142,31 @@ int main(void)
     CHECK(g.report.valid == 1u);
     CHECK(g.report.xp == ((uint32_t)g.report.kills * 6u + 40u) * 5u);
 
-    /* Искусство/Молитва: таймер 15–30 мин, чисто снижает TH и RG */
+    /* Искусство/Молитва (T-0119): таймер 6/12 ч, Жажда в ноль, Ярость −5/−12 */
     game_init(&g, 10u, 0u);
     g.marine.lastUpdateEpoch = 0u;
     g.marine.thirst = 60u;
     g.marine.rage = 20u;
     CHECK(game_ritual_art_start(&g, 0u) == 0);
     CHECK(g.marine.activeActionType == WAH_ACTION_RITUAL_ART);
-    CHECK(g.marine.actionEndEpoch >= 900u);
-    CHECK(g.marine.actionEndEpoch <= 1800u);
+    CHECK(g.marine.actionEndEpoch == 21600u); /* T-0119: 6 ч */
     {
         uint32_t end = g.marine.actionEndEpoch;
         wah_tick_advance_ex(&g, end, 0u, &res);
         CHECK(res.art_done == 1u);
         CHECK(g.marine.activeActionType == WAH_ACTION_NONE);
         CHECK(g.progress.ritualArtCount == 1u);
-        /* T-0117: Искусство −15 TH; RG не снижается; пассивных тиков до 1800 с нет */
-        CHECK(g.marine.thirst == 45u);
-        CHECK(g.marine.rage == 20u);
+        /* T-0119: Искусство — Жажда в ноль, Ярость −5, 0 промахов */
+        CHECK(g.marine.thirst == 0u);
+        CHECK(g.marine.rage == 15u);
     }
 
-    /* Искусство 60x: 15–30 с */
+    /* Искусство 60x: 6 ч / 60 = 6 мин (360 с) */
     game_init(&g, 11u, 0u);
     game_set_time_scale(&g, 60u, 0u);
     CHECK(game_ritual_art_start(&g, 0u) == 0);
     CHECK(g.marine.activeActionType == WAH_ACTION_RITUAL_ART);
-    CHECK(g.marine.actionEndEpoch >= 15u);
-    CHECK(g.marine.actionEndEpoch <= 30u);
+    CHECK(g.marine.actionEndEpoch == 360u);
     {
         uint32_t end = g.marine.actionEndEpoch;
         wah_tick_advance_ex(&g, end, 0u, &res);

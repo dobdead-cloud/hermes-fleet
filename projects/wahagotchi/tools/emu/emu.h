@@ -314,6 +314,8 @@ typedef struct Emu {
     int ritual_card;        /* 1 — открыта карточка-подменю ритуала в ST_LIST */
     int ritual_apoth_hp;    /* T-0102: выбранный объём HP Апотекариона (шаг 10) */
     int ritual_repair_ar;   /* T-0103: выбранный объём AR Ремонта (шаг 10) */
+    int ritual_prayer_hours; /* T-0119: выбранная длительность Молитвы — 6 или 12 ч */
+    int ritual_was_art;     /* T-0119: в прошлом кадре шла Молитва (для тоста завершения) */
     int ritual_quick_kind;  /* 0 нет; 1 ремонт, 2 апотекарион, 3 чаша (таймер) */
     double ritual_quick_until_ms;
     /* T-0079d: ритуал-испытание на 3 импульса (kind 3 — Чаша, 4 — Молитва). */

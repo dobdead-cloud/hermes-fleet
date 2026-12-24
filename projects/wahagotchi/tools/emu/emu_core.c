@@ -298,6 +298,8 @@ void emu_reset_progress(Emu *e)
     e->mission_cursor = 0;
     e->ritual_quick_kind = 0;
     e->ritual_quick_until_ms = 0.0;
+    e->ritual_prayer_hours = 6;
+    e->ritual_was_art = 0;
     e->trial_active = 0;
     e->trial_kind = 0;
     e->trial_hits = 0;
@@ -329,6 +331,7 @@ void emu_init(Emu *e, uint64_t seed, const char *save_path, int fresh)
     }
     memset(e, 0, sizeof(*e));
     e->seed = seed;
+    e->ritual_prayer_hours = 6; /* T-0119: Молитва по умолчанию 6 ч */
     e->time_mult = 1.0;
     e->sound_on = 1;
     e->no_save = (save_path == NULL || save_path[0] == '\0');
@@ -615,7 +618,13 @@ int emu_busy_line(const Emu *e, char *out, size_t cap)
         rem = 0.0;
     }
     sec = (int)((rem + 999.0) / 1000.0);
-    snprintf(out, cap, "ЗАНЯТ: %s (%02d:%02d)", BUSY_NAMES[act], sec / 60, sec % 60);
+    if (sec >= 3600) {
+        /* T-0119: Молитва 6/12 ч — часы, а не «(360:00)». */
+        snprintf(out, cap, "ЗАНЯТ: %s (%d:%02d:%02d)", BUSY_NAMES[act], sec / 3600,
+                 (sec % 3600) / 60, sec % 60);
+    } else {
+        snprintf(out, cap, "ЗАНЯТ: %s (%02d:%02d)", BUSY_NAMES[act], sec / 60, sec % 60);
+    }
     return 1;
 }
 
@@ -735,9 +744,11 @@ static void ritual_trial_resolve(Emu *e)
             emu_toast(e, buf);
         }
     } else {
-        rc = game_ritual_art_start_trial(&e->g, e->epoch, hits);
+        rc = game_ritual_art_start_choice(&e->g, e->epoch,
+                                          (uint8_t)e->ritual_prayer_hours, hits);
         if (rc == 0) {
-            snprintf(buf, sizeof(buf), "МОЛИТВА НАЧАТА: %d/3", hits);
+            snprintf(buf, sizeof(buf), "МОЛИТВА %dЧ НАЧАТА %d/3",
+                     e->ritual_prayer_hours, hits);
             emu_toast(e, buf);
         }
     }
@@ -1486,6 +1497,10 @@ static void handle_short_ac(Emu *e, int button)
                         e->ritual_apoth_hp = hp;
                         e->dirty = 1;
                     }
+                } else if (e->ritual_cursor == 3) {
+                    /* T-0119: Молитва — выбор длительности 6/12 ч. */
+                    e->ritual_prayer_hours = (e->ritual_prayer_hours == 12) ? 6 : 12;
+                    e->dirty = 1;
                 }
                 break;
             }
@@ -2606,6 +2621,18 @@ void emu_update(Emu *e, double dt_ms)
             e->epoch++;
         }
         wah_tick_advance_ex(&e->g, e->epoch, 0u, NULL);
+        /* T-0119: Молитва завершилась — тост, что сброшено. */
+        {
+            int art_now = (e->g.marine.activeActionType == WAH_ACTION_RITUAL_ART) ? 1 : 0;
+            if (e->ritual_was_art && !art_now) {
+                char abuf[64];
+                snprintf(abuf, sizeof(abuf), "МОЛИТВА: ЖАЖДА В НОЛЬ, ЯРОСТЬ -%d",
+                         game_prayer_rg_relief(&e->g, e->g.marine.prayerHours));
+                emu_toast(e, abuf);
+                e->dirty = 1;
+            }
+            e->ritual_was_art = art_now;
+        }
         if (e->g.state == ST_SORTIE && e->g.radar.status == WAH_RADAR_ACTIVE) {
             uint32_t ma = (uint32_t)ms;
             if (ma == 0u && ms > 0.0) {

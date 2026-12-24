@@ -53,20 +53,23 @@ int main(void)
     CHECK(game_ritual_chalice_trial(&g, 0u, 3) == 0);
     CHECK(g.marine.thirst == 20u);
     CHECK(g.marine.rage == 52u);
-    /* Молитва: TH −15, RG стоит (0 промахов) */
+    /* T-0119: Молитва — Жажда в ноль, Ярость −5 (6 ч), 0 промахов */
     g.marine.thirst = 80u;
     g.marine.activeActionType = WAH_ACTION_RITUAL_ART;
     g.marine.actionParam = 0u;
+    g.marine.prayerHours = 6u;
     game_art_complete(&g);
-    CHECK(g.marine.thirst == 65u);
-    CHECK(g.marine.rage == 52u);
-    /* Молитва 1/3: 2 промаха → +2 RG (не вниз) */
+    CHECK(g.marine.thirst == 0u);
+    CHECK(g.marine.rage == 47u);
+    /* T-0119: Молитва 1/3 — −5 и +2 за 2 промаха испытания (T-0079d) */
     g.marine.thirst = 80u;
     g.marine.rage = 52u;
     g.marine.activeActionType = WAH_ACTION_RITUAL_ART;
     g.marine.actionParam = 2u; /* hits=1 → 2 промаха */
+    g.marine.prayerHours = 6u;
     game_art_complete(&g);
-    CHECK(g.marine.rage == 54u);
+    CHECK(g.marine.rage == 49u);
+    CHECK(g.marine.thirst == 0u);
 
     /* --- 3. Перелив TH=100 → RG: 12/ч онлайн, ×0.5 оффлайн/Дредноут --- */
     game_init(&g, 3u, 0u);

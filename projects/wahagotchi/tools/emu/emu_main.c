@@ -1899,7 +1899,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, !emu_ritual_trial_active(&e) &&
                   e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART &&
                   e.g.marine.actionParam == 3u && emu_ritual_active_kind(&e) == 4,
-            "D: Молитва 2/3 — таймер 15–30 мин пошёл, hits в actionParam");
+            "D: Молитва 2/3 — таймер 6 ч пошёл (T-0119), hits в actionParam");
     t_tap(&t, SDLK_LEFT);
     t_check(&t, e.ritual_cursor == 3 && e.ritual_card == 0,
             "D: Молитва активна — остальные серые/недоступны");
@@ -1918,14 +1918,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     {
         uint8_t th_before = e.g.marine.thirst;
         uint8_t rg_before = e.g.marine.rage;
-        emu_advance_offline(&e, 1900u);
+        emu_advance_offline(&e, 21600u); /* T-0119: 6 ч — полный таймер Молитвы */
         t_check(&t, e.g.marine.activeActionType == WAH_ACTION_NONE,
-                "D: молитва завершилась по таймеру");
+                "D: молитва завершилась по таймеру 6 ч");
         t_check(&t, e.g.progress.ritualArtCount == 1u, "D: счётчик молитв = 1");
-        t_check(&t, th_before == 60u && e.g.marine.thirst == 48u,
-                "D: молитва 2/3 — TH −12 (15 × 83%)");
-        t_check(&t, rg_before == 50u && e.g.marine.rage == 51u,
-                "D: молитва 2/3 — RG не снижается, +1 за 1 промах (T-0117)");
+        t_check(&t, th_before == 60u && e.g.marine.thirst == 0u,
+                "D: T-0119 — молитва лечит Жажду в ноль");
+        t_check(&t, rg_before == 50u && e.g.marine.rage == 46u,
+                "D: T-0119 — молитва 6 ч: RG −5 и +1 за промах испытания");
     }
     t_frames(&t, 1, 0);
     t_shot(&t, "ritual_selector_done");
@@ -8087,6 +8087,127 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z15: T-0118 пустое Досье в списке");
         t_shot(&t, "t0118_dossier_no_relics");
         WAH_PRINTF("selftest: Z15 T-0118 dossier relic summary/aggregate/scroll/none=ok\n");
+    }
+
+    /* ==== Z16. T-0119: Чаша — только Жажда (−40 TH, RG не трогает);
+     * Молитва — выбор 6/12 ч, Жажда в ноль, Ярость −5/−12, сон не ускоряет ==== */
+    {
+        wah_tick_result zres;
+
+        emu_init(&e, seed + 214u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "Z16: T-0119 Мостик");
+
+        /* Чаша: −40 TH, Ярость не тронута (T-0117). */
+        e.g.progress.requisitionPoints = 100u;
+        e.g.marine.thirst = 70u;
+        e.g.marine.rage = 40u;
+        t_check(&t, game_ritual_chalice_trial(&e.g, e.epoch, 3) == 0 &&
+                        e.g.marine.thirst == 30u && e.g.marine.rage == 40u &&
+                        e.g.progress.requisitionPoints == 80u,
+                "Z16: T-0119 Чаша — Жажда −40, Ярость не тронута, 20 рекв.");
+
+        /* Карточка Молитвы: выбор 6/12 ч, [A]/[C] переключают. */
+        e.g.marine.thirst = 80u;
+        e.g.marine.rage = 40u;
+        e.page = EMU_PAGE_RITUAL;
+        t_tap(&t, SDLK_SPACE); /* ST_MAIN → ST_LIST (РИТУАЛ) */
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_RIGHT); /* cursor 3 — МОЛИТВА */
+        t_tap(&t, SDLK_SPACE); /* [B] — карточка */
+        t_check(&t, e.g.state == ST_LIST && e.ritual_card == 1 &&
+                        e.ritual_cursor == 3 && e.ritual_prayer_hours == 6,
+                "Z16: T-0119 карточка Молитвы — по умолчанию 6 ч");
+        emu_render(&e);
+        t_shot(&t, "t0119_prayer_card_6h");
+        t_tap(&t, SDLK_RIGHT); /* [C] → 12 ч */
+        t_check(&t, e.ritual_prayer_hours == 12, "Z16: T-0119 [C] — 12 ч");
+        emu_render(&e);
+        t_shot(&t, "t0119_prayer_card_12h");
+        t_tap(&t, SDLK_LEFT); /* [A] → снова 6 ч */
+        t_check(&t, e.ritual_prayer_hours == 6, "Z16: T-0119 [A] — 6 ч");
+
+        /* 12 ч, испытание 3/3 → таймер 43200 с. */
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_SPACE); /* [B] НАЧАТЬ → испытание 3 импульса */
+        t_check(&t, emu_ritual_trial_active(&e) && emu_ritual_trial_kind(&e) == 4,
+                "Z16: T-0119 Молитва — сначала испытание");
+        trial_hit_frame(&t);
+        trial_hit_frame(&t);
+        trial_hit_frame(&t);
+        t_check(&t, !emu_ritual_trial_active(&e) &&
+                        e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART &&
+                        e.g.marine.prayerHours == 12u &&
+                        e.g.marine.actionEndEpoch > e.epoch + 43100u &&
+                        e.g.marine.actionEndEpoch <= e.epoch + 43200u,
+                "Z16: T-0119 Молитва 12 ч — таймер 43200 с пошёл");
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0119_prayer_12h_timer");
+        {
+            char bl[48];
+            t_check(&t, emu_busy_line(&e, bl, sizeof(bl)) == 1 &&
+                            strcmp(bl, "ЗАНЯТ: МОЛИТВА (12:00:00)") == 0,
+                    "Z16: T-0119 — строка «ЗАНЯТ: МОЛИТВА (12:00:00)»");
+        }
+        /* Чаша во время Молитвы закрыта. */
+        t_check(&t, game_ritual_chalice(&e.g, e.epoch) == -4,
+                "Z16: T-0119 — Чаша закрыта, пока идёт Молитва");
+        /* Сон/оффлайн не ускоряет: 6 ч — ещё идёт, 12 ч — завершена. */
+        emu_advance_offline(&e, 21600u);
+        t_check(&t, e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART,
+                "Z16: T-0119 — через 6 ч Молитва 12 ч ещё идёт");
+        emu_advance_offline(&e, 21600u);
+        t_check(&t, e.g.marine.activeActionType == WAH_ACTION_NONE &&
+                        e.g.marine.thirst == 0u && e.g.marine.rage == 28u,
+                "Z16: T-0119 Молитва 12 ч — Жажда 0, Ярость −12");
+        t_frames(&t, 1, 0);
+        t_check(&t, strstr(e.toast, "МОЛИТВА: ЖАЖДА В НОЛЬ") != NULL,
+                "Z16: T-0119 — тост «МОЛИТВА: ЖАЖДА В НОЛЬ, ЯРОСТЬ -12»");
+        t_shot_toast(&t, "t0119_prayer_done_toast");
+
+        /* Ядро: 6 ч / 12 ч без промахов, RG не ниже 0, сон не ускоряет. */
+        game_init(&e.g, seed + 215u, 0u);
+        e.g.marine.thirst = 90u;
+        e.g.marine.rage = 40u;
+        t_check(&t, game_ritual_art_start_choice(&e.g, 0u, 6u, 3) == 0 &&
+                        e.g.marine.actionEndEpoch == 21600u,
+                "Z16: T-0119 Молитва 6 ч — 21600 с");
+        game_art_complete(&e.g);
+        t_check(&t, e.g.marine.thirst == 0u && e.g.marine.rage == 35u,
+                "Z16: T-0119 Молитва 6 ч — Жажда 0, Ярость −5");
+        game_init(&e.g, seed + 216u, 0u);
+        e.g.marine.thirst = 90u;
+        e.g.marine.rage = 40u;
+        t_check(&t, game_ritual_art_start_choice(&e.g, 0u, 12u, 3) == 0 &&
+                        e.g.marine.actionEndEpoch == 43200u,
+                "Z16: T-0119 Молитва 12 ч — 43200 с");
+        game_art_complete(&e.g);
+        t_check(&t, e.g.marine.thirst == 0u && e.g.marine.rage == 28u,
+                "Z16: T-0119 Молитва 12 ч — Жажда 0, Ярость −12");
+        game_init(&e.g, seed + 217u, 0u);
+        e.g.marine.thirst = 50u;
+        e.g.marine.rage = 2u;
+        t_check(&t, game_ritual_art_start_choice(&e.g, 0u, 12u, 3) == 0,
+                "Z16: T-0119 RG 2 — Молитва 12 ч стартует");
+        game_art_complete(&e.g);
+        t_check(&t, e.g.marine.rage == 0u, "Z16: T-0119 — Ярость не ниже 0");
+        game_init(&e.g, seed + 218u, 0u);
+        e.g.marine.thirst = 80u;
+        e.g.marine.rage = 25u;
+        t_check(&t, game_ritual_art_start_choice(&e.g, 0u, 6u, 3) == 0,
+                "Z16: T-0119 6 ч стартует для проверки сна");
+        wah_tick_advance_ex(&e.g, 10800u, 1u, &zres);
+        t_check(&t, zres.art_done == 0u &&
+                        e.g.marine.activeActionType == WAH_ACTION_RITUAL_ART,
+                "Z16: T-0119 — оффлайн 3 ч не ускоряет Молитву");
+        wah_tick_advance_ex(&e.g, 21600u, 1u, &zres);
+        t_check(&t, zres.art_done == 1u && e.g.marine.thirst == 0u &&
+                        e.g.marine.rage == 20u,
+                "Z16: T-0119 — оффлайн 6 ч: завершена, Жажда 0, Ярость −5");
+        WAH_PRINTF("selftest: Z16 T-0119 chalice/prayer 6-12h/choose/clamp/sleep=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

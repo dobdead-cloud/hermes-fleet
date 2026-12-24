@@ -69,7 +69,7 @@ int main(void)
 
     /* Прогресс по умолчанию */
     wah_progress_init(&p);
-    CHECK(p.saveVersion == 7u); /* T-0117 */
+    CHECK(p.saveVersion == 8u); /* T-0119 */
     CHECK(p.timeScale == 1u);
     CHECK(p.lastNameIndex == 0xFFu);
     CHECK(wah_relic_count(&p) == 0u);

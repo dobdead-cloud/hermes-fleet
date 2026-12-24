@@ -195,6 +195,7 @@ static void write_marine(wr_t *w, const wah_marine *m)
     w_u32(w, m->actionEndEpoch);
     w_u8(w, m->activeActionType);
     w_u8(w, m->actionParam);
+    w_u8(w, m->prayerHours); /* T-0119 */
     w_u8(w, m->thirstFrac);
     w_u8(w, m->rageFrac);
     {
@@ -228,6 +229,7 @@ static void read_marine(rd_t *r, wah_marine *m)
     m->actionEndEpoch = r_u32(r);
     m->activeActionType = r_u8(r);
     m->actionParam = r_u8(r);
+    m->prayerHours = r_u8(r); /* T-0119 */
     m->thirstFrac = r_u8(r);
     m->rageFrac = r_u8(r);
     {

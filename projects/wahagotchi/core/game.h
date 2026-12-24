@@ -142,6 +142,15 @@ int game_ritual_chalice(wah_game *g, uint32_t nowEpoch);
 int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits);
 int game_ritual_art_start(wah_game *g, uint32_t nowEpoch);
 int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits);
+/* T-0119: Молитва — выбор длительности 6 ч (RG −5) / 12 ч (RG −12), TH → 0.
+ * hours — 6 или 12, иначе -7; hits 0..3 — результат испытания T-0079d. */
+#define WAH_PRAYER_HOURS_6 6u
+#define WAH_PRAYER_HOURS_12 12u
+#define WAH_PRAYER_RG_RELIEF_6 5
+#define WAH_PRAYER_RG_RELIEF_12 12
+uint32_t game_ritual_art_duration_sec(uint8_t hours);
+int game_prayer_rg_relief(const wah_game *g, uint8_t hours);
+int game_ritual_art_start_choice(wah_game *g, uint32_t nowEpoch, uint8_t hours, int hits);
 void game_art_complete(wah_game *g);
 
 int game_daily_assign(wah_game *g, uint8_t type);

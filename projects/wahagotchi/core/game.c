@@ -552,8 +552,47 @@ int game_ritual_chalice(wah_game *g, uint32_t nowEpoch)
 
 int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
 {
+    return game_ritual_art_start_choice(g, nowEpoch, WAH_PRAYER_HOURS_6, hits);
+}
+
+uint32_t game_ritual_art_duration_sec(uint8_t hours)
+{
+    /* T-0119: 6 или 12 игровых часов (всё остальное трактуется как 6). */
+    return (hours == WAH_PRAYER_HOURS_12) ? (12u * 3600u) : (6u * 3600u);
+}
+
+/* T-0119: сколько Ярости снимет Молитва выбранной длительности —
+ * база 5 (6 ч) / 12 (12 ч) × бонус реликвий «эффективность Искусства/Молитвы»
+ * и «Ритуал»; минимум 1. */
+int game_prayer_rg_relief(const wah_game *g, uint8_t hours)
+{
+    int art_bonus;
+    int all_bonus;
+    int relief;
+
+    relief = (hours == WAH_PRAYER_HOURS_12) ? WAH_PRAYER_RG_RELIEF_12
+                                            : WAH_PRAYER_RG_RELIEF_6;
+    if (g == NULL) {
+        return relief;
+    }
+    art_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ART_BONUS_PCT);
+    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
+    if (art_bonus < 0) {
+        art_bonus = 0;
+    }
+    if (all_bonus < 0) {
+        all_bonus = 0;
+    }
+    relief = relief * (100 + art_bonus + all_bonus) / 100;
+    if (relief < 1) {
+        relief = 1;
+    }
+    return relief;
+}
+
+int game_ritual_art_start_choice(wah_game *g, uint32_t nowEpoch, uint8_t hours, int hits)
+{
     int rc;
-    uint32_t base;
     uint32_t dur;
     uint32_t ts;
 
@@ -563,6 +602,9 @@ int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
     }
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         return -1; /* T-0072: Молитва/Искусство недоступны в Роте Смерти */
+    }
+    if (hours != WAH_PRAYER_HOURS_6 && hours != WAH_PRAYER_HOURS_12) {
+        return -7; /* T-0119: длительность только 6 или 12 ч */
     }
     rc = ritual_cooldown_check(g, 3, nowEpoch);
     if (rc != 0) {
@@ -575,8 +617,7 @@ int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
         hits = 3;
     }
     ts = game_time_scale(g);
-    base = wah_rng_range(&g->rng, 900u, 1800u);
-    dur = base / ts;
+    dur = game_ritual_art_duration_sec(hours) / ts; /* T-0119: таймер по игровому времени */
     if (dur < 1u) {
         dur = 1u;
     }
@@ -585,54 +626,51 @@ int game_ritual_art_start_trial(wah_game *g, uint32_t nowEpoch, int hits)
     /* T-0079d: hits + 1 (1..4) — результат испытания на 3 импульса;
      * 0 — испытания не было (старые сейвы) -> полный эффект. */
     g->marine.actionParam = (uint8_t)(hits + 1);
+    g->marine.prayerHours = hours; /* T-0119 */
     g->marine.lastUpdateEpoch = nowEpoch;
     g->marine.actionEndEpoch = nowEpoch + dur;
-    game_chronicle_add(g, WAH_CHRON_RITUAL, 4, (int16_t)dur);
+    /* T-0119: в хронике #4 — выбранные часы (6/12), а не секунды (12 ч > i16). */
+    game_chronicle_add(g, WAH_CHRON_RITUAL, 4, (int16_t)hours);
     ritual_cooldown_set(g, 3, nowEpoch);
     return 0;
 }
 
 int game_ritual_art_start(wah_game *g, uint32_t nowEpoch)
 {
-    return game_ritual_art_start_trial(g, nowEpoch, 3);
+    return game_ritual_art_start_choice(g, nowEpoch, WAH_PRAYER_HOURS_6, 3);
 }
 
 void game_art_complete(wah_game *g)
 {
-    int art_bonus;
-    int all_bonus;
-    int th_drop;
+    int relief;
+    int th_centi;
     int misses = 0;
 
     if (g == NULL) {
         return;
     }
-    art_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ART_BONUS_PCT);
-    all_bonus = wah_relic_param_sum(&g->progress, WCH_RP_RITUAL_ALL_BONUS_PCT);
-    if (art_bonus < 0) {
-        art_bonus = 0;
-    }
-    if (all_bonus < 0) {
-        all_bonus = 0;
-    }
-    th_drop = 15 * (100 + art_bonus + all_bonus) / 100; /* T-0078: −15 TH */
-    /* T-0117: Молитва НЕ снижает Ярость (RG не уменьшается никогда).
-     * T-0079d: результат испытания на 3 импульса лежит в actionParam
-     * (hits + 1; 0 — испытания не было -> полный эффект). Сброс TH масштабируется
-     * (× (3+hits)/6), каждый промах даёт +1 Ярости. */
+    /* T-0119: Жажда лечится В НОЛЬ (точный сброс, без множителей ранга/Дредноута);
+     * Ярость — −5 за 6 ч, −12 за 12 ч (× бонус реликвий «эффективность
+     * Искусства/Молитвы» / «Ритуал», см. game_prayer_rg_relief); не ниже 0.
+     * T-0079d: результат испытания лежит в actionParam (hits + 1; 0 — испытания
+     * не было -> полный эффект); промах по-прежнему +1 Ярости. */
     if (g->marine.actionParam >= 1u && g->marine.actionParam <= 4u) {
-        int hits = (int)g->marine.actionParam - 1;
-        int pct = 50 + (50 * hits) / 3;
-        misses = 3 - hits;
-        th_drop = th_drop * pct / 100;
+        misses = 3 - ((int)g->marine.actionParam - 1);
     }
-    wah_curse_add_thirst_src(g, -th_drop, WAH_CURSE_SRC_RITUAL);
+    relief = game_prayer_rg_relief(g, g->marine.prayerHours);
+    th_centi = (int)g->marine.thirst * 100 + (int)g->marine.thirstFrac;
+    if (th_centi > 0) {
+        g->marine.thirst = 0u;
+        g->marine.thirstFrac = 0u;
+        wah_curse_note_th_centi(g, -th_centi, WAH_CURSE_SRC_RITUAL);
+    }
+    (void)wah_curse_prayer_rage_relief(g, relief);
     wah_curse_add_rage_src(g, misses, WAH_CURSE_SRC_RITUAL);
     g->marine.rageFrac = 0u;
     g->progress.ritualArtCount++;
     g->marine.activeActionType = WAH_ACTION_NONE;
     g->marine.actionParam = 0u;
-    game_chronicle_add(g, WAH_CHRON_RITUAL, 5, (int16_t)th_drop);
+    game_chronicle_add(g, WAH_CHRON_RITUAL, 5, (int16_t)(th_centi / 100));
     wah_progression_achievements_sync(g);
     /* T-0112: Молитва завершается на барже — проверка Ярости сразу. */
     (void)wah_curse_check_rage_online(g);

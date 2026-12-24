@@ -172,6 +172,31 @@ void wah_curse_add_rage(wah_game *g, int delta)
     wah_curse_add_rage_src(g, delta, WAH_CURSE_SRC_OTHER);
 }
 
+/* T-0119: Молитва снимает часть Ярости (дисциплина 6/12 ч). Единственное
+ * исключение из правила T-0117 «Ярость не уменьшается». Не ниже 0; в Роте
+ * Смерти не применяется (там шкала зафиксирована на 100). */
+int wah_curse_prayer_rage_relief(wah_game *g, int delta)
+{
+    int before;
+    int total;
+
+    if (g == NULL || delta <= 0) {
+        return 0;
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        return 0;
+    }
+    before = (int)g->marine.rage * 100 + (int)g->marine.rageFrac;
+    total = before - delta * 100;
+    if (total < 0) {
+        total = 0;
+    }
+    g->marine.rage = (uint8_t)(total / 100);
+    g->marine.rageFrac = (uint8_t)(total % 100);
+    src_add(g->rgSrc, WAH_CURSE_SRC_RITUAL, (total - before) / 100);
+    return (before - total) / 100;
+}
+
 void wah_curse_enter_dc(wah_game *g)
 {
     if (g == NULL || g->marine.rank == WAH_RANK_DEATH_COMPANY) {

@@ -52,6 +52,7 @@ static void fill_game(wah_game *g)
     g->marine.actionEndEpoch = 3333u;
     g->marine.activeActionType = WAH_ACTION_RESULT;
     g->marine.actionParam = 2u;
+    g->marine.prayerHours = 12u; /* T-0119 */
     g->marine.thirstFrac = 55u;
     g->marine.rageFrac = 66u;
     strncpy(g->marine.name, "Брат Кассиан", WAH_NAME_MAX - 1u);
@@ -136,7 +137,7 @@ int main(void)
     CHECK(len > 12u);
     CHECK(len <= WAH_SAVE_BLOB_MAX);
     CHECK(buf[0] == 'W' && buf[1] == 'A' && buf[2] == 'H' && buf[3] == 'G');
-    CHECK(buf[4] == 7u); /* T-0117: save version 7 */
+    CHECK(buf[4] == 8u); /* T-0119: save version 8 */
     CHECK(buf[5] == 0u);
     {
         uint16_t plen = (uint16_t)((uint16_t)buf[6] | ((uint16_t)buf[7] << 8));
@@ -151,7 +152,7 @@ int main(void)
     game_init(&g2, 1u, 0u);
     CHECK(save_deserialize(&g2, buf, len) == 0);
     CHECK(g2.state == ST_TITLE);
-    CHECK(g2.progress.saveVersion == 7u); /* T-0117 */
+    CHECK(g2.progress.saveVersion == 8u); /* T-0119 */
     CHECK(g2.progress.timeScale == 60u);
     CHECK(g2.progress.requisitionPoints == 321u);
     CHECK(g2.progress.dailyQuestType == 5u);
@@ -181,6 +182,7 @@ int main(void)
     CHECK(g2.marine.actionEndEpoch == 3333u);
     CHECK(g2.marine.activeActionType == WAH_ACTION_RESULT);
     CHECK(g2.marine.actionParam == 2u);
+    CHECK(g2.marine.prayerHours == 12u); /* T-0119 */
     CHECK(g2.marine.thirstFrac == 55u);
     CHECK(g2.marine.rageFrac == 66u);
     CHECK(strcmp(g2.marine.name, "Брат Кассиан") == 0);
@@ -256,7 +258,7 @@ int main(void)
     CHECK(g2.marine.thirst == 15u);
     CHECK(g2.marine.rage == 0u);
     CHECK(strncmp(g2.marine.name, "Брат ", 5) == 0);
-    CHECK(g2.progress.saveVersion == 7u); /* T-0117 */
+    CHECK(g2.progress.saveVersion == 8u); /* T-0119 */
     CHECK(g2.progress.timeScale == 1u);
     CHECK(g2.progress.requisitionPoints == 0u);
     CHECK(g2.progress.deadMarinesCount == 0u);
