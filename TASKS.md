@@ -1263,7 +1263,7 @@ Issue: #84
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0121 | agent: vm | status: review
+### T-0121 | agent: vm | status: done
 
 Issue: #85
 
