@@ -57,7 +57,6 @@ int main(void)
         g.radar.next_spawn_ms = 100000000u;
         g.radar.boss_at_ms = 0u;
         g.radar.boss_spawned = 1u;
-        g.radar.melee_next_ms = g.radar.elapsed_ms + 1000000u; /* T-0134: тест про видимость/затухание, не про мили */
         b->active = 1u;
         b->kind = WAH_BLIP_SINGLE;
         b->ring = 0u;
@@ -255,7 +254,6 @@ int main(void)
         b->lit_age_ms = 9999999u;
         b->hp = 30u;
         b->next_move_ms = g.radar.elapsed_ms + 100000000u;
-        g.radar.melee_next_ms = g.radar.elapsed_ms + 1000000u; /* T-0134: тест видимости, не про мили */
         CHECK(wah_radar_blip_point_blank(&g.radar, b) == 1u);
         CHECK(wah_radar_visible_count(&g) == 1u);
         CHECK(wah_radar_first_visible(&g) == b);
@@ -264,19 +262,21 @@ int main(void)
         wah_radar_advance(&g, 6000u);
         CHECK(g.radar.blips[0].active == 1u);
         CHECK(wah_radar_visible_count(&g) == 1u);
-        /* T-0134 доп. 24.12: вплотную — мили-цель, не крестик: [B] по ней
-         * холостой (патрон цел), урон наносит авто-мили без патронов/нагрева. */
+        /* T-0134 поправка 24.12: вплотную — мили-цель, не крестик: [B] по ней
+         * = мили-удар (патрон/нагрев не тратятся), крестика нет. */
         g.radar.heat = 0u;
         g.radar.jammed = 0u;
         g.radar.beam_angle = g.radar.blips[0].angle; /* T-0104: луч на цель */
         CHECK(wah_combat_aim_target(&g) == -1);
         CHECK(wah_combat_melee_target(&g) == 0);
-        CHECK(wah_combat_press_b(&g) == 4); /* холостой */
-        CHECK(g.radar.blips[0].hp == 30u);
-        CHECK(g.radar.heat == 0u);
-        CHECK(wah_combat_melee_apply(&g) == 1);
-        CHECK(g.radar.blips[0].hp < 30u && g.radar.blips[0].active == 1u);
-        CHECK(g.radar.heat == 0u);
+        {
+            uint16_t ammo0 = g.radar.ammo;
+            uint16_t heat0 = g.radar.heat;
+
+            CHECK(wah_radar_press_b(&g) == 2); /* мили-удар, не выстрел */
+            CHECK(g.radar.blips[0].hp < 30u && g.radar.blips[0].active == 1u);
+            CHECK(g.radar.ammo == ammo0 && g.radar.heat == heat0);
+        }
     }
 
     /* T-0133: трассер выстрела — 200 мс, гаснет по времени; база затухания 1300. */

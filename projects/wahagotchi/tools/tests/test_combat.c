@@ -299,7 +299,6 @@ int main(void)
     g.marine.hp = 100u;
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 2u, 30u, 0u);
-    g.radar.melee_next_ms = g.radar.elapsed_ms + 1000000u; /* T-0134: тест про парирование, не про мили */
     wah_combat_center_attack(&g, 0u);
     CHECK(g.radar.parry_active == 1u);
     wah_radar_advance(&g, 400u);
@@ -357,7 +356,6 @@ int main(void)
     g.marine.hp = 100u;
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SHOOTER, 1u, 25u, 0u);
-    g.radar.melee_next_ms = g.radar.elapsed_ms + 1000000u; /* T-0134: тест про выстрел стрелка, не про мили */
     wah_radar_advance(&g, g.radar.beam_period_ms);
     CHECK(g.marine.armor == 100u);
     g.radar.blips[0].lit = 1u;
@@ -625,9 +623,10 @@ int main(void)
     CHECK(wah_radar_press_b(&g) == 3);
     CHECK(g.marine.hp == 52u); /* T-0075: парирование Роты +2 HP */
 
-    /* T-0134 (отменяет исключение T-0129; доп. владельца 24.12): крестик и
-     * огонь ТОЛЬКО по цели в луче ВНЕ мили-зоны (ring 1 и ближе — мили-цели:
-     * красный круг и авто-мили, без патронов и нагрева). */
+    /* T-0134 (отменяет исключение T-0129; поправка владельца 24.12): крестик и
+     * огонь — только по цели в луче ВНЕ мили-зоны (ring 1 и ближе = мили-цели:
+     * красный круг и [B]-мили, НЕ автоматически). Приоритет [B]: есть мили-цель —
+     * мили-удар по ближайшей (без патронов/нагрева); нет — выстрел по крестику. */
     game_init(&g, 67u, 1000u);
     CHECK(start_radar(&g, 2u));
     g.radar.rings = 3u;
@@ -640,56 +639,71 @@ int main(void)
     g.radar.blips[0].max_hp = 100u;
     g.radar.blips[0].lit = 1u;
     g.radar.blips[0].next_move_ms = 100000000u;
-    g.radar.blips[1].active = 1u;
-    g.radar.blips[1].kind = WAH_BLIP_SINGLE;
-    g.radar.blips[1].ring = 1u;      /* вплотную (мили-зона), вне луча */
-    g.radar.blips[1].angle = 270u;
-    g.radar.blips[1].hp = 100u;
-    g.radar.blips[1].max_hp = 100u;
-    g.radar.blips[1].next_move_ms = 100000000u;
-    g.radar.blip_count = 2u;
+    g.radar.blip_count = 1u;
     g.radar.beam_angle = 0u;
     CHECK(wah_combat_blip_in_beam(&g, &g.radar.blips[0]) == 1);
-    CHECK(wah_combat_blip_in_beam(&g, &g.radar.blips[1]) == 0);
-    CHECK(wah_radar_blip_point_blank(&g.radar, &g.radar.blips[1]) == 1u);
-    CHECK(wah_combat_aim_target(&g) == 0);   /* крестик — только дальняя в луче */
-    CHECK(wah_combat_melee_target(&g) == 1); /* ближняя — мили-цель */
+    CHECK(wah_combat_aim_target(&g) == 0);   /* крестик на дальней в луче */
+    CHECK(wah_combat_melee_target(&g) == -1); /* ближних нет */
     g.radar.ammo = g.radar.ammo_max;
     g.radar.heat = 0u;
     CHECK(wah_radar_press_b(&g) >= 1);
     CHECK(g.radar.blips[0].hp < 100u);  /* выстрел бьёт дальнего в луче */
-    CHECK(g.radar.blips[1].hp == 100u); /* ближний (мили-цель) выстрелом цел */
-    /* луч ушёл на ближнего: крестика нет (ring 1 — мили-цель), выстрел холостой */
-    g.radar.beam_angle = 270u;
-    g.radar.heat = 0u;
-    g.radar.ammo = g.radar.ammo_max;
-    g.radar.reload_until_ms = 0u;
-    CHECK(wah_combat_aim_target(&g) == -1);
+    /* добавляем ближнюю (ring 1, вне луча): мили-цель, приоритет у [B] */
+    g.radar.blips[1].active = 1u;
+    g.radar.blips[1].kind = WAH_BLIP_SINGLE;
+    g.radar.blips[1].ring = 1u;
+    g.radar.blips[1].angle = 180u;
+    g.radar.blips[1].hp = 100u;
+    g.radar.blips[1].max_hp = 100u;
+    g.radar.blips[1].next_move_ms = 100000000u;
+    g.radar.blip_count = 2u;
+    CHECK(wah_radar_blip_point_blank(&g.radar, &g.radar.blips[1]) == 1u);
+    CHECK(wah_combat_aim_target(&g) == 0);   /* крестик по-прежнему на дальней в луче */
     CHECK(wah_combat_melee_target(&g) == 1);
-    CHECK(wah_radar_press_b(&g) == 4); /* холостой: патрон цел */
-    CHECK(g.radar.blips[1].hp == 100u && g.radar.ammo == g.radar.ammo_max);
-    /* T-0134 доп.: авто-мили бьёт ближнюю — без патронов и нагрева */
-    CHECK(wah_combat_melee_apply(&g) == 1);
-    CHECK(g.radar.blips[1].hp < 100u && g.radar.blips[1].active == 1u);
-    CHECK(g.radar.ammo == g.radar.ammo_max && g.radar.heat == 0u);
-    /* ближняя в луче (ring 1) — всё равно мили-цель, не крестик и не стреляется */
-    g.radar.beam_angle = 270u;
+    {
+        uint16_t hp0 = g.radar.blips[0].hp;
+        uint16_t ammo0 = g.radar.ammo;
+        uint16_t heat0 = g.radar.heat;
+
+        CHECK(wah_radar_press_b(&g) == 2); /* мили-удар, не выстрел */
+        CHECK(g.radar.blips[1].hp < 100u); /* ближняя ранена */
+        CHECK(g.radar.blips[0].hp == hp0); /* дальняя цела */
+        CHECK(g.radar.ammo == ammo0 && g.radar.heat == heat0);
+    }
+    /* ближняя в луче — всё равно мили-цель, не крестик: луч на ближнюю (180°),
+     * дальняя в луче (угол 0) — при beam 180 не в секторе */
+    g.radar.beam_angle = 180u;
     CHECK(wah_combat_blip_in_beam(&g, &g.radar.blips[1]) == 1);
     CHECK(wah_combat_aim_target(&g) == -1);
-    CHECK(wah_radar_press_b(&g) == 4);
-    /* луч вернулся на дальнего — крестик снова на нём */
+    CHECK(wah_combat_melee_target(&g) == 1);
+    CHECK(wah_radar_press_b(&g) == 2);
+    /* убиваем ближнюю — [B] уходит в стрельбу по крестику в луче */
+    g.radar.blips[1].hp = 1u;
+    CHECK(wah_radar_press_b(&g) == 2); /* добивает мили-ударом */
+    CHECK(g.radar.blips[1].active == 0u);
     g.radar.beam_angle = 0u;
     g.radar.heat = 0u;
     g.radar.ammo = g.radar.ammo_max;
     g.radar.reload_until_ms = 0u;
     g.radar.blips[0].lit = 1u;
     g.radar.blips[0].lit_age_ms = 0u;
-    CHECK(wah_combat_aim_target(&g) == 0);
-    CHECK(wah_radar_press_b(&g) >= 1);
-    CHECK(g.radar.blips[0].hp < 100u);
+    CHECK(wah_combat_aim_target(&g) == 0 && wah_combat_melee_target(&g) == -1);
+    {
+        uint16_t hp0 = g.radar.blips[0].hp;
 
-    /* два ближних (ring 1 и ring 2): крестика нет, выстрел холостой; авто-мили
-     * бьёт ближайшую к центру (ring 2), после её гибели — следующую (ring 1) */
+        CHECK(wah_radar_press_b(&g) >= 1);
+        CHECK(g.radar.blips[0].hp < hp0);
+        CHECK(g.radar.ammo == g.radar.ammo_max - 1u);
+    }
+    /* нет ни ближних, ни цели в луче — холостой (код 4, патрон цел) */
+    g.radar.beam_angle = 180u;
+    g.radar.ammo = g.radar.ammo_max;
+    CHECK(wah_combat_aim_target(&g) == -1 && wah_combat_melee_target(&g) == -1);
+    CHECK(wah_radar_press_b(&g) == 4);
+    CHECK(g.radar.ammo == g.radar.ammo_max);
+
+    /* два ближних (ring 1 и ring 2): крестика нет; [B] бьёт ближайшую к центру
+     * (ring 2), после её гибели — следующую (ring 1); патроны/нагрев целы */
     game_init(&g, 68u, 1000u);
     CHECK(start_radar(&g, 2u));
     g.radar.rings = 3u;
@@ -711,17 +725,17 @@ int main(void)
     g.radar.blip_count = 2u;
     g.radar.beam_angle = 90u; /* луч на ближнюю (ring 1) — она всё равно мили-цель */
     CHECK(wah_combat_aim_target(&g) == -1);
+    CHECK(wah_combat_melee_target(&g) == 1); /* ближайшая к центру (ring 2) */
     g.radar.ammo = g.radar.ammo_max;
     g.radar.heat = 0u;
-    CHECK(wah_radar_press_b(&g) == 4); /* холостой */
-    CHECK(g.radar.ammo == g.radar.ammo_max);
-    CHECK(g.radar.blips[0].hp == 100u && g.radar.blips[1].hp == 100u);
-    CHECK(wah_combat_melee_target(&g) == 1); /* ближайшая к центру (ring 2) */
+    CHECK(wah_radar_press_b(&g) == 2);
+    CHECK(g.radar.blips[1].hp < 100u && g.radar.blips[0].hp == 100u);
+    CHECK(g.radar.ammo == g.radar.ammo_max && g.radar.heat == 0u);
     g.radar.blips[1].hp = 1u;
-    CHECK(wah_combat_melee_apply(&g) == 1);
+    CHECK(wah_radar_press_b(&g) == 2);
     CHECK(g.radar.blips[1].active == 0u);
     CHECK(wah_combat_melee_target(&g) == 0); /* следующая — ring 1 */
-    CHECK(wah_combat_melee_apply(&g) == 1);
+    CHECK(wah_radar_press_b(&g) == 2);
     CHECK(g.radar.blips[0].hp < 100u && g.radar.heat == 0u);
     CHECK(g.radar.ammo == g.radar.ammo_max);
 

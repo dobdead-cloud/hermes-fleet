@@ -2026,7 +2026,6 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "E: вылазка Терминатора стартовала");
     clear_radar_blips(&e.g);
-    e.g.radar.melee_next_ms = e.g.radar.elapsed_ms + 1000000u; /* T-0134: тест про центр, не про мили */
     e.g.marine.hp = 5u;
     e.g.marine.armor = 0u;
     set_blip(&e.g, 0, WAH_BLIP_SINGLE, 2u, 30u, 90u, 0u, 9999u);
@@ -2200,7 +2199,6 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "G: вылазка Штурмовика");
     clear_radar_blips(&e.g);
-    e.g.radar.melee_next_ms = e.g.radar.elapsed_ms + 1000000u; /* T-0134: тест про касание центра, не про мили */
     set_blip(&e.g, 0, WAH_BLIP_SINGLE, 2u, 30u, 90u, 0u, 9999u);
     e.g.radar.blips[0].micro = 3u;
     e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + e.g.radar.beam_period_ms / 4u;
@@ -5148,7 +5146,6 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         clear_radar_blips(&e.g);
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 30u, 200u,
                  0u, 9999999u);
-        e.g.radar.melee_next_ms = e.g.radar.elapsed_ms + 1000000u; /* T-0134: тест видимости, не про мили */
         e.g.radar.blip_count = 1u;
         e.g.radar.auspex_ms = 0u;
         e.g.radar.hit_flash_ms = 0u;
@@ -6422,17 +6419,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_combat_aim_target(&e.g) == -1,
                 "Z3: T-0134 — ББ (melee-only): крестика нет никогда");
         t_check(&t, wah_combat_melee_target(&e.g) == 0,
-                "Z3: T-0134 — ББ: вплотную — мили-цель (авто-удар)");
+                "Z3: T-0134 — ББ: вплотную — мили-цель ([B] = мили-удар)");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp == 30u,
-                "Z3: T-0134 — ББ: [B] без ствола ближнюю не бьёт (только авто-мили)");
-        {
-            uint16_t hp0 = e.g.radar.blips[0].hp;
-
-            t_check(&t, wah_combat_melee_apply(&e.g) == 1 &&
-                            e.g.radar.blips[0].hp < hp0 && e.g.radar.heat == 0u,
-                    "Z3: T-0134 — ББ: авто-мили бьёт вплотную без нагрева");
-        }
+        t_check(&t, e.g.radar.blips[0].hp < 30u && e.g.radar.heat == 0u,
+                "Z3: T-0134 — ББ: [B] по вплотную — мили-удар (урон прошёл, нагрева нет)");
         emu_render(&e);
         {
             int nb = 0;
@@ -7135,20 +7125,27 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_combat_aim_target(&e.g) == 0,
                 "Z8: T-0134 — крестик на дальней в луче, ближний (ring 1) — мили-цель");
         t_check(&t, wah_combat_melee_target(&e.g) == 1,
-                "Z8: T-0134 доп. — ближний (ring 1) — мили-цель (авто-мили)");
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp < 100u && e.g.radar.blips[1].hp == 100u,
-                "Z8: T-0134 — выстрел бьёт дальнюю в луче, ближний вне луча цел");
-        e.g.radar.beam_angle = 270u;
+                "Z8: T-0134 доп. — ближний (ring 1) — мили-цель, приоритет у [B]");
         e.g.radar.heat = 0u;
         e.g.radar.ammo = 8u;
         e.g.radar.reload_until_ms = 0u;
-        t_check(&t, wah_combat_aim_target(&e.g) == -1,
-                "Z8: T-0134 доп. — луч на ближнем (ring 1): крестика нет (мили-цель)");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[1].hp == 100u && e.g.radar.ammo == 8u &&
-                        strstr(e.flash_text, "ХОЛОСТОЙ") != NULL,
-                "Z8: T-0134 доп. — по мили-цели стрельбы нет: холостой, патрон цел");
+        t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.blips[0].hp == 100u &&
+                        e.g.radar.ammo == 8u && e.g.radar.heat == 0u,
+                "Z8: T-0134 доп. — [B] при ближнем бьёт мили (ближний ранен, дальний цел, патрон/нагрев целы)");
+        e.g.radar.blips[1].active = 0u; /* ближних нет — [B] стреляет по крестику */
+        e.g.radar.blip_count = 1u;
+        e.g.radar.beam_angle = 90u;
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = 8u;
+        e.g.radar.reload_until_ms = 0u;
+        e.g.radar.blips[0].lit = 1u;
+        e.g.radar.blips[0].lit_age_ms = 0u;
+        t_check(&t, wah_combat_aim_target(&e.g) == 0,
+                "Z8: T-0134 — ближних нет: крестик на дальней в луче");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.blips[0].hp < 100u && e.g.radar.ammo == 7u,
+                "Z8: T-0134 — выстрел бьёт цель под крестиком (патрон −1)");
         emu_render(&e);
         t_shot(&t, "t0111_priority_melee");
 
@@ -8547,8 +8544,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[0]) == 2u,
                 "Z18: T-0134 — вплотную вне луча цель остаётся видимой");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.ammo == e.g.radar.ammo_max,
-                "Z18: T-0134 — выстрел по цели вне луча холостой (патрон цел)");
+        t_check(&t, e.g.radar.blips[0].hp < 30u && e.g.radar.ammo == e.g.radar.ammo_max &&
+                        e.g.radar.heat == 0u,
+                "Z18: T-0134 доп. — вплотную вне луча: [B] — мили-удар (патрон/нагрев не тронуты)");
 
         /* 2) Две цели в луче: крестик на ближайшей; выстрел — в неё. */
         clear_radar_blips(&e.g);
@@ -8575,32 +8573,25 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.blips[0].lit_age_ms = 0u;
         e.g.radar.blips[1].lit = 1u;
         e.g.radar.blips[1].lit_age_ms = 0u;
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp < 100u && e.g.radar.blips[1].hp == 100u,
-                "Z18: T-0134 — выстрел бьёт дальнюю в луче, ближняя мили-цель цела");
-
-        /* 3) Авто-мили: ближняя (ring 1) умирает от мили-удара без патронов и
-         * нагрева; крестик остаётся на дальней в луче. */
-        e.g.radar.blips[1].hp = 1u;
-        e.g.radar.ammo = e.g.radar.ammo_max;
-        e.g.radar.heat = 0u;
-        e.g.radar.beam_angle = 90u;
-        e.g.radar.melee_next_ms = 0u; /* удар готов */
         {
             uint16_t ammo0 = e.g.radar.ammo;
             uint16_t heat0 = e.g.radar.heat;
 
-            wah_radar_advance(&e.g, 1u); /* 1 мс: срабатывает авто-мили */
-            t_check(&t, e.g.radar.blips[1].active == 0u &&
-                            e.g.radar.blips[0].hp < 100u &&
-                            e.g.radar.ammo == ammo0 && e.g.radar.heat == heat0 &&
-                            e.g.radar.blips[0].active == 1u,
-                    "Z18: T-0134 доп. — авто-мили убивает ближнюю без патронов/нагрева");
+            t_tap(&t, SDLK_SPACE); /* [B]: приоритет у ближней — мили-удар */
+            t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.blips[0].hp == 100u &&
+                            e.g.radar.ammo == ammo0 && e.g.radar.heat == heat0,
+                    "Z18: T-0134 доп. — [B] при ближнем: мили по ближней, дальняя цела, патрон/нагрев целы");
         }
-        e.g.radar.elapsed_ms = 1250u; /* луч снова 90° (1250*360/5000) */
+
+        /* 3) Ближних нет — [B] стреляет по крестику в луче. */
+        e.g.radar.blips[1].active = 0u;
+        e.g.radar.blip_count = 1u;
         e.g.radar.beam_angle = 90u;
         e.g.radar.blips[0].lit = 1u;
         e.g.radar.blips[0].lit_age_ms = 0u;
+        t_check(&t, wah_combat_aim_target(&e.g) == 0 &&
+                        wah_combat_melee_target(&e.g) == -1,
+                "Z18: T-0134 — ближних нет: [B] стреляет по крестику");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.blips[0].hp < 100u,
                 "Z18: T-0124 — выстрел следом бьёт следующую по дальности");
@@ -8957,7 +8948,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.elapsed_ms = 400u;
 
         /* 1) Дальний (ring 0) в луче + ближний (ring 1) вне луча: крестик на
-         * дальнем в луче; выстрел бьёт его, ближний цел; на ближнем крестика нет. */
+         * дальнем в луче, на ближнем крестика нет (красный круг); [B] при
+         * ближнем бьёт мили (приоритет ring 1), патрон/нагрев целы; ближних нет
+         * — [B] стреляет по крестику в луче. */
         clear_radar_blips(&e.g);
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 90u, 1u, 500u); /* яркая, окно крита истекло */
         set_blip(&e.g, 1, WAH_BLIP_SINGLE, 1u, 100u, 270u, 0u, 99999u);
@@ -8971,6 +8964,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z21: T-0134 — ближний (ring 1) виден, но вне луча — не цель");
         t_check(&t, wah_combat_aim_target(&e.g) == 0,
                 "Z21: T-0134 — крестик на дальней в луче, не на ближнем");
+        t_check(&t, wah_combat_melee_target(&e.g) == 1,
+                "Z21: T-0134 доп. — ближний вне луча — мили-цель (приоритет [B])");
         e.flash_until_ms = 0u; /* убрать «ХОЛОСТОЙ» от тапов старта для чистого скрина */
         e.flash_text[0] = '\0';
         emu_render(&e);
@@ -8979,18 +8974,34 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                                           EMU_COL_WHITE) == 0,
                 "Z21: T-0134 — визуал: крестик на дальней в луче, на ближнем вне луча пусто");
         t_shot(&t, "t0134_crosshair_in_beam");
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp < 100u && e.g.radar.blips[1].hp == 100u,
-                "Z21: T-0134 — выстрел бьёт дальнего в луче, ближний вне луча цел");
+        {
+            uint16_t ammo0 = e.g.radar.ammo;
+            uint16_t heat0 = e.g.radar.heat;
 
-        /* 2) Луч ушёл (200°) — в луче никого: крестика нет, выстрел холостой. */
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.blips[0].hp == 100u &&
+                            e.g.radar.ammo == ammo0 && e.g.radar.heat == heat0,
+                    "Z21: T-0134 доп. — [B] при ближнем: мили-удар, дальняя цела, патрон/нагрев целы");
+        }
+        e.g.radar.blips[1].active = 0u; /* ближних нет — [B] стреляет по крестику */
+        e.g.radar.blip_count = 1u;
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = e.g.radar.ammo_max;
+        e.g.radar.reload_until_ms = 0u;
+        e.g.radar.blips[0].lit = 1u;
+        e.g.radar.blips[0].lit_age_ms = 500u;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.blips[0].hp < 100u && e.g.radar.ammo == e.g.radar.ammo_max - 1u,
+                "Z21: T-0134 — ближних нет: выстрел бьёт дальнего в луче (патрон −1)");
+
+        /* 2) Луч ушёл (200°), ближних нет — в луче никого: крестика нет, [B] холостой. */
         e.g.radar.beam_angle = 200u;
         e.g.radar.ammo = e.g.radar.ammo_max;
         e.g.radar.heat = 0u;
         e.g.radar.missed = 0u;
         e.g.radar.shot_flash_ms = 0u;
-        t_check(&t, wah_combat_aim_target(&e.g) == -1,
-                "Z21: T-0134 — луч ушёл: крестика нет");
+        t_check(&t, wah_combat_aim_target(&e.g) == -1 && wah_combat_melee_target(&e.g) == -1,
+                "Z21: T-0134 — луч ушёл, ближних нет: крестика нет, бить некого");
         e.flash_until_ms = 0u;
         e.flash_text[0] = '\0';
         emu_render(&e);
@@ -8998,16 +9009,29 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         zone_color_pixels(&e, 74 - 14, 122 - 14, 74 + 14, 122 + 14, EMU_COL_WHITE) == 0,
                 "Z21: T-0134 — визуал: луч ушёл — крестиков нет");
         t_shot(&t, "t0134_target_out_beam");
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp < 100u &&
-                        e.g.radar.blips[1].hp == 100u &&
-                        e.g.radar.ammo == e.g.radar.ammo_max &&
-                        strstr(e.flash_text, "ХОЛОСТОЙ") != NULL,
-                "Z21: T-0134 — без цели в луче холостой (патрон не тронут)");
+        {
+            uint16_t hp0 = e.g.radar.blips[0].hp;
 
-        /* 3) T-0134 доп. 24.12: ближний (ring 1) в луче — всё равно мили-цель:
-         * крестика нет, выстрел холостой (патрон цел), визуал — КРАСНЫЙ КРУГ
-         * вокруг блипа; авто-мили бьёт его без патронов и нагрева. */
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.g.radar.blips[0].hp == hp0 &&
+                            e.g.radar.ammo == e.g.radar.ammo_max &&
+                            strstr(e.flash_text, "ХОЛОСТОЙ") != NULL,
+                    "Z21: T-0134 — без цели в луче и без ближних холостой (патрон не тронут)");
+        }
+        /* вернуть ближнюю (ring 1 вне луча, целую) для блока 3 */
+        e.g.radar.blips[1].active = 1u;
+        e.g.radar.blips[1].hp = 100u;
+        e.g.radar.blips[1].max_hp = 100u;
+        e.g.radar.blips[1].kind = WAH_BLIP_SINGLE;
+        e.g.radar.blips[1].ring = 1u;
+        e.g.radar.blips[1].angle = 270u;
+        e.g.radar.blips[1].lit = 0u;
+        e.g.radar.blips[1].lit_age_ms = 99999u;
+        e.g.radar.blip_count = 2u;
+
+        /* 3) T-0134 поправка 24.12: ближний (ring 1) в луче — всё равно
+         * мили-цель: крестика нет, [B] = мили-удар по нему (без патронов и без
+         * нагрева), визуал — КРАСНЫЙ КРУГ вокруг блипа. */
         e.g.radar.beam_angle = 270u;
         e.g.radar.ammo = e.g.radar.ammo_max;
         e.g.radar.heat = 0u;
@@ -9025,22 +9049,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                                           EMU_COL_WHITE) == 0,
                 "Z21: T-0134 доп. — визуал: красный круг вокруг ближней, крестика нет");
         t_shot(&t, "t0134_melee_red_circle");
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[1].hp == 100u && e.g.radar.ammo == e.g.radar.ammo_max &&
-                        strstr(e.flash_text, "ХОЛОСТОЙ") != NULL,
-                "Z21: T-0134 доп. — по ближнему в луче выстрела нет: холостой, патрон цел");
         {
+            uint16_t ammo0 = e.g.radar.ammo;
             uint16_t heat0 = e.g.radar.heat;
 
-            e.g.radar.melee_next_ms = 0u;
-            wah_radar_advance(&e.g, 1u);
-            t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.heat == heat0,
-                    "Z21: T-0134 доп. — авто-мили бьёт ближнего без нагрева/патронов");
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.ammo == ammo0 &&
+                            e.g.radar.heat == heat0,
+                    "Z21: T-0134 доп. — [B] по ближнему в луче — мили-удар (патрон/нагрев целы)");
         }
 
-        /* 4) Дальняя в луче + две ближние (в луче и вне луча): крестик только
-         * на дальней (вне мили-зоны); выстрел бьёт её, ближние — мили-цели;
-         * после гибели дальней в луче цели нет — холостой, ближние целы. */
+        /* 4) Дальняя в луче + две ближние (в луче и вне луча): крестик только на
+         * дальней (вне мили-зоны); [B] при ближних — мили-удар по ближайшей
+         * (приоритет ring 1), дальняя цела, патрон/нагрев целы; ближних нет —
+         * [B] стреляет по крестику в луче. */
         clear_radar_blips(&e.g);
         e.g.radar.elapsed_ms = 400u;
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 88u, 1u, 0u);       /* дальняя в луче */
@@ -9058,25 +9080,37 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z21: T-0134 — крестик только на дальней в луче (вне мили-зоны)");
         t_check(&t, wah_combat_melee_target(&e.g) == 1,
                 "Z21: T-0134 доп. — ближняя в луче (ring 1) — мили-цель, не крестик");
-        e.g.radar.blips[0].hp = 1u;
         e.g.radar.blips[0].lit = 1u;
         e.g.radar.blips[0].lit_age_ms = 0u;
         e.g.radar.blips[1].lit = 1u;
         e.g.radar.blips[1].lit_age_ms = 0u;
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].active == 0u && wah_combat_aim_target(&e.g) == -1,
-                "Z21: T-0134 — дальняя в луче убита: в луче целей нет (ближняя — мили, не крестик)");
+        {
+            uint16_t ammo0 = e.g.radar.ammo;
+            uint16_t heat0 = e.g.radar.heat;
+
+            t_tap(&t, SDLK_SPACE); /* [B]: у ближних приоритет — мили-удар по ближней */
+            t_check(&t, e.g.radar.blips[1].hp < 100u &&
+                            e.g.radar.blips[0].hp == 100u && e.g.radar.blips[2].hp == 100u &&
+                            e.g.radar.ammo == ammo0 && e.g.radar.heat == heat0,
+                    "Z21: T-0134 доп. — [B] с ближними: мили по ближней, дальняя цела, патрон/нагрев целы");
+        }
+        e.g.radar.blips[1].active = 0u; /* ближние убраны: [B] стреляет по крестику */
+        e.g.radar.blips[2].active = 0u;
+        e.g.radar.blip_count = 1u;
+        e.g.radar.blips[0].hp = 100u;
         e.g.radar.heat = 0u;
         e.g.radar.ammo = e.g.radar.ammo_max;
         e.g.radar.reload_until_ms = 0u;
+        e.g.radar.blips[0].lit = 1u;
+        e.g.radar.blips[0].lit_age_ms = 0u;
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[1].hp == 100u && e.g.radar.blips[2].hp == 100u &&
-                        e.g.radar.ammo == e.g.radar.ammo_max,
-                "Z21: T-0134 — ближние мили-цели выстрелом не тронуты, патрон цел");
+        t_check(&t, e.g.radar.blips[0].hp < 100u &&
+                        e.g.radar.ammo == e.g.radar.ammo_max - 1u,
+                "Z21: T-0134 — ближних нет: [B] стреляет по крестику в луче (патрон −1)");
 
-        /* 5) Очередь Опустошителя (2 выстрела): 1-й убивает дальнюю в луче,
-         * 2-й цель не ищет — в луче больше нет крестика (ближняя — мили-цель),
-         * патрон второго выстрела не тратится, ближние целы. */
+        /* 5) Очередь Опустошителя (2 выстрела): при ближних [B] — мили-удар,
+         * патроны целы; без ближних 1-й выстрел убивает дальнюю в луче, 2-й
+         * патрон не тратит (в луче больше нет крестика). */
         {
             uint16_t ammo0;
 
@@ -9088,21 +9122,28 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 90u, 1u, 0u);       /* дальняя в луче */
             set_blip(&e.g, 1, WAH_BLIP_SINGLE, 1u, 100u, 96u, 1u, 0u);       /* ближняя в луче */
             set_blip(&e.g, 2, WAH_BLIP_SINGLE, 1u, 100u, 270u, 0u, 99999u);  /* ближняя ВНЕ луча */
-            e.g.radar.blips[0].hp = 1u;
             e.g.radar.blip_count = 3u;
             e.g.radar.beam_angle = 90u;
             ammo0 = e.g.radar.ammo;
             t_check(&t, wah_combat_weapon(WAH_RANK_DEVASTATOR)->shots == 2u,
                     "Z21: T-0134 — Опустошитель: очередь 2 выстрела");
             t_tap(&t, SDLK_SPACE);
-            t_check(&t, e.g.radar.blips[0].active == 0u &&
-                            e.g.radar.blips[1].hp == 100u &&
-                            e.g.radar.blips[2].hp == 100u &&
-                            e.g.radar.ammo == ammo0 - 1u,
-                    "Z21: T-0134 — очередь: 1-й убил дальнюю в луче, 2-й не тратится (ближние — мили)");
+            t_check(&t, e.g.radar.blips[1].hp < 100u && e.g.radar.blips[0].hp == 100u &&
+                            e.g.radar.ammo == ammo0,
+                    "Z21: T-0134 доп. — при ближних [B] бьёт мили, патроны не тратятся");
+            e.g.radar.blips[1].active = 0u;
+            e.g.radar.blips[2].active = 0u;
+            e.g.radar.blip_count = 1u;
+            e.g.radar.blips[0].hp = 1u;
+            e.g.radar.blips[0].lit = 1u;
+            e.g.radar.blips[0].lit_age_ms = 0u;
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.g.radar.blips[0].active == 0u && e.g.radar.ammo == ammo0 - 1u,
+                    "Z21: T-0134 — очередь: 1-й убил дальнюю в луче, 2-й не тратится (в луче пусто)");
             e.g.marine.rank = WAH_RANK_SCOUT;
         }
-        WAH_PRINTF("selftest: Z21 T-0134 beam-only + melee ring1 (red circle/auto-melee/queue)=ok\n");
+        WAH_PRINTF("selftest: Z21 T-0134 beam-only + melee ring1 (red circle/[B] melee/priority/queue)=ok\n");
+
     }
 
     /* ==== Z22. T-0131: отзыв патруля — ОТОЗВАТЬ? [B] ДА / [C] НЕТ, 0 наград,

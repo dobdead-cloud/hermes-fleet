@@ -441,10 +441,8 @@ static void read_radar(rd_t *r, wah_radar *rd)
     rd->reload_until_ms = 0u;
     rd->weapon_id = -2;
     rd->melee_only = 0u;
-    /* T-0134: авто-мили (payload/задержка/таймер) в сейв не входят — как магазин. */
+    /* T-0134: урон мили-удара [B] в сейв не входит (как магазин) — дефолт ранга. */
     rd->melee_damage = 0u;
-    rd->melee_delay_ms = 0u;
-    rd->melee_next_ms = 0u;
 }
 
 static void write_chronicle(wr_t *w, const wah_chronicle_entry *e)
