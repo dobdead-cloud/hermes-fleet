@@ -4977,11 +4977,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                       game_ritual_cooldown_left(&e.g, 1, e.epoch) == 0u,
                 "W: T-0103 — откатов у Ремонта и Апотекариона нет");
         /* T-0097 (доработка): XP зачистки плоский — не растёт с рангом.
-         * Ставки: фраг 2 XP + бонус завершения 40 XP; за 2 мин ~30 блипов → ~100 XP. */
-        t_check(&t, WAH_SORTIE_XP_FRAG == 2u && WAH_SORTIE_XP_BONUS == 40u,
-                "W: T-0097 — плоские ставки зачистки: фраг 2 XP + бонус 40 XP");
-        t_check(&t, 30u * WAH_SORTIE_XP_FRAG + WAH_SORTIE_XP_BONUS == 100u,
-                "W: T-0097 — заход 2 мин (~30 блипов) ≈ 100 XP");
+         * T-0126: ставки порезаны — фраг 1 XP + бонус завершения 25 XP. */
+        t_check(&t, WAH_SORTIE_XP_FRAG == 1u && WAH_SORTIE_XP_BONUS == 25u,
+                "W: T-0126 — плоские ставки зачистки: фраг 1 XP + бонус 25 XP");
+        t_check(&t, 50u * WAH_SORTIE_XP_FRAG + WAH_SORTIE_XP_BONUS == 75u,
+                "W: T-0126 — 50 киллов = 75 XP (половина 2 ур. при пороге 150)");
+        t_check(&t, 30u * WAH_SORTIE_XP_FRAG + WAH_SORTIE_XP_BONUS == 55u,
+                "W: T-0126 — заход 2 мин (~30 блипов) ≈ 55 XP");
         {
             uint32_t xp_scout = 0u;
             uint32_t xp_dev = 0u;
@@ -5019,8 +5021,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     xp_dev = e.g.report.xp;
                 }
             }
-            t_check(&t, xp_scout == 50u && xp_dev == 50u && xp_scout == xp_dev,
-                    "W: T-0097 — XP зачистки плоский: 1-й и 6-й ранг равны (5×2+40=50)");
+            t_check(&t, xp_scout == 30u && xp_dev == 30u && xp_scout == xp_dev,
+                    "W: T-0097/T-0126 — XP зачистки плоский: 1-й и 6-й ранг равны (5×1+25=30)");
         }
         WAH_PRINTF("selftest: W T-0097 levels/gates/zachistka/cooldowns=ok\n");
     }

@@ -1395,7 +1395,7 @@ Issue: #89
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0126 | agent: home | status: todo
+### T-0126 | agent: home | status: review
 
 Issue: #90
 
