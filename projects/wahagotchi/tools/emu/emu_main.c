@@ -9134,6 +9134,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, fsm_start_sortie(&e.g, 2u, e.epoch) == 0,
                 "Z22: после отмены снова можно в вылазку");
         WAH_PRINTF("selftest: Z22 T-0131 recall patrol (confirm/0 rewards/TH+5/HP20/RG+3/freed)=ok\n");
+    }
+
     /* ==== Z23. T-0132: «УСКОРЕНИЕ ×5» — ускоряет ТОЛЬКО XP ×5, таймеры Логова /5
      * и патрули /5; тики TH/RG, радар, вылазки, сон/оффлайн, Рота Смерти — ×1;
      * маркер [X5] в шапке и подпись «УСКОРЕНИЕ: X5/X1» в Когитаторе ==== */
