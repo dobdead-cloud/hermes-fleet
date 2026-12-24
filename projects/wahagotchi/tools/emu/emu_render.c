@@ -1720,6 +1720,10 @@ static void render_bridge(Emu *e)
 
     render_quote(e, 4, 166, 232, 30);
 
+    if (m->activeActionType == WAH_ACTION_PATROL) {
+        /* T-0131: подсказка отзыва патруля прямо в Логове (долгое [C]). */
+        fb_text_center(e, 199, "ДОЛГО [C] — ОТОЗВАТЬ", EMU_COL_RED_BRIGHT, 1);
+    }
     fb_text_center(e, 210,
                    (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u)
                        ? EMU_HINT_BRIDGE : EMU_HINT_BRIDGE_DOSSIER,
@@ -1816,9 +1820,14 @@ static void render_sortie_list(Emu *e)
         }
     }
     {
-        char bbuf[48];
-        if (emu_busy_line(e, bbuf, sizeof(bbuf)) ||
-            e->g.marine.activeActionType != WAH_ACTION_NONE) {
+        char bbuf[64];
+        if (e->g.marine.activeActionType == WAH_ACTION_PATROL) {
+            /* T-0131: активное задание — отзыв патруля из списка ВЫСАДКИ. */
+            snprintf(bbuf, sizeof(bbuf), "АКТИВЕН: ПАТРУЛЬ %u Ч · [B] ОТОЗВАТЬ",
+                     (unsigned)(e->g.marine.actionParam ? e->g.marine.actionParam : 1u));
+            fb_text_center(e, 182, bbuf, EMU_COL_RED_BRIGHT, 1);
+        } else if (emu_busy_line(e, bbuf, sizeof(bbuf)) ||
+                   e->g.marine.activeActionType != WAH_ACTION_NONE) {
             if (bbuf[0] == '\0') {
                 snprintf(bbuf, sizeof(bbuf), "БОЕЦ ЗАНЯТ");
             }
@@ -3638,7 +3647,9 @@ static void render_result(Emu *e)
     char buf[96];
     int y = 54;
     int is_evac = (rep->kind == WAH_REPORT_EVAC || rep->evac) ? 1 : 0;
-    int is_patrol = (rep->kind == WAH_REPORT_PATROL) ? 1 : 0;
+    int is_patrol = (rep->kind == WAH_REPORT_PATROL ||
+                     rep->kind == WAH_REPORT_PATROL_CANCEL) ? 1 : 0;
+    int is_cancel = (rep->kind == WAH_REPORT_PATROL_CANCEL) ? 1 : 0;
 
     draw_bg(e, WAH_V3_GEN_BG_RESULTS);
     fb_frame(e, 4, 4, 232, 232, EMU_COL_GOLD);
@@ -3691,7 +3702,10 @@ static void render_result(Emu *e)
         fb_text(e, 28, y + 4, buf, EMU_COL_FG, 1);
         y += 21;
     }
-    if (is_evac) {
+    if (is_cancel) {
+        /* T-0131: отзыв патруля — тяжёлое ранение как при провале T-0109. */
+        fb_text_center(e, 171, EMU_RESULT_WOUND_LINE, EMU_COL_RED_BRIGHT, 1);
+    } else if (is_evac) {
         fb_text_center(e, 194, "30% XP, БЕЗ РЕКВИЗИЦИИ, +15% RG", EMU_COL_STEEL, 1);
     } else if (is_patrol) {
         fb_text_center(e, 194, "ВОЗВРАЩЕНИЕ ИЗ ПАТРУЛЯ", EMU_COL_STEEL, 1);
@@ -4037,12 +4051,38 @@ static void render_patrol_away(Emu *e)
              (unsigned)(rem / 3600u), (unsigned)((rem / 60u) % 60u),
              (unsigned)(rem % 60u));
     fb_text_center(e, 116, buf, EMU_COL_FG, 1);
-    fb_text_center(e, 134, "ФРАГИ, УРОН, XP И РЕЛИКВИИ - ПО ВОЗВРАЩЕНИИ", EMU_COL_STEEL, 1);
+    fb_text_center(e, 134, "ФРАГИ, XP, РЕЛИКВИИ — ПО ВОЗВРАЩЕНИИ", EMU_COL_STEEL, 1);
+    /* T-0131: отзыв патруля — долгое [B] и подтверждение. */
+    fb_text_center(e, 199, "ДОЛГО [B] — ОТОЗВАТЬ", EMU_COL_RED_BRIGHT, 1);
     {
         int phase = ((int)(e->now_ms / 500.0)) & 1;
         fb_text_center(e, 214, "[B] НА МОСТИК",
                        phase ? EMU_COL_FG : color_shade(EMU_COL_FG, 65), 1);
     }
+}
+
+/* T-0131: модалка подтверждения отзыва патруля — «ОТОЗВАТЬ? [B] ДА / [C] НЕТ». */
+static void render_patrol_cancel_confirm(Emu *e)
+{
+    char buf[80];
+    const wah_marine *m = &e->g.marine;
+    int phase = ((int)(e->now_ms / 500.0)) & 1;
+    uint32_t h = (m->actionParam >= 1u && m->actionParam <= 3u) ? m->actionParam : 1u;
+    int i;
+
+    for (i = 0; i < EMU_W * EMU_H; i++) {
+        e->fb[i] = color_shade(e->fb[i], 35);
+    }
+    fb_rect(e, 20, 62, 200, 112, EMU_COL_DARK);
+    fb_frame(e, 20, 62, 200, 112, EMU_COL_RED_BRIGHT);
+    fb_frame(e, 23, 65, 194, 106, EMU_COL_FG_DIM);
+    fb_text_center(e, 72, "ОТОЗВАТЬ?", EMU_COL_GOLD_BRIGHT, 2);
+    snprintf(buf, sizeof(buf), "ПАТРУЛЬ %u Ч · НАГРАДЫ 0", (unsigned)h);
+    fb_text_center(e, 94, buf, EMU_COL_WHITE, 1);
+    fb_text_center(e, 106, "ЖАЖДА +5 · ЯРОСТЬ +3", EMU_COL_GOLD, 1);
+    fb_text_center(e, 118, "ТЯЖЁЛОЕ РАНЕНИЕ (HP <= 20%)", EMU_COL_RED_BRIGHT, 1);
+    fb_text_center(e, 152, "[B] ДА    [C] НЕТ",
+                   phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD, 1);
 }
 
 /* ==== STATE_TITLE, загрузка, сон ==== */
@@ -5289,6 +5329,9 @@ void emu_render(Emu *e)
     }
     if (e->g.state != ST_SORTIE && e->now_ms < e->toast_until_ms) {
         render_toast(e);
+    }
+    if (e->patrol_cancel_confirm) {
+        render_patrol_cancel_confirm(e); /* T-0131: подтверждение отзыва патруля */
     }
     apply_brightness(e);
 }

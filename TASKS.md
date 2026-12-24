@@ -1515,7 +1515,7 @@ Issue: #94
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0131 | agent: home | status: todo
+### T-0131 | agent: home | status: review
 
 Issue: #95
 
@@ -1533,4 +1533,5 @@ Issue: #95
 сводка); отчёт `reports/T-0131.md`; коммит.
 Ограничения: T-0082..T-0130 не ломать (обычный патруль без отмены — как был); `maps/*.map.json` не трогать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
+Итог: `wah_patrol_cancel` (0 наград; TH +5, RG +3 ЭВАК; HP = min(тек, 20% maxHP); отчёт `WAH_REPORT_PATROL_CANCEL`); эмулятор — «ОТОЗВАТЬ? [B] ДА / [C] НЕТ» на экране патруля (долгое [B]), на Мостике (долгое [C]) и в списке ВЫСАДКИ ([B]); сводка «ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН»; selftest PASS 1781/0 (Z21 +24 проверки), юнит-тесты 24/24, 30.00 FPS; SPEC обновлён; скрины `visual/t0131/`; см. reports/T-0131.md.
 

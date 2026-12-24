@@ -47,7 +47,8 @@ enum {
     WAH_REPORT_PATROL = 1,
     WAH_REPORT_SORTIE = 2,
     WAH_REPORT_EVAC = 3,
-    WAH_REPORT_DEATH = 4
+    WAH_REPORT_DEATH = 4,
+    WAH_REPORT_PATROL_CANCEL = 5 /* T-0131: отзыв патруля (0 наград, штрафы эвакуации) */
 };
 
 enum {

@@ -337,6 +337,7 @@ typedef struct Emu {
     int dossier_scroll; /* T-0118: скролл сводки реликвий на экране Досье */
     int cog_cursor;
     int cog_confirm;
+    int patrol_cancel_confirm; /* T-0131: модалка «ОТОЗВАТЬ? [B] ДА / [C] НЕТ» */
     int brightness_idx;
     int sound_on;
     EmuSndState snd; /* T-0086: звуковые события карты (сэмплы 3DO) */
