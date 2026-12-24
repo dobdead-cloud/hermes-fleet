@@ -49,7 +49,7 @@ RELIC_PARAMS = [
     "timer_heal_pct", "timer_repair_pct", "timer_prayer_pct",
     "instant_finish_pct", "evac_chance_pct", "parry_window_pct", "melee_block_pct",
     "patrol_damage_reduce_pct", "prayer_rage_extra", "relic_find_mission_pct",
-    "dim_no_miss",
+    "dim_no_miss", "combat_rage_all_pct", "jam_clear_single",
 ]
 RP = {k: i for i, k in enumerate(RELIC_PARAMS)}
 RP_ENUM = {k: "WCH_RP_" + k.upper() for k in RELIC_PARAMS}

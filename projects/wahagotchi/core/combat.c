@@ -53,6 +53,10 @@ uint8_t wah_combat_jam_clear(const wah_game *g)
     if (g == NULL) {
         return 3u;
     }
+    /* T-0127: реликвия #40 «Первый Капитан» — клин сбрасывается 1 нажатием. */
+    if (wah_relic_param_has(&g->progress, WCH_RP_JAM_CLEAR_SINGLE)) {
+        return 1u;
+    }
     return g_weapons[base_rank(g)].jam_clear;
 }
 
@@ -464,7 +468,13 @@ static void add_center_rage(wah_game *g)
     if (pct < -90) {
         pct = -90;
     }
-    v = (2 * (100 + pct) + 50) / 100; /* T-0117: +2 RG за прорыв к центру (было +4) */
+    /* T-0117: +2 RG за прорыв к центру (было +4). T-0127: при отрицательном
+     * проценте округление ВНИЗ, чтобы −% реально работали (#5: −50% → 1). */
+    if (pct < 0) {
+        v = (2 * (100 + pct)) / 100;
+    } else {
+        v = (2 * (100 + pct) + 50) / 100;
+    }
     /* T-0121: «рост Ярости к центру» отдельным ключом убран — прорыв и промах
      * считаются по COMBAT_RAGE_GROWTH_PCT (Клятва на пергаменте −3%). */
     if (v < 0) {
@@ -497,7 +507,10 @@ void wah_combat_damage_apply(wah_game *g, uint32_t dmg)
     /* T-0107: damage в uint64 — переполнение uint32 при огромном dmg больше
      * не оборачивает урон в маленькое число; сверху зажимаем. */
     {
-        uint64_t e64 = ((uint64_t)dmg * (uint64_t)(100 + pct) + 50u) / 100u;
+        /* T-0127: при отрицательном % — округление вниз. */
+        uint64_t e64 = (pct < 0)
+                           ? ((uint64_t)dmg * (uint64_t)(100 + pct)) / 100u
+                           : ((uint64_t)dmg * (uint64_t)(100 + pct) + 50u) / 100u;
         if (e64 < 1u) {
             e64 = 1u;
         }

@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 #define WAH_CONTENT_SCHEMA_VERSION 3u
-#define WAH_CONTENT_SOURCE_HASH 0xE5DF0D63u
+#define WAH_CONTENT_SOURCE_HASH 0x10F59273u
 #define WCH_NAME_PREFIX "Брат "
 #define WCH_NAMES_COUNT 24u
 #define WCH_RANKS_COUNT 7u
@@ -85,7 +85,9 @@ typedef enum {
     WCH_RP_PATROL_DAMAGE_REDUCE_PCT = 34,
     WCH_RP_PRAYER_RAGE_EXTRA = 35,
     WCH_RP_RELIC_FIND_MISSION_PCT = 36,
-    WCH_RP_DIM_NO_MISS = 37
+    WCH_RP_DIM_NO_MISS = 37,
+    WCH_RP_COMBAT_RAGE_ALL_PCT = 38,
+    WCH_RP_JAM_CLEAR_SINGLE = 39
 } wah_content_relic_param_key;
 
 typedef struct {

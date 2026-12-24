@@ -5,36 +5,36 @@
 #include "content.h"
 
 static const wah_content_relic_param g_relic_params_1[] = { { WCH_RP_XP_BONUS_PCT, 3 } };
-static const wah_content_relic_param g_relic_params_2[] = { { WCH_RP_AUSPEX_COOLDOWN_PCT, -10 } };
-static const wah_content_relic_param g_relic_params_3[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 2 } };
-static const wah_content_relic_param g_relic_params_4[] = { { WCH_RP_TIMER_REPAIR_PCT, -5 } };
-static const wah_content_relic_param g_relic_params_5[] = { { WCH_RP_COMBAT_RAGE_GROWTH_PCT, -3 } };
-static const wah_content_relic_param g_relic_params_6[] = { { WCH_RP_ARMOR_MAX_BONUS, 5 } };
-static const wah_content_relic_param g_relic_params_7[] = { { WCH_RP_TIMER_HEAL_PCT, -5 } };
-static const wah_content_relic_param g_relic_params_8[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 3 } };
-static const wah_content_relic_param g_relic_params_9[] = { { WCH_RP_PASSIVE_THIRST_PCT, -3 } };
-static const wah_content_relic_param g_relic_params_10[] = { { WCH_RP_DAY_ORDER_REWARD_PCT, 5 } };
-static const wah_content_relic_param g_relic_params_11[] = { { WCH_RP_MELEE_BLOCK_PCT, 6 } };
-static const wah_content_relic_param g_relic_params_12[] = { { WCH_RP_COOLING_BONUS_PCT, 8 } };
-static const wah_content_relic_param g_relic_params_13[] = { { WCH_RP_ARMOR_MAX_BONUS, 10 } };
+static const wah_content_relic_param g_relic_params_2[] = { { WCH_RP_AUSPEX_COOLDOWN_PCT, -30 } };
+static const wah_content_relic_param g_relic_params_3[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 5 } };
+static const wah_content_relic_param g_relic_params_4[] = { { WCH_RP_TIMER_REPAIR_PCT, -15 } };
+static const wah_content_relic_param g_relic_params_5[] = { { WCH_RP_COMBAT_RAGE_GROWTH_PCT, -50 } };
+static const wah_content_relic_param g_relic_params_6[] = { { WCH_RP_ARMOR_MAX_BONUS, 10 } };
+static const wah_content_relic_param g_relic_params_7[] = { { WCH_RP_TIMER_HEAL_PCT, -15 } };
+static const wah_content_relic_param g_relic_params_8[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 1 } };
+static const wah_content_relic_param g_relic_params_9[] = { { WCH_RP_PASSIVE_THIRST_PCT, -10 } };
+static const wah_content_relic_param g_relic_params_10[] = { { WCH_RP_DAY_ORDER_REWARD_PCT, 50 } };
+static const wah_content_relic_param g_relic_params_11[] = { { WCH_RP_MELEE_BLOCK_PCT, 15 } };
+static const wah_content_relic_param g_relic_params_12[] = { { WCH_RP_COOLING_BONUS_PCT, 20 }, { WCH_RP_HEAT_GAIN_PCT, -15 } };
+static const wah_content_relic_param g_relic_params_13[] = { { WCH_RP_ARMOR_MAX_BONUS, 15 } };
 static const wah_content_relic_param g_relic_params_14[] = { { WCH_RP_TIMER_PRAYER_PCT, -10 } };
 static const wah_content_relic_param g_relic_params_15[] = { { WCH_RP_XP_BONUS_PCT, 5 } };
-static const wah_content_relic_param g_relic_params_16[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 3 } };
-static const wah_content_relic_param g_relic_params_17[] = { { WCH_RP_EVAC_CHANCE_PCT, 10 } };
-static const wah_content_relic_param g_relic_params_18[] = { { WCH_RP_HP_MAX_BONUS, 10 } };
+static const wah_content_relic_param g_relic_params_16[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 8 } };
+static const wah_content_relic_param g_relic_params_17[] = { { WCH_RP_EVAC_CHANCE_PCT, 15 } };
+static const wah_content_relic_param g_relic_params_18[] = { { WCH_RP_HP_MAX_BONUS, 15 } };
 static const wah_content_relic_param g_relic_params_19[] = { { WCH_RP_PATROL_DURATION_PCT, -5 }, { WCH_RP_PATROL_DAMAGE_REDUCE_PCT, -10 } };
-static const wah_content_relic_param g_relic_params_20[] = { { WCH_RP_POST_BATTLE_THIRST_PCT, -8 } };
+static const wah_content_relic_param g_relic_params_20[] = { { WCH_RP_POST_BATTLE_THIRST_PCT, -15 } };
 static const wah_content_relic_param g_relic_params_21[] = { { WCH_RP_PARRY_WINDOW_PCT, 15 } };
 static const wah_content_relic_param g_relic_params_22[] = { { WCH_RP_DREAD_SAVE_BONUS_PCT, 15 } };
-static const wah_content_relic_param g_relic_params_23[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 8 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 8 } };
+static const wah_content_relic_param g_relic_params_23[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 3 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 3 } };
 static const wah_content_relic_param g_relic_params_24[] = { { WCH_RP_PRAYER_RAGE_EXTRA, 2 } };
-static const wah_content_relic_param g_relic_params_25[] = { { WCH_RP_ARMOR_DAMAGE_TAKEN_PCT, -10 } };
+static const wah_content_relic_param g_relic_params_25[] = { { WCH_RP_ARMOR_DAMAGE_TAKEN_PCT, -15 } };
 static const wah_content_relic_param g_relic_params_26[] = { { WCH_RP_FALL_RESIST_BONUS_PCT, 12 } };
-static const wah_content_relic_param g_relic_params_27[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 10 } };
-static const wah_content_relic_param g_relic_params_28[] = { { WCH_RP_AUSPEX_COOLDOWN_PCT, -20 } };
-static const wah_content_relic_param g_relic_params_29[] = { { WCH_RP_HP_MAX_BONUS, 15 }, { WCH_RP_ARMOR_MAX_BONUS, 15 } };
-static const wah_content_relic_param g_relic_params_30[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 15 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 15 }, { WCH_RP_TIER4_LOOT_BONUS_PCT, 15 } };
-static const wah_content_relic_param g_relic_params_31[] = { { WCH_RP_PASSIVE_THIRST_PCT, -25 }, { WCH_RP_PASSIVE_RAGE_PCT, -25 } };
+static const wah_content_relic_param g_relic_params_27[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 12 } };
+static const wah_content_relic_param g_relic_params_28[] = { { WCH_RP_AUSPEX_COOLDOWN_PCT, -35 } };
+static const wah_content_relic_param g_relic_params_29[] = { { WCH_RP_HP_MAX_BONUS, 20 }, { WCH_RP_ARMOR_MAX_BONUS, 20 } };
+static const wah_content_relic_param g_relic_params_30[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 5 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 5 }, { WCH_RP_TIER4_LOOT_BONUS_PCT, 15 } };
+static const wah_content_relic_param g_relic_params_31[] = { { WCH_RP_PASSIVE_THIRST_PCT, -25 }, { WCH_RP_COMBAT_RAGE_ALL_PCT, -25 } };
 static const wah_content_relic_param g_relic_params_32[] = { { WCH_RP_XP_BONUS_PCT, 20 }, { WCH_RP_HP_MAX_PCT, 20 }, { WCH_RP_ARMOR_MAX_PCT, 20 } };
 static const wah_content_relic_param g_relic_params_33[] = { { WCH_RP_GUARD_KEY, 1 } };
 static const wah_content_relic_param g_relic_params_34[] = { { WCH_RP_CENTER_AUTOKILL_SINGLE, 1 } };
@@ -43,7 +43,7 @@ static const wah_content_relic_param g_relic_params_36[] = { { WCH_RP_MISS_NO_RA
 static const wah_content_relic_param g_relic_params_37[] = { { WCH_RP_DREAD_SAVE_GUARANTEE, 100 } };
 static const wah_content_relic_param g_relic_params_38[] = { { WCH_RP_BEAM_SPEED_PCT, 15 }, { WCH_RP_BLIP_FADE_PCT, 15 } };
 static const wah_content_relic_param g_relic_params_39[] = { { WCH_RP_INSTANT_FINISH_PCT, 15 } };
-static const wah_content_relic_param g_relic_params_40[] = { { WCH_RP_HEAT_GAIN_PCT, -50 } };
+static const wah_content_relic_param g_relic_params_40[] = { { WCH_RP_JAM_CLEAR_SINGLE, 1 } };
 static const char *const g_day_text_41[] = { "Дисциплина важнее скорости.", "Каждый шаг — по уставу." };
 static const char *const g_day_text_42[] = { "Больше опыта, больше усталости.", "И больше Жажды к вечеру." };
 static const char *const g_day_text_43[] = { "Служба приносит реквизицию.", "И блипы на радаре чаще." };
@@ -736,45 +736,45 @@ const wah_content_enemy wch_enemies[WCH_ENEMIES_COUNT] = {
 
 const wah_content_relic wch_relics[WCH_RELICS_COUNT] = {
     { "token_10th_company", "Жетон 10-й роты", 1u, "+3% к получаемому XP.", g_relic_params_1, 1u },
-    { "cracked_auspex", "Треснувший ауспекс", 1u, "−10% к перезарядке Ауспекс-импульса на радаре.", g_relic_params_2, 1u },
-    { "bolter_shell_mk2", "Гильза болтера МК II", 1u, "+2% к шансу крита (окно идеального выстрела).", g_relic_params_3, 1u },
-    { "techpriest_infoplate", "Инфопланшет техножреца", 1u, "−5% к времени ремонта брони.", g_relic_params_4, 1u },
-    { "parchment_oath", "Клятва на пергаменте", 1u, "−3% к росту Ярости в бою (прорыв и промах).", g_relic_params_5, 1u },
-    { "ceramite_shard", "Осколок керамита", 1u, "+5 к максимальному запасу Брони.", g_relic_params_6, 1u },
-    { "amasec_flask", "Фляга с амасеком", 1u, "−5% к времени лечения в Апотекарионе.", g_relic_params_7, 1u },
-    { "servo_skull_scout", "Сервочереп-разведчик", 1u, "+3% к шансу найти реликвию в патруле.", g_relic_params_8, 1u },
-    { "baal_prayerbook", "Молитвенник Баала", 1u, "−3% к пассивному росту Жажды.", g_relic_params_9, 1u },
-    { "genestealer_tooth", "Зуб генокрада", 1u, "+5% к награде за Приказ дня.", g_relic_params_10, 1u },
-    { "chaplain_purity_seal", "Печать чистоты Капеллана", 2u, "6% шанс: удар генокрада без урона (Жажда всё равно растёт).", g_relic_params_11, 1u },
-    { "plasma_cooler", "Охладитель плазмы", 2u, "+8% к скорости остывания ствола на радаре.", g_relic_params_12, 1u },
-    { "death_wing_pauldron", "Наплечник Крыла Смерти", 2u, "+10 к максимальному запасу Брони.", g_relic_params_13, 1u },
+    { "cracked_auspex", "Треснувший ауспекс", 1u, "−30% к перезарядке Ауспекс-импульса на радаре.", g_relic_params_2, 1u },
+    { "bolter_shell_mk2", "Гильза болтера МК II", 1u, "+5% к шансу крита (окно идеального выстрела).", g_relic_params_3, 1u },
+    { "techpriest_infoplate", "Инфопланшет техножреца", 1u, "−15% к времени ремонта брони.", g_relic_params_4, 1u },
+    { "parchment_oath", "Клятва на пергаменте", 1u, "−50% к росту Ярости за прорыв цели к центру.", g_relic_params_5, 1u },
+    { "ceramite_shard", "Осколок керамита", 1u, "+10 к максимальному запасу Брони.", g_relic_params_6, 1u },
+    { "amasec_flask", "Фляга с амасеком", 1u, "−15% к времени лечения в Апотекарионе.", g_relic_params_7, 1u },
+    { "servo_skull_scout", "Сервочереп-разведчик", 1u, "+1 п.п. к шансу найти реликвию в патруле.", g_relic_params_8, 1u },
+    { "baal_prayerbook", "Молитвенник Баала", 1u, "−10% к пассивному росту Жажды.", g_relic_params_9, 1u },
+    { "genestealer_tooth", "Зуб генокрада", 1u, "+50% к награде за Приказ дня.", g_relic_params_10, 1u },
+    { "chaplain_purity_seal", "Печать чистоты Капеллана", 2u, "15% шанс: удар генокрада без урона (Жажда всё равно растёт).", g_relic_params_11, 1u },
+    { "plasma_cooler", "Охладитель плазмы", 2u, "+20% к скорости остывания ствола и −15% к нагреву на радаре.", g_relic_params_12, 2u },
+    { "death_wing_pauldron", "Наплечник Крыла Смерти", 2u, "+15 к максимальному запасу Брони.", g_relic_params_13, 1u },
     { "sculptor_knife", "Резцовый нож скульптора", 2u, "−10% к времени Молитвы.", g_relic_params_14, 1u },
     { "standard_fragment", "Фрагмент штандарта", 2u, "+5% к получаемому XP.", g_relic_params_15, 1u },
-    { "lascannon_catalyst", "Катализатор лазпушки", 2u, "+3% к шансу крита (окно идеального выстрела).", g_relic_params_16, 1u },
-    { "apothecary_medallion", "Медальон Апотекария", 2u, "10% шанс эвакуации при 0 HP в бою: выживает с 1 HP, тяжёлое ранение.", g_relic_params_17, 1u },
-    { "black_carapace_sample", "Чёрный панцирь (образец)", 2u, "+10 к максимальному запасу Здоровья.", g_relic_params_18, 1u },
+    { "lascannon_catalyst", "Катализатор лазпушки", 2u, "+8% к шансу крита (окно идеального выстрела).", g_relic_params_16, 1u },
+    { "apothecary_medallion", "Медальон Апотекария", 2u, "15% шанс эвакуации при 0 HP в бою: выживает с 1 HP, тяжёлое ранение.", g_relic_params_17, 1u },
+    { "black_carapace_sample", "Чёрный панцирь (образец)", 2u, "+15 к максимальному запасу Здоровья.", g_relic_params_18, 1u },
     { "warp_navigator_compass", "Компас Варп-навигатора", 2u, "−5% к длительности патрулей и −10% к урону в патрулях.", g_relic_params_19, 2u },
-    { "baal_painter_brush", "Кисть художника Баала", 2u, "−8% к росту Жажды после боя.", g_relic_params_20, 1u },
+    { "baal_painter_brush", "Кисть художника Баала", 2u, "−15% к росту Жажды после боя.", g_relic_params_20, 1u },
     { "company_champion_blade", "Клинок Чемпиона роты", 3u, "+15% к окну парирования в засаде (больше времени на [B]).", g_relic_params_21, 1u },
     { "lithonius_skull", "Череп Литониуса", 3u, "+15% к шансу спасения в Дредноута при HP = 0.", g_relic_params_22, 1u },
-    { "ancient_cogitator", "Древний когитатор", 3u, "+8% к шансу найти реликвию (миссии и патрули).", g_relic_params_23, 2u },
+    { "ancient_cogitator", "Древний когитатор", 3u, "+3 п.п. к шансу найти реликвию (миссии и патрули).", g_relic_params_23, 2u },
     { "sanguinary_priest_chalice", "Чаша Сангвинарного жреца", 3u, "Молитва дополнительно −2 Ярости (6 ч) / −5 (12 ч).", g_relic_params_24, 1u },
-    { "cataphractii_plate", "Бронеплита «Катафракт»", 3u, "−10% к входящему урону по Броне (бой и патруль).", g_relic_params_25, 1u },
+    { "cataphractii_plate", "Бронеплита «Катафракт»", 3u, "−15% к входящему урону по Броне (бой и патруль).", g_relic_params_25, 1u },
     { "librarian_folio", "Фолиант Библиариума", 3u, "+12% к сопротивлению срыву в Роту при Ярости 100.", g_relic_params_26, 1u },
-    { "veteran_storm_claw", "Грозовой коготь ветерана", 3u, "+10% к шансу крита (окно идеального выстрела).", g_relic_params_27, 1u },
-    { "reactor_heart", "Сердце Реактора", 3u, "−20% к перезарядке Ауспекс-импульса.", g_relic_params_28, 1u },
-    { "angel_wing_relief", "Крыло Ангела (рельеф)", 3u, "+15 к Здоровью и +15 к Броне.", g_relic_params_29, 2u },
-    { "curse_of_curse_blood", "Кровь «Греха Проклятия»", 3u, "+15% к шансу найти реликвию везде, включая шанс Тира IV.", g_relic_params_30, 3u },
-    { "sanguinius_tear", "Слеза Сангвиния", 4u, "−25% к пассивному росту Жажды и Ярости.", g_relic_params_31, 2u },
+    { "veteran_storm_claw", "Грозовой коготь ветерана", 3u, "+12% к шансу крита (окно идеального выстрела).", g_relic_params_27, 1u },
+    { "reactor_heart", "Сердце Реактора", 3u, "−35% к перезарядке Ауспекс-импульса.", g_relic_params_28, 1u },
+    { "angel_wing_relief", "Крыло Ангела (рельеф)", 3u, "+20 к Здоровью и +20 к Броне.", g_relic_params_29, 2u },
+    { "curse_of_curse_blood", "Кровь «Греха Проклятия»", 3u, "+5 п.п. к шансу найти реликвию везде и +15 к весу Тира IV.", g_relic_params_30, 3u },
+    { "sanguinius_tear", "Слеза Сангвиния", 4u, "−25% к пассивной Жажде и ко всей Ярости в бою.", g_relic_params_31, 2u },
     { "dante_armor_fragment", "Фрагмент доспеха Данте", 4u, "+20% к получаемому XP, +20 к HP и +20 к AR.", g_relic_params_32, 3u },
     { "primarch_wing_feather", "Перо из крыла Примарха", 4u, "Обязательный ключ к Сангвинарной гвардии; в пуле IV тира вес ×2, повышенный шанс за победу над Патриархом.", g_relic_params_33, 1u },
     { "encarmine_shard", "Энкармин-осколок", 4u, "Автоказнь одиночных врагов при касании центра.", g_relic_params_34, 1u },
     { "hero_death_mask", "Посмертная маска Героя", 4u, "Идеальный прицел: по тусклой цели (50%) в пределах луча — попадание 100%.", g_relic_params_35, 1u },
     { "siege_of_terra_banner", "Знамя Осады Терры", 4u, "Нет роста Ярости за промахи на радаре.", g_relic_params_36, 1u },
     { "furioso_sarcophagus", "Саркофаг Фуриозо", 4u, "100% гарантия спасения в Дредноута при первой гибели.", g_relic_params_37, 1u },
-    { "astronomican_crystal", "Кристалл Астрономикона", 4u, "Луч радара быстрее на 15%, блипы гаснут дольше на 15%.", g_relic_params_38, 2u },
+    { "astronomican_crystal", "Кристалл Астрономикона", 4u, "Луч радара быстрее на 15%, блипы гаснут дольше на 15% (окно крита от затухания не зависит).", g_relic_params_38, 2u },
     { "ninth_legion_chronicle", "Хроника Девятого легиона", 4u, "15% шанс мгновенного завершения лечения, ремонта и Молитвы.", g_relic_params_39, 1u },
-    { "first_captain_relic", "Реликвия Первого Капитана", 4u, "−50% к нагреву оружия на радаре.", g_relic_params_40, 1u }
+    { "first_captain_relic", "Реликвия Первого Капитана", 4u, "Клин сбрасывается 1 нажатием [A] (было 3–5).", g_relic_params_40, 1u }
 };
 
 const wah_content_achievement wch_achievements[WCH_ACHIEVEMENTS_COUNT] = {

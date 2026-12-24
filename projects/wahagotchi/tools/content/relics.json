@@ -12,108 +12,109 @@
     "id": "cracked_auspex",
     "name": "Треснувший ауспекс",
     "tier": 1,
-    "effect": "−10% к перезарядке Ауспекс-импульса на радаре.",
+    "effect": "−30% к перезарядке Ауспекс-импульса на радаре.",
     "params": {
-      "auspex_cooldown_pct": -10
+      "auspex_cooldown_pct": -30
     }
   },
   {
     "id": "bolter_shell_mk2",
     "name": "Гильза болтера МК II",
     "tier": 1,
-    "effect": "+2% к шансу крита (окно идеального выстрела).",
+    "effect": "+5% к шансу крита (окно идеального выстрела).",
     "params": {
-      "crit_window_bonus_pct": 2
+      "crit_window_bonus_pct": 5
     }
   },
   {
     "id": "techpriest_infoplate",
     "name": "Инфопланшет техножреца",
     "tier": 1,
-    "effect": "−5% к времени ремонта брони.",
+    "effect": "−15% к времени ремонта брони.",
     "params": {
-      "timer_repair_pct": -5
+      "timer_repair_pct": -15
     }
   },
   {
     "id": "parchment_oath",
     "name": "Клятва на пергаменте",
     "tier": 1,
-    "effect": "−3% к росту Ярости в бою (прорыв и промах).",
+    "effect": "−50% к росту Ярости за прорыв цели к центру.",
     "params": {
-      "combat_rage_growth_pct": -3
+      "combat_rage_growth_pct": -50
     }
   },
   {
     "id": "ceramite_shard",
     "name": "Осколок керамита",
     "tier": 1,
-    "effect": "+5 к максимальному запасу Брони.",
+    "effect": "+10 к максимальному запасу Брони.",
     "params": {
-      "armor_max_bonus": 5
+      "armor_max_bonus": 10
     }
   },
   {
     "id": "amasec_flask",
     "name": "Фляга с амасеком",
     "tier": 1,
-    "effect": "−5% к времени лечения в Апотекарионе.",
+    "effect": "−15% к времени лечения в Апотекарионе.",
     "params": {
-      "timer_heal_pct": -5
+      "timer_heal_pct": -15
     }
   },
   {
     "id": "servo_skull_scout",
     "name": "Сервочереп-разведчик",
     "tier": 1,
-    "effect": "+3% к шансу найти реликвию в патруле.",
+    "effect": "+1 п.п. к шансу найти реликвию в патруле.",
     "params": {
-      "patrol_loot_bonus_pct": 3
+      "patrol_loot_bonus_pct": 1
     }
   },
   {
     "id": "baal_prayerbook",
     "name": "Молитвенник Баала",
     "tier": 1,
-    "effect": "−3% к пассивному росту Жажды.",
+    "effect": "−10% к пассивному росту Жажды.",
     "params": {
-      "passive_thirst_pct": -3
+      "passive_thirst_pct": -10
     }
   },
   {
     "id": "genestealer_tooth",
     "name": "Зуб генокрада",
     "tier": 1,
-    "effect": "+5% к награде за Приказ дня.",
+    "effect": "+50% к награде за Приказ дня.",
     "params": {
-      "day_order_reward_pct": 5
+      "day_order_reward_pct": 50
     }
   },
   {
     "id": "chaplain_purity_seal",
     "name": "Печать чистоты Капеллана",
     "tier": 2,
-    "effect": "6% шанс: удар генокрада без урона (Жажда всё равно растёт).",
+    "effect": "15% шанс: удар генокрада без урона (Жажда всё равно растёт).",
     "params": {
-      "melee_block_pct": 6
+      "melee_block_pct": 15
     }
   },
   {
     "id": "plasma_cooler",
     "name": "Охладитель плазмы",
     "tier": 2,
-    "effect": "+8% к скорости остывания ствола на радаре.",
+    "effect": "+20% к скорости остывания ствола и −15% к нагреву на радаре.",
     "params": {
-      "cooling_bonus_pct": 8
+      "cooling_bonus_pct": 20,
+      "heat_gain_pct": -15
     }
   },
   {
     "id": "death_wing_pauldron",
     "name": "Наплечник Крыла Смерти",
     "tier": 2,
-    "effect": "+10 к максимальному запасу Брони.",
+    "effect": "+15 к максимальному запасу Брони.",
     "params": {
-      "armor_max_bonus": 10
+      "armor_max_bonus": 15
     }
   },
   {
@@ -138,27 +139,27 @@
     "id": "lascannon_catalyst",
     "name": "Катализатор лазпушки",
     "tier": 2,
-    "effect": "+3% к шансу крита (окно идеального выстрела).",
+    "effect": "+8% к шансу крита (окно идеального выстрела).",
     "params": {
-      "crit_window_bonus_pct": 3
+      "crit_window_bonus_pct": 8
     }
   },
   {
     "id": "apothecary_medallion",
     "name": "Медальон Апотекария",
     "tier": 2,
-    "effect": "10% шанс эвакуации при 0 HP в бою: выживает с 1 HP, тяжёлое ранение.",
+    "effect": "15% шанс эвакуации при 0 HP в бою: выживает с 1 HP, тяжёлое ранение.",
     "params": {
-      "evac_chance_pct": 10
+      "evac_chance_pct": 15
     }
   },
   {
     "id": "black_carapace_sample",
     "name": "Чёрный панцирь (образец)",
     "tier": 2,
-    "effect": "+10 к максимальному запасу Здоровья.",
+    "effect": "+15 к максимальному запасу Здоровья.",
     "params": {
-      "hp_max_bonus": 10
+      "hp_max_bonus": 15
     }
   },
   {
@@ -175,9 +176,9 @@
     "id": "baal_painter_brush",
     "name": "Кисть художника Баала",
     "tier": 2,
-    "effect": "−8% к росту Жажды после боя.",
+    "effect": "−15% к росту Жажды после боя.",
     "params": {
-      "post_battle_thirst_pct": -8
+      "post_battle_thirst_pct": -15
     }
   },
   {
@@ -202,10 +203,10 @@
     "id": "ancient_cogitator",
     "name": "Древний когитатор",
     "tier": 3,
-    "effect": "+8% к шансу найти реликвию (миссии и патрули).",
+    "effect": "+3 п.п. к шансу найти реликвию (миссии и патрули).",
     "params": {
-      "patrol_loot_bonus_pct": 8,
-      "relic_find_mission_pct": 8
+      "patrol_loot_bonus_pct": 3,
+      "relic_find_mission_pct": 3
     }
   },
   {
@@ -221,9 +222,9 @@
     "id": "cataphractii_plate",
     "name": "Бронеплита «Катафракт»",
     "tier": 3,
-    "effect": "−10% к входящему урону по Броне (бой и патруль).",
+    "effect": "−15% к входящему урону по Броне (бой и патруль).",
     "params": {
-      "armor_damage_taken_pct": -10
+      "armor_damage_taken_pct": -15
     }
   },
   {
@@ -239,38 +240,38 @@
     "id": "veteran_storm_claw",
     "name": "Грозовой коготь ветерана",
     "tier": 3,
-    "effect": "+10% к шансу крита (окно идеального выстрела).",
+    "effect": "+12% к шансу крита (окно идеального выстрела).",
     "params": {
-      "crit_window_bonus_pct": 10
+      "crit_window_bonus_pct": 12
     }
   },
   {
     "id": "reactor_heart",
     "name": "Сердце Реактора",
     "tier": 3,
-    "effect": "−20% к перезарядке Ауспекс-импульса.",
+    "effect": "−35% к перезарядке Ауспекс-импульса.",
     "params": {
-      "auspex_cooldown_pct": -20
+      "auspex_cooldown_pct": -35
     }
   },
   {
     "id": "angel_wing_relief",
     "name": "Крыло Ангела (рельеф)",
     "tier": 3,
-    "effect": "+15 к Здоровью и +15 к Броне.",
+    "effect": "+20 к Здоровью и +20 к Броне.",
     "params": {
-      "hp_max_bonus": 15,
-      "armor_max_bonus": 15
+      "hp_max_bonus": 20,
+      "armor_max_bonus": 20
     }
   },
   {
     "id": "curse_of_curse_blood",
     "name": "Кровь «Греха Проклятия»",
     "tier": 3,
-    "effect": "+15% к шансу найти реликвию везде, включая шанс Тира IV.",
+    "effect": "+5 п.п. к шансу найти реликвию везде и +15 к весу Тира IV.",
     "params": {
-      "patrol_loot_bonus_pct": 15,
-      "relic_find_mission_pct": 15,
+      "patrol_loot_bonus_pct": 5,
+      "relic_find_mission_pct": 5,
       "tier4_loot_bonus_pct": 15
     }
   },
@@ -278,10 +279,10 @@
     "id": "sanguinius_tear",
     "name": "Слеза Сангвиния",
     "tier": 4,
-    "effect": "−25% к пассивному росту Жажды и Ярости.",
+    "effect": "−25% к пассивной Жажде и ко всей Ярости в бою.",
     "params": {
       "passive_thirst_pct": -25,
-      "passive_rage_pct": -25
+      "combat_rage_all_pct": -25
     }
   },
   {
@@ -344,7 +345,7 @@
     "id": "astronomican_crystal",
     "name": "Кристалл Астрономикона",
     "tier": 4,
-    "effect": "Луч радара быстрее на 15%, блипы гаснут дольше на 15%.",
+    "effect": "Луч радара быстрее на 15%, блипы гаснут дольше на 15% (окно крита от затухания не зависит).",
     "params": {
       "beam_speed_pct": 15,
       "blip_fade_pct": 15
@@ -363,9 +364,9 @@
     "id": "first_captain_relic",
     "name": "Реликвия Первого Капитана",
     "tier": 4,
-    "effect": "−50% к нагреву оружия на радаре.",
+    "effect": "Клин сбрасывается 1 нажатием [A] (было 3–5).",
     "params": {
-      "heat_gain_pct": -50
+      "jam_clear_single": 1
     }
   }
 ]

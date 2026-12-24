@@ -160,6 +160,18 @@ void wah_curse_add_rage_src(wah_game *g, int delta, uint8_t src)
         g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
         delta /= 2; /* T-0079: Дредноут копит RG медленнее */
     }
+    /* T-0127: «Слеза Сангвиния» (#31) — −25% всей Ярости в бою
+     * (прорыв к центру, промах, эвакуация). Округление вниз. */
+    if (src == WAH_CURSE_SRC_BREACH || src == WAH_CURSE_SRC_MISS ||
+        src == WAH_CURSE_SRC_EVAC) {
+        int pct = wah_relic_param_sum(&g->progress, WCH_RP_COMBAT_RAGE_ALL_PCT);
+        if (pct < -90) {
+            pct = -90;
+        }
+        if (pct != 0) {
+            delta = (delta * (100 + pct)) / 100;
+        }
+    }
     before = (int)g->marine.rage;
     v = before + delta;
     g->marine.rage = clamp_u8(v, 0, 100);
