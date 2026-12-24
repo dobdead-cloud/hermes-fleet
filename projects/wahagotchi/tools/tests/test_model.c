@@ -194,16 +194,16 @@ int main(void)
         m0.rank = WAH_RANK_DREADNOUGHT_LIB;
         CHECK(wah_max_hp(&p0, &m0) == WAH_DREAD_LIB_HP &&
               wah_max_armor(&p0, &m0) == WAH_DREAD_LIB_AR);
-        /* Реликвии: рост поверх бонусов (PCT 20%, FLAT +25 HP) на ур.35 */
+        /* Реликвии (T-0127): PCT 20%, FLAT +35 HP (#18 +15, #29 +20) на ур.35 */
         wah_progress_init(&p0);
-        (void)wah_relic_unlock(&p0, 17u); /* +10 HP */
-        (void)wah_relic_unlock(&p0, 28u); /* +15 HP/+15 AR */
+        (void)wah_relic_unlock(&p0, 17u); /* +15 HP (T-0127) */
+        (void)wah_relic_unlock(&p0, 28u); /* +20 HP/+20 AR (T-0127) */
         (void)wah_relic_unlock(&p0, 31u); /* +20% HP/AR */
         m0.rank = WAH_RANK_DEVASTATOR;
         m0.level = 35u;
-        /* HP: (168+25)*1.2 = 231.6 → 232; AR: (168+15)*1.2 = 219.6 → 220 */
-        CHECK(wah_max_hp(&p0, &m0) == 232u);
-        CHECK(wah_max_armor(&p0, &m0) == 220u);
+        /* HP: (168+35)*1.2 = 243.6 → 244; AR: (168+20)*1.2 = 225.6 → 226 */
+        CHECK(wah_max_hp(&p0, &m0) == 244u);
+        CHECK(wah_max_armor(&p0, &m0) == 226u);
     }
 
     return 0;

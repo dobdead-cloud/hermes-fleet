@@ -175,14 +175,14 @@ int main(void)
     CHECK(game_ritual_apothecary_sec(&g, 10) == 60u);
     CHECK(game_ritual_art_duration_sec(&g, 6u) == 21600u);
     CHECK(game_ritual_art_duration_sec(&g, 12u) == 43200u);
-    (void)wah_relic_unlock(&g.progress, 3u);  /* #4 −5% ремонт */
-    (void)wah_relic_unlock(&g.progress, 6u);  /* #7 −5% лечение */
+    (void)wah_relic_unlock(&g.progress, 3u);  /* #4 −15% ремонт (T-0127) */
+    (void)wah_relic_unlock(&g.progress, 6u);  /* #7 −15% лечение (T-0127) */
     (void)wah_relic_unlock(&g.progress, 13u); /* #14 −10% Молитва */
-    CHECK(game_ritual_repair_sec(&g, 10) == 57u);
-    CHECK(game_ritual_repair_sec(&g, 20) == 114u);
-    CHECK(game_ritual_repair_sec(&g, 600) == 3420u); /* 3600 − 5% */
-    CHECK(game_ritual_apothecary_sec(&g, 10) == 57u);
-    CHECK(game_ritual_apothecary_sec(&g, 90) == 513u);
+    CHECK(game_ritual_repair_sec(&g, 10) == 51u);
+    CHECK(game_ritual_repair_sec(&g, 20) == 102u);
+    CHECK(game_ritual_repair_sec(&g, 600) == 3060u); /* 3600 − 15% */
+    CHECK(game_ritual_apothecary_sec(&g, 10) == 51u);
+    CHECK(game_ritual_apothecary_sec(&g, 90) == 459u);
     CHECK(game_ritual_art_duration_sec(&g, 6u) == 19440u);  /* 6 ч − 10% */
     CHECK(game_ritual_art_duration_sec(&g, 12u) == 38880u); /* 12 ч − 10% */
 
