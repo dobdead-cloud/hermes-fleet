@@ -309,17 +309,20 @@ int wah_relic_param_has(const wah_progress *p, uint8_t key)
 }
 
 /* T-0121: шансы от реликвий складываются, потолок 75%. */
+int wah_relic_chance_cap(int sum)
+{
+    if (sum < 0) {
+        return 0;
+    }
+    if (sum > WAH_RELIC_CHANCE_CAP) {
+        return WAH_RELIC_CHANCE_CAP;
+    }
+    return sum;
+}
+
 int wah_relic_chance_sum(const wah_progress *p, uint8_t key)
 {
-    int v = (int)wah_relic_param_sum(p, key);
-
-    if (v < 0) {
-        v = 0;
-    }
-    if (v > 75) {
-        v = 75;
-    }
-    return v;
+    return wah_relic_chance_cap((int)wah_relic_param_sum(p, key));
 }
 
 /* T-0118: сводка баффов от реликвий — агрегат по всем носимым (открытым).
