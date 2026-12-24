@@ -1838,12 +1838,16 @@ static void render_sortie_missions(Emu *e)
         "2 Ч: РАЗВЕДКА, СЛЕДЫ КСЕНО",
         "3 Ч: РЕЛИКВИИ, ГЛАВНЫЙ ГРИНД"
     };
-    static const char *const ZDESC[5] = {
-        "2 МИН · 3 КОЛЬЦА",
-        "СТРЕЛЯЙ [B] ПО БЛИПАМ",
-        "КЛИН ПРОЧИЩАЙ [A]",
-        "ПЕРЕГРЕВ — ОСТЫВАНИЕ",
-        "НАГРАДА: ФРАГИ×2+40"
+    static const char *const ZDESC[9] = {
+        "2 МИН · ЛУЧ ИДЁТ САМ",
+        "КРЕСТИК — ВЫБОР ЦЕЛИ",
+        "[B] — ОГОНЬ",
+        "БЛИЖНИЙ — ПЕРВЫМ",
+        "ЯРКАЯ 100% ТУСКЛАЯ 50%",
+        "ПОГАСЛА — НЕ ДОСТАТЬ",
+        "ПАТР. 0 → ПЕРЕЗАРЯДКА",
+        "ЖАР → КЛИН · [A] СБРОС",
+        "ДОЛГО [C] — ЭВАКУАЦИЯ"
     };
     const int px = 102;
     const int pw = 136;
@@ -1863,11 +1867,11 @@ static void render_sortie_missions(Emu *e)
         /* T-0097: одна зачистка 2 мин — экран-описание и [B] НАЧАТЬ. */
         int blink = ((int)(e->now_ms / 450.0)) & 1;
         panel_text_center(e, px, pw, 40, MTITLE[0], EMU_COL_GOLD_BRIGHT, 1);
-        fb_rect(e, px, 52, pw, 86, EMU_COL_DARK);
-        fb_frame(e, px, 52, pw, 86, EMU_COL_FG_DIM);
-        for (i = 0; i < 5; i++) {
-            uint16_t col = (i == 0) ? EMU_COL_GOLD : ((i == 4) ? EMU_COL_GOLD : EMU_COL_FG);
-            panel_text_center(e, px, pw, 58 + i * 14, ZDESC[i], col, 1);
+        fb_rect(e, px, 52, pw, 112, EMU_COL_DARK);
+        fb_frame(e, px, 52, pw, 112, EMU_COL_FG_DIM);
+        for (i = 0; i < 9; i++) {
+            uint16_t col = (i == 0 || i == 8) ? EMU_COL_GOLD : EMU_COL_FG;
+            panel_text_center(e, px, pw, 56 + i * 12, ZDESC[i], col, 1);
         }
         {
             char bbuf[48];
@@ -1876,9 +1880,9 @@ static void render_sortie_missions(Emu *e)
                 if (bbuf[0] == '\0') {
                     snprintf(bbuf, sizeof(bbuf), "БОЕЦ ЗАНЯТ");
                 }
-                fb_text_center(e, 148, bbuf, EMU_COL_GOLD_BRIGHT, 1);
+                fb_text_center(e, 180, bbuf, EMU_COL_GOLD_BRIGHT, 1);
             } else {
-                fb_text_center(e, 148, "[B] НАЧАТЬ",
+                fb_text_center(e, 176, "[B] НАЧАТЬ",
                                blink ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG, 2);
             }
         }
@@ -3183,7 +3187,8 @@ static void render_radar(Emu *e)
     }
 
     /* T-0124: круги-индикаторы состояния вокруг целей отменены; остаётся только
-     * затухание (цвет блипа: яркая/тусклая/еле видно). Крестик — на цели под лучом. */
+     * затухание (цвет блипа: яркая/тусклая/еле видно). T-0129: крестик — на цели
+     * под крестиком-выбором: ближний (ring 1, вне луча) или в луче. */
     {
         int aim = wah_combat_aim_target(&e->g);
         for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
@@ -3241,8 +3246,8 @@ static void render_radar(Emu *e)
                 fb_circle(e, bx, by, br + 2, color_shade(col, 75));
                 fb_circle(e, bx, by, br + 3, color_shade(EMU_COL_PURPLE, 55));
             }
-            /* T-0124: крестик-прицел на выбранной цели (перекрестие, без кругов):
-             * белый; в окне крита (T-0098) — золотой. */
+            /* T-0124/T-0129: крестик-прицел на выбранной цели (перекрестие, без
+             * кругов): белый; в окне крита (T-0098) — золотой. */
             if (i == aim) {
                 uint16_t ccol;
                 int t0;

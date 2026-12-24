@@ -856,11 +856,16 @@ static int blip_aim_key(const wah_blip *b)
 }
 
 /* T-0124: цель под крестиком — ближайшая к центру активная цель В СЕКТОРЕ луча,
- * по которой можно ударить (яркая/тусклая; «еле видно» — не цель; в ближнем бою —
- * только вплотную). Приоритет «ring 1 вне луча» из T-0111 отменён: вне сектора
- * крестика нет вообще. Возвращает индекс блипа или -1. */
+ * по которой можно ударить (яркая/тусклая; «еле видно» — не цель).
+ * T-0129: цель в зоне ближнего боя (ring 1, «вплотную») получает крестик-выбор
+ * и ВНЕ луча; из целей ближнего боя берётся самая близкая к центру (по кольцу).
+ * Ближних нет — тогда ближайшая в секторе луча ±22° (как T-0124).
+ * В melee_only стрельбы по дальней в луче нет, ближние (без луча) — бьются.
+ * Возвращает индекс блипа или -1. */
 int wah_combat_aim_target(const wah_game *g)
 {
+    int best_pb = -1;
+    int best_pb_key = -1;
     int best = -1;
     int best_key = -1;
     int i;
@@ -875,19 +880,27 @@ int wah_combat_aim_target(const wah_game *g)
         if (!blip_visible(g, b)) {
             continue;
         }
-        if (g->radar.melee_only && !wah_radar_blip_point_blank(&g->radar, b)) {
+        key = blip_aim_key(b);
+        if (wah_radar_blip_point_blank(&g->radar, b)) {
+            /* T-0129: ближний бой — приоритет, луч не важен. */
+            if (key > best_pb_key) {
+                best_pb_key = key;
+                best_pb = i;
+            }
+            continue;
+        }
+        if (g->radar.melee_only) {
             continue;
         }
         if (!wah_combat_blip_in_beam(g, b)) {
             continue;
         }
-        key = blip_aim_key(b);
         if (key > best_key) {
             best_key = key;
             best = i;
         }
     }
-    return best;
+    return (best_pb >= 0) ? best_pb : best;
 }
 
 int wah_combat_press_b(wah_game *g)
@@ -949,7 +962,7 @@ int wah_combat_press_b(wah_game *g)
         }
         b = &g->radar.blips[idx];
         if (!b->active) {
-            idx = wah_combat_aim_target(g); /* T-0124: крестик пересчитан */
+            idx = wah_combat_aim_target(g); /* T-0129: крестик пересчитан (ближний → в луче) */
             if (idx < 0) {
                 break;
             }
@@ -1040,7 +1053,7 @@ int wah_combat_press_b(wah_game *g)
             }
             reward_kill(g, 0u);
             if (s + 1 < shots) {
-                idx = wah_combat_aim_target(g); /* T-0124: следующая по дальности */
+                idx = wah_combat_aim_target(g); /* T-0129: следующий (ближний → в луче) */
                 if (idx < 0) {
                     break;
                 }

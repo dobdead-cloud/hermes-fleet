@@ -623,5 +623,78 @@ int main(void)
     CHECK(wah_radar_press_b(&g) == 3);
     CHECK(g.marine.hp == 52u); /* T-0075: парирование Роты +2 HP */
 
+    /* T-0129: крестик на ближнем (ring 1) вне луча; урон сначала по ближнему,
+     * потом по дальнему в луче; из двух ближних — ближайший к центру. */
+    game_init(&g, 67u, 1000u);
+    CHECK(start_radar(&g, 2u));
+    g.radar.rings = 3u;
+    memset(g.radar.blips, 0, sizeof(g.radar.blips));
+    g.radar.blips[0].active = 1u;
+    g.radar.blips[0].kind = WAH_BLIP_SINGLE;
+    g.radar.blips[0].ring = 0u;      /* дальний в луче */
+    g.radar.blips[0].angle = 0u;
+    g.radar.blips[0].hp = 100u;
+    g.radar.blips[0].max_hp = 100u;
+    g.radar.blips[0].lit = 1u;
+    g.radar.blips[0].next_move_ms = 100000000u;
+    g.radar.blips[1].active = 1u;
+    g.radar.blips[1].kind = WAH_BLIP_SINGLE;
+    g.radar.blips[1].ring = 1u;      /* ближний вне луча */
+    g.radar.blips[1].angle = 270u;
+    g.radar.blips[1].hp = 100u;
+    g.radar.blips[1].max_hp = 100u;
+    g.radar.blips[1].next_move_ms = 100000000u;
+    g.radar.blip_count = 2u;
+    g.radar.beam_angle = 0u;
+    CHECK(wah_combat_blip_in_beam(&g, &g.radar.blips[0]) == 1);
+    CHECK(wah_combat_blip_in_beam(&g, &g.radar.blips[1]) == 0);
+    CHECK(wah_combat_aim_target(&g) == 1); /* крестик на ближнем */
+    g.radar.ammo = g.radar.ammo_max;
+    g.radar.heat = 0u;
+    CHECK(wah_radar_press_b(&g) >= 1);
+    CHECK(g.radar.blips[1].hp < 100u);
+    CHECK(g.radar.blips[0].hp == 100u); /* дальний в луче цел */
+    g.radar.blips[1].hp = 1u;
+    g.radar.heat = 0u;
+    g.radar.ammo = g.radar.ammo_max;
+    g.radar.reload_until_ms = 0u;
+    CHECK(wah_radar_press_b(&g) >= 1); /* добивает ближнего */
+    CHECK(g.radar.blips[1].active == 0u);
+    CHECK(wah_combat_aim_target(&g) == 0); /* крестик на дальнем в луче */
+    g.radar.heat = 0u;
+    g.radar.ammo = g.radar.ammo_max;
+    g.radar.reload_until_ms = 0u;
+    g.radar.blips[0].lit = 1u;
+    g.radar.blips[0].lit_age_ms = 0u;
+    CHECK(wah_radar_press_b(&g) >= 1);
+    CHECK(g.radar.blips[0].hp < 100u);
+
+    /* два ближних вне луча: крестик на ближайшем к центру (ring 2) */
+    game_init(&g, 68u, 1000u);
+    CHECK(start_radar(&g, 2u));
+    g.radar.rings = 3u;
+    memset(g.radar.blips, 0, sizeof(g.radar.blips));
+    g.radar.blips[0].active = 1u;
+    g.radar.blips[0].kind = WAH_BLIP_SINGLE;
+    g.radar.blips[0].ring = 1u;
+    g.radar.blips[0].angle = 90u;
+    g.radar.blips[0].hp = 100u;
+    g.radar.blips[0].max_hp = 100u;
+    g.radar.blips[0].next_move_ms = 100000000u;
+    g.radar.blips[1].active = 1u;
+    g.radar.blips[1].kind = WAH_BLIP_SINGLE;
+    g.radar.blips[1].ring = 2u;
+    g.radar.blips[1].angle = 180u;
+    g.radar.blips[1].hp = 100u;
+    g.radar.blips[1].max_hp = 100u;
+    g.radar.blips[1].next_move_ms = 100000000u;
+    g.radar.blip_count = 2u;
+    g.radar.beam_angle = 310u; /* оба вне луча */
+    CHECK(wah_combat_blip_in_beam(&g, &g.radar.blips[0]) == 0);
+    CHECK(wah_combat_blip_in_beam(&g, &g.radar.blips[1]) == 0);
+    CHECK(wah_combat_aim_target(&g) == 1);
+    CHECK(wah_radar_press_b(&g) >= 1);
+    CHECK(g.radar.blips[1].hp < 100u && g.radar.blips[0].hp == 100u);
+
     return 0;
 }
