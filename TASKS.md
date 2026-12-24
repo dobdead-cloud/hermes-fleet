@@ -1164,7 +1164,7 @@ Issue: #80
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0117 | agent: vm | status: review
+### T-0117 | agent: vm | status: done
 
 Issue: #81
 
