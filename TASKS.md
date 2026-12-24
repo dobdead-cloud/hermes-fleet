@@ -1490,7 +1490,7 @@ Issue: #93
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0130 | agent: laptop | status: todo
+### T-0130 | agent: vm | status: todo
 
 Issue: #94
 
@@ -1515,7 +1515,7 @@ Issue: #94
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0131 | agent: home | status: todo
+### T-0131 | agent: vm | status: todo
 
 Issue: #95
 
