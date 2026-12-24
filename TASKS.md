@@ -1395,7 +1395,7 @@ Issue: #89
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0126 | agent: home | status: review
+### T-0126 | agent: home | status: done (ревью: принято — фраг 1/бонус 25, 50 киллов=75 XP; selftest 1710/0 и юнит-тесты 23/23 — по отчёту; миссии/патруль не затронуты)
 
 Issue: #90
 
