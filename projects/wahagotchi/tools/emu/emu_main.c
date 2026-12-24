@@ -6568,8 +6568,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z5: T-0103 — процедура завершена (+10 HP), боец свободен");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
-                        e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE,
-                "Z5: T-0103 — после процедуры [B] на Мостике миссии не открывает");
+                        e.g.state == ST_MAIN && e.page == EMU_PAGE_DOSSIER,
+                "Z5: T-0103 — после процедуры [B] на Мостике миссии не открывает (ДОСЬЕ)");
 
         /* Ремонт — та же блокировка и своя строка «ЗАНЯТ: РЕМОНТ (01:00)». */
         e.g.marine.armor = 20u;
