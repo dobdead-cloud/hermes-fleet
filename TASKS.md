@@ -1490,7 +1490,7 @@ Issue: #93
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0130 | agent: laptop | status: todo
+### T-0130 | agent: laptop | status: doing
 
 Issue: #94
 
