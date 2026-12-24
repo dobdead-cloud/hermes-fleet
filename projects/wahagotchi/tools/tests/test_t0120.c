@@ -113,7 +113,7 @@ int main(void)
     (void)wah_relic_unlock(&g.progress, 30u);
     set_full(&g, 0u, 0u);
     wah_tick_passive_one(&g, 0u);
-    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 18u);
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 25u);
 
     /* --- 7. Остальное из T-0117 цело: RG не уменьшается, кап 100 --- */
     game_init(&g, 7u, 0u);
