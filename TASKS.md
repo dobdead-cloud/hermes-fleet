@@ -1562,7 +1562,7 @@ Issue: #96
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0133 | agent: vm | status: review
+### T-0133 | agent: vm | status: done (ревью: принято — selftest 1832/0 и юнит-тесты 24/24 воспроизведены на VM из 08c0ce7; fade 1800→1300, lit ring1 3611/7222, Кристалл 1495, combat_fade 1495; трассер 200 мс, холостой без трассы; скрины сверены глазами)
 
 Issue: #97
 

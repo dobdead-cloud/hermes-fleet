@@ -9359,7 +9359,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.radar.shot_flash_ms == 0u && e.g.radar.ammo == e.g.radar.ammo_max &&
                         e.g.radar.heat == 0u,
                 "Z24: T-0133 — холостой без цели: трассера нет, патрон/нагрев на месте");
-        WAH_PRINTF("selftest: Z24 T-0133 tracer + fade 1300 (lit 7222, 50%=3611)=ok\n");
+        WAH_PRINTF("selftest: Z24 T-0133 tracer + fade 1300 (lit 7222, 50%%=3611)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
