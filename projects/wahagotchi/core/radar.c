@@ -652,6 +652,14 @@ void wah_radar_advance(wah_game *g, uint32_t ms)
         if (r->c_down) {
             r->c_hold_ms += elapsed_dt;
         }
+        /* T-0133: трассер выстрела гаснет по времени. */
+        if (r->shot_flash_ms > 0u) {
+            if ((uint32_t)r->shot_flash_ms > elapsed_dt) {
+                r->shot_flash_ms = (uint16_t)(r->shot_flash_ms - elapsed_dt);
+            } else {
+                r->shot_flash_ms = 0u;
+            }
+        }
         /* T-0098: вспышка урона гаснет по времени. */
         if (r->hit_flash_ms > 0u) {
             if ((uint32_t)r->hit_flash_ms > elapsed_dt) {
@@ -854,13 +862,46 @@ uint32_t wah_radar_blip_lit_ms(const wah_radar *r, const wah_blip *b)
         remain = 0.0;
     }
     ms = (uint32_t)(remain * (double)r->beam_period_ms / (double)rpt);
-    if (r->fade_ms > 0u && r->fade_ms != WAH_RADAR_FADE_MS) {
-        ms = ms * r->fade_ms / WAH_RADAR_FADE_MS;
+    /* T-0133: затухание привязано к движению, но база сокращена 1800 -> 1300 мс:
+     * lit_ms масштабируется на r->fade_ms / WAH_RADAR_FADE_REF_MS (−28% без реликвии). */
+    if (r->fade_ms > 0u) {
+        ms = ms * r->fade_ms / WAH_RADAR_FADE_REF_MS;
     }
     if (ms < 1200u) {
         ms = 1200u;
     }
     return ms;
+}
+
+/* T-0133: плавная позиция блипа — интерполяция между микро-шагами (1/4 кольца).
+ * Та же формула, что рисовал эмулятор; теперь одна на ядро и рендер. */
+double wah_radar_blip_pos(const wah_game *g, const wah_blip *b)
+{
+    const wah_content_enemy *be;
+    const wah_radar *r;
+    uint32_t interval;
+    double frac = 0.0;
+
+    if (g == NULL || b == NULL) {
+        return 0.0;
+    }
+    r = &g->radar;
+    be = enemy_by_kind(b->kind);
+    if (be == NULL || be->rings_per_turn == 0u) {
+        return (double)b->ring + (double)b->micro / (double)WAH_RADAR_MICRO_STEPS;
+    }
+    interval = wah_radar_blip_step_ms(g, b);
+    if (b->next_move_ms > r->elapsed_ms && interval > 0u) {
+        frac = 1.0 - (double)(b->next_move_ms - r->elapsed_ms) / (double)interval;
+        if (frac < 0.0) {
+            frac = 0.0;
+        }
+        if (frac > 1.0) {
+            frac = 1.0;
+        }
+    }
+    return (double)b->ring +
+           ((double)b->micro + frac) / (double)WAH_RADAR_MICRO_STEPS;
 }
 
 /* T-0111: состояние цели по кольцу-индикатору: 2 — яркое (100% попадание),

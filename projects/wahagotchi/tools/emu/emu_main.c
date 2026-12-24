@@ -1439,8 +1439,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.radar.duration_ms == 120000u, "B: длительность 2 мин = 120000 мс");
     t_check(&t, e.g.radar.beam_period_ms == 5000u && WAH_RADAR_BEAM_MS == 5000u,
             "B: луч x2 — период 5.0 с");
-    t_check(&t, e.g.radar.fade_ms == WAH_RADAR_FADE_MS && WAH_RADAR_FADE_MS == 1800u,
-            "B: затухание блипов 1.8 с");
+    t_check(&t, e.g.radar.fade_ms == WAH_RADAR_FADE_MS && WAH_RADAR_FADE_MS == 1300u,
+            "B: T-0133 затухание блипов 1.3 с (было 1.8)");
     /* v3.3: фиолетовые круги, 4 микро-шага на кольцо, инвиз при движении */
     clear_radar_blips(&e.g);
     set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 45u, 1u, 0u);
@@ -8593,6 +8593,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z18: T-0124 — круга-индикатора вокруг цели нет");
         t_shot(&t, "t0124_crosshair");
         e.g.radar.beam_angle = 200u;
+        e.g.radar.shot_flash_ms = 0u; /* T-0133: трассер — отдельный слой, гасим для проверки крестика */
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, bx - 14, by - 14, bx + 14, by + 14, EMU_COL_WHITE) == 0,
                 "Z18: T-0124 — цель вне луча: крестика нет");
@@ -8600,6 +8601,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.beam_angle = 90u;
         e.g.radar.blips[0].lit = 1u;
         e.g.radar.blips[0].lit_age_ms = 0u;
+        e.g.radar.shot_flash_ms = 0u; /* T-0133: трассер — отдельный слой */
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, bx - 14, by - 14, bx + 14, by + 14, EMU_COL_GOLD_BRIGHT) > 4 &&
                         zone_color_pixels(&e, bx - 14, by - 14, bx + 14, by + 14, EMU_COL_WHITE) == 0,
@@ -8867,7 +8869,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
 
         /* #38: «Кристалл Астрономикона» — луч +15% (5000→4347), блипы +15%
-         * (fade 1800→2070), окно крита то же (225 мс) — от fade не зависит. */
+         * (T-0133: fade 1300→1495), окно крита то же (225 мс) — от fade не зависит. */
         {
             game_init(&tg, seed + 465u, 0u);
             t_check(&t, wah_combat_crit_window_ms(&tg) == 225u &&
@@ -8878,8 +8880,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             wah_radar_start(&tg, 2u, 1000u);
             t_check(&t, wah_combat_crit_window_ms(&tg) == 225u &&
                             wah_combat_beam_period_ms(&tg) == 4347u &&
-                            tg.radar.fade_ms == 2070u,
-                    "Z20: T-0127 #38 кристалл: луч 4347 мс, fade 2070 мс, окно крита 225 мс");
+                            tg.radar.fade_ms == 1495u,
+                    "Z20: T-0127 #38 кристалл: луч 4347 мс, fade 1495 мс, окно крита 225 мс");
         }
         WAH_PRINTF("selftest: Z20 T-0127 relic numbers (#5 2->1, #31 -25%%, #40 ammo+5, #38 crit window)=ok\n");
     }
@@ -9244,6 +9246,120 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strstr(e.toast, "УСКОРЕНИЕ: X1") != NULL,
                 "Z23: T-0132 — переключатель вернул X1");
         WAH_PRINTF("selftest: Z23 T-0132 accel-x5 xp/heal/patrol x5, ticks/radar/dc x1=ok\n");
+    }
+
+    /* ==== Z24. T-0133: радар — видимый трассер выстрела + затухание 1800 → 1300 мс ==== */
+    {
+        wah_blip *b;
+        uint32_t lit;
+        uint32_t bright;
+
+        emu_init(&e, seed + 233u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_RIGHT); /* ЗАЧИСТКА СКИТАЛЬЦА */
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
+        t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
+                "Z24: T-0133 — вылазка стартовала");
+        t_check(&t, WAH_RADAR_FADE_MS == 1300u && e.g.radar.fade_ms == 1300u &&
+                        WAH_RADAR_FADE_REF_MS == 1800u,
+                "Z24: T-0133 — база затухания 1300 мс (было 1800; опора движения REF=1800)");
+
+        clear_radar_blips(&e.g);
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 90u, 1u, 0u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.beam_angle = 90u;
+        b = &e.g.radar.blips[0];
+
+        /* 1) затухание −28%: lit_ms 10000 → 7222 (10000*1300/1800); 50%/яркая не трогали. */
+        lit = wah_radar_blip_lit_ms(&e.g.radar, b);
+        t_check(&t, e.g.radar.beam_period_ms == 5000u && lit == 7222u,
+                "Z24: T-0133 — lit_ms 10000 → 7222 мс (−28%)");
+        bright = lit * WAH_RADAR_BRIGHT_PCT / 100u;
+        t_check(&t, bright == 3611u, "Z24: T-0133 — яркая половина 50% = 3611 мс");
+        b->lit = 1u;
+        b->lit_age_ms = 3610u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 2u,
+                "Z24: T-0133 — до 50% цель яркая (100% попадание)");
+        b->lit_age_ms = 3611u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 1u,
+                "Z24: T-0133 — вторая половина — тусклая (50%)");
+        b->lit_age_ms = 7222u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 0u &&
+                        wah_combat_aim_target(&e.g) == -1,
+                "Z24: T-0133 — после lit_ms — «еле видно», не цель");
+        /* было (база 1800, lit 10000, яркая 5000): на 4.0 с цель ещё яркая; теперь тусклая. */
+        b->lit_age_ms = 4000u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 1u,
+                "Z24: T-0133 — на 4.0 с цель уже тусклая (раньше была яркой)");
+        e.flash_until_ms = 0u;
+        e.flash_text[0] = '\0';
+        emu_render(&e);
+        t_shot(&t, "t0133_dim_4000");
+
+        /* 2) выстрел по цели → трассер: угол/позиция, 200 мс, потом гаснет. */
+        clear_radar_blips(&e.g);
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 1u, 100u, 95u, 1u, 400u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.auspex_ms = 0u;
+        e.g.radar.beam_angle = 80u; /* цель 95° в секторе ±22°, луч отдельно от трассы */
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = e.g.radar.ammo_max;
+        e.g.radar.reload_until_ms = 0u;
+        e.g.radar.shot_flash_ms = 0u;
+        b = &e.g.radar.blips[0];
+        t_check(&t, wah_combat_aim_target(&e.g) == 0,
+                "Z24: T-0133 — цель в луче под крестиком");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, b->hp < 100u && e.g.radar.shot_flash_ms == WAH_RADAR_TRACER_MS &&
+                        e.g.radar.shot_angle == 95u && e.g.radar.shot_pos_milli == 1000u,
+                "Z24: T-0133 — выстрел: трассер 200 мс, угол 95°, позиция ring 1 (1000)");
+        t_check(&t, WAH_RADAR_TRACER_MS == 200u,
+                "Z24: T-0133 — трассер 200 мс (окно 150–250)");
+
+        /* трассер виден на радаре: золотая трасса летит от центра к цели. */
+        e.g.radar.shot_flash_ms = 120u;
+        e.g.radar.shot_angle = 95u;
+        e.g.radar.shot_pos_milli = 1000u;
+        e.flash_until_ms = 0u;
+        e.flash_text[0] = '\0';
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 126, 118, 146, 128, EMU_COL_GOLD_BRIGHT) > 4,
+                "Z24: T-0133 — трассер нарисован на радаре (золотые пиксели по лучу)");
+        t_shot(&t, "t0133_tracer_flight");
+
+        /* гаснет: отсчёт остатка идёт по времени (шаг 33 мс/кадр). */
+        e.g.radar.shot_flash_ms = 200u;
+        t_frames(&t, 3, 0);
+        t_check(&t, e.g.radar.shot_flash_ms > 0u && e.g.radar.shot_flash_ms <= 120u,
+                "Z24: T-0133 — трассер жив через 100 мс (гаснет, не мигает вечно)");
+        t_frames(&t, 5, 0);
+        t_check(&t, e.g.radar.shot_flash_ms == 0u,
+                "Z24: T-0133 — через ~200 мс трассер погас");
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 126, 118, 146, 128, EMU_COL_GOLD_BRIGHT) == 0,
+                "Z24: T-0133 — после 200 мс трассы нет");
+        t_shot(&t, "t0133_tracer_gone");
+
+        /* 3) холостой (нет цели) — трассера нет, патрон не тратится. */
+        clear_radar_blips(&e.g);
+        set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 90u, 0u, 99999u);
+        e.g.radar.blip_count = 1u;
+        e.g.radar.beam_angle = 200u;
+        e.g.radar.heat = 0u;
+        e.g.radar.ammo = e.g.radar.ammo_max;
+        e.g.radar.reload_until_ms = 0u;
+        e.g.radar.shot_flash_ms = 0u;
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.radar.shot_flash_ms == 0u && e.g.radar.ammo == e.g.radar.ammo_max &&
+                        e.g.radar.heat == 0u,
+                "Z24: T-0133 — холостой без цели: трассера нет, патрон/нагрев на месте");
+        WAH_PRINTF("selftest: Z24 T-0133 tracer + fade 1300 (lit 7222, 50%=3611)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

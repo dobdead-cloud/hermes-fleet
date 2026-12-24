@@ -27,7 +27,7 @@ int main(void)
     CHECK(g.radar.rings == 3u);
     CHECK(g.radar.duration_ms == 120000u);
     CHECK(g.radar.beam_period_ms == 5000u);
-    CHECK(g.radar.fade_ms == 1800u);
+    CHECK(g.radar.fade_ms == 1300u); /* T-0133: было 1800 */
     CHECK(g.radar.sector < WCH_PLACES_COUNT);
     CHECK(g.marine.activeActionType == WAH_ACTION_SORTIE);
 
@@ -46,7 +46,7 @@ int main(void)
     CHECK(g.radar.beam_angle ==
           (uint16_t)((2250u % g.radar.beam_period_ms) * 360u / g.radar.beam_period_ms));
 
-    /* Подготовим детерминированный блип: 4 микро-шага на кольцо за оборот, затухание 1.8 с */
+    /* Подготовим детерминированный блип: 4 микро-шага на кольцо за оборот */
     {
         wah_blip *b = &g.radar.blips[0];
         uint32_t period;
@@ -267,6 +267,47 @@ int main(void)
         g.radar.jammed = 0u;
         g.radar.beam_angle = g.radar.blips[0].angle; /* T-0104: луч на цель */
         CHECK(wah_combat_press_b(&g) > 0);
+    }
+
+    /* T-0133: трассер выстрела — 200 мс, гаснет по времени; база затухания 1300. */
+    {
+        wah_blip *b = &g.radar.blips[0];
+
+        CHECK(WAH_RADAR_FADE_MS == 1300u);
+        CHECK(WAH_RADAR_FADE_REF_MS == 1800u);
+        CHECK(WAH_RADAR_TRACER_MS == 200u);
+        CHECK(g.radar.fade_ms == 1300u);
+        b->ring = 1u;
+        b->micro = 0u;
+        b->hp = 100u;
+        b->max_hp = 100u;
+        b->angle = 90u;
+        b->lit = 1u;
+        b->lit_age_ms = 400u;
+        b->next_move_ms = g.radar.elapsed_ms + 100000000u;
+        b->active = 1u;
+        g.radar.blip_count = 1u;
+        g.radar.beam_angle = 90u;
+        g.radar.auspex_ms = 0u;
+        if (g.radar.ammo_max == 0u) {
+            g.radar.ammo_max = 10u;
+        }
+        g.radar.ammo = g.radar.ammo_max;
+        g.radar.heat = 0u;
+        g.radar.jammed = 0u;
+        g.radar.reload_until_ms = 0u;
+        g.radar.shot_flash_ms = 0u;
+        /* затухание −28%: ring 1 → 5000*1300/1800 = 3611 мс (было 5000) */
+        CHECK(wah_radar_blip_lit_ms(&g.radar, b) == 3611u);
+        CHECK(wah_combat_aim_target(&g) == 0);
+        CHECK(wah_combat_press_b(&g) > 0);
+        CHECK(g.radar.shot_flash_ms == WAH_RADAR_TRACER_MS);
+        CHECK(g.radar.shot_angle == 90u);
+        CHECK(g.radar.shot_pos_milli == 1000u);
+        wah_radar_advance(&g, 100u);
+        CHECK(g.radar.shot_flash_ms == 100u);
+        wah_radar_advance(&g, 150u);
+        CHECK(g.radar.shot_flash_ms == 0u);
     }
 
     /* Урон: вспышка 200 мс, гаснет по времени. */

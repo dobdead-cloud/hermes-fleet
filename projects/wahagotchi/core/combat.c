@@ -979,6 +979,20 @@ int wah_combat_press_b(wah_game *g)
                 r->reload_until_ms = r->elapsed_ms + (uint32_t)r->reload_ms;
             }
         }
+        /* T-0133: трассер выстрела — короткая вспышка от центра к цели
+         * (угол и плавная позиция цели на момент выстрела, живёт WAH_RADAR_TRACER_MS). */
+        r->shot_flash_ms = (uint16_t)WAH_RADAR_TRACER_MS;
+        r->shot_angle = (uint16_t)(b->angle % 360u);
+        {
+            double pos0 = wah_radar_blip_pos(g, b);
+            uint32_t milli;
+
+            if (pos0 < 0.0) {
+                pos0 = 0.0;
+            }
+            milli = (uint32_t)(pos0 * 1000.0 + 0.5);
+            r->shot_pos_milli = (uint16_t)(milli > 65000u ? 65000u : milli);
+        }
         /* T-0104: тусклая цель (вне окна яркости, видна ауспексом) — 50% на
          * попадание; промах = missed++ без урона. T-0122 (владелец 24.12):
          * «Посмертная маска Героя» (DIM_NO_MISS) — идеальный прицел: по тусклой

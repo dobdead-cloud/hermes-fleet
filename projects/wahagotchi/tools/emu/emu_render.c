@@ -3076,36 +3076,12 @@ static int blip_radius(const wah_radar *r, uint8_t ring)
 
 /* v3.3: дробная позиция ring + micro/4 (микро-шаг 1/4 кольца к центру). */
 
-/* T-0079c: плавная позиция блипа — интерполяция между микро-шагами (1/4 кольца). */
+/* T-0079c: плавная позиция блипа — интерполяция между микро-шагами (1/4 кольца).
+ * T-0133: формула переехала в ядро (wah_radar_blip_pos), чтобы трассер выстрела
+ * и рендер брали одну и ту же точку. */
 static double blip_smooth_pos(const wah_game *g, const wah_blip *b)
 {
-    const wah_content_enemy *be = NULL;
-    const wah_radar *r = &g->radar;
-    uint32_t interval;
-    double frac = 0.0;
-    int i;
-
-    for (i = 0; i < (int)WCH_ENEMIES_COUNT; i++) {
-        if (wch_enemies[i].kind == b->kind) {
-            be = &wch_enemies[i];
-            break;
-        }
-    }
-    if (be == NULL || be->rings_per_turn == 0u) {
-        return (double)b->ring + (double)b->micro / (double)WAH_RADAR_MICRO_STEPS;
-    }
-    interval = wah_radar_blip_step_ms(g, b); /* T-0098: тем же шагом, что и в ядре */
-    if (b->next_move_ms > r->elapsed_ms) {
-        frac = 1.0 - (double)(b->next_move_ms - r->elapsed_ms) / (double)interval;
-        if (frac < 0.0) {
-            frac = 0.0;
-        }
-        if (frac > 1.0) {
-            frac = 1.0;
-        }
-    }
-    return (double)b->ring +
-           ((double)b->micro + frac) / (double)WAH_RADAR_MICRO_STEPS;
+    return wah_radar_blip_pos(g, b);
 }
 
 static double blip_radius_pos(const wah_radar *r, double pos)
@@ -3274,6 +3250,64 @@ static void render_radar(Emu *e)
                 fb_line(e, bx, by + t0, bx, by + t1, ccol);
             }
         }
+    }
+
+    /* T-0133: трассер выстрела — как выстрел в миссиях: короткая светящаяся
+     * трасса летит от центра к цели за WAH_RADAR_TRACER_MS (белая → золотая →
+     * гаснет), заканчивается чуть не доходя до цели, чтобы не перекрывать
+     * крестик-прицел; рисуется до центрального маркера и HUD. */
+    if (r->shot_flash_ms > 0u) {
+        double a = (double)(r->shot_angle % 360u) * PI_D / 180.0;
+        double rad = blip_radius_pos(r, (double)r->shot_pos_milli / 1000.0);
+        int left = (int)r->shot_flash_ms;
+        int total = (int)WAH_RADAR_TRACER_MS;
+        double progress;
+        double head;
+        double tail;
+        int hx;
+        int hy;
+        int sx;
+        int sy;
+        uint16_t tc;
+        int br_px;
+
+        if (total < 1) {
+            total = 1;
+        }
+        if (rad < 12.0) {
+            rad = 12.0;
+        }
+        progress = (double)(total - left) / (double)total;
+        if (progress < 0.0) {
+            progress = 0.0;
+        }
+        if (progress > 1.0) {
+            progress = 1.0;
+        }
+        head = 8.0 + (rad * 0.85 - 8.0) * progress;
+        tail = head - 26.0;
+        if (tail < 8.0) {
+            tail = 8.0;
+        }
+        hx = cx + (int)(sin(a) * head + 0.5);
+        hy = cy - (int)(cos(a) * head + 0.5);
+        sx = cx + (int)(sin(a) * tail + 0.5);
+        sy = cy - (int)(cos(a) * tail + 0.5);
+        if (left * 4 > total * 3) {
+            tc = EMU_COL_WHITE;
+            br_px = 3;
+        } else if (left * 4 > total * 2) {
+            tc = EMU_COL_GOLD_BRIGHT;
+            br_px = 2;
+        } else if (left * 4 > total) {
+            tc = color_shade(EMU_COL_GOLD_BRIGHT, 70);
+            br_px = 2;
+        } else {
+            tc = color_shade(EMU_COL_GOLD_BRIGHT, 45);
+            br_px = 1;
+        }
+        fb_line(e, sx, sy, hx, hy, tc);
+        fb_fill_circle(e, hx, hy, br_px, tc);
     }
 
     /* T-0079a: крестики убитых — 2.5 с на месте цели, до 8 штук. */

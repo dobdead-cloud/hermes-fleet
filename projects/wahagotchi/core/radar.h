@@ -6,8 +6,14 @@
 #define WAH_MAX_BLIPS 8
 /* v3.3: луч в 2 раза медленнее (было 2500 мс -> 5000 мс). */
 #define WAH_RADAR_BEAM_MS 5000u
-/* v3.3: базовое затухание блипа 1.8 с (градиент #9B30FF -> #1A052E -> #000000). */
-#define WAH_RADAR_FADE_MS 1800u
+/* v3.3: базовое затухание блипа (градиент #9B30FF -> #1A052E -> #000000).
+ * T-0133: 1800 -> 1300 мс (−28%): цели гаснут быстрее. */
+#define WAH_RADAR_FADE_MS 1300u
+/* T-0133: опорная длительность затухания T-0079c (было 1.8 с) — от неё считается
+ * привязка затухания к движению (lit_ms * fade_ms / REF); сама база теперь 1300. */
+#define WAH_RADAR_FADE_REF_MS 1800u
+/* T-0133: время жизни трассера выстрела на радаре (линия от центра к цели), мс. */
+#define WAH_RADAR_TRACER_MS 200u
 #define WAH_RADAR_BREATH_MS 2500u /* T-0079c: выдох после зачистки 2.5 с */
 #define WAH_RADAR_MICRO_STEPS 4u
 /* T-0111: генокрады медленнее — интервал шага +18% к базе
@@ -100,6 +106,10 @@ typedef struct {
     uint16_t ar_dmg;
     uint16_t hp_dmg;
     uint16_t hit_flash_ms; /* T-0098: остаток вспышки урона (красный/белый), мс */
+    /* T-0133: трассер выстрела — остаток мс, угол и позиция цели (в кольцах ×1000). */
+    uint16_t shot_flash_ms;
+    uint16_t shot_angle;
+    uint16_t shot_pos_milli;
     uint32_t elapsed_ms;
     uint32_t duration_ms;
     uint32_t beam_period_ms;
@@ -140,6 +150,9 @@ void wah_radar_press_c_hold_end(struct wah_game *g);
 void wah_radar_evacuate(struct wah_game *g);
 void wah_radar_finish(struct wah_game *g, uint8_t evac, uint8_t died);
 uint32_t wah_radar_blip_lit_ms(const wah_radar *r, const wah_blip *b);
+/* T-0133: плавная позиция блипа (кольцо + микро-шаги с интерполяцией) — одна
+ * формула для ядра (точка трассера) и рендера. */
+double wah_radar_blip_pos(const struct wah_game *g, const wah_blip *b);
 uint8_t wah_radar_visible_count(const struct wah_game *g);
 const wah_blip *wah_radar_first_visible(const struct wah_game *g);
 /* T-0098: шаг блипа (мс) с учётом скорости волны и Роты Смерти; блип
