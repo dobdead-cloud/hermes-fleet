@@ -1583,7 +1583,7 @@ Issue: #97
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0134 | agent: vm | status: review
+### T-0134 | agent: vm | status: todo (доп. владельца 24.12: ring 1 = мили-цели — красный круг + авто-мили урон без патронов/перегрева; крестик только на цели в луче вне ring 1)
 
 Issue: #98
 
