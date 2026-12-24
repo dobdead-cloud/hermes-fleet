@@ -270,8 +270,14 @@ int main(void)
     wah_curse_src_reset(&g);
     wah_tick_passive_one(&g, 0u);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 22u); /* T-0117: перелив 12 RG/ч онлайн */
-    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 12);
+    CHECK(g.marine.rage == 10u && g.marine.rageFrac == 25u); /* T-0120: 25 сотых/ч */
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 0); /* дробь < 1 RG — целых 0 */
+    wah_tick_passive_one(&g, 0u);
+    wah_tick_passive_one(&g, 0u);
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 0); /* 75 сотых — ещё 0 целых */
+    wah_tick_passive_one(&g, 0u);
+    CHECK(g.marine.rage == 11u && g.marine.rageFrac == 0u); /* 4-й час: +1 RG */
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 1); /* целая дошла в копилку */
 
     return 0;
 }

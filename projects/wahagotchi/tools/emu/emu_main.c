@@ -7878,7 +7878,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: Z13 T-0112 curse barge-only/th-rates/alarm90=ok\n");
     }
 
-    /* ==== Z14. T-0117: Жажда/Ярость v2 — RG не уменьшается, перелив 12/ч,
+    /* ==== Z14. T-0117: Жажда/Ярость v2 — RG не уменьшается, перелив 1 RG/4ч (T-0120),
      * проверка 100→75% с повтором через 24 ч, новые ставки ==== */
     {
         wah_game g2;
@@ -7907,16 +7907,23 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.progress.requisitionPoints = 100u;
         t_check(&t, game_ritual_chalice(&e.g, e.epoch) == 0 && e.g.marine.rage == 50u,
                 "Z14: T-0117 Чаша не снижает RG");
-        /* Перелив TH=100 → RG: +12/ч онлайн, +6/ч оффлайн */
+        /* Перелив TH=100 → RG: T-0120 +1 RG / 4 ч (25 сотых/ч) онлайн, ×0.5 оффлайн */
         e.g.marine.thirst = 100u;
         e.g.marine.thirstFrac = 0u;
         e.g.marine.rage = 10u;
-        wah_tick_passive_one(&e.g, 0u);
-        t_check(&t, e.g.marine.rage == 22u, "Z14: T-0117 перелив +12 RG/ч онлайн");
+        e.g.marine.rageFrac = 0u;
+        for (k = 0; k < 4; k++) {
+            wah_tick_passive_one(&e.g, 0u);
+        }
+        t_check(&t, e.g.marine.rage == 11u && e.g.marine.rageFrac == 0u,
+                "Z14: T-0120 перелив +1 RG/4ч онлайн");
         e.g.marine.rage = 10u;
+        e.g.marine.rageFrac = 0u;
         e.g.marine.thirst = 100u;
+        e.g.marine.thirstFrac = 0u;
         wah_tick_passive_one(&e.g, 1u);
-        t_check(&t, e.g.marine.rage == 16u, "Z14: T-0117 перелив +6 RG/ч оффлайн");
+        t_check(&t, e.g.marine.rage == 10u && e.g.marine.rageFrac == 12u,
+                "Z14: T-0120 перелив оффлайн ×0.5 (12 сотых/ч)");
         /* Бросок: успех оставляет RG=100 (hadBlackRage), повтор через 24 ч */
         g2 = e.g;
         g2.marine.lastUpdateEpoch = ep;
@@ -7978,7 +7985,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_frames(&t, 30, 0);
         emu_render(&e);
         t_shot(&t, "t0117_sortie_rage100");
-        WAH_PRINTF("selftest: Z14 T-0117 rage never drops/roll24h/spill12/rates=ok\n");
+        WAH_PRINTF("selftest: Z14 T-0117 rage never drops/roll24h/spill1-4h/rates=ok\n");
     }
 
     /* ==== Z15. T-0118: Досье — сводка баффов от носимых реликвий

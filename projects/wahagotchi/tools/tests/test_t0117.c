@@ -71,37 +71,73 @@ int main(void)
     CHECK(g.marine.rage == 49u);
     CHECK(g.marine.thirst == 0u);
 
-    /* --- 3. Перелив TH=100 → RG: 12/ч онлайн, ×0.5 оффлайн/Дредноут --- */
+    /* --- 3. Перелив TH=100 → RG (T-0120): +1 RG / 4 ч онлайн (25 сотых/ч),
+     *        ×0.5 оффлайн/Дредноут (12 сотых/ч) --- */
     game_init(&g, 3u, 0u);
     g.marine.level = 1u;
     g.marine.thirst = 100u;
     g.marine.thirstFrac = 0u;
     g.marine.rage = 0u;
+    g.marine.rageFrac = 0u;
     wah_tick_passive_one(&g, 0u);
-    CHECK(g.marine.rage == 12u); /* 12/ч онлайн */
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 25u); /* 25 сотых за 1 ч */
+    wah_tick_passive_one(&g, 0u);
+    wah_tick_passive_one(&g, 0u);
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 75u);
+    wah_tick_passive_one(&g, 0u);
+    CHECK(g.marine.rage == 1u && g.marine.rageFrac == 0u); /* 4-й час → +1 RG */
+    {
+        int i2;
+        g.marine.rage = 0u;
+        g.marine.rageFrac = 0u;
+        for (i2 = 0; i2 < 24; i2++) {
+            wah_tick_passive_one(&g, 0u);
+        }
+        CHECK(g.marine.rage == 6u && g.marine.rageFrac == 0u); /* 6 RG/сутки онлайн */
+    }
     g.marine.rage = 0u;
+    g.marine.rageFrac = 0u;
     g.marine.thirst = 100u;
     g.marine.thirstFrac = 0u;
     wah_tick_passive_one(&g, 1u);
-    CHECK(g.marine.rage == 6u); /* оффлайн ×0.5 */
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 12u); /* оффлайн ×0.5: 12 сотых/ч */
+    {
+        int i2;
+        for (i2 = 0; i2 < 23; i2++) {
+            wah_tick_passive_one(&g, 1u);
+        }
+        /* 24 ч оффлайн = 288 сотых → 2 RG 88 (1 RG за ~8.3 ч) */
+        CHECK(g.marine.rage == 2u && g.marine.rageFrac == 88u);
+    }
     game_init(&g, 3u, 0u);
     g.marine.level = 1u;
     g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
     g.marine.thirst = 100u;
     g.marine.thirstFrac = 0u;
     g.marine.rage = 0u;
+    g.marine.rageFrac = 0u;
     wah_tick_passive_one(&g, 0u);
-    /* Дредноут: 12/2 = 6 (плюс собственные +4/2 = 2 от T-0078) → 8 */
-    CHECK(g.marine.rage == 8u);
+    /* Дредноут ×0.5: (25 перелив + 400 своих T-0078)/2 = 212 сотых → 2 RG 12 */
+    CHECK(g.marine.rage == 2u && g.marine.rageFrac == 12u);
+    game_init(&g, 3u, 0u);
+    g.marine.level = 1u;
+    g.marine.rank = WAH_RANK_DREADNOUGHT_LIB;
+    g.marine.thirst = 100u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 0u;
+    g.marine.rageFrac = 0u;
+    wah_tick_passive_one(&g, 0u);
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 12u); /* Библиарий ×0.5: 12 сотых */
     /* TH=99 в этом тике — перелив начинается только со следующего */
     game_init(&g, 3u, 0u);
     g.marine.level = 1u;
     g.marine.thirst = 99u;
     g.marine.thirstFrac = 0u;
     g.marine.rage = 0u;
+    g.marine.rageFrac = 0u;
     wah_tick_passive_one(&g, 0u);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 12u); /* дотянул до 100 этим тиком — перелив пошёл сразу */
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 25u); /* дотянул до 100 — перелив пошёл сразу */
 
     /* --- 4. Проверка воли: успех → RG остаётся 100, повтор через 24 ч --- */
     {

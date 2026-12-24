@@ -60,14 +60,15 @@ int main(void)
     CHECK(res.ticks == 5u);
     CHECK(g.marine.thirst == 20u);
 
-    /* T-0117: перелив TH==100 → RG +12 / 60 мин онлайн */
+    /* T-0117/T-0120: перелив TH==100 → RG +1 за 4 ч (25 сотых / 60 мин онлайн) */
     game_init(&g, 5u, 0u);
     g.marine.thirst = 99u;
     g.marine.rage = 0u;
+    g.marine.rageFrac = 0u;
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 12u && g.marine.rageFrac == 0u); /* T-0117: 1200 = 12 RG/ч */
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 25u); /* T-0120: 25 сотых/ч */
 
     /* Слеза Сангвиния (#31 index 30): −25% к пассивному TH и RG */
     game_init(&g, 6u, 0u);
@@ -78,7 +79,7 @@ int main(void)
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 9u && g.marine.rageFrac == 0u); /* T-0117: 1200×0.75=900 → 9 RG */
+    CHECK(g.marine.rage == 0u && g.marine.rageFrac == 18u); /* T-0120: 25×0.75=18 сотых/ч */
 
     /* Матрица: зачистка одна 2 мин (T-0097), патрули по рангу (6/11/16/21/26/31) */
     game_init(&g, 7u, 0u);
