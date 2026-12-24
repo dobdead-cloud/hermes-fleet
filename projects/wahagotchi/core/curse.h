@@ -17,14 +17,14 @@ enum {
  * честная строка сводки (сколько какая шкала получила от чего). */
 enum {
     WAH_CURSE_SRC_FRAG = 0,
-    WAH_CURSE_SRC_BREACH,   /* цель дошла до центра: +3 TH / +4 RG (T-0112) */
-    WAH_CURSE_SRC_MISS,     /* выстрел в пустоту: +0.5 TH / +3 RG */
-    WAH_CURSE_SRC_PARRY,    /* парирование: +4 TH (T-0112) */
+    WAH_CURSE_SRC_BREACH,   /* цель дошла до центра: +2 TH / +2 RG (T-0117) */
+    WAH_CURSE_SRC_MISS,     /* выстрел в пустоту: +0.5 TH / +1 RG (T-0117) */
+    WAH_CURSE_SRC_PARRY,    /* парирование: +1 TH (T-0117) */
     WAH_CURSE_SRC_EVENT,    /* карточка дозора/события */
     WAH_CURSE_SRC_PATROL,   /* груз патруля */
     WAH_CURSE_SRC_RITUAL,   /* ритуал: сброс TH, Ярость за промах испытания */
-    WAH_CURSE_SRC_EVAC,     /* эвакуация: +6 RG */
-    WAH_CURSE_SRC_VICTORY,  /* сброс RG за победу (отрицательный) */
+    WAH_CURSE_SRC_EVAC,     /* эвакуация: +3 RG (T-0117) */
+    WAH_CURSE_SRC_VICTORY,  /* сброс RG за победу — T-0117: не применяется */
     WAH_CURSE_SRC_TICK,     /* пассивный тик */
     WAH_CURSE_SRC_OTHER,    /* остальное */
     WAH_CURSE_SRC_COUNT

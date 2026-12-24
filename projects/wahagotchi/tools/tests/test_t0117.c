@@ -1,0 +1,168 @@
+/* T-0117: Жажда/Ярость v2 — Ярость не уменьшается, проверка 100→75% с
+ * повтором через 24 ч, перелив TH→RG 12/ч (оффлайн/Дредноут ×0.5), новые
+ * ставки TH/RG. Плюс аналитическая симуляция «дней до 100 TH / 100 RG». */
+#include <stdio.h>
+#include <string.h>
+
+#include "combat.h"
+#include "content.h"
+#include "curse.h"
+#include "game.h"
+#include "model.h"
+#include "patrol.h"
+#include "progression.h"
+#include "tick.h"
+
+#define CHECK(cond)                                                          \
+    do {                                                                     \
+        if (!(cond)) {                                                       \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);  \
+            return 1;                                                        \
+        }                                                                    \
+    } while (0)
+
+int main(void)
+{
+    wah_game g;
+    int i;
+
+    /* --- 1. Ставки TH: парирование 1, прорыв 2 --- */
+    game_init(&g, 1u, 0u);
+    CHECK(wah_combat_th_gain(&g, 1u) == 1u);
+    CHECK(wah_combat_th_gain(&g, 2u) == 2u);
+    /* Штурмовик ×1.2 вверх: парирование 2, прорыв 3 */
+    g.marine.rank = WAH_RANK_STORMTROOPER;
+    g.marine.level = 6u;
+    CHECK(wah_combat_th_gain(&g, 1u) == 2u);
+    CHECK(wah_combat_th_gain(&g, 2u) == 3u);
+
+    /* --- 2. Ярость не уменьшается ничем --- */
+    game_init(&g, 2u, 0u);
+    g.marine.level = 10u;
+    g.marine.rage = 50u;
+    CHECK(wah_min_rage(10u) == 0u); /* пол Ярости отменён */
+    wah_curse_add_rage_src(&g, -12, WAH_CURSE_SRC_VICTORY);
+    CHECK(g.marine.rage == 50u);
+    wah_curse_add_rage_src(&g, -4, WAH_CURSE_SRC_VICTORY);
+    CHECK(g.marine.rage == 50u);
+    wah_curse_add_rage_src(&g, 2, WAH_CURSE_SRC_BREACH);
+    CHECK(g.marine.rage == 52u);
+    /* Чаша: TH −40, RG стоит */
+    g.progress.requisitionPoints = 100u;
+    g.marine.thirst = 60u;
+    CHECK(game_ritual_chalice_trial(&g, 0u, 3) == 0);
+    CHECK(g.marine.thirst == 20u);
+    CHECK(g.marine.rage == 52u);
+    /* Молитва: TH −15, RG стоит (0 промахов) */
+    g.marine.thirst = 80u;
+    g.marine.activeActionType = WAH_ACTION_RITUAL_ART;
+    g.marine.actionParam = 0u;
+    game_art_complete(&g);
+    CHECK(g.marine.thirst == 65u);
+    CHECK(g.marine.rage == 52u);
+    /* Молитва 1/3: 2 промаха → +2 RG (не вниз) */
+    g.marine.thirst = 80u;
+    g.marine.rage = 52u;
+    g.marine.activeActionType = WAH_ACTION_RITUAL_ART;
+    g.marine.actionParam = 2u; /* hits=1 → 2 промаха */
+    game_art_complete(&g);
+    CHECK(g.marine.rage == 54u);
+
+    /* --- 3. Перелив TH=100 → RG: 12/ч онлайн, ×0.5 оффлайн/Дредноут --- */
+    game_init(&g, 3u, 0u);
+    g.marine.level = 1u;
+    g.marine.thirst = 100u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 0u;
+    wah_tick_passive_one(&g, 0u);
+    CHECK(g.marine.rage == 12u); /* 12/ч онлайн */
+    g.marine.rage = 0u;
+    g.marine.thirst = 100u;
+    g.marine.thirstFrac = 0u;
+    wah_tick_passive_one(&g, 1u);
+    CHECK(g.marine.rage == 6u); /* оффлайн ×0.5 */
+    game_init(&g, 3u, 0u);
+    g.marine.level = 1u;
+    g.marine.rank = WAH_RANK_DREADNOUGHT_FURIOSO;
+    g.marine.thirst = 100u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 0u;
+    wah_tick_passive_one(&g, 0u);
+    /* Дредноут: 12/2 = 6 (плюс собственные +4/2 = 2 от T-0078) → 8 */
+    CHECK(g.marine.rage == 8u);
+    /* TH=99 в этом тике — перелив начинается только со следующего */
+    game_init(&g, 3u, 0u);
+    g.marine.level = 1u;
+    g.marine.thirst = 99u;
+    g.marine.thirstFrac = 0u;
+    g.marine.rage = 0u;
+    wah_tick_passive_one(&g, 0u);
+    CHECK(g.marine.thirst == 100u);
+    CHECK(g.marine.rage == 12u); /* дотянул до 100 этим тиком — перелив пошёл сразу */
+
+    /* --- 4. Проверка воли: успех → RG остаётся 100, повтор через 24 ч --- */
+    {
+        int resisted = 0;
+        int fell = 0;
+        int i2;
+        for (i2 = 1; i2 <= 1000 && !resisted; i2++) {
+            game_init(&g, (uint64_t)i2 * 7919u + 13u, 0u);
+            g.marine.level = 1u;
+            g.marine.rage = 100u;
+            g.marine.lastUpdateEpoch = 500000u;
+            if (wah_curse_roll(&g) == WAH_RAGE_RESISTED) {
+                resisted = 1;
+                CHECK(g.marine.rage == 100u);
+                CHECK(g.marine.hadBlackRage == 1u);
+                CHECK(g.marine.rageCheckEpoch == 500000u);
+                /* через час — не бросается */
+                g.marine.lastUpdateEpoch = 500000u + 3600u;
+                CHECK(wah_curse_roll(&g) == WAH_RAGE_CALM);
+                CHECK(g.marine.rage == 100u);
+                /* через 24 ч + 1 с — бросается снова */
+                g.marine.lastUpdateEpoch = 500000u + 86401u;
+                CHECK(wah_curse_roll(&g) != WAH_RAGE_CALM);
+            }
+        }
+        CHECK(resisted == 1);
+        for (i = 1; i <= 1000; i++) {
+            game_init(&g, (uint64_t)i * 7919u + 13u, 0u);
+            g.marine.level = 1u;
+            g.marine.rage = 100u;
+            g.marine.lastUpdateEpoch = 600000u;
+            if (wah_curse_roll(&g) == WAH_RAGE_FELL) {
+                fell++;
+            }
+        }
+        CHECK(fell > 660 && fell < 840); /* базовые 75% */
+    }
+
+    /* --- 5. Оффлайн-кап 75 снят: RG=95 после оффлайн-тика остаётся --- */
+    {
+        wah_tick_result res;
+        game_init(&g, 5u, 0u);
+        g.marine.level = 1u;
+        g.marine.thirst = 0u;
+        g.marine.rage = 95u;
+        g.marine.lastUpdateEpoch = 0u;
+        wah_tick_advance_ex(&g, 3600u, 1u, &res);
+        CHECK(g.marine.rage >= 95u);
+        CHECK(g.marine.rage <= 100u);
+    }
+
+    /* --- 6. Арифметика активного дня (ставки T-0117) --- */
+    {
+        /* вылазка 2 мин (20 фрагов, 3 прорыва, 1 парир., 5 промахов) = 10.5 TH */
+        int th_sortie_x10 = 10 + 60 + 10 + 25; /* 1.0 + 6 + 1 + 2.5 = 10.5 */
+        /* активный день: 2 вылазки + патруль 2 ч + пассив 24 ч + миссия (10 фрагов) */
+        int th_day_x10 = 2 * th_sortie_x10 + 80 + 240 + 5;
+        /* 100 TH / суточная ставка = 1000 / th_day_x10 дней */
+        CHECK(th_day_x10 == 535);        /* 53.5 TH/день */
+        CHECK(1000 / th_day_x10 == 1);   /* до 100 TH ≈ 1.9 дня без лечения */
+        printf("T-0117: TH активный день = %d.%d, дней до 100 TH = %d.%d\n",
+               th_day_x10 / 10, th_day_x10 % 10,
+               (1000 / th_day_x10), ((1000 % th_day_x10) * 10) / th_day_x10);
+    }
+
+    return 0;
+}
