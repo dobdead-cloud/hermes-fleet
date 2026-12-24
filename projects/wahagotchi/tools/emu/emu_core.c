@@ -1924,12 +1924,14 @@ static void handle_short_b(Emu *e)
             if (emu_busy_toast(e)) {
                 break;
             }
-            /* T-0125: доступ в миссии с Мостика убран. [B] на Мостике — только
-             * карточка «Приказ дня», когда приказ активен/готов. */
+            /* T-0125: доступ в миссии с Мостика убран. [B] на Мостике — карточка
+             * «Приказ дня», когда приказ активен/готов; иначе (доп. 24.12, владелец) —
+             * открывается ДОСЬЕ, без тоста. */
             if (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u) {
                 fsm_open_order(&e->g);
             } else {
-                emu_toast(e, "МИССИИ — В РАЗДЕЛЕ ВЫСАДКА");
+                e->page = EMU_PAGE_DOSSIER;
+                e->dossier_scroll = 0;
             }
             break;
         case EMU_PAGE_SORTIE: {
@@ -2629,17 +2631,6 @@ void emu_update(Emu *e, double dt_ms)
         e->btn_long_fired[EMU_BTN_B] = 1;
         handle_long_b(e);
     }
-    /* T-0125: долгое [C] в списке миссий (ВЫСАДКА → МИССИИ) — назад к списку ВЫСАДКИ. */
-    if (e->g.state == ST_LIST && e->page == EMU_PAGE_SORTIE &&
-        e->sortie_screen == 2 && !e->mission_brief_active &&
-        e->btn_down[EMU_BTN_C] && !e->btn_long_fired[EMU_BTN_C] &&
-        !e->btn_suppress[EMU_BTN_C] &&
-        e->now_ms - e->btn_down_ms[EMU_BTN_C] >= 1000.0) {
-        e->btn_long_fired[EMU_BTN_C] = 1;
-        e->sortie_screen = 0;
-        e->sortie_list_cursor = 0;
-        e->dirty = 1;
-    }
     /* Автоповтор A/C. */
     for (i = 0; i < EMU_BTN_COUNT; i++) {
         if (i == EMU_BTN_B || !e->btn_down[i] || e->btn_suppress[i] ||
@@ -2651,10 +2642,6 @@ void emu_update(Emu *e, double dt_ms)
         }
         if (i == EMU_BTN_C && e->g.state == ST_MAIN) {
             continue;
-        }
-        if (i == EMU_BTN_C && e->g.state == ST_LIST && e->page == EMU_PAGE_SORTIE &&
-            e->sortie_screen == 2) {
-            continue; /* T-0125: удержание C в списке миссий — назад */
         }
         if (i == EMU_BTN_A && e->g.state == ST_MAIN) {
             continue;

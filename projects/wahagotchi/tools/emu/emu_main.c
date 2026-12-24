@@ -980,11 +980,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "A: локализация 4 шкал");
     t_check(&t, strchr(EMU_SCALE_HP, '%') == NULL && strchr(EMU_SCALE_RG, '%') == NULL,
             "A: шкалы без %");
-    t_check(&t, emu_utf8_chars(EMU_HINT_BRIDGE) * 6 <= EMU_W,
+    t_check(&t, emu_utf8_chars(EMU_HINT_BRIDGE) * 6 <= EMU_W &&
+                  emu_utf8_chars(EMU_HINT_BRIDGE_DOSSIER) * 6 <= EMU_W,
             "A: подсказка Мостика не обрезана");
     t_check(&t, strstr(EMU_HINT_BRIDGE, "[A/C] МЕНЮ") != NULL &&
-                  strstr(EMU_HINT_BRIDGE, "[B] ПРИКАЗ") != NULL,
-            "A: подсказка [A/C] МЕНЮ  [B] ПРИКАЗ");
+                  strstr(EMU_HINT_BRIDGE, "[B] ПРИКАЗ") != NULL &&
+                  strstr(EMU_HINT_BRIDGE_DOSSIER, "[B] ДОСЬЕ") != NULL,
+            "A: подсказка [A/C] МЕНЮ  [B] ПРИКАЗ / [B] ДОСЬЕ");
     t_check(&t, strcmp(EMU_SORTIE_TITLE_SHORT, "ВЫСАДКА") == 0 &&
                   strcmp(EMU_SORTIE_TITLE_FULL, "ВЫСАДКА НА СКИТАЛЬЦА") == 0,
             "A: название 2/7 ВЫСАДКА НА СКИТАЛЬЦА / ВЫСАДКА");
@@ -1025,9 +1027,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
     t_check(&t, emu_bridge_sprite_state(&e) == 0, "A: крит. состояния сняты -> снова calm");
 
-    /* T-0088/T-0125: короткое [B] на Мостике — только Приказ дня (когда есть
-     * прогресс и не сдан); доступа в миссии с Мостика нет (тост-подсказка).
-     * Долгое [B] — сон. */
+    /* T-0088/T-0125: короткое [B] на Мостике — Приказ дня (когда есть прогресс
+     * и не сдан); иначе (доп. 24.12, владелец) — открывается ДОСЬЕ, без тоста.
+     * Доступа в миссии с Мостика нет. Долгое [B] — сон. */
     e.g.progress.dailyQuestProgress = 40u;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_ORDER, "A: короткое [B] на Мостике -> карточка Приказ дня");
@@ -1038,10 +1040,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.g.progress.dailyQuestClaimed = 1u;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_MAIN && e.mission_menu_active == 0 &&
-                  e.mission_brief_active == 0 && e.page == 0,
-            "A: T-0125 приказ сдан — [B] на Мостике миссии не открывает");
-    t_check(&t, strcmp(e.toast, "МИССИИ — В РАЗДЕЛЕ ВЫСАДКА") == 0,
-            "A: T-0125 [B] на Мостике — тост про раздел ВЫСАДКА");
+                  e.mission_brief_active == 0 && e.page == EMU_PAGE_DOSSIER &&
+                  e.dossier_scroll == 0,
+            "A: T-0125 приказ сдан — [B] на Мостике открывает ДОСЬЕ");
+    t_check(&t, strstr(e.toast, "В РАЗДЕЛЕ ВЫСАДКА") == NULL,
+            "A: T-0125 [B] на Мостике — без тоста про ВЫСАДКУ");
+    t_frames(&t, 2, 0);
+    t_shot(&t, "t0125_bridge_dossier");
+    e.page = EMU_PAGE_BRIDGE;
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_SLEEP, "A: долгое [B] на Мостике -> сон");
     t_shot(&t, "sleep");
@@ -4762,27 +4768,31 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 &&
                         e.sortie_list_cursor == 0,
                 "U: T-0125 долгое [B] из списка миссий — назад к списку ВЫСАДКИ");
-        /* T-0125: [C] в списке — назад (долгое [C]); короткое [C] — курсор. */
+        /* T-0125 (доп. 24.12, владелец): [A]/[C] в списке миссий — листать,
+         * [B] — старт, долгое [B] — назад; долгое [C] никуда не выводит. */
         t_tap(&t, SDLK_SPACE); /* войти в МИССИИ */
         t_tap(&t, SDLK_RIGHT);
         t_check(&t, e.sortie_screen == 2 && e.mission_cursor == 1,
                 "U: T-0125 короткое [C] в списке миссий — курсор на миссии 2");
         t_hold(&t, SDLK_RIGHT, 1100.0);
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 2,
+                "U: T-0125 долгое [C] в списке миссий — остаётся в списке (не назад)");
+        t_hold(&t, SDLK_SPACE, 1100.0);
         t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 &&
                         e.sortie_list_cursor == 0,
-                "U: T-0125 долгое [C] в списке миссий — назад к списку ВЫСАДКИ");
+                "U: T-0125 долгое [B] из списка миссий — назад к списку ВЫСАДКИ");
         t_hold(&t, SDLK_SPACE, 1100.0);
         t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE,
                 "U: долгое [B] со списка ВЫСАДКИ — назад в карусель");
 
-        /* T-0125: с Мостика в миссии больше не попасть. */
+        /* T-0125 (доп. 24.12): [B] на Мостике открывает ДОСЬЕ (не миссии). */
         e.page = EMU_PAGE_BRIDGE;
         e.mission_menu_active = 0;
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
-                        e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE,
-                "U: T-0125 [B] на Мостике не открывает миссии");
-        t_shot(&t, "t0125_bridge_no_missions");
+                        e.g.state == ST_MAIN && e.page == EMU_PAGE_DOSSIER,
+                "U: T-0125 [B] на Мостике открывает ДОСЬЕ (не миссии)");
+        t_shot(&t, "t0125_bridge_dossier");
 
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
@@ -8600,12 +8610,18 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(emu_mission_name(7), "?") == 0,
                 "Z19: T-0125 вне 1..6 — «?»");
 
-        /* 1) С Мостика миссии недоступны (ни [B], ни долгое [B]). */
+        /* 1) С Мостика миссии недоступны: [B] открывает ДОСЬЕ (не миссии). */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE &&
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_DOSSIER &&
                         e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
                         e.loadout_active == 0 && e.map_active == 0,
-                "Z19: T-0125 с Мостика миссии недоступны");
+                "Z19: T-0125 [B] на Мостике открывает ДОСЬЕ, миссии недоступны");
+        emu_render(&e);
+        t_shot(&t, "t0125_bridge_dossier");
+        t_tap(&t, SDLK_LEFT); /* ДОСЬЕ -> РИТУАЛ */
+        t_tap(&t, SDLK_LEFT); /* РИТУАЛ -> ВЫСАДКА */
+        t_tap(&t, SDLK_LEFT); /* ВЫСАДКА -> МОСТИК */
+        t_check(&t, e.page == EMU_PAGE_BRIDGE, "Z19: T-0125 назад на Мостик (1/7)");
         emu_render(&e);
         t_shot(&t, "t0125_menu");
 

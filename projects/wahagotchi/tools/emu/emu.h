@@ -81,6 +81,7 @@
 #define EMU_TRIAL_BAR_W 180
 #define EMU_TRIAL_BAR_H 14
 #define EMU_HINT_BRIDGE "[A/C] МЕНЮ  [B] ПРИКАЗ"
+#define EMU_HINT_BRIDGE_DOSSIER "[A/C] МЕНЮ  [B] ДОСЬЕ"
 #define EMU_SORTIE_TITLE_FULL "ВЫСАДКА НА СКИТАЛЬЦА"
 #define EMU_SORTIE_TITLE_SHORT "ВЫСАДКА"
 #define EMU_SCALE_HP "ЗДОР"

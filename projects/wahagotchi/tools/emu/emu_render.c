@@ -1720,7 +1720,10 @@ static void render_bridge(Emu *e)
 
     render_quote(e, 4, 166, 232, 30);
 
-    fb_text_center(e, 210, EMU_HINT_BRIDGE, EMU_COL_FG, 1);
+    fb_text_center(e, 210,
+                   (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u)
+                       ? EMU_HINT_BRIDGE : EMU_HINT_BRIDGE_DOSSIER,
+                   EMU_COL_FG, 1);
     render_footer(e, NULL);
 }
 
