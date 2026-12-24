@@ -535,9 +535,9 @@ int game_ritual_chalice_trial(wah_game *g, uint32_t nowEpoch, int hits)
         drop = 1;
     }
     wah_curse_add_thirst_src(g, -drop, WAH_CURSE_SRC_RITUAL);
-    /* T-0076: Красная чаша снижает RG; T-0078: −2 RG на полном эффекте;
-     * T-0079d: каждый промах добавляет +1 Ярости (0/3 -> +1). */
-    wah_curse_add_rage_src(g, (3 - hits) - 2, WAH_CURSE_SRC_RITUAL);
+    /* T-0117: Чаша НЕ снижает RG (Ярость не уменьшается); остаётся штраф
+     * за промахи испытания: +1 RG за каждый промах (0/3 -> +3, 3/3 -> 0). */
+    wah_curse_add_rage_src(g, 3 - hits, WAH_CURSE_SRC_RITUAL);
     game_chronicle_add(g, WAH_CHRON_RITUAL, 3, (int16_t)drop);
     ritual_cooldown_set(g, 2, nowEpoch);
     /* T-0112: чаша на барже может докатить Ярость до 100 — проверка сразу. */
@@ -602,9 +602,6 @@ void game_art_complete(wah_game *g)
     int art_bonus;
     int all_bonus;
     int th_drop;
-    int rg_drop;
-    int floor_rage;
-    int new_rage;
     int misses = 0;
 
     if (g == NULL) {
@@ -619,32 +616,18 @@ void game_art_complete(wah_game *g)
         all_bonus = 0;
     }
     th_drop = 15 * (100 + art_bonus + all_bonus) / 100; /* T-0078: −15 TH */
-    rg_drop = 15 * (100 + art_bonus + all_bonus) / 100; /* T-0078: −15 RG */
-    /* T-0079d: результат испытания на 3 импульса лежит в actionParam
-     * (hits + 1; 0 — испытания не было -> полный эффект). Сброс масштабируется
-     * (× (3+hits)/6), каждый промах возвращает +1 Ярости. */
+    /* T-0117: Молитва НЕ снижает Ярость (RG не уменьшается никогда).
+     * T-0079d: результат испытания на 3 импульса лежит в actionParam
+     * (hits + 1; 0 — испытания не было -> полный эффект). Сброс TH масштабируется
+     * (× (3+hits)/6), каждый промах даёт +1 Ярости. */
     if (g->marine.actionParam >= 1u && g->marine.actionParam <= 4u) {
         int hits = (int)g->marine.actionParam - 1;
         int pct = 50 + (50 * hits) / 3;
         misses = 3 - hits;
         th_drop = th_drop * pct / 100;
-        rg_drop = rg_drop * pct / 100;
     }
-    rg_drop -= misses;
     wah_curse_add_thirst_src(g, -th_drop, WAH_CURSE_SRC_RITUAL);
-    floor_rage = (int)wah_curse_floor_rage(g);
-    new_rage = (int)g->marine.rage - rg_drop;
-    if (new_rage < floor_rage) {
-        new_rage = floor_rage;
-    }
-    if (new_rage < 0) {
-        new_rage = 0;
-    }
-    if (new_rage > 100) {
-        new_rage = 100;
-    }
-    /* T-0080: сброс RG идёт через _src, чтобы попал в копилку РИТУАЛ. */
-    wah_curse_add_rage_src(g, new_rage - (int)g->marine.rage, WAH_CURSE_SRC_RITUAL);
+    wah_curse_add_rage_src(g, misses, WAH_CURSE_SRC_RITUAL);
     g->marine.rageFrac = 0u;
     g->progress.ritualArtCount++;
     g->marine.activeActionType = WAH_ACTION_NONE;

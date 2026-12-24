@@ -303,24 +303,7 @@ static void radar_complete_normal(wah_game *g)
     if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         wah_progression_dc_survived_sortie(g); /* T-0072: пережитая вылазка */
     }
-    /* T-0076: ступенчатый сброс RG за победу на радаре:
-     * 0 прорывов — −4/−8/−12; 1–2 — −2/−4/−6; ≥3 — 0 (2/3/5 мин).
-     * При погребении в Дредноута вылазка прервана — бонус не начисляется. */
-    if (g->pendingBurial == 0u && missed <= 2u) {
-        int victory_delta = 0;
-        if (missed == 0u) {
-            if (duration_min == 2u) victory_delta = -4;
-            else if (duration_min == 3u) victory_delta = -8;
-            else if (duration_min == 5u) victory_delta = -12;
-        } else {
-            if (duration_min == 2u) victory_delta = -2;
-            else if (duration_min == 3u) victory_delta = -4;
-            else if (duration_min == 5u) victory_delta = -6;
-        }
-        if (victory_delta != 0) {
-            wah_curse_add_rage_src(g, victory_delta, WAH_CURSE_SRC_VICTORY);
-        }
-    }
+    /* T-0117: сброс RG за победу на радаре отменён — Ярость не уменьшается. */
     wah_progression_achievements_sync(g);
 
     g->report.valid = 1u;
@@ -360,12 +343,8 @@ static void radar_complete_evac(wah_game *g)
 
     r->status = WAH_RADAR_EVAC;
     wah_progression_add_xp(g, xp);
-    /* T-0075: эвакуация +6 RG; сама эвакуация не бросает срыв (RG зажимается 99). */
-    wah_curse_add_rage_src(g, 6, WAH_CURSE_SRC_EVAC);
-    if (g->marine.rank != WAH_RANK_DEATH_COMPANY && g->marine.rage >= 100u) {
-        g->marine.rage = 99u;
-        g->marine.rageFrac = 0u;
-    }
+    /* T-0117: эвакуация +3 RG (было +6); кап 99 снят — RG=100 остаётся флагом «на грани». */
+    wah_curse_add_rage_src(g, 3, WAH_CURSE_SRC_EVAC);
     out = WAH_RAGE_CALM;
     g->report.valid = 1u;
     g->report.kind = WAH_REPORT_EVAC;

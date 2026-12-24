@@ -119,7 +119,6 @@ void wah_curse_add_thirst(wah_game *g, int delta)
 
 void wah_curse_add_rage_src(wah_game *g, int delta, uint8_t src)
 {
-    int floor_rage;
     int before;
     int v;
 
@@ -132,17 +131,16 @@ void wah_curse_add_rage_src(wah_game *g, int delta, uint8_t src)
         g->marine.rageFrac = 0u;
         return;
     }
+    if (delta < 0) {
+        return; /* T-0117: Ярость НИКОГДА не уменьшается (только смерть/новый герой/саркофаг) */
+    }
     if (g->marine.rank == WAH_RANK_DREADNOUGHT_FURIOSO ||
         g->marine.rank == WAH_RANK_DREADNOUGHT_LIB) {
         delta /= 2; /* T-0079: Дредноут копит RG медленнее */
     }
-    floor_rage = (int)wah_min_rage(g->marine.level);
     before = (int)g->marine.rage;
     v = before + delta;
-    if (v < floor_rage) {
-        v = floor_rage;
-    }
-    g->marine.rage = clamp_u8(v, floor_rage, 100);
+    g->marine.rage = clamp_u8(v, 0, 100);
     g->marine.rageFrac = 0u;
     src_add(g->rgSrc, src, (int)g->marine.rage - before);
 }
@@ -174,11 +172,21 @@ int wah_curse_roll(wah_game *g)
     int chance;
     int resist;
     uint32_t roll;
+    uint32_t ts;
 
     if (g == NULL || g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         return WAH_RAGE_CALM; /* T-0075: Рота Смерти не перебрасывает Ярость */
     }
     if (g->marine.rage < 100u) {
+        return WAH_RAGE_CALM;
+    }
+    /* T-0117: после выдержанной проверки следующая — не раньше чем через 24 ч. */
+    ts = g->marine.lastUpdateEpoch;
+    if (ts == 0u) {
+        ts = 1u;
+    }
+    if (g->marine.rageCheckEpoch != 0u && ts >= g->marine.rageCheckEpoch &&
+        ts < g->marine.rageCheckEpoch + 86400u) {
         return WAH_RAGE_CALM;
     }
     resist = wah_relic_param_sum(&g->progress, WCH_RP_FALL_RESIST_BONUS_PCT);
@@ -203,23 +211,20 @@ int wah_curse_roll(wah_game *g)
                 return WAH_RAGE_DEATH;
             }
             g->marine.hp = (uint16_t)(g->marine.hp - 25u);
-            {
-                uint32_t floor = wah_curse_floor_rage(g);
-                uint32_t new_rage = (floor > 50u) ? floor : 50u;
-                if (new_rage > 100u) {
-                    new_rage = 100u;
-                }
-                g->marine.rage = (uint8_t)new_rage;
-                g->marine.rageFrac = 0u;
-            }
+            g->marine.rage = 50u; /* T-0117: саркофаг — исключение из «не уменьшается» */
+            g->marine.rageFrac = 0u;
+            g->marine.rageCheckEpoch = ts;
             return WAH_RAGE_SHOCK;
         }
         wah_curse_enter_dc(g);
         return WAH_RAGE_FELL;
     }
-    g->marine.rage = 80u;
+    /* T-0117: успех НЕ сбрасывает Ярость — RG остаётся 100, hadBlackRage=1,
+     * следующая проверка через 24 ч (живёшь — повторяешь, 75% каждый раз). */
+    g->marine.rage = 100u;
     g->marine.rageFrac = 0u;
     g->marine.hadBlackRage = 1u;
+    g->marine.rageCheckEpoch = ts;
     return WAH_RAGE_RESISTED;
 }
 

@@ -1269,11 +1269,10 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
             relic = wah_progression_grant_relic_tier(g, tier);
         }
     }
-    /* TH/RG как в бою: +0.05 TH за фраг (T-0112, SRC_FRAG), RG -4 за победу (radar). */
+    /* TH как в бою: +0.05 TH за фраг (T-0112, SRC_FRAG). T-0117: сброс RG за победу отменён. */
     if (m->kills > 0u) {
         wah_curse_add_thirst_centi_src(g, (int)m->kills * 5, WAH_CURSE_SRC_FRAG);
     }
-    wah_curse_add_rage_src(g, -4, WAH_CURSE_SRC_VICTORY);
     if (out != NULL) {
         out->req = req;
         out->xp = xp;

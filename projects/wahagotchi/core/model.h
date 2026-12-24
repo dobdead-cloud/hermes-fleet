@@ -22,7 +22,7 @@
 #define WAH_NAME_COUNT 24
 #define WAH_MEMORIAL_MAX 12
 #define WAH_CHRONICLE_MAX 24
-#define WAH_SAVE_VERSION 6u /* T-0097: ritualReadyEpoch[4] в marine */
+#define WAH_SAVE_VERSION 7u /* T-0117: rageCheckEpoch в marine */
 
 typedef enum {
     WAH_RANK_SCOUT = 0,
@@ -78,6 +78,7 @@ typedef struct {
     uint8_t thirstFrac;        /* дробная часть TH, сотые */
     uint8_t rageFrac;          /* дробная часть RG, сотые */
     uint32_t ritualReadyEpoch[4]; /* T-0097: откат ритуалов 0 ремонт/1 апотек./2 чаша/3 молитва (epoch, 0 — готов) */
+    uint32_t rageCheckEpoch;   /* T-0117: epoch последней проверки воли при RG=100 (повтор через 24 ч) */
 } wah_marine;
 
 typedef struct {

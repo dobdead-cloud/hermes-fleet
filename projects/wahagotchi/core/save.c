@@ -203,6 +203,7 @@ static void write_marine(wr_t *w, const wah_marine *m)
             w_u32(w, m->ritualReadyEpoch[i]);
         }
     }
+    w_u32(w, m->rageCheckEpoch); /* T-0117 */
 }
 
 static void read_marine(rd_t *r, wah_marine *m)
@@ -235,6 +236,7 @@ static void read_marine(rd_t *r, wah_marine *m)
             m->ritualReadyEpoch[i] = r_u32(r);
         }
     }
+    m->rageCheckEpoch = r_u32(r); /* T-0117 */
 }
 
 static void write_progress(wr_t *w, const wah_progress *p)

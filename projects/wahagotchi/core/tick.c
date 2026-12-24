@@ -151,7 +151,8 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
 
     rg_add = 0;
     if (spill) {
-        rg_add += 2200; /* T-0078: перелив TH→RG ×6, care debt */
+        /* T-0117: перелив TH→RG: +1 RG / 5 мин = 12/ч онлайн */
+        rg_add += 1200;
     }
     if (rank == WAH_RANK_DREADNOUGHT_FURIOSO) {
         rg_add += 400;
@@ -161,23 +162,19 @@ void wah_tick_passive_one(wah_game *g, uint8_t offline)
         if (rank == WAH_RANK_DREADNOUGHT_FURIOSO || rank == WAH_RANK_DREADNOUGHT_LIB) {
             rg_add /= 2; /* T-0079a: Дредноут (оба подтипа) копит RG ×0.5 */
         }
-        rg_add /= 2; /* T-0076: онлайн-перелив = оффлайн-скорости (×0.5) */
+        if (offline) {
+            rg_add /= 2; /* T-0117: оффлайн-перелив ×0.5 (6/ч) */
+        }
         if (rg_add > 0) {
-            uint32_t floor_rage;
             int rg_diff;
             rg_before = (int)g->marine.rage * 100 + (int)g->marine.rageFrac;
             total = (uint32_t)g->marine.rage * 100u + (uint32_t)g->marine.rageFrac +
                     (uint32_t)rg_add;
-            cap = offline ? 75u : 100u; /* T-0075: оффлайн-кап RG 75 */
+            cap = 100u; /* T-0117: Ярость не уменьшается — оффлайн-кап 75 снят */
             g->marine.rage = (uint8_t)(total / 100u);
             g->marine.rageFrac = (uint8_t)(total % 100u);
             if (g->marine.rage > cap) {
                 g->marine.rage = (uint8_t)cap;
-                g->marine.rageFrac = 0u;
-            }
-            floor_rage = wah_min_rage(g->marine.level);
-            if (g->marine.rage < floor_rage) {
-                g->marine.rage = (uint8_t)floor_rage;
                 g->marine.rageFrac = 0u;
             }
             /* T-0080: пассивный тик — источник ВРЕМЯ (в целых единицах RG,
@@ -298,10 +295,7 @@ void wah_tick_advance_ex(wah_game *g, uint32_t nowEpoch, uint8_t offline,
     if (was_dc && g->marine.rank == WAH_RANK_DEATH_COMPANY) {
         dc_apply_time(g, dt, offline);
     }
-    if (offline && g->marine.rage > 75u && g->marine.rank != WAH_RANK_DEATH_COMPANY) {
-        g->marine.rage = 75u;
-        g->marine.rageFrac = 0u;
-    }
+    /* T-0117: оффлайн-кап RG 75 снят — Ярость не уменьшается ни в каком тике. */
     wah_marine_clamp(&g->marine, &g->progress);
     g->marine.lastUpdateEpoch = nowEpoch;
 }

@@ -135,16 +135,9 @@ uint8_t wah_marine_base_rank(const wah_marine *m)
 
 uint32_t wah_min_rage(uint8_t level)
 {
-    uint32_t v;
-
-    if (level <= 1u) {
-        return 0u;
-    }
-    v = (uint32_t)(level - 1u) * 2u;
-    if (v > 68u) {
-        v = 68u; /* T-0097: 35 уровней → floor 68 */
-    }
-    return v;
+    /* T-0117: пол Ярости (уровень−1)·2 отменён — Ярость не уменьшается ничем. */
+    (void)level;
+    return 0u;
 }
 
 uint16_t wah_max_hp(const wah_progress *p, const wah_marine *m)
@@ -412,7 +405,7 @@ void wah_marine_clamp(wah_marine *m, const wah_progress *p)
         m->armor = mx;
     }
     m->thirst = clamp_u8((int)m->thirst, 0, 100);
-    floor_rage = wah_min_rage(m->level);
+    floor_rage = wah_min_rage(m->level); /* T-0117: всегда 0, пол отменён */
     m->rage = clamp_u8((int)m->rage, (int)floor_rage, 100);
     if (m->rank == WAH_RANK_DEATH_COMPANY) {
         m->rage = 100u;

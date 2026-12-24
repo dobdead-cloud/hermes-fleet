@@ -8,8 +8,8 @@
 #include "progression.h"
 
 /* T-0071: базовая нагрузка автономного патруля (1/2/3 ч). */
-static const uint8_t PATROL_LOAD_TH[4] = { 0u, 8u, 15u, 22u };
-static const uint8_t PATROL_LOAD_RG[4] = { 0u, 3u, 6u, 10u };
+static const uint8_t PATROL_LOAD_TH[4] = { 0u, 4u, 8u, 12u }; /* T-0117: было 8/15/22 */
+static const uint8_t PATROL_LOAD_RG[4] = { 0u, 1u, 2u, 3u };  /* T-0117: было 3/6/10 */
 static const uint16_t PATROL_LOAD_AR[4] = { 0u, 12u, 22u, 35u };
 
 static uint32_t lerp_range_u(wah_rng *rng, uint32_t lo_pct, uint32_t hi_pct)
@@ -203,10 +203,7 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
         if (out == WAH_RAGE_DEATH) {
             dead = 1;
         }
-    } else if (g->marine.rage > 99u) {
-        g->marine.rage = 99u;
-        g->marine.rageFrac = 0u;
-    }
+    } /* T-0117: оффлайн-кап RG 99 снят */
 
     g->report.valid = 1u;
     g->report.kind = WAH_REPORT_PATROL;
