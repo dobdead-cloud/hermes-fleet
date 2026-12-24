@@ -52,7 +52,7 @@
         "relic_find_mission_pct": { "$ref": "#/$defs/param_value" },
         "dim_no_miss": { "$ref": "#/$defs/param_value" },
         "combat_rage_all_pct": { "$ref": "#/$defs/param_value" },
-        "jam_clear_single": { "$ref": "#/$defs/param_value" }
+        "ammo_max_bonus": { "$ref": "#/$defs/param_value" }
       }
     },
     "entry": {

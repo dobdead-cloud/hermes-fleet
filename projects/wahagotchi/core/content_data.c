@@ -43,7 +43,7 @@ static const wah_content_relic_param g_relic_params_36[] = { { WCH_RP_MISS_NO_RA
 static const wah_content_relic_param g_relic_params_37[] = { { WCH_RP_DREAD_SAVE_GUARANTEE, 100 } };
 static const wah_content_relic_param g_relic_params_38[] = { { WCH_RP_BEAM_SPEED_PCT, 15 }, { WCH_RP_BLIP_FADE_PCT, 15 } };
 static const wah_content_relic_param g_relic_params_39[] = { { WCH_RP_INSTANT_FINISH_PCT, 15 } };
-static const wah_content_relic_param g_relic_params_40[] = { { WCH_RP_JAM_CLEAR_SINGLE, 1 } };
+static const wah_content_relic_param g_relic_params_40[] = { { WCH_RP_HEAT_GAIN_PCT, -50 }, { WCH_RP_AMMO_MAX_BONUS, 5 } };
 static const char *const g_day_text_41[] = { "Дисциплина важнее скорости.", "Каждый шаг — по уставу." };
 static const char *const g_day_text_42[] = { "Больше опыта, больше усталости.", "И больше Жажды к вечеру." };
 static const char *const g_day_text_43[] = { "Служба приносит реквизицию.", "И блипы на радаре чаще." };
@@ -774,7 +774,7 @@ const wah_content_relic wch_relics[WCH_RELICS_COUNT] = {
     { "furioso_sarcophagus", "Саркофаг Фуриозо", 4u, "100% гарантия спасения в Дредноута при первой гибели.", g_relic_params_37, 1u },
     { "astronomican_crystal", "Кристалл Астрономикона", 4u, "Луч радара быстрее на 15%, блипы гаснут дольше на 15% (окно крита от затухания не зависит).", g_relic_params_38, 2u },
     { "ninth_legion_chronicle", "Хроника Девятого легиона", 4u, "15% шанс мгновенного завершения лечения, ремонта и Молитвы.", g_relic_params_39, 1u },
-    { "first_captain_relic", "Реликвия Первого Капитана", 4u, "Клин сбрасывается 1 нажатием [A] (было 3–5).", g_relic_params_40, 1u }
+    { "first_captain_relic", "Реликвия Первого Капитана", 4u, "−50% к нагреву оружия на радаре и +5 патронов в магазине.", g_relic_params_40, 2u }
 };
 
 const wah_content_achievement wch_achievements[WCH_ACHIEVEMENTS_COUNT] = {

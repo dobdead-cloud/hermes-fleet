@@ -8088,8 +8088,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, sum.relic_count == 0u && sum.line_count == 0u,
                 "Z15: T-0118 без реликвий — сводка пуста (РЕЛИКВИЙ НЕТ)");
 
-        /* T-0121: агрегат 5 реликвий v2 → XP +3+5=+8%, ауспекс −10%,
-         * окно крита +2%, AR +5 (баффов урона у реликвий больше нет). */
+        /* T-0121: агрегат 5 реликвий v2 → XP +3+5=+8%, ауспекс −30%,
+         * окно крита +5%, AR +10 (T-0127: числа утверждены владельцем). */
         wah_relic_unlock(&e.g.progress, 0u);  /* Жетон 10-й роты: XP +3% */
         wah_relic_unlock(&e.g.progress, 1u);  /* Треснувший ауспекс: ауспекс −10% */
         wah_relic_unlock(&e.g.progress, 2u);  /* Гильза болтера: окно крита +2% */
@@ -8100,10 +8100,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, sum.line_count == 4u, "Z15: T-0118 сводка — 4 строки");
         t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +8%"),
                 "Z15: T-0121 XP суммирован 3+5");
-        t_check(&t, t_sum_has(&sum, "ПЕРЕЗАРЯДКА АУСПЕКС -10%"),
-                "Z15: T-0122 ауспекс −10% кулдаун");
-        t_check(&t, t_sum_has(&sum, "ОКНО КРИТА +2%"), "Z15: T-0121 окно крита +2%");
-        t_check(&t, t_sum_has(&sum, "МАКС AR +5"), "Z15: T-0118 макс AR +5");
+        t_check(&t, t_sum_has(&sum, "ПЕРЕЗАРЯДКА АУСПЕКС -30%"),
+                "Z15: T-0127 ауспекс −30% кулдаун");
+        t_check(&t, t_sum_has(&sum, "ОКНО КРИТА +5%"), "Z15: T-0127 окно крита +5%");
+        t_check(&t, t_sum_has(&sum, "МАКС AR +10"), "Z15: T-0127 макс AR +10");
 
         /* T-0121: Клинок Чемпиона — окно парирования +15% (флаг-строки AR/жажды нет). */
         wah_relic_unlock(&e.g.progress, 20u);
@@ -8132,8 +8132,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         wah_relic_summary_build(&e.g.progress, &sum);
         t_check(&t, sum.relic_count == 40u && sum.line_count == 37u,
                 "Z15: T-0121 все 40 реликвий — 37 агрегированных строк");
-        t_check(&t, t_sum_has(&sum, "МАКС HP +25"),
-                "Z15: T-0118 МАКС HP +10+15=+25");
+        t_check(&t, t_sum_has(&sum, "МАКС HP +35"),
+                "Z15: T-0127 МАКС HP +15+20=+35");
         t_check(&t, t_sum_has(&sum, "ПОЛУЧАЕМЫЙ XP +28%"),
                 "Z15: T-0121 XP +3+5+20=+28%");
         t_check(&t, t_sum_has(&sum, "ИДЕАЛЬНЫЙ ПРИЦЕЛ (ТУСКЛАЯ 100%)"),
@@ -8324,11 +8324,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         wah_relic_unlock(&e.g.progress, 3u);  /* Инфопланшет: ремонт −5% */
         wah_relic_unlock(&e.g.progress, 6u);  /* Фляга: лечение −5% */
         wah_relic_unlock(&e.g.progress, 13u); /* Резцовый нож: Молитва −10% */
-        t_check(&t, game_ritual_repair_sec(&e.g, 10) == 57u &&
-                        game_ritual_apothecary_sec(&e.g, 10) == 57u &&
+        t_check(&t, game_ritual_repair_sec(&e.g, 10) == 51u &&
+                        game_ritual_apothecary_sec(&e.g, 10) == 51u &&
                         game_ritual_art_duration_sec(&e.g, 6u) == 19440u &&
                         game_ritual_art_duration_sec(&e.g, 12u) == 38880u,
-                "Z17: T-0121 таймеры: ремонт 57, лечение 57, Молитва 19440/38880 с");
+                "Z17: T-0127 таймеры: ремонт 51, лечение 51, Молитва 19440/38880 с");
         t_check(&t, game_prayer_rg_relief(&e.g, 6u) == 5 &&
                         game_prayer_rg_relief(&e.g, 12u) == 12,
                 "Z17: T-0121 Молитва без бонусов: −5/−12 Ярости");
@@ -8350,10 +8350,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         wah_relic_unlock(&e.g.progress, 16u); /* Медальон: эвакуация 10% */
         wah_relic_unlock(&e.g.progress, 10u); /* Печать чистоты: блок 6% */
         wah_relic_unlock(&e.g.progress, 38u); /* Хроника: мгновенное 15% */
-        t_check(&t, wah_relic_chance_sum(&e.g.progress, WCH_RP_EVAC_CHANCE_PCT) == 10 &&
-                        wah_relic_chance_sum(&e.g.progress, WCH_RP_MELEE_BLOCK_PCT) == 6 &&
+        t_check(&t, wah_relic_chance_sum(&e.g.progress, WCH_RP_EVAC_CHANCE_PCT) == 15 &&
+                        wah_relic_chance_sum(&e.g.progress, WCH_RP_MELEE_BLOCK_PCT) == 15 &&
                         wah_relic_chance_sum(&e.g.progress, WCH_RP_INSTANT_FINISH_PCT) == 15,
-                "Z17: T-0121 шансы: эвакуация 10%, блок 6%, мгновенное 15%");
+                "Z17: T-0127 шансы: эвакуация 15%, блок 15%, мгновенное 15%");
         t_check(&t, wah_relic_chance_cap(120) == 75 && wah_relic_chance_cap(37) == 37 &&
                         wah_relic_chance_cap(-5) == 0,
                 "Z17: T-0121 кап шансов 75%");
@@ -8435,8 +8435,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     blocked++;
                 }
             }
-            t_check(&t, blocked > 5 && blocked < 60,
-                    "Z17: T-0121 блок удара генокрада: ~6% (броня цела)");
+            t_check(&t, blocked > 20 && blocked < 110,
+                    "Z17: T-0127 блок удара генокрада: ~15% (броня цела)");
         }
         WAH_PRINTF("selftest: Z17 T-0121 relics v2 timers/dim100/evac/parry/block/chances=ok\n");
     }
@@ -8678,6 +8678,164 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE,
                 "Z19: T-0125 долгое [B] из ВЫСАДКИ → в карусель");
         WAH_PRINTF("selftest: Z19 T-0125 nav (7 pages/no-missions-on-bridge/sortie-missions/names/brief/list-back)=ok\n");
+    }
+
+
+    /* ==== Z20. T-0127: числа реликвий по T-0122 (владелец, 24.12):
+     * 25 правок чисел, #5 −50% Ярости за прорыв (2→1), #31 −25% всей Ярости
+     * в бою, #40 −50% нагрев + +5 к магазину, #38 окно крита не зависит от
+     * fade (луч +15%), округление отрицательных % вниз ==== */
+    {
+        struct z20_row {
+            uint8_t relic;
+            uint8_t key;
+            int val;
+        };
+        static const struct z20_row rows[] = {
+            { 0u, WCH_RP_XP_BONUS_PCT, 3 },            /* №1 без изменений */
+            { 1u, WCH_RP_AUSPEX_COOLDOWN_PCT, -30 },   /* №2 */
+            { 2u, WCH_RP_CRIT_WINDOW_BONUS_PCT, 5 },   /* №3 */
+            { 3u, WCH_RP_TIMER_REPAIR_PCT, -15 },      /* №4 */
+            { 4u, WCH_RP_COMBAT_RAGE_GROWTH_PCT, -50 },/* №5 */
+            { 5u, WCH_RP_ARMOR_MAX_BONUS, 10 },        /* №6 */
+            { 6u, WCH_RP_TIMER_HEAL_PCT, -15 },        /* №7 */
+            { 7u, WCH_RP_PATROL_LOOT_BONUS_PCT, 1 },   /* №8 */
+            { 8u, WCH_RP_PASSIVE_THIRST_PCT, -10 },    /* №9 */
+            { 9u, WCH_RP_DAY_ORDER_REWARD_PCT, 50 },   /* №10 */
+            { 10u, WCH_RP_MELEE_BLOCK_PCT, 15 },       /* №11 */
+            { 11u, WCH_RP_COOLING_BONUS_PCT, 20 },     /* №12 охлаждение */
+            { 11u, WCH_RP_HEAT_GAIN_PCT, -15 },        /* №12 нагрев */
+            { 12u, WCH_RP_ARMOR_MAX_BONUS, 15 },       /* №13 */
+            { 13u, WCH_RP_TIMER_PRAYER_PCT, -10 },     /* №14 без изменений */
+            { 15u, WCH_RP_CRIT_WINDOW_BONUS_PCT, 8 },  /* №16 */
+            { 16u, WCH_RP_EVAC_CHANCE_PCT, 15 },       /* №17 */
+            { 17u, WCH_RP_HP_MAX_BONUS, 15 },          /* №18 */
+            { 19u, WCH_RP_POST_BATTLE_THIRST_PCT, -15 }, /* №20 */
+            { 22u, WCH_RP_PATROL_LOOT_BONUS_PCT, 3 },  /* №23 патруль */
+            { 22u, WCH_RP_RELIC_FIND_MISSION_PCT, 3 }, /* №23 миссии */
+            { 24u, WCH_RP_ARMOR_DAMAGE_TAKEN_PCT, -15 }, /* №25 */
+            { 26u, WCH_RP_CRIT_WINDOW_BONUS_PCT, 12 }, /* №27 */
+            { 27u, WCH_RP_AUSPEX_COOLDOWN_PCT, -35 },  /* №28 */
+            { 28u, WCH_RP_HP_MAX_BONUS, 20 },          /* №29 HP */
+            { 28u, WCH_RP_ARMOR_MAX_BONUS, 20 },       /* №29 AR */
+            { 29u, WCH_RP_PATROL_LOOT_BONUS_PCT, 5 },  /* №30 патруль */
+            { 29u, WCH_RP_RELIC_FIND_MISSION_PCT, 5 }, /* №30 миссии */
+            { 29u, WCH_RP_TIER4_LOOT_BONUS_PCT, 15 },  /* №30 вес IV */
+            { 30u, WCH_RP_PASSIVE_THIRST_PCT, -25 },   /* №31 Жажда */
+            { 30u, WCH_RP_COMBAT_RAGE_ALL_PCT, -25 },  /* №31 Ярость в бою */
+            { 37u, WCH_RP_BEAM_SPEED_PCT, 15 },        /* №38 луч */
+            { 37u, WCH_RP_BLIP_FADE_PCT, 15 },         /* №38 fade */
+            { 39u, WCH_RP_HEAT_GAIN_PCT, -50 },        /* №40 нагрев */
+            { 39u, WCH_RP_AMMO_MAX_BONUS, 5 }          /* №40 магазин */
+        };
+        size_t zi;
+        int zbad = 0;
+        wah_game tg;
+
+        for (zi = 0; zi < sizeof(rows) / sizeof(rows[0]); zi++) {
+            game_init(&tg, seed + 400u + (uint64_t)zi, 0u);
+            (void)wah_relic_unlock(&tg.progress, rows[zi].relic);
+            if (wah_relic_param_sum(&tg.progress, rows[zi].key) != rows[zi].val) {
+                zbad++;
+                WAH_PRINTF("selftest: Z20 MISMATCH relic %u key %u: %d != %d\n",
+                           (unsigned)rows[zi].relic, (unsigned)rows[zi].key,
+                           (int)wah_relic_param_sum(&tg.progress, rows[zi].key),
+                           rows[zi].val);
+            }
+        }
+        t_check(&t, zbad == 0,
+                "Z20: T-0127 числа 35 проверок (25 реликвий) совпадают с T-0122");
+
+        /* #5: прорыв цели к центру — база 2 RG, с «Клятвой» (−50%) 1 RG. */
+        {
+            int base_rg, oath_rg;
+
+            game_init(&tg, seed + 460u, 0u);
+            tg.marine.rank = WAH_RANK_SERGEANT;
+            tg.marine.rage = 0u;
+            tg.state = ST_SORTIE;
+            wah_radar_start(&tg, 2u, 1000u);
+            clear_radar_blips(&tg);
+            set_blip(&tg, 0, WAH_BLIP_SINGLE, 2u, 300u, 0u, 1u, 0u);
+            tg.radar.blip_count = 1u;
+            wah_combat_center_attack(&tg, 0u);
+            base_rg = (int)tg.marine.rage;
+
+            game_init(&tg, seed + 461u, 0u);
+            tg.marine.rank = WAH_RANK_SERGEANT;
+            tg.marine.rage = 0u;
+            (void)wah_relic_unlock(&tg.progress, 4u); /* №5 Клятва на пергаменте */
+            tg.state = ST_SORTIE;
+            wah_radar_start(&tg, 2u, 1000u);
+            clear_radar_blips(&tg);
+            set_blip(&tg, 0, WAH_BLIP_SINGLE, 2u, 300u, 0u, 1u, 0u);
+            tg.radar.blip_count = 1u;
+            wah_combat_center_attack(&tg, 0u);
+            oath_rg = (int)tg.marine.rage;
+
+            t_check(&t, base_rg == 2 && oath_rg == 1,
+                    "Z20: T-0127 #5 Клятва: прорыв 2 RG → 1 RG (округление вниз)");
+        }
+
+        /* #31: «Слеза Сангвиния» — −25% всей Ярости в бою (прорыв 2→1, эвакуация 3→2). */
+        {
+            int breach_rg, evac_rg;
+
+            game_init(&tg, seed + 462u, 0u);
+            tg.marine.rank = WAH_RANK_SERGEANT;
+            tg.marine.rage = 0u;
+            (void)wah_relic_unlock(&tg.progress, 30u); /* №31 Слеза Сангвиния */
+            tg.state = ST_SORTIE;
+            wah_radar_start(&tg, 2u, 1000u);
+            clear_radar_blips(&tg);
+            set_blip(&tg, 0, WAH_BLIP_SINGLE, 2u, 300u, 0u, 1u, 0u);
+            tg.radar.blip_count = 1u;
+            wah_combat_center_attack(&tg, 0u);
+            breach_rg = (int)tg.marine.rage;
+
+            game_init(&tg, seed + 463u, 0u);
+            tg.marine.rank = WAH_RANK_SERGEANT;
+            tg.marine.rage = 0u;
+            (void)wah_relic_unlock(&tg.progress, 30u);
+            wah_curse_add_rage_src(&tg, 3, WAH_CURSE_SRC_EVAC);
+            evac_rg = (int)tg.marine.rage;
+
+            t_check(&t, breach_rg == 1 && evac_rg == 2,
+                    "Z20: T-0127 #31 Слеза: Ярость боя −25% (прорыв 2→1, эвакуация 3→2)");
+        }
+
+        /* #40: «Первый Капитан» — +5 к магазину (болтер 30→35); у Гвардии
+         * (только ближний бой) магазина нет — 0, без поломки. */
+        {
+            game_init(&tg, seed + 464u, 0u);
+            tg.radar.status = WAH_RADAR_ACTIVE;
+            wah_combat_radar_loadout(&tg, WAH_W_BOLTER);
+            t_check(&t, tg.radar.ammo_max == 30u, "Z20: T-0127 болтер без реликвии — 30");
+            (void)wah_relic_unlock(&tg.progress, 39u); /* №40 Первый Капитан */
+            wah_combat_radar_loadout(&tg, WAH_W_BOLTER);
+            t_check(&t, tg.radar.ammo_max == 35u && tg.radar.ammo == 35u,
+                    "Z20: T-0127 #40 капитан: магазин болтера 30→35 (+5)");
+            wah_combat_radar_loadout(&tg, -1); /* Гвардия: глефа, ближний бой */
+            t_check(&t, tg.radar.ammo_max == 0u && tg.radar.melee_only == 1u,
+                    "Z20: T-0127 #40 у Гвардии (ближний бой) магазин 0, не ломается");
+        }
+
+        /* #38: «Кристалл Астрономикона» — луч +15% (5000→4347), блипы +15%
+         * (fade 1800→2070), окно крита то же (225 мс) — от fade не зависит. */
+        {
+            game_init(&tg, seed + 465u, 0u);
+            t_check(&t, wah_combat_crit_window_ms(&tg) == 225u &&
+                            wah_combat_beam_period_ms(&tg) == WAH_RADAR_BEAM_MS,
+                    "Z20: T-0127 база: окно крита 225 мс, луч 5000 мс");
+            (void)wah_relic_unlock(&tg.progress, 37u); /* №38 Кристалл */
+            tg.state = ST_SORTIE;
+            wah_radar_start(&tg, 2u, 1000u);
+            t_check(&t, wah_combat_crit_window_ms(&tg) == 225u &&
+                            wah_combat_beam_period_ms(&tg) == 4347u &&
+                            tg.radar.fade_ms == 2070u,
+                    "Z20: T-0127 #38 кристалл: луч 4347 мс, fade 2070 мс, окно крита 225 мс");
+        }
+        WAH_PRINTF("selftest: Z20 T-0127 relic numbers (#5 2->1, #31 -25%%, #40 ammo+5, #38 crit window)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

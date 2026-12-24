@@ -53,10 +53,6 @@ uint8_t wah_combat_jam_clear(const wah_game *g)
     if (g == NULL) {
         return 3u;
     }
-    /* T-0127: реликвия #40 «Первый Капитан» — клин сбрасывается 1 нажатием. */
-    if (wah_relic_param_has(&g->progress, WCH_RP_JAM_CLEAR_SINGLE)) {
-        return 1u;
-    }
     return g_weapons[base_rank(g)].jam_clear;
 }
 
@@ -123,6 +119,13 @@ void wah_combat_radar_loadout(wah_game *g, int weapon_id)
         r->ammo = 0u;
         r->reload_ms = 0u;
         return;
+    }
+    /* T-0127: «Первый Капитан» (#40) — +5 патронов к магазину ствола. */
+    {
+        int bonus = wah_relic_param_sum(&g->progress, WCH_RP_AMMO_MAX_BONUS);
+        if (bonus > 0 && amax > 0u) {
+            amax = (uint16_t)(amax + (uint16_t)bonus);
+        }
     }
     r->weapon_id = (int8_t)weapon_id;
     r->melee_only = 0u;

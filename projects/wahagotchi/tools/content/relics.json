@@ -364,9 +364,10 @@
     "id": "first_captain_relic",
     "name": "Реликвия Первого Капитана",
     "tier": 4,
-    "effect": "Клин сбрасывается 1 нажатием [A] (было 3–5).",
+    "effect": "−50% к нагреву оружия на радаре и +5 патронов в магазине.",
     "params": {
-      "jam_clear_single": 1
+      "heat_gain_pct": -50,
+      "ammo_max_bonus": 5
     }
   }
 ]

@@ -375,7 +375,7 @@ static const wah_relic_sum_row g_relic_sum_rows[] = {
     { WCH_RP_GUARD_KEY, 2, "КЛЮЧ ГВАРДИИ (ПЕРО)" },
     { WCH_RP_DIM_NO_MISS, 2, "ИДЕАЛЬНЫЙ ПРИЦЕЛ (ТУСКЛАЯ 100%)" },
     { WCH_RP_COMBAT_RAGE_ALL_PCT, 1, "ЯРОСТЬ В БОЮ (ВСЯ)" },
-    { WCH_RP_JAM_CLEAR_SINGLE, 2, "СБРОС КЛИНА 1 НАЖАТИЕМ" }
+    { WCH_RP_AMMO_MAX_BONUS, 2, "МАГАЗИН" }
 };
 
 void wah_relic_summary_build(const wah_progress *p, wah_relic_summary *out)
