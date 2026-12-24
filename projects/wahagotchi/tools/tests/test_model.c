@@ -59,17 +59,17 @@ int main(void)
     CHECK(strcmp(wah_rank_name(WAH_RANK_DREADNOUGHT_FURIOSO), "Дредноут Фуриозо") == 0);
     CHECK(strcmp(wah_rank_name(WAH_RANK_DREADNOUGHT_LIB), "Библиарий-дредноут") == 0);
 
-    /* Пол Ярости: (level-1)*2 */
+    /* T-0117: пол Ярости отменён — всегда 0 */
     CHECK(wah_min_rage(1u) == 0u);
-    CHECK(wah_min_rage(2u) == 2u);
-    CHECK(wah_min_rage(3u) == 4u);
-    CHECK(wah_min_rage(10u) == 18u);
-    CHECK(wah_min_rage(20u) == 38u);
-    CHECK(wah_min_rage(35u) == 68u);
+    CHECK(wah_min_rage(2u) == 0u);
+    CHECK(wah_min_rage(3u) == 0u);
+    CHECK(wah_min_rage(10u) == 0u);
+    CHECK(wah_min_rage(20u) == 0u);
+    CHECK(wah_min_rage(35u) == 0u);
 
     /* Прогресс по умолчанию */
     wah_progress_init(&p);
-    CHECK(p.saveVersion == 6u);
+    CHECK(p.saveVersion == 7u); /* T-0117 */
     CHECK(p.timeScale == 1u);
     CHECK(p.lastNameIndex == 0xFFu);
     CHECK(wah_relic_count(&p) == 0u);
@@ -157,7 +157,7 @@ int main(void)
     m.hp = 999u;
     m.armor = 999u;
     wah_marine_clamp(&m, &p);
-    CHECK(m.rage == 18u);
+    CHECK(m.rage == 1u); /* T-0117: пол Ярости отменён */
     CHECK(m.hp == wah_max_hp(&p, &m));
     CHECK(m.armor == wah_max_armor(&p, &m));
 

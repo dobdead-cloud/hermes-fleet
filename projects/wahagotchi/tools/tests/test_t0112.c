@@ -134,16 +134,16 @@ int main(void)
     CHECK(wah_radar_press_b(&g) == 1);
     CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 6u); /* 5 × 1.2 = 6 */
 
-    /* Прорыв к центру: +3 TH (Скаут) */
+    /* Прорыв к центру: +2 TH (Скаут) — ставка T-0117 */
     game_init(&g, 14u, 1000u);
     wah_radar_start(&g, 2u, 1000u);
     g.state = ST_SORTIE;
     put_blip(&g, 2u, 30u);
     wah_combat_center_attack(&g, 0u);
-    CHECK(g.marine.thirst == 18u); /* 15 + 3 */
+    CHECK(g.marine.thirst == 17u); /* 15 + 2 (T-0117) */
 
     /* Прорыв к центру у Штурмовика (окно парирования истекло):
-     * 3 × 1.2 вверх = 4 → 15 + 4 = 19 */
+     * T-0117: 2 × 1.2 вверх = 3 → 15 + 3 = 18 */
     game_init(&g, 15u, 1000u);
     g.marine.rank = WAH_RANK_STORMTROOPER;
     g.marine.level = 6u;
@@ -154,9 +154,9 @@ int main(void)
     wah_combat_center_attack(&g, 0u);
     CHECK(g.radar.parry_active == 1u);
     wah_combat_parry_timeout(&g);
-    CHECK(g.marine.thirst == 19u);
+    CHECK(g.marine.thirst == 18u);
 
-    /* Парирование: +4 TH (Штурмовик ×1.2 = 5) */
+    /* Парирование: +1 TH (Штурмовик ×1.2 вверх = 2) — ставка T-0117 */
     game_init(&g, 16u, 1000u);
     g.marine.rank = WAH_RANK_STORMTROOPER;
     g.marine.level = 6u;
@@ -167,7 +167,7 @@ int main(void)
     wah_combat_center_attack(&g, 0u);
     CHECK(g.radar.parry_active == 1u);
     CHECK(wah_combat_parry(&g) == 3);
-    CHECK(g.marine.thirst == 20u); /* 15 + ceil(4×1.2) = 20 */
+    CHECK(g.marine.thirst == 17u); /* 15 + ceil(1×1.2) = 17 */
 
     /* Промах в пустоту: +0.5 TH — не менялся */
     game_init(&g, 17u, 1000u);
@@ -193,15 +193,15 @@ int main(void)
     }
 
     /* --- 3. TH за вылазку не доходит до 100 --- */
-    /* Типовая зачистка 2 мин: 20 фрагов + 3 прорыва + 1 парирование +
-     * 5 промахов (всё на Скауте) = 1.00 + 9 + 4 + 2.50 = 16.5 TH. */
+    /* Типовая зачистка 2 мин (ставки T-0117): 20 фрагов + 3 прорыва +
+     * 1 парирование + 5 промахов (Скаут) = 1.00 + 6 + 1 + 2.50 = 10.5 TH. */
     game_init(&g, 19u, 1000u);
     g.state = ST_SORTIE;
     wah_curse_add_thirst_centi_src(&g, 20 * 5, WAH_CURSE_SRC_FRAG);
-    wah_curse_add_thirst_src(&g, 3 * 3, WAH_CURSE_SRC_BREACH);
-    wah_curse_add_thirst_src(&g, 4, WAH_CURSE_SRC_PARRY);
+    wah_curse_add_thirst_src(&g, 3 * 2, WAH_CURSE_SRC_BREACH);
+    wah_curse_add_thirst_src(&g, 1, WAH_CURSE_SRC_PARRY);
     wah_curse_add_thirst_centi_src(&g, 5 * 50, WAH_CURSE_SRC_MISS);
-    CHECK(g.marine.thirst == 31u && g.marine.thirstFrac == 50u); /* 15 + 16.5 */
+    CHECK(g.marine.thirst == 25u && g.marine.thirstFrac == 50u); /* 15 + 10.5 */
     CHECK(g.marine.thirst < 100u);
 
     return 0;

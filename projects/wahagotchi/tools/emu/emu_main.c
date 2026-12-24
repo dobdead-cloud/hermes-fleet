@@ -1384,14 +1384,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_curse_summary_line(&e, 0, sbuf, sizeof(sbuf));
         t_check(&t, strcmp(sbuf, "ЖАЖДА +7 (ПРОРЫВ 5, ФРАГ 2)") == 0,
                 "W: формат без знака у положительных, сумма скобок = дельта");
-        /* отрицательный вклад RG — со знаком */
+        /* T-0117: Ярость не уменьшается — отрицательный вклад игнорируется */
         e.g.marine.rage = 20u;
         e.g.marine.rageFrac = 0u;
         wah_curse_src_reset(&e.g);
         wah_curse_add_rage_src(&e.g, -4, WAH_CURSE_SRC_VICTORY);
+        t_check(&t, e.g.marine.rage == 20u, "W: T-0117 — RG не уменьшается");
         emu_curse_summary_line(&e, 1, sbuf, sizeof(sbuf));
-        t_check(&t, strcmp(sbuf, "ЯРОСТЬ -4 (ПОБЕДА -4)") == 0,
-                "W: отрицательный вклад со знаком");
+        t_check(&t, strcmp(sbuf, "ЯРОСТЬ +0") == 0,
+                "W: T-0117 — нулевой вклад RG без скобок");
     }
     WAH_PRINTF("selftest: W TH/RG causes=ok\n");
 
@@ -1508,7 +1509,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, strstr(e.flash_text, "ПОПАДАНИЕ") != NULL, "B: вспышка ПОПАДАНИЕ");
     }
 
-    /* Промах: нет видимых блипов -> нагрев +10, RG +3 */
+    /* Промах: нет видимых блипов -> нагрев +10, RG +1 (T-0117) */
     clear_radar_blips(&e.g);
     e.g.radar.auspex_ms = 0u;
     radar_aim(&e, -1); /* T-0104: полный магазин */
@@ -1517,7 +1518,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         uint8_t rage_before = e.g.marine.rage;
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.heat == (uint16_t)(heat_before + 10u), "B: промах: нагрев +10");
-        t_check(&t, e.g.marine.rage >= (uint8_t)(rage_before + 3u), "B: промах: RG +3");
+        t_check(&t, e.g.marine.rage >= (uint8_t)(rage_before + 1u), "B: промах: RG +1 (T-0117)");
         t_check(&t, strstr(e.flash_text, "ПРОМАХ") != NULL, "B: вспышка ПРОМАХ");
     }
 
@@ -1850,8 +1851,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     trial_hit_frame(&t);
     trial_hit_frame(&t);
     t_check(&t, !emu_ritual_trial_active(&e) && e.g.marine.thirst == 20u &&
-                  e.g.progress.requisitionPoints == 58u && e.g.marine.rage == 3u,
-            "D: Красная чаша 3/3 — TH-40, RG-2, 20 рекв. (T-0078)");
+                  e.g.progress.requisitionPoints == 58u && e.g.marine.rage == 5u,
+            "D: Красная чаша 3/3 — TH-40, RG без изменений (T-0117), 20 рекв.");
     e.g.marine.thirst = 60u; e.g.marine.rage = 50u;
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_SPACE);
@@ -1911,8 +1912,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.progress.ritualArtCount == 1u, "D: счётчик молитв = 1");
         t_check(&t, th_before == 60u && e.g.marine.thirst == 48u,
                 "D: молитва 2/3 — TH −12 (15 × 83%)");
-        t_check(&t, rg_before == 50u && e.g.marine.rage == 39u,
-                "D: молитва 2/3 — RG −11 (12 − 1 промах)");
+        t_check(&t, rg_before == 50u && e.g.marine.rage == 51u,
+                "D: молитва 2/3 — RG не снижается, +1 за 1 промах (T-0117)");
     }
     t_frames(&t, 1, 0);
     t_shot(&t, "ritual_selector_done");
@@ -7863,6 +7864,102 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_shot(&t, "t0112_bridge_thirst60");
         e.g.marine.thirst = 0u;
         WAH_PRINTF("selftest: Z13 T-0112 curse barge-only/th-rates/alarm90=ok\n");
+    }
+
+    /* ==== Z14. T-0117: Жажда/Ярость v2 — RG не уменьшается, перелив 12/ч,
+     * проверка 100→75% с повтором через 24 ч, новые ставки ==== */
+    {
+        wah_game g2;
+        uint32_t ep = 1000000000u;
+        int k;
+        int got_resist = 0;
+        int got_fell = 0;
+
+        emu_init(&e, seed + 210u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "Z14: T-0117 Мостик");
+        /* Ставки: парирование 1, прорыв 2 TH; прорыв 2 RG, промах 1, эвакуация 3 */
+        t_check(&t, wah_combat_th_gain(&e.g, 1u) == 1 &&
+                        wah_combat_th_gain(&e.g, 2u) == 2,
+                "Z14: T-0117 ставки TH — парирование 1, прорыв 2");
+        t_check(&t, wah_curse_rg_src(&e.g, WAH_CURSE_SRC_EVAC) == 0,
+                "Z14: T-0117 старт — копилка RG пуста");
+        /* RG не уменьшается ничем */
+        e.g.marine.rage = 50u;
+        e.g.marine.rageFrac = 0u;
+        e.g.marine.rageCheckEpoch = 0u;
+        wah_curse_add_rage_src(&e.g, -12, WAH_CURSE_SRC_VICTORY);
+        t_check(&t, e.g.marine.rage == 50u, "Z14: T-0117 победа не снижает RG");
+        e.g.marine.thirst = 60u;
+        e.g.progress.requisitionPoints = 100u;
+        t_check(&t, game_ritual_chalice(&e.g, e.epoch) == 0 && e.g.marine.rage == 50u,
+                "Z14: T-0117 Чаша не снижает RG");
+        /* Перелив TH=100 → RG: +12/ч онлайн, +6/ч оффлайн */
+        e.g.marine.thirst = 100u;
+        e.g.marine.thirstFrac = 0u;
+        e.g.marine.rage = 10u;
+        wah_tick_passive_one(&e.g, 0u);
+        t_check(&t, e.g.marine.rage == 22u, "Z14: T-0117 перелив +12 RG/ч онлайн");
+        e.g.marine.rage = 10u;
+        e.g.marine.thirst = 100u;
+        wah_tick_passive_one(&e.g, 1u);
+        t_check(&t, e.g.marine.rage == 16u, "Z14: T-0117 перелив +6 RG/ч оффлайн");
+        /* Бросок: успех оставляет RG=100 (hadBlackRage), повтор через 24 ч */
+        g2 = e.g;
+        g2.marine.lastUpdateEpoch = ep;
+        for (k = 0; k < 200 && !got_resist; k++) {
+            wah_game t2 = g2;
+            t2.marine.rank = WAH_RANK_SCOUT;
+            t2.marine.level = 1u;
+            t2.marine.rage = 100u;
+            t2.marine.rageFrac = 0u;
+            t2.marine.rageCheckEpoch = 0u;
+            t2.marine.hadBlackRage = 0u;
+            {
+            int roll_out = wah_curse_roll(&t2);
+            g2.rng = t2.rng;
+            if (roll_out == WAH_RAGE_RESISTED) {
+                got_resist = 1;
+                t_check(&t, t2.marine.rage == 100u,
+                        "Z14: T-0117 успех броска — RG остаётся 100");
+                t_check(&t, t2.marine.hadBlackRage == 1u &&
+                                t2.marine.rageCheckEpoch == ep,
+                        "Z14: T-0117 успех — флаг hadBlackRage и отметка времени");
+                /* через час — проверки нет */
+                t2.marine.lastUpdateEpoch = ep + 3600u;
+                t_check(&t, t2.marine.rage == 100u &&
+                                wah_curse_roll(&t2) == WAH_RAGE_CALM,
+                        "Z14: T-0117 повторный бросок раньше 24 ч — не бросается");
+                /* через 24 ч + 1 с — бросается снова (на этих сидах — срыв) */
+                t2.marine.rank = WAH_RANK_SCOUT;
+                t2.marine.rage = 100u;
+                t2.marine.lastUpdateEpoch = ep + 86401u;
+                got_fell = (wah_curse_roll(&t2) != WAH_RAGE_CALM);
+                t_check(&t, t2.marine.rank == WAH_RANK_DEATH_COMPANY || got_fell,
+                        "Z14: T-0117 через 24 ч проверка воли повторяется");
+            }
+            }
+        }
+        t_check(&t, got_resist == 1, "Z14: T-0117 успех броска найден");
+        /* Скрины: Мостик с ЖАЖДА/ЯРОСТЬ и вылазка с «на грани» */
+        emu_init(&e, seed + 211u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        e.g.marine.thirst = 100u;
+        e.g.marine.rage = 70u;
+        e.page = EMU_PAGE_BRIDGE;
+        t_frames(&t, 1, 0);
+        emu_render(&e);
+        t_shot(&t, "t0117_bridge_thirst100_rage70");
+        e.g.state = ST_SORTIE;
+        e.page = EMU_PAGE_SORTIE;
+        wah_radar_start(&e.g, 2u, e.epoch);
+        e.g.marine.rage = 100u;
+        t_frames(&t, 30, 0);
+        emu_render(&e);
+        t_shot(&t, "t0117_sortie_rage100");
+        WAH_PRINTF("selftest: Z14 T-0117 rage never drops/roll24h/spill12/rates=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

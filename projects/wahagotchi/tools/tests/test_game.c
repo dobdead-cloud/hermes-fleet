@@ -129,7 +129,7 @@ int main(void)
     CHECK(g.progress.requisitionPoints == 89u); /* 5 HP → 10 рекв. + 1 = 11 */
     CHECK(game_ritual_apothecary_choice(&g, 1000u, 10) == -3); /* уже полон */
 
-    /* Красная чаша: 20 рекв., TH −40, RG −2 (не ниже пола) */
+    /* Красная чаша: 20 рекв., TH −40; T-0117: RG не снижается */
     game_init(&g, 5u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 50u;
@@ -137,7 +137,7 @@ int main(void)
     CHECK(game_ritual_chalice(&g, 1000u) == 0);
     CHECK(g.progress.requisitionPoints == 80u);
     CHECK(g.marine.thirst == 10u);
-    CHECK(g.marine.rage == 8u);
+    CHECK(g.marine.rage == 10u); /* T-0117: Чаша больше не снижает RG */
     CHECK(game_ritual_cooldown_left(&g, 2, 1000u) == 600u);
     CHECK(game_ritual_chalice(&g, 1100u) == -6); /* T-0097: откат 10 мин */
     CHECK(game_ritual_chalice(&g, 1600u) == 0); /* 10 мин прошли */
@@ -147,7 +147,7 @@ int main(void)
     CHECK(game_ritual_chalice(&g, 1000u) == -2);
     CHECK(g.marine.thirst == 15u);
 
-    /* Чаша Сангвинарного жреца (#24 index 23): T-0076 — чаша всё равно снижает RG */
+    /* Чаша Сангвинарного жреца (#24 index 23): T-0117 — RG не снижается */
     game_init(&g, 7u, 1000u);
     (void)wah_relic_unlock(&g.progress, 23u);
     g.progress.requisitionPoints = 50u;
@@ -155,15 +155,15 @@ int main(void)
     g.marine.rage = 30u;
     CHECK(game_ritual_chalice(&g, 1000u) == 0);
     CHECK(g.marine.thirst == 10u);
-    CHECK(g.marine.rage == 28u);
+    CHECK(g.marine.rage == 30u);
 
-    /* Красная чаша с RG 99 — снижает RG до 89, броска срыва нет (T-0076) */
+    /* Красная чаша с RG 99 — T-0117: RG остаётся 99, броска срыва нет */
     game_init(&g, 5u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 50u;
     g.marine.rage = 99u;
     CHECK(game_ritual_chalice(&g, 1000u) == 0);
-    CHECK(g.marine.rage == 97u); /* T-0078: −2 RG */
+    CHECK(g.marine.rage == 99u); /* T-0117: RG не снижается */
     CHECK(g.marine.rank == WAH_RANK_SCOUT);
 
     /* Искусство/Молитва: 0 рекв., таймер 15–30 мин */
@@ -187,9 +187,9 @@ int main(void)
     g.marine.rage = 30u;
     g.marine.activeActionType = WAH_ACTION_RITUAL_ART;
     game_art_complete(&g);
-    /* T-0078: 15×1.25=18 TH, 15×1.25=18 RG */
+    /* T-0078: 15×1.25=18 TH; T-0117: Молитва RG не снижает */
     CHECK(g.marine.thirst == 62u);
-    CHECK(g.marine.rage == 12u);
+    CHECK(g.marine.rage == 30u);
 
     /* T-0079d: Красная чаша — испытание на 3 импульса (hits из 3).
      * 3/3 — полный эффект T-0078, промах — слабее сброс и +1 Ярости. */
@@ -199,28 +199,28 @@ int main(void)
     g.marine.rage = 10u;
     CHECK(game_ritual_chalice_trial(&g, 1000u, 0) == 0);
     CHECK(g.marine.thirst == 40u); /* 40 × 3/6 = 20 */
-    CHECK(g.marine.rage == 11u);   /* −2 + 3 промаха = +1 */
+    CHECK(g.marine.rage == 13u);   /* T-0117: 3 промаха = +3 */
     game_init(&g, 21u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 60u;
     g.marine.rage = 10u;
     CHECK(game_ritual_chalice_trial(&g, 1000u, 1) == 0);
     CHECK(g.marine.thirst == 34u); /* 40 × 4/6 = 26 */
-    CHECK(g.marine.rage == 10u);   /* −2 + 2 промаха = 0 */
+    CHECK(g.marine.rage == 12u);   /* T-0117: 2 промаха = +2 */
     game_init(&g, 21u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 60u;
     g.marine.rage = 10u;
     CHECK(game_ritual_chalice_trial(&g, 1000u, 2) == 0);
     CHECK(g.marine.thirst == 27u); /* 40 × 5/6 = 33 */
-    CHECK(g.marine.rage == 9u);    /* −2 + 1 промах = −1 */
+    CHECK(g.marine.rage == 11u);   /* T-0117: 1 промах = +1 */
     game_init(&g, 21u, 1000u);
     g.progress.requisitionPoints = 100u;
     g.marine.thirst = 60u;
     g.marine.rage = 10u;
     CHECK(game_ritual_chalice_trial(&g, 1000u, 3) == 0);
     CHECK(g.marine.thirst == 20u); /* полный эффект: TH −40 */
-    CHECK(g.marine.rage == 8u);    /* полный эффект: RG −2 */
+    CHECK(g.marine.rage == 10u);   /* T-0117: полный эффект — RG не меняется */
     g.progress.requisitionPoints = 10u;
     CHECK(game_ritual_chalice_trial(&g, 1000u, 0) == -2); /* реквизиция уже потрачена (10 < 20) */
 
@@ -232,7 +232,7 @@ int main(void)
     CHECK(g.marine.actionParam == 1u);
     game_art_complete(&g);
     CHECK(g.marine.thirst == 73u); /* 15 × 50% = 7 */
-    CHECK(g.marine.rage == 36u);   /* 7 + 3 промаха */
+    CHECK(g.marine.rage == 43u);   /* T-0117: 3 промаха = +3 RG */
     game_init(&g, 22u, 1000u);
     g.marine.thirst = 80u;
     g.marine.rage = 40u;
@@ -240,7 +240,7 @@ int main(void)
     CHECK(g.marine.actionParam == 4u);
     game_art_complete(&g);
     CHECK(g.marine.thirst == 65u); /* полный эффект: −15 */
-    CHECK(g.marine.rage == 25u);   /* полный эффект: −15 */
+    CHECK(g.marine.rage == 40u);   /* T-0117: полный эффект — RG не меняется */
 
     /* Приказ дня: награда +40 XP и +15 рекв., «Зуб генокрада» +5% */
     game_init(&g, 10u, 0u);

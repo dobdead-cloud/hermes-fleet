@@ -117,7 +117,7 @@ int main(void)
     CHECK(start_radar(&g, 2u));
     CHECK(wah_radar_press_b(&g) == 0);
     CHECK(g.radar.heat == 10u);
-    CHECK(g.marine.rage == 3u);
+    CHECK(g.marine.rage == 1u); /* T-0117: промах +1 RG (было +3) */
     CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 50u); /* T-0071: +0.5 TH за промах */
     for (i = 0; i < 9; i++) {
         (void)wah_radar_press_b(&g);
@@ -255,8 +255,8 @@ int main(void)
     wah_combat_center_attack(&g, 0u);
     CHECK(g.marine.armor == 25u); /* 40 − 15 */
     CHECK(g.marine.hp == 100u);
-    CHECK(g.marine.thirst == 18u);
-    CHECK(g.marine.rage == 4u);
+    CHECK(g.marine.thirst == 17u); /* T-0117: прорыв +2 TH */
+    CHECK(g.marine.rage == 2u);    /* T-0117: прорыв +2 RG */
     CHECK(g.radar.missed == 1u);
     CHECK(g.radar.blips[0].active == 0u);
 
@@ -279,7 +279,7 @@ int main(void)
     CHECK(g.radar.blips[0].active == 0u);
     CHECK(g.marine.armor == 100u);
     CHECK(g.marine.hp == 100u);
-    CHECK(g.marine.thirst == 20u); /* T-0112: 15 + 5 (4 × 1.2 вверх) */
+    CHECK(g.marine.thirst == 17u); /* T-0117: 15 + 2 (1 × 1.2 вверх) */
     CHECK(g.radar.kills == 1u);
     CHECK(g.radar.xp_frag == 2u); /* T-0097: плоский фраг 2 XP — ранг 2 не влияет */
 
@@ -297,8 +297,8 @@ int main(void)
     CHECK(g.radar.parry_active == 0u);
     CHECK(g.radar.blips[0].active == 0u);
     CHECK(g.marine.armor == 85u);
-    CHECK(g.marine.thirst == 19u); /* T-0112: 15 + 3×1.2 (вверх) = 18.6 → 19 */
-    CHECK(g.marine.rage == 10u);  /* пол Ярости на 6-м уровне = 10 */
+    CHECK(g.marine.thirst == 18u); /* T-0117: 15 + 2×1.2 (вверх) → +3 */
+    CHECK(g.marine.rage == 2u);    /* T-0117: пол Ярости отменён, прорыв +2 RG */
     CHECK(g.radar.missed == 1u);
 
     /* Клинок Чемпиона роты (#21 index 20): парирование +5% AR, без Жажды */
@@ -403,11 +403,11 @@ int main(void)
     CHECK(g.report.req == 0u);
     CHECK(g.progress.requisitionPoints == 0u);
     CHECK(g.marine.xp == 1u);
-    CHECK(g.marine.rage == 6u); /* T-0075: эвакуация +6 RG */
+    CHECK(g.marine.rage == 3u); /* T-0117: эвакуация +3 RG */
     CHECK(g.marine.activeActionType == WAH_ACTION_RESULT);
     wah_radar_press_c_hold_end(&g);
 
-    /* T-0075: чистая вылазка без прорывов: 2 мин −3 RG, 3 мин −6, 5 мин −10 */
+    /* T-0117: победа на радаре больше НЕ снижает RG (2/3/5 мин) */
     {
         game_init(&g, 24u, 1000u);
         no_spawns(&g);
@@ -415,7 +415,7 @@ int main(void)
         CHECK(start_radar(&g, 2u));
         wah_radar_advance(&g, 2u * 60000u);
         CHECK(g.radar.status == WAH_RADAR_DONE);
-        CHECK(g.marine.rage == 6u);
+        CHECK(g.marine.rage == 10u);
     }
     {
         game_init(&g, 25u, 1000u);
@@ -426,7 +426,7 @@ int main(void)
         CHECK(start_radar(&g, 3u));
         wah_radar_advance(&g, 3u * 60000u);
         CHECK(g.radar.status == WAH_RADAR_DONE);
-        CHECK(g.marine.rage == 12u);
+        CHECK(g.marine.rage == 20u);
     }
     {
         game_init(&g, 26u, 1000u);
@@ -437,7 +437,7 @@ int main(void)
         CHECK(start_radar(&g, 5u));
         wah_radar_advance(&g, 5u * 60000u);
         CHECK(g.radar.status == WAH_RADAR_DONE);
-        CHECK(g.marine.rage == 18u);
+        CHECK(g.marine.rage == 30u);
     }
 
     /* Короткое удержание [C] — не эвакуация */
@@ -565,8 +565,8 @@ int main(void)
     CHECK(g.marine.hp == 64u);
     CHECK(g.radar.blips[0].active == 1u);
     CHECK(g.radar.blips[0].ring == 0u);
-    CHECK(g.marine.thirst == 18u);
-    CHECK(g.marine.rage == 4u);
+    CHECK(g.marine.thirst == 17u); /* T-0117: +2 TH за прорыв */
+    CHECK(g.marine.rage == 2u);    /* T-0117: +2 RG за прорыв */
 
     /* Патриарх появляется с отметки 04:30 5-минутной вылазки */
     game_init(&g, 29u, 1000u);

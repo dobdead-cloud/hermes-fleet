@@ -25,15 +25,15 @@ int main(void)
     int found_death = 0;
     int found_resist = 0;
 
-    /* Пол Ярости */
+    /* T-0117: пол Ярости отменён, RG не уменьшается ничем */
     game_init(&g, 1u, 0u);
     g.marine.level = 10u;
     g.marine.rage = 20u;
-    CHECK(wah_curse_floor_rage(&g) == 18u);
+    CHECK(wah_curse_floor_rage(&g) == 0u);
     wah_curse_add_rage(&g, -50);
-    CHECK(g.marine.rage == 18u);
+    CHECK(g.marine.rage == 20u);
     wah_curse_add_rage(&g, 5);
-    CHECK(g.marine.rage == 23u);
+    CHECK(g.marine.rage == 25u);
     g.marine.thirst = 10u;
     wah_curse_add_thirst(&g, -50);
     CHECK(g.marine.thirst == 0u);
@@ -55,7 +55,7 @@ int main(void)
                 CHECK(g.marine.rage == 100u);
                 fell++;
             } else {
-                CHECK(g.marine.rage == 80u);
+                CHECK(g.marine.rage == 100u); /* T-0117: успех не сбрасывает RG */
                 CHECK(g.marine.hadBlackRage == 1u);
                 resisted++;
             }
@@ -82,7 +82,7 @@ int main(void)
         g.marine.rage = 100u;
         if (wah_curse_roll(&g) == WAH_RAGE_RESISTED) {
             found_resist = 1;
-            CHECK(g.marine.rage == 80u);
+            CHECK(g.marine.rage == 100u); /* T-0117: успех не сбрасывает RG */
             CHECK(g.marine.hadBlackRage == 1u);
             CHECK(g.marine.rank == WAH_RANK_SCOUT);
         }
@@ -98,7 +98,7 @@ int main(void)
         {
             int out = wah_curse_roll(&g);
             if (out == WAH_RAGE_RESISTED) {
-                CHECK(g.marine.rage == 80u);
+                CHECK(g.marine.rage == 100u); /* T-0117: успех не сбрасывает RG */
                 CHECK(g.marine.hadBlackRage == 1u);
             } else {
                 CHECK(out == WAH_RAGE_FELL);
@@ -117,7 +117,7 @@ int main(void)
         {
             int out = wah_curse_roll(&g);
             if (out == WAH_RAGE_RESISTED) {
-                CHECK(g.marine.rage == 80u);
+                CHECK(g.marine.rage == 100u); /* T-0117: успех не сбрасывает RG */
                 CHECK(g.marine.hadBlackRage == 1u);
             } else {
                 CHECK(out == WAH_RAGE_SHOCK);
@@ -270,8 +270,8 @@ int main(void)
     wah_curse_src_reset(&g);
     wah_tick_passive_one(&g, 0u);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 21u);
-    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 11);
+    CHECK(g.marine.rage == 22u); /* T-0117: перелив 12 RG/ч онлайн */
+    CHECK(wah_curse_rg_src(&g, WAH_CURSE_SRC_TICK) == 12);
 
     return 0;
 }

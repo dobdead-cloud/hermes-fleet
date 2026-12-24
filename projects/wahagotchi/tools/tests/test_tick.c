@@ -60,14 +60,14 @@ int main(void)
     CHECK(res.ticks == 5u);
     CHECK(g.marine.thirst == 20u);
 
-    /* T-0078: перелив TH==100 → RG +11 / 60 мин */
+    /* T-0117: перелив TH==100 → RG +12 / 60 мин онлайн */
     game_init(&g, 5u, 0u);
     g.marine.thirst = 99u;
     g.marine.rage = 0u;
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 11u && g.marine.rageFrac == 0u); /* T-0078: 2200×0.5=1100 */
+    CHECK(g.marine.rage == 12u && g.marine.rageFrac == 0u); /* T-0117: 1200 = 12 RG/ч */
 
     /* Слеза Сангвиния (#31 index 30): −25% к пассивному TH и RG */
     game_init(&g, 6u, 0u);
@@ -78,7 +78,7 @@ int main(void)
     g.marine.lastUpdateEpoch = 0u;
     wah_tick_advance_ex(&g, 3600u, 0u, &res);
     CHECK(g.marine.thirst == 100u);
-    CHECK(g.marine.rage == 8u && g.marine.rageFrac == 25u); /* T-0078: 2200×0.75/2=825 */
+    CHECK(g.marine.rage == 9u && g.marine.rageFrac == 0u); /* T-0117: 1200×0.75=900 → 9 RG */
 
     /* Матрица: зачистка одна 2 мин (T-0097), патрули по рангу (6/11/16/21/26/31) */
     game_init(&g, 7u, 0u);
@@ -126,8 +126,8 @@ int main(void)
     CHECK(g.report.ar_dmg >= 19u && g.report.ar_dmg <= 28u);
     CHECK(g.report.hp_dmg >= 2u && g.report.hp_dmg <= 5u); /* T-0078: HP-урон патруля 30% от случайного AR */
     CHECK(g.marine.armor <= 40u);
-    CHECK(g.marine.thirst == 23u && g.marine.thirstFrac == 50u); /* T-0075: оффлайн-тик +0.5, патруль +8 */
-    CHECK(g.marine.rage == 3u);
+    CHECK(g.marine.thirst == 19u && g.marine.thirstFrac == 50u); /* T-0117: оффлайн-тик +0.5, патруль +4 */
+    CHECK(g.marine.rage == 1u); /* T-0117: патруль 1 ч +1 RG */
     CHECK(g.progress.requisitionPoints == g.report.req);
     CHECK(g.marine.lastUpdateEpoch == 3601u);
 
@@ -157,9 +157,9 @@ int main(void)
         CHECK(res.art_done == 1u);
         CHECK(g.marine.activeActionType == WAH_ACTION_NONE);
         CHECK(g.progress.ritualArtCount == 1u);
-        /* T-0078: Искусство −15 TH, −15 RG; пассивных тиков до 1800 с нет */
+        /* T-0117: Искусство −15 TH; RG не снижается; пассивных тиков до 1800 с нет */
         CHECK(g.marine.thirst == 45u);
-        CHECK(g.marine.rage == 5u);
+        CHECK(g.marine.rage == 20u);
     }
 
     /* Искусство 60x: 15–30 с */
