@@ -1465,7 +1465,7 @@ Issue: #92
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0129 | agent: vm | status: doing
+### T-0129 | agent: vm | status: review (сдано 24.12: selftest 1787/0, Z21; крестик на ближнем, урон ближний→в луче, описание 9 строк)
 
 Issue: #93
 
