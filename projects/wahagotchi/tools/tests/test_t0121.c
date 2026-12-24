@@ -345,7 +345,7 @@ int main(void)
     CHECK(game_prayer_rg_relief(&g, 6u) == 7);
     CHECK(game_prayer_rg_relief(&g, 12u) == 17);
 
-    /* --- 12. Шанс реликвии в патруле: аддитивно +15% (Кровь «Греха») --- */
+    /* --- 12. Шанс реликвии в патруле: аддитивно +5 п.п. (Кровь «Греха», T-0127) --- */
     {
         int found_plain = 0;
         int found_bonus = 0;
@@ -366,10 +366,10 @@ int main(void)
             }
         }
         CHECK(found_plain > 0 && found_plain < 50);   /* ~10% (1 ч) */
-        CHECK(found_bonus > found_plain + 10);        /* +15 п.п. → ~25% */
+        CHECK(found_bonus > found_plain + 4);         /* +5 п.п. → ~15% */
     }
 
-    /* --- 13. Шанс реликвии в миссии: 15% → 23% с Когитатором (+8) --- */
+    /* --- 13. Шанс реликвии в миссии: 15% → 18% с Когитатором (+3 п.п., T-0127) --- */
     {
         int granted_plain = 0;
         int granted_bonus = 0;
@@ -401,7 +401,7 @@ int main(void)
             }
         }
         CHECK(granted_plain > 10 && granted_plain < 50); /* ~15% */
-        CHECK(granted_bonus > granted_plain + 5);        /* ~23% */
+        CHECK(granted_bonus > granted_plain + 2);        /* ~18% */
     }
 
     printf("ok, T-0121 relics v2: 40 шт., DIM_NO_MISS, таймеры, эвакуация, "
