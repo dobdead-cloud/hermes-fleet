@@ -46,12 +46,12 @@ enum {
 };
 
 static const char *const PAGE_TITLES[EMU_PAGE_COUNT] = {
-    "МОСТИК", "КАМПАНИЯ", "ВЫСАДКА", "РИТУАЛ", "ДОСЬЕ",
+    "МОСТИК", "ВЫСАДКА", "РИТУАЛ", "ДОСЬЕ",
     "РЕЛИКВАРИЙ", "ХРОНИКА", "КОГИТАТОР"
 };
 
 static const int PAGE_ICONS[EMU_PAGE_COUNT] = {
-    IC_PAGE_BRIDGE, IC_ORDER, IC_PAGE_SORTIE, IC_PAGE_RITUAL,
+    IC_PAGE_BRIDGE, IC_PAGE_SORTIE, IC_PAGE_RITUAL,
     IC_PAGE_DOSSIER, IC_PAGE_RELIQUARY, IC_PAGE_CHRONICLE,
     IC_PAGE_COGITATOR
 };
@@ -237,26 +237,6 @@ static uint16_t color_lerp(uint16_t a, uint16_t b, int num, int den)
 }
 
 /* #9B30FF -> #1A052E (0..75%) -> #000000 (75..100%). */
-static uint16_t purple_fade_color(uint32_t age_ms, uint32_t fade_ms)
-{
-    int num;
-    int den;
-
-    if (age_ms >= fade_ms || fade_ms == 0u) {
-        return EMU_COL_BG;
-    }
-    if ((age_ms * 4u) <= fade_ms * 3u) {
-        /* 0..3/4: яркий фиолетовый -> тёмный */
-        num = (int)(age_ms * 4u);
-        den = (int)(fade_ms * 3u);
-        return color_lerp(EMU_COL_PURPLE, EMU_COL_PURPLE_DARK, num, den);
-    }
-    /* 3/4..1: тёмный -> чёрный */
-    num = (int)(age_ms * 4u - fade_ms * 3u);
-    den = (int)fade_ms;
-    return color_lerp(EMU_COL_PURPLE_DARK, EMU_COL_BG, num, den);
-}
-
 static void format_remaining(char *out, size_t cap, double ms)
 {
     int sec;
@@ -1791,33 +1771,45 @@ static void panel_text_center(Emu *e, int x0, int w, int y, const char *s,
     fb_text(e, x0 + (w - tw) / 2, y, s, color, scale);
 }
 
-static void render_sortie_modes(Emu *e)
+/* T-0125: список ВЫСАДКИ — 3 пункта: МИССИИ (вход в список миссий кампании),
+ * ЗАЧИСТКА СКИТАЛЬЦА (радар), ПОИСКОВАЯ МИССИЯ (патруль). [A]/[C] — выбор
+ * пункта, [B] — войти/старт, долгое [B] — назад (на Мостик/карусель). */
+static void render_sortie_list(Emu *e)
 {
-    static const char *const MODES[2] = { "ЗАЧИСТКА СКИТАЛЬЦА", "ПОИСКОВАЯ МИССИЯ" };
-    static const char *const MDESC[2] = {
+    static const char *const ITEMS[EMU_SORTIE_LIST_COUNT] = {
+        "МИССИИ",
+        "ЗАЧИСТКА СКИТАЛЬЦА",
+        "ПОИСКОВАЯ МИССИЯ"
+    };
+    static const char *const IDESC[EMU_SORTIE_LIST_COUNT] = {
+        "ВЫБОР МИССИИ КАМПАНИИ",
         "2 МИН: РАДАР, ФРАГИ, XP",
         "1-3 Ч: ФРАГИ, XP, РЕЛИКВИИ"
     };
     const int px = 102;
     const int pw = 136;
     int i;
+    int cur = e->sortie_list_cursor;
     int phase = ((int)(e->now_ms / 450.0)) & 1;
 
+    if (cur < 0 || cur >= EMU_SORTIE_LIST_COUNT) {
+        cur = 0;
+    }
     draw_bg(e, WAH_V3_GEN_BG_DROP_BAY);
     render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 23, EMU_SORTIE_TITLE_FULL, EMU_COL_GOLD_BRIGHT, 1);
     draw_fighter_anim(e, 4, 53, 1, 100, 0);
 
-    for (i = 0; i < 2; i++) {
-        int y = 62 + i * 46;
-        int selected = (i == e->sortie_mode);
+    for (i = 0; i < EMU_SORTIE_LIST_COUNT; i++) {
+        int y = 48 + i * 32;
+        int selected = (i == cur);
         uint16_t fg = selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG;
-        fb_rect(e, px, y, pw, 28, selected ? EMU_COL_PANEL : EMU_COL_DARK);
-        fb_frame(e, px, y, pw, 28,
+        fb_rect(e, px, y, pw, 24, selected ? EMU_COL_PANEL : EMU_COL_DARK);
+        fb_frame(e, px, y, pw, 24,
                  selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG_DIM);
-        panel_text_center(e, px, pw, y + 10, MODES[i], fg, 1);
+        panel_text_center(e, px, pw, y + 8, ITEMS[i], fg, 1);
         if (selected) {
-            draw_tri(e, px + 4, y + 10, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
+            draw_tri(e, px + 4, y + 8, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
         }
     }
     {
@@ -1829,7 +1821,7 @@ static void render_sortie_modes(Emu *e)
             }
             fb_text_center(e, 182, bbuf, EMU_COL_GOLD_BRIGHT, 1);
         } else {
-            fb_text_center(e, 182, MDESC[e->sortie_mode], EMU_COL_FG, 1);
+            fb_text_center(e, 182, IDESC[cur], EMU_COL_FG, 1);
         }
     }
     render_footer(e, "[A/C] ВЫБОР [B] ДАЛЕЕ ДОЛГО [B] НАЗАД");
@@ -1924,11 +1916,15 @@ static void render_sortie_missions(Emu *e)
     render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");
 }
 
+static void render_mission_menu(Emu *e);
+
 static void render_sortie(Emu *e)
 {
     if (e->g.state == ST_LIST) {
         if (e->sortie_screen == 0) {
-            render_sortie_modes(e);
+            render_sortie_list(e); /* T-0125: МИССИИ / ЗАЧИСТКА / ПОИСК */
+        } else if (e->sortie_screen == 2) {
+            render_mission_menu(e); /* T-0125: список миссий (бывшая КАМПАНИЯ) */
         } else {
             render_sortie_missions(e);
         }
@@ -1937,48 +1933,34 @@ static void render_sortie(Emu *e)
     }
 }
 
-/* T-0088: экран выбора миссии кампании (из Мостика). Список 1..6, закрытые —
- * замок (missionsDone), [B] на открытой — СБОР и карта. */
+/* T-0088/T-0125: список миссий кампании (внутри ВЫСАДКИ первым пунктом МИССИИ).
+ * Список 1..6 по именам (id карт не показываются), закрытые — замок
+ * (missionsDone) или «УР.N», пройденные — «ВЫП.», [B] на открытой — БРИФИНГ. */
 static void render_mission_menu(Emu *e)
 {
-    static const char *const MID[WAH_MISSION_COUNT] = {
-        "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
-    };
-    static const char *const MNAME[WAH_MISSION_COUNT] = {
-        "НАЙТИ ВЫХОД",
-        "ЗАПЕЧАТАТЬ УЛЕЙ",
-        "ЭКСПЕДИЦИЯ: 3 МАРКЕРА",
-        "НАЙТИ РЕЛИКВИЮ",
-        "УЛЕЙ: ВТОРОЙ КРУГ",
-        "ФИНАЛ: РЕЛИКВИЯ"
-    };
     int i;
     char buf[64];
 
-    draw_bg(e, WAH_V3_GEN_BG_BRIDGE);
-    if (e->page == EMU_PAGE_CAMPAIGN) {
-        /* T-0094: как страница меню — своя шапка из карусели. */
-        render_page_header(e, EMU_PAGE_CAMPAIGN);
-    } else {
-        fb_rect(e, 0, 0, EMU_W, 20, EMU_COL_DARK);
-        fb_text(e, 6, 4, "КАМПАНИЯ", EMU_COL_GOLD_BRIGHT, 2);
-        fb_rect(e, 0, 19, EMU_W, 1, EMU_COL_FG_DIM);
-    }
+    draw_bg(e, WAH_V3_GEN_BG_DROP_BAY);
+    render_page_header(e, EMU_PAGE_SORTIE);
     fb_text_center(e, 23, "ВЫБОР МИССИИ", EMU_COL_FG, 1);
 
     for (i = 0; i < WAH_MISSION_COUNT; i++) {
         int y = 38 + i * 28;
         int selected = (i == e->mission_cursor);
         int unlocked = emu_mission_unlocked(e, i + 1);
+        int done = (e->g.progress.missionsDone & (uint8_t)(1u << (unsigned)i)) != 0u;
         uint16_t fg = unlocked ? (selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG)
                                : color_shade(EMU_COL_STEEL, 55);
         fb_rect(e, 6, y, 228, 24, selected ? EMU_COL_PANEL : EMU_COL_DARK);
         fb_frame(e, 6, y, 228, 24,
                  selected ? EMU_COL_GOLD_BRIGHT
                           : (unlocked ? EMU_COL_FG_DIM : color_shade(EMU_COL_FG, 25)));
-        snprintf(buf, sizeof(buf), "%d  %s  %s", i + 1, MID[i], MNAME[i]);
+        snprintf(buf, sizeof(buf), "МИССИЯ %d — %s", i + 1, emu_mission_name(i + 1));
         fb_text(e, 12, y + 8, buf, fg, 1);
-        if (!unlocked) {
+        if (done) {
+            fb_text_right(e, 230, y + 8, "ВЫП.", EMU_COL_GOLD, 1);
+        } else if (!unlocked) {
             int prev_done = (i == 0) ? 1 : ((e->g.progress.missionsDone &
                              (uint8_t)(1u << (unsigned)(i - 1))) != 0u);
             uint8_t gate = wah_mission_level_gate(i + 1);
@@ -1995,30 +1977,13 @@ static void render_mission_menu(Emu *e)
             draw_tri(e, 8, y + 8, 1, phase ? EMU_COL_GOLD_BRIGHT : EMU_COL_GOLD);
         }
     }
-    if (e->page == EMU_PAGE_CAMPAIGN) {
-        render_footer(e, e->g.state == ST_LIST ? "[A/C] ВЫБОР [B] СТАРТ"
-                                               : "[B] ВЫБОР МИССИИ");
-    } else {
-        fb_text_center(e, 211, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД",
-                       color_shade(EMU_COL_FG, 70), 1);
-    }
+    render_footer(e, "[A/C] ВЫБОР [B] СТАРТ ДОЛГО [B] НАЗАД");
 }
 
 /* T-0105: брифинг миссии — после выбора (до СБОРа/старта): карта/миссия,
  * список целей, лимит T=120+2*(W+H), [B] НАЧАТЬ, [C] НАЗАД. */
 static void render_mission_brief(Emu *e)
 {
-    static const char *const MID[WAH_MISSION_COUNT] = {
-        "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
-    };
-    static const char *const MNAME[WAH_MISSION_COUNT] = {
-        "НАЙТИ ВЫХОД",
-        "ЗАПЕЧАТАТЬ УЛЕЙ",
-        "ЭКСПЕДИЦИЯ: 3 МАРКЕРА",
-        "НАЙТИ РЕЛИКВИЮ",
-        "УЛЕЙ: ВТОРОЙ КРУГ",
-        "ФИНАЛ: РЕЛИКВИЯ"
-    };
     const wah_map_def *md;
     int no;
     int ex = 0;
@@ -2037,13 +2002,13 @@ static void render_mission_brief(Emu *e)
         no = 1;
     }
     md = emu_mission_map(no);
-    snprintf(buf, sizeof(buf), "МИССИЯ %d: %s", no, MID[no - 1]);
-    fb_text(e, 8, 24, buf, EMU_COL_FG, 1);
-    fb_text(e, 8, 35, MNAME[no - 1], EMU_COL_GOLD, 1);
+    /* T-0125: имя миссии вместо id карты. */
+    snprintf(buf, sizeof(buf), "МИССИЯ %d — %s", no, emu_mission_name(no));
+    fb_text(e, 8, 24, buf, EMU_COL_GOLD_BRIGHT, 1);
+    fb_text(e, 8, 35, "ЦЕЛИ:", EMU_COL_FG_DIM, 1);
     wah_mission_goal_plan(no, &ex, &on, &off);
     gk = wah_mission_goal_kind(no);
-    fb_text(e, 8, y, "ЦЕЛИ:", EMU_COL_FG_DIM, 1);
-    y += 12;
+    y = 48;
     /* T-0113: в брифе — лорные имена точек (что именно проверить/включить). */
     if (ex > 0) {
         const wah_goal_lore *l =
@@ -3760,15 +3725,11 @@ static void render_result(Emu *e)
     }
 }
 
-/* T-0101: экран итогов миссии (образец — ИТОГИ ЗАЧИСТКИ): статус
- * ВЫПОЛНЕНА/ПРОВАЛ, миссия/карта, время, волны/фраги, урон/HP/AR, награды,
- * XP, реликвия. Закрывается только [C] ДАЛЬШЕ → «КАМПАНИЯ». */
+/* T-0101/T-0125: экран итогов миссии — статус ВЫПОЛНЕНА/ПРОВАЛ, миссия по
+ * имени (id карты не показывается), время, волны/фраги, урон/HP/AR, награды,
+ * XP, реликвия. Закрывается только [C] ДАЛЬШЕ → ВЫСАДКА → МИССИИ. */
 static void render_map_results(Emu *e)
 {
-    static const char *const MNAME[WAH_MISSION_COUNT] = {
-        "НАЙТИ ВЫХОД", "ЗАПЕЧАТАТЬ УЛЕЙ", "ЭКСПЕДИЦИЯ: 3 МАРКЕРА",
-        "НАЙТИ РЕЛИКВИЮ", "УЛЕЙ: ВТОРОЙ КРУГ", "ФИНАЛ: РЕЛИКВИЯ"
-    };
     char buf[96];
     int secs = (int)(e->map_res_time_s + 0.5);
     int y = 50;
@@ -3784,9 +3745,9 @@ static void render_map_results(Emu *e)
 
     draw_icon(e, IC_MARK, 8, y, 100);
     if (no >= 1 && no <= WAH_MISSION_COUNT) {
-        snprintf(buf, sizeof(buf), "МИССИЯ %d/6: %s", no, MNAME[no - 1]);
+        snprintf(buf, sizeof(buf), "МИССИЯ %d — %s", no, emu_mission_name(no));
     } else {
-        snprintf(buf, sizeof(buf), "МИССИЯ: %s", e->map_res_map);
+        snprintf(buf, sizeof(buf), "МИССИЯ ВЫПОЛНЕНА");
     }
     fb_text_max(e, 28, y + 4, buf, EMU_COL_WHITE, 1, 34);
     y += 21;
@@ -3803,8 +3764,7 @@ static void render_map_results(Emu *e)
     fb_text(e, 28, y + 4, buf, EMU_COL_RED_BRIGHT, 1);
     y += 21;
     draw_icon(e, IC_CLOCK, 8, y, 100);
-    snprintf(buf, sizeof(buf), "ВРЕМЯ: %d:%02d (КАРТА %s)", secs / 60, secs % 60,
-             e->map_res_map);
+    snprintf(buf, sizeof(buf), "ВРЕМЯ: %d:%02d", secs / 60, secs % 60);
     fb_text(e, 28, y + 4, buf, EMU_COL_GOLD, 1);
     y += 21;
     draw_icon(e, IC_COIN, 8, y, 100);
@@ -5245,9 +5205,6 @@ void emu_render(Emu *e)
         case EMU_PAGE_BRIDGE:
             render_bridge(e);
             break;
-        case EMU_PAGE_CAMPAIGN:
-            render_mission_menu(e); /* T-0094: страница кампании в карусели */
-            break;
         case EMU_PAGE_SORTIE:
             render_sortie(e);
             break;
@@ -5273,9 +5230,6 @@ void emu_render(Emu *e)
         break;
     case ST_LIST:
         switch (e->page) {
-        case EMU_PAGE_CAMPAIGN:
-            render_mission_menu(e); /* T-0094: выбор миссии [A]/[C] + [B] СТАРТ */
-            break;
         case EMU_PAGE_SORTIE:
             render_sortie(e);
             break;

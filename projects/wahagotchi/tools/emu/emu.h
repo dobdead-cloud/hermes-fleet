@@ -156,9 +156,10 @@ typedef enum {
 /* subtype объекта-сигнала «пропавший брат» (map json objects[].subtype). */
 #define EMU_PLAQUE_SUBTYPE_BROTHER 0x0600u
 
+/* T-0125: карусель из 7 страниц — КАМПАНИЯ убрана, список миссий живёт
+ * внутри ВЫСАДКИ (первый пункт «МИССИИ»). */
 typedef enum {
     EMU_PAGE_BRIDGE = 0,
-    EMU_PAGE_CAMPAIGN, /* T-0094: страница выбора миссии кампании */
     EMU_PAGE_SORTIE,
     EMU_PAGE_RITUAL,
     EMU_PAGE_DOSSIER,
@@ -308,7 +309,10 @@ typedef struct Emu {
 
     int page; /* текущая страница карусели 0..6 */
     int sortie_cursor;
-    int sortie_screen;      /* T-0079b: 0 — выбор режима (ЗАЧИСТКА/ПОИСК), 1 — миссии режима */
+    /* T-0125: 0 — список ВЫСАДКИ (МИССИИ / ЗАЧИСТКА СКИТАЛЬЦА / ПОИСКОВАЯ МИССИЯ),
+     * 1 — миссии режима (радар/патрули), 2 — список миссий кампании (6). */
+    int sortie_screen;
+    int sortie_list_cursor; /* T-0125: выбранный пункт списка ВЫСАДКИ 0..2 */
     int sortie_mode;        /* T-0079b: 0 — ЗАЧИСТКА СКИТАЛЬЦА, 1 — ПОИСКОВАЯ МИССИЯ */
     int ritual_cursor;
     int ritual_card;        /* 1 — открыта карточка-подменю ритуала в ST_LIST */
@@ -414,9 +418,13 @@ void emu_map_stop(Emu *e);
 /* T-0085: экран СБОР перед миссией. 1 — открыт. */
 int emu_loadout_open(Emu *e, const wah_map_def *def);
 void emu_loadout_close(Emu *e);
+/* T-0125: число пунктов списка ВЫСАДКИ (МИССИИ / ЗАЧИСТКА / ПОИСК). */
+#define EMU_SORTIE_LIST_COUNT 3
 /* T-0088: кампания — 6 карт, выбор миссии из Мостика и замки по missionsDone. */
 int emu_mission_count(void);
 const wah_map_def *emu_mission_map(int mission_no); /* 1..6 или NULL */
+/* T-0125: имя миссии для экрана (id карты не показывается). */
+const char *emu_mission_name(int mission_no);
 int emu_mission_unlocked(const Emu *e, int mission_no);
 int emu_mission_menu_open(Emu *e);
 void emu_mission_menu_close(Emu *e);

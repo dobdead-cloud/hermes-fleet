@@ -902,6 +902,24 @@ const wah_map_def *emu_mission_map(int mission_no)
     return emu_map_find(EMU_CAMPAIGN_IDS[mission_no - 1]);
 }
 
+/* T-0125: имена миссий вместо id карт (TZ_V8 §T-0125). */
+static const char *const EMU_MISSION_NAMES[WAH_MISSION_COUNT] = {
+    "СЛЕДЫ В ТРЮМЕ",
+    "ПЕЧАТЬ КАРАНТИНА",
+    "СКЛАДЫ СЕРВИТОРОВ",
+    "ПЕЧАТЬ РЕЛИКВИИ",
+    "ИНКУБАТОР",
+    "КАПИТАНСКИЙ МОСТИК"
+};
+
+const char *emu_mission_name(int mission_no)
+{
+    if (mission_no < 1 || mission_no > WAH_MISSION_COUNT) {
+        return "?";
+    }
+    return EMU_MISSION_NAMES[mission_no - 1];
+}
+
 int emu_mission_unlocked(const Emu *e, int mission_no)
 {
     if (e == NULL) {
@@ -1398,14 +1416,17 @@ static void handle_short_ac(Emu *e, int button)
     }
     if (e->map_active) {
         if (e->map_results) {
-            /* T-0101: экран итогов миссии — [C] ДАЛЬШЕ → «КАМПАНИЯ»; [A] не работает. */
+            /* T-0101: экран итогов миссии — [C] ДАЛЬШЕ; [A] не работает.
+             * T-0125: возврат в ВЫСАДКА → МИССИИ (список миссий), а не в КАМПАНИЮ. */
             if (button == EMU_BTN_C) {
                 int no = e->map_res_mission;
                 emu_map_stop(e);
-                e->g.state = ST_MAIN;
-                e->page = EMU_PAGE_CAMPAIGN;
+                fsm_open_list(&e->g);
                 /* T-0112: миссия закончилась — Ярость 100 проверяется на барже. */
                 (void)wah_curse_check_rage_online(&e->g);
+                e->page = EMU_PAGE_SORTIE;
+                e->sortie_screen = 2;
+                e->sortie_list_cursor = 0;
                 if (no >= 1 && no <= WAH_MISSION_COUNT) {
                     e->mission_cursor = no - 1;
                 }
@@ -1459,18 +1480,14 @@ static void handle_short_ac(Emu *e, int button)
         break;
     case ST_LIST:
         switch (e->page) {
-        case EMU_PAGE_CAMPAIGN:
-            /* T-0094: выбор миссии кампании 1..6 по кругу. */
-            e->mission_cursor = iwrap(e->mission_cursor + delta, WAH_MISSION_COUNT);
-            e->dirty = 1;
-            break;
         case EMU_PAGE_SORTIE:
             if (e->sortie_screen == 0) {
-                /* T-0079b: экран 1 — переключение режима ЗАЧИСТКА/ПОИСК */
-                int m = (e->sortie_mode + 1) % 2;
-                if (emu_sortie_mode_available(e, m)) {
-                    e->sortie_mode = m;
-                }
+                /* T-0125: список ВЫСАДКИ — выбор пункта (МИССИИ/ЗАЧИСТКА/ПОИСК). */
+                e->sortie_list_cursor =
+                    iwrap(e->sortie_list_cursor + delta, EMU_SORTIE_LIST_COUNT);
+            } else if (e->sortie_screen == 2) {
+                /* Список миссий кампании (бывшая КАМПАНИЯ): [A]/[C] — курсор. */
+                e->mission_cursor = iwrap(e->mission_cursor + delta, WAH_MISSION_COUNT);
             } else {
                 e->sortie_cursor = emu_sortie_next_in_mode(e, e->sortie_mode,
                                                            e->sortie_cursor, delta);
@@ -1907,23 +1924,12 @@ static void handle_short_b(Emu *e)
             if (emu_busy_toast(e)) {
                 break;
             }
-            /* T-0088: короткое [B] на Мостике — выбор миссии кампании (1..6);
-             * карточка «Приказ дня» — когда приказ активен/готов (есть прогресс). */
+            /* T-0125: доступ в миссии с Мостика убран. [B] на Мостике — только
+             * карточка «Приказ дня», когда приказ активен/готов. */
             if (!e->g.progress.dailyQuestClaimed && e->g.progress.dailyQuestProgress > 0u) {
                 fsm_open_order(&e->g);
             } else {
-                (void)emu_mission_menu_open(e);
-            }
-            break;
-        case EMU_PAGE_CAMPAIGN:
-            /* T-0103 (доп. 23.12): пока идёт процедура — миссии недоступны. */
-            if (emu_busy_toast(e)) {
-                break;
-            }
-            /* T-0094: страница кампании — [B] входит в список миссий ([A]/[C] выбор). */
-            fsm_open_list(&e->g);
-            if (e->mission_cursor < 0 || e->mission_cursor >= WAH_MISSION_COUNT) {
-                e->mission_cursor = 0;
+                emu_toast(e, "МИССИИ — В РАЗДЕЛЕ ВЫСАДКА");
             }
             break;
         case EMU_PAGE_SORTIE: {
@@ -1933,7 +1939,8 @@ static void handle_short_b(Emu *e)
                 break;
             }
             fsm_open_list(&e->g);
-            e->sortie_screen = 0; /* T-0079b: сначала выбор режима */
+            e->sortie_screen = 0; /* T-0125: список пунктов ВЫСАДКИ (первый — МИССИИ) */
+            e->sortie_list_cursor = 0;
             e->sortie_mode = 0;
             if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt) || !opt.available) {
                 e->sortie_cursor = emu_sortie_next_available(e, -1, 1);
@@ -1970,34 +1977,44 @@ static void handle_short_b(Emu *e)
         break;
     case ST_LIST:
         switch (e->page) {
-        case EMU_PAGE_CAMPAIGN: {
-            /* T-0094: [B] на открытой миссии → СБОР → бой; закрытая — плашка.
-             * T-0105: сначала брифинг (до старта). */
-            int no = e->mission_cursor + 1;
-            if (emu_busy_toast(e)) {
-                break; /* T-0103 (доп. 23.12): боец занят процедурой */
-            }
-            if (!emu_mission_unlocked(e, no)) {
-                emu_toast(e, "МИССИЯ ЗАКРЫТА");
-                break;
-            }
-            {
-                const wah_map_def *md = emu_mission_map(no);
-                if (md == NULL) {
-                    emu_toast(e, "КАРТА НЕ НАЙДЕНА");
-                } else {
-                    mission_brief_open(e, 1);
-                }
-            }
-            break;
-        }
         case EMU_PAGE_SORTIE: {
             EmuSortieOpt opt;
-            if (emu_busy_toast(e)) {
-                break; /* T-0103 (доп. 23.12): высадки/поисковые закрыты */
+            if (e->sortie_screen == 2) {
+                /* T-0125: список миссий кампании (бывшая КАМПАНИЯ) — [B] на
+                 * открытой миссии → брифинг (T-0105) → СБОР → бой; закрытая — плашка. */
+                int no = e->mission_cursor + 1;
+                if (emu_busy_toast(e)) {
+                    break; /* T-0103 (доп. 23.12): боец занят процедурой */
+                }
+                if (!emu_mission_unlocked(e, no)) {
+                    emu_toast(e, "МИССИЯ ЗАКРЫТА");
+                    break;
+                }
+                {
+                    const wah_map_def *md = emu_mission_map(no);
+                    if (md == NULL) {
+                        emu_toast(e, "КАРТА НЕ НАЙДЕНА");
+                    } else {
+                        mission_brief_open(e, 1);
+                    }
+                }
+                break;
             }
             if (e->sortie_screen == 0) {
-                /* T-0079b: экран 1 — [B] проваливается в экран 2 (миссии режима) */
+                /* T-0125: список ВЫСАДКИ — [B] входит в выбранный пункт:
+                 * 0 МИССИИ, 1 ЗАЧИСТКА СКИТАЛЬЦА (радар), 2 ПОИСКОВАЯ МИССИЯ (патруль). */
+                if (emu_busy_toast(e)) {
+                    break; /* T-0103 (доп. 23.12): высадки/поисковые закрыты */
+                }
+                if (e->sortie_list_cursor == 0) {
+                    e->sortie_screen = 2;
+                    if (e->mission_cursor < 0 || e->mission_cursor >= WAH_MISSION_COUNT) {
+                        e->mission_cursor = 0;
+                    }
+                    e->dirty = 1;
+                    break;
+                }
+                e->sortie_mode = (e->sortie_list_cursor == 1) ? 0 : 1;
                 if (!emu_sortie_mode_available(e, e->sortie_mode)) {
                     emu_toast(e, "НЕДОСТУПНО");
                     break;
@@ -2007,6 +2024,9 @@ static void handle_short_b(Emu *e)
                                                            sortie_mode_base(e->sortie_mode) - 1, 1);
                 e->dirty = 1;
                 break;
+            }
+            if (emu_busy_toast(e)) {
+                break; /* T-0103 (доп. 23.12): высадки/поисковые закрыты */
             }
             if (!emu_sortie_choice_get(e, e->sortie_cursor, &opt) || !opt.available) {
                 e->sortie_cursor = emu_sortie_next_available(e, e->sortie_cursor, 1);
@@ -2203,7 +2223,13 @@ static void handle_long_b(Emu *e)
         break;
     case ST_LIST:
         if (e->page == EMU_PAGE_SORTIE && e->sortie_screen == 1) {
-            e->sortie_screen = 0; /* T-0079b: долгое [B] со второго экрана — назад к режимам */
+            /* T-0079b/T-0125: со второго экрана — назад к списку ВЫСАДКИ. */
+            e->sortie_screen = 0;
+            e->sortie_list_cursor = (e->sortie_mode == 0) ? 1 : 2;
+        } else if (e->page == EMU_PAGE_SORTIE && e->sortie_screen == 2) {
+            /* T-0125: из списка миссий — назад к списку ВЫСАДКИ (пункт МИССИИ). */
+            e->sortie_screen = 0;
+            e->sortie_list_cursor = 0;
         } else if (e->page == EMU_PAGE_RITUAL && e->ritual_card) {
             e->ritual_card = 0; /* из карточки — назад к селектору */
         } else {
@@ -2603,9 +2629,21 @@ void emu_update(Emu *e, double dt_ms)
         e->btn_long_fired[EMU_BTN_B] = 1;
         handle_long_b(e);
     }
+    /* T-0125: долгое [C] в списке миссий (ВЫСАДКА → МИССИИ) — назад к списку ВЫСАДКИ. */
+    if (e->g.state == ST_LIST && e->page == EMU_PAGE_SORTIE &&
+        e->sortie_screen == 2 && !e->mission_brief_active &&
+        e->btn_down[EMU_BTN_C] && !e->btn_long_fired[EMU_BTN_C] &&
+        !e->btn_suppress[EMU_BTN_C] &&
+        e->now_ms - e->btn_down_ms[EMU_BTN_C] >= 1000.0) {
+        e->btn_long_fired[EMU_BTN_C] = 1;
+        e->sortie_screen = 0;
+        e->sortie_list_cursor = 0;
+        e->dirty = 1;
+    }
     /* Автоповтор A/C. */
     for (i = 0; i < EMU_BTN_COUNT; i++) {
-        if (i == EMU_BTN_B || !e->btn_down[i] || e->btn_suppress[i]) {
+        if (i == EMU_BTN_B || !e->btn_down[i] || e->btn_suppress[i] ||
+            e->btn_long_fired[i]) {
             continue;
         }
         if (i == EMU_BTN_C && e->g.state == ST_SORTIE) {
@@ -2613,6 +2651,10 @@ void emu_update(Emu *e, double dt_ms)
         }
         if (i == EMU_BTN_C && e->g.state == ST_MAIN) {
             continue;
+        }
+        if (i == EMU_BTN_C && e->g.state == ST_LIST && e->page == EMU_PAGE_SORTIE &&
+            e->sortie_screen == 2) {
+            continue; /* T-0125: удержание C в списке миссий — назад */
         }
         if (i == EMU_BTN_A && e->g.state == ST_MAIN) {
             continue;

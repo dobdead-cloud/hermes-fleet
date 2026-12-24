@@ -241,6 +241,19 @@ static void t_plaque_c(TestCtx *t)
     t_tap(t, SDLK_RIGHT);
 }
 
+/* T-0125: ВЫСАДКА — список из 3 пунктов (0 МИССИИ, 1 ЗАЧИСТКА, 2 ПОИСК).
+ * Из ST_MAIN на странице ВЫСАДКА: [B] открывает список, [C] — выбор пункта,
+ * [B] — войти в экран режима (радар/патрули). */
+static void t_sortie_pick_mode(TestCtx *t, int list_item)
+{
+    int i;
+
+    for (i = 0; i < list_item; i++) {
+        t_tap(t, SDLK_RIGHT);
+    }
+    t_tap(t, SDLK_SPACE);
+}
+
 /* T-0079d: ритуал-испытание — дождаться, пока маркер войдёт в зону текущего
  * импульса, и ударить [B]. Если импульс уже битый — сначала дождаться
  * следующего. */
@@ -776,7 +789,8 @@ static void save_and_reload_check(TestCtx *t, const char *save_path)
     e.page = EMU_PAGE_SORTIE;
     game_set_time_scale(&e.g, 60u, e.epoch);
     t_tap(&tt, SDLK_SPACE);
-    t_tap(&tt, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_tap(&tt, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_tap(&tt, SDLK_SPACE);
     t_tap(&tt, SDLK_SPACE);
     t_tap(&tt, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(t, e.g.state == ST_SORTIE, "save/load: вылазка запущена");
@@ -861,21 +875,6 @@ static void bt_put(Emu *e, int idx, int x, int y)
     e->battle.vis_ms[idx] = 0.0;
     e->battle.door_bx[idx] = -1;
     e->battle.door_by[idx] = -1;
-}
-
-/* T-0084 (доработка): открыть/закрыть дверь карты по координатам (самотест на
- * реальных cm1/cmp01). Возвращает индекс двери или -1. */
-static int selftest_door_set(Emu *e, int x, int y, int closed)
-{
-    int i;
-
-    for (i = 0; i < (int)e->walk.door_count; i++) {
-        if ((int)e->walk.door_x[i] == x && (int)e->walk.door_y[i] == y) {
-            e->walk.door_closed[i] = (uint8_t)(closed ? 1 : 0);
-            return i;
-        }
-    }
-    return -1;
 }
 
 /* T-0100: вход в карту для старых блоков самотеста — без скрытых ловушек
@@ -1026,8 +1025,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
     t_check(&t, emu_bridge_sprite_state(&e) == 0, "A: крит. состояния сняты -> снова calm");
 
-    /* T-0088: короткое [B] на Мостике — список миссий; Приказ дня (есть
-     * прогресс и не сдан) -> карточка приказа; долгое [B] — сон. */
+    /* T-0088/T-0125: короткое [B] на Мостике — только Приказ дня (когда есть
+     * прогресс и не сдан); доступа в миссии с Мостика нет (тост-подсказка).
+     * Долгое [B] — сон. */
     e.g.progress.dailyQuestProgress = 40u;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_ORDER, "A: короткое [B] на Мостике -> карточка Приказ дня");
@@ -1037,11 +1037,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_MAIN, "A: долгое [B] из приказа -> ST_MAIN");
     e.g.progress.dailyQuestClaimed = 1u;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_MAIN && e.mission_menu_active == 1,
-            "A: приказ сдан — [B] открывает список миссий");
-    t_hold(&t, SDLK_SPACE, 1100.0);
-    t_check(&t, e.mission_menu_active == 0 && e.g.state == ST_MAIN,
-            "A: долгое [B] из списка миссий -> назад на Мостик");
+    t_check(&t, e.g.state == ST_MAIN && e.mission_menu_active == 0 &&
+                  e.mission_brief_active == 0 && e.page == 0,
+            "A: T-0125 приказ сдан — [B] на Мостике миссии не открывает");
+    t_check(&t, strcmp(e.toast, "МИССИИ — В РАЗДЕЛЕ ВЫСАДКА") == 0,
+            "A: T-0125 [B] на Мостике — тост про раздел ВЫСАДКА");
     t_hold(&t, SDLK_SPACE, 1100.0);
     t_check(&t, e.g.state == ST_SLEEP, "A: долгое [B] на Мостике -> сон");
     t_shot(&t, "sleep");
@@ -1051,33 +1051,34 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_MAIN, "A: заголовок снова -> ST_MAIN");
     e.g.progress.dailyQuestProgress = 0u;
 
-    /* 8 страниц по кругу (T-0094: добавлена КАМПАНИЯ) */
+    /* T-0125: 7 страниц по кругу (КАМПАНИЯ убрана из меню) */
     {
         int p;
         static const char *const PAGE_SHOTS[EMU_PAGE_COUNT] = {
-            "bridge_page", "campaign_page", "sortie", "ritual", "dossier",
+            "bridge_page", "sortie", "ritual", "dossier",
             "reliquary", "chronicle", "cogitator"
         };
-        t_check(&t, e.page == 0, "A: снова 1/8");
+        t_check(&t, EMU_PAGE_COUNT == 7, "A: T-0125 меню из 7 страниц");
+        t_check(&t, e.page == 0, "A: снова 1/7");
         for (p = 1; p < EMU_PAGE_COUNT; p++) {
             t_tap(&t, SDLK_RIGHT);
             t_check(&t, e.page == p, "A: [C] листает карусель вперёд");
             t_shot(&t, PAGE_SHOTS[p]);
         }
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.page == 0, "A: 8/8 -> 1/8 по кругу");
+        t_check(&t, e.page == 0, "A: 7/7 -> 1/7 по кругу");
         t_tap(&t, SDLK_LEFT);
-        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 1/8 -> 8/8 по кругу");
+        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 1/7 -> 7/7 по кругу");
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.page == EMU_PAGE_COUNT - 2, "A: [A] листает назад");
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 7/8 -> 8/8");
+        t_check(&t, e.page == EMU_PAGE_COUNT - 1, "A: 6/7 -> 7/7");
     }
 
     /* Когитатор: timeScale 1x -> 60x, индикатор [60x] на Мостике */
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_COGITATOR,
-            "A: 8/8 Когитатор -> список");
+            "A: 7/7 Когитатор -> список");
     t_tap(&t, SDLK_RIGHT);
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.cog_cursor == 2, "A: курсор на ВРЕМЯ");
@@ -1089,12 +1090,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_COGITATOR,
             "A: долгое [B] из списка -> карусель");
     t_tap(&t, SDLK_RIGHT);
-    t_check(&t, e.page == 0, "A: 8/8 -> 1/8");
+    t_check(&t, e.page == 0, "A: 7/7 -> 1/7");
     t_frames(&t, 2, 0);
     t_shot(&t, "bridge_60x");
     /* обратно 1x */
     t_tap(&t, SDLK_LEFT);
-    t_check(&t, e.page == EMU_PAGE_COGITATOR, "A: 1/8 -> 8/8 (A)");
+    t_check(&t, e.page == EMU_PAGE_COGITATOR, "A: 1/7 -> 7/7 (A)");
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
     t_check(&t, game_time_scale(&e.g) == 1u, "A: ВРЕМЯ переключено на 1x");
@@ -1117,25 +1118,29 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = keep_page;
     }
 
-    /* Подэкраны: Вылазка, Ритуал, Реликвиарий, Хроника, сброс */
+    /* T-0125: ВЫСАДКА — список из 3 пунктов: МИССИИ / ЗАЧИСТКА СКИТАЛЬЦА / ПОИСКОВАЯ МИССИЯ */
     t_tap(&t, SDLK_LEFT); /* на 1/7 через 7/7? page=6 -> left = 5? проверим ниже */
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE,
-            "A: ВЫСАДКА -> экран 1 (выбор режима)");
-    t_check(&t, e.sortie_screen == 0 && e.sortie_mode == 0,
-            "A: экран 1 старт — ЗАЧИСТКА СКИТАЛЬЦА");
+            "A: ВЫСАДКА -> список пунктов");
+    t_check(&t, e.sortie_screen == 0 && e.sortie_list_cursor == 0,
+            "A: T-0125 ВЫСАДКА — экран 0, первый пункт МИССИИ");
+    t_check(&t, EMU_SORTIE_LIST_COUNT == 3, "A: T-0125 в ВЫСАДКЕ 3 пункта");
+    t_shot(&t, "sortie_list");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.sortie_list_cursor == 1, "A: T-0125 [C] -> ЗАЧИСТКА СКИТАЛЬЦА");
+    t_tap(&t, SDLK_RIGHT);
+    t_check(&t, e.sortie_list_cursor == 2, "A: T-0125 [C] -> ПОИСКОВАЯ МИССИЯ");
+    t_tap(&t, SDLK_LEFT);
+    t_check(&t, e.sortie_list_cursor == 1, "A: T-0125 [A] -> назад к ЗАЧИСТКЕ");
     t_check(&t, emu_sortie_choice_count() == 4, "A: T-0097 — в режимах 4 пункта (1 зачистка + 3 поиска)");
     t_check(&t, emu_sortie_mode_available(&e, 0) && emu_sortie_mode_available(&e, 1),
             "A: Скауту доступны оба режима");
-    t_shot(&t, "sortie_modes");
-    t_tap(&t, SDLK_RIGHT);
-    t_check(&t, e.sortie_mode == 1, "A: [C] на экране 1 — ПОИСКОВАЯ МИССИЯ");
-    t_tap(&t, SDLK_LEFT);
-    t_check(&t, e.sortie_mode == 0, "A: [A] на экране 1 — назад к ЗАЧИСТКЕ");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 1 && e.sortie_cursor == 0,
-            "A: [B] с экрана 1 -> экран 2 (миссии ЗАЧИСТКИ)");
+    t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 1 && e.sortie_mode == 0 &&
+                  e.sortie_cursor == 0,
+            "A: [B] на ЗАЧИСТКЕ -> экран миссии радара");
     {
         EmuSortieOpt o0;
         EmuSortieOpt o2;
@@ -1150,8 +1155,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                       emu_utf8_chars(o0.label) * 6 <= 132,
                 "A: имя зачистки влезает в плашку целиком");
     }
-    t_check(&t, e.sortie_cursor == 0, "A: курсор экрана 2 на 2 МИН");
-    /* T-0058: на экране 2 без подтверждения [B] заставка «ВЫСАДКА» не стартует */
+    /* T-0058: на экране миссий без подтверждения [B] заставка «ВЫСАДКА» не стартует */
     t_check(&t, emu_splash_phase(&e) == 0 && !emu_splash_active(&e),
             "S: на экране 2 без подтверждения заставки нет");
     t_frames(&t, 45, 0); /* 1.5 с в меню миссий */
@@ -1162,13 +1166,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.sortie_cursor == 0, "A: [C] — серые 3/5 МИН пропущены, курсор на 2 МИН");
     t_hold(&t, SDLK_SPACE, 1100.0);
-    t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0,
-            "A: долгое [B] с экрана 2 -> назад на экран 1");
+    t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 && e.sortie_list_cursor == 1,
+            "A: долгое [B] с экрана миссий -> назад к списку ВЫСАДКИ (ЗАЧИСТКА)");
     t_tap(&t, SDLK_RIGHT);
-    t_check(&t, e.sortie_mode == 1, "A: экран 1 — выбран ПОИСК");
+    t_check(&t, e.sortie_list_cursor == 2, "A: T-0125 выбран ПОИСК (пункт 3)");
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.sortie_screen == 1 && e.sortie_cursor == 1,
-            "A: экран 2 ПОИСКА — ЭВАКУАЦИЯ (1 Ч)");
+    t_check(&t, e.sortie_screen == 1 && e.sortie_mode == 1 && e.sortie_cursor == 1,
+            "A: экран поиска — ЭВАКУАЦИЯ (1 Ч)");
     t_tap(&t, SDLK_RIGHT);
     t_check(&t, e.sortie_cursor == 1, "A: серые 2/3 Ч поиска пропущены");
     t_hold(&t, SDLK_SPACE, 1100.0);
@@ -1418,7 +1422,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST, "B: список Вылазки");
     t_check(&t, emu_sortie_option_count(&e) == 2, "B: Скауту доступны актив 2 мин и патруль 1 ч");
-    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 (миссии) */
+    t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_tap(&t, SDLK_SPACE); /* экран миссии радара */
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
@@ -1596,7 +1601,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     game_set_time_scale(&e.g, 60u, e.epoch);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "B: вторая вылазка (60x)");
@@ -1628,10 +1634,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_MAIN, "C: MAIN");
     e.page = EMU_PAGE_SORTIE;
-    t_tap(&t, SDLK_SPACE); /* экран 1 */
-    t_tap(&t, SDLK_RIGHT); /* T-0079b: режим -> ПОИСК */
-    t_check(&t, e.sortie_mode == 1, "C: экран 1 — ПОИСКОВАЯ МИССИЯ");
-    t_tap(&t, SDLK_SPACE); /* экран 2 */
+    t_tap(&t, SDLK_SPACE); /* список ВЫСАДКИ */
+    t_sortie_pick_mode(&t, 2); /* T-0125: ПОИСКОВАЯ МИССИЯ (пункт 3) */
+    t_check(&t, e.sortie_screen == 1 && e.sortie_mode == 1,
+            "C: экран патрулей — ПОИСКОВАЯ МИССИЯ");
     t_check(&t, e.sortie_cursor == 1, "C: выбор патруля 1 ч (индекс 1 после зачистки)");
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
@@ -1997,7 +2003,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST, "E: список Вылазки (Терминатор)");
-    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "E: вылазка Терминатора стартовала");
@@ -2169,7 +2176,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE); /* T-0058: [B]-скип заставки «ВЫСАДКА» */
     t_check(&t, e.g.state == ST_SORTIE, "G: вылазка Штурмовика");
@@ -2217,9 +2225,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             "S: на Мостике заставки нет");
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_check(&t, e.g.state == ST_LIST, "S: экран 1 ВЫСАДКИ — выбор режима");
-    t_check(&t, e.sortie_screen == 0, "S: экран 1 — режимы (ЗАЧИСТКА/ПОИСК)");
-    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_check(&t, e.g.state == ST_LIST, "S: экран 1 ВЫСАДКИ — список пунктов");
+    t_check(&t, e.sortie_screen == 0 && e.sortie_list_cursor == 0,
+            "S: T-0125 экран 0 — МИССИИ / ЗАЧИСТКА / ПОИСК");
+    t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_check(&t, e.sortie_list_cursor == 1, "S: T-0125 выбран пункт ЗАЧИСТКА");
+    t_tap(&t, SDLK_SPACE); /* экран миссии радара */
     t_check(&t, e.sortie_screen == 1 && e.sortie_cursor == 0,
             "S: экран 2 — ЗАТОПЛЕННЫЕ ТРЮМЫ (2 МИН)");
     t_frames(&t, 10, 0);
@@ -2307,7 +2318,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.g.state == ST_LIST, "S: экран 1 перед [B]-скипом");
-    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
     t_frames(&t, 4, 0);
     t_check(&t, emu_splash_active(&e) && emu_splash_phase(&e) == 1,
@@ -2334,7 +2346,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
     t_check(&t, emu_splash_active(&e), "S: заставка для долгого [B]");
     {
@@ -2371,7 +2384,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     game_set_time_scale(&e.g, 60u, e.epoch);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_tap(&t, SDLK_SPACE); /* T-0079b: экран 1 -> экран 2 */
+    t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+    t_tap(&t, SDLK_SPACE);
     t_tap(&t, SDLK_SPACE);
     t_check(&t, emu_splash_active(&e) && emu_splash_phase(&e) == 1,
             "S: 60x — заставка стартовала");
@@ -2400,9 +2414,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     e.page = EMU_PAGE_SORTIE;
     t_tap(&t, SDLK_SPACE);
-    t_tap(&t, SDLK_RIGHT); /* T-0079b: режим -> ПОИСК */
-    t_check(&t, e.sortie_mode == 1, "S: экран 1 — ПОИСК");
-    t_tap(&t, SDLK_SPACE); /* экран 2 */
+    t_sortie_pick_mode(&t, 2); /* T-0125: ПОИСКОВАЯ МИССИЯ (пункт 3) */
+    t_check(&t, e.sortie_mode == 1, "S: экран патрулей — ПОИСК");
     t_check(&t, e.sortie_cursor == 1, "S: выбран ПАТРУЛЬ 1 Ч (индекс 1)");
     t_tap(&t, SDLK_SPACE);
     t_check(&t, emu_splash_active(&e) && e.splash_is_patrol == 1 && e.splash_val == 1,
@@ -2621,8 +2634,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     {
         int p;
         static const char *const SHOT_NAMES[EMU_PAGE_COUNT] = {
-            "t0066_menu_bridge", "t0066_menu_campaign", "t0066_menu_sortie",
-            "t0066_menu_ritual", "t0066_menu_dossier", "t0066_menu_reliquary",
+            "t0066_menu_bridge", "t0066_menu_sortie", "t0066_menu_ritual",
+            "t0066_menu_dossier", "t0066_menu_reliquary",
             "t0066_menu_chronicle", "t0066_menu_cogitator"
         };
         for (p = 0; p < EMU_PAGE_COUNT; p++) {
@@ -3629,9 +3642,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.map_results == 1, "Q: T-0101 [A] на экране итогов не работает");
         t_tap(&t, SDLK_RIGHT);
         t_check(&t, e.map_results == 0 && e.map_active == 0 &&
-                        e.g.state == ST_MAIN && e.page == EMU_PAGE_CAMPAIGN &&
-                        e.mission_cursor == 0,
-                "Q: T-0101 [C] ДАЛЬШЕ — итоги миссии → страница КАМПАНИЯ (миссия 1)");
+                        e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE &&
+                        e.sortie_screen == 2 && e.mission_cursor == 0,
+                "Q: T-0125 [C] ДАЛЬШЕ — итоги миссии → ВЫСАДКА → МИССИИ (миссия 1)");
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
 
@@ -3671,9 +3684,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     "Q: T-0101/T-0109 новое нажатие [B] после 300 мс — итоги (ПРОВАЛ, HP=min(80,20% max))");
         }
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.map_active == 0 && e.g.state == ST_MAIN &&
-                        e.page == EMU_PAGE_CAMPAIGN,
-                "Q: T-0101 [C] ДАЛЬШЕ — выход на КАМПАНИЮ");
+        t_check(&t, e.map_active == 0 && e.g.state == ST_LIST &&
+                        e.page == EMU_PAGE_SORTIE && e.sortie_screen == 2,
+                "Q: T-0125 [C] ДАЛЬШЕ — выход на ВЫСАДКА → МИССИИ");
+        e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
 
         /* Волна/перегрев — без паузы и без плашки (TZ: плашки только для взаимодействий). */
@@ -4041,28 +4055,35 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         emu_mission_unlocked(&e, 6) == 0,
                 "S: старт — открыта только миссия 1");
 
-        /* Мостик: [B] при пустом приказе — список миссий. */
+        /* T-0125: список миссий — в ВЫСАДКЕ первым пунктом МИССИИ. */
         e.g.progress.dailyQuestProgress = 0u;
         e.g.progress.dailyQuestClaimed = 0u;
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.mission_menu_active == 1 && e.mission_cursor == 0,
-                "S: [B] на Мостике открыл список миссий");
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE); /* ST_MAIN → список ВЫСАДКИ */
+        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE &&
+                      e.sortie_screen == 0 && e.sortie_list_cursor == 0,
+                "S: T-0125 ВЫСАДКА — список, первый пункт МИССИИ");
+        t_tap(&t, SDLK_SPACE); /* войти в список миссий */
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 2 &&
+                      e.mission_cursor == 0 && e.mission_brief_active == 0,
+                "S: T-0125 [B] на МИССИИ открыл список миссий");
         t_frames(&t, 2, 0);
         t_shot(&t, "t0088_mission_list");
         /* Закрытая миссия не стартует. */
         t_tap(&t, SDLK_RIGHT);
         t_check(&t, e.mission_cursor == 1, "S: [C] — курсор на миссии 2");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.mission_menu_active == 1 && e.loadout_active == 0 && e.map_active == 0,
+        t_check(&t, e.sortie_screen == 2 && e.mission_brief_active == 0 &&
+                      e.loadout_active == 0 && e.map_active == 0,
                 "S: закрытая миссия 2 не запускается");
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.mission_cursor == 0, "S: [A] — курсор на миссии 1");
 
-        /* Миссия 1 из меню: список -> БРИФИНГ (T-0105) -> СБОР -> карта tut3. */
+        /* Миссия 1 из списка: список -> БРИФИНГ (T-0105) -> СБОР -> карта tut3. */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.mission_menu_active == 0 && e.mission_brief_active == 1 &&
+        t_check(&t, e.mission_brief_active == 1 &&
                         e.loadout_active == 0 && e.mission_cursor == 0,
-                "S: миссия 1 из меню -> брифинг (T-0105)");
+                "S: миссия 1 из списка -> брифинг (T-0105)");
         t_frames(&t, 2, 0);
         t_shot(&t, "t0105_briefing");
         t_tap(&t, SDLK_SPACE);
@@ -4113,8 +4134,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "S: T-0113 — ур.6 для гейта миссии 2");
 
         /* После миссии 1 открыта 2, 3..6 закрыты. */
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.mission_menu_active == 1, "S: список миссий после миссии 1");
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE); /* T-0125: ВЫСАДКА — список пунктов */
+        t_tap(&t, SDLK_SPACE); /* T-0125: первый пункт МИССИИ → список миссий */
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 2,
+                "S: T-0125 список миссий после миссии 1");
         t_check(&t, emu_mission_unlocked(&e, 1) == 1 &&
                         emu_mission_unlocked(&e, 2) == 1 &&
                         emu_mission_unlocked(&e, 3) == 0 &&
@@ -4124,8 +4148,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_shot(&t, "t0088_mission_list_after1");
         /* Миссия 2: cm1, улей ROOM + выход; брифинг -> СБОР. */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.mission_brief_active == 1 && e.mission_brief_back == 0,
-                "S: T-0105 миссия 2 -> брифинг");
+        t_check(&t, e.mission_brief_active == 1 && e.mission_brief_back == 1,
+                "S: T-0105 миссия 2 -> брифинг (назад в список миссий)");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.loadout_active == 1 && e.loadout_def == emu_mission_map(2),
                 "S: миссия 2 -> СБОР cm1");
@@ -4189,9 +4213,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(e.map_res_map, "cm1") == 0,
                 "S: T-0101 миссия 2 done -> итоги миссии (ВЫПОЛНЕНА, cm1)");
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.map_active == 0 && e.g.state == ST_MAIN &&
-                        e.page == EMU_PAGE_CAMPAIGN && e.mission_cursor == 1,
-                "S: T-0101 [C] ДАЛЬШЕ — итоги миссии 2 -> КАМПАНИЯ (курсор 2)");
+        t_check(&t, e.map_active == 0 && e.g.state == ST_LIST &&
+                        e.page == EMU_PAGE_SORTIE && e.sortie_screen == 2 &&
+                        e.mission_cursor == 1,
+                "S: T-0125 [C] ДАЛЬШЕ — итоги миссии 2 -> ВЫСАДКА → МИССИИ (курсор 2)");
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
@@ -4655,27 +4680,32 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.mission_cursor = 0; /* S-блок оставил курсор на 2; page-флоу стартует с миссии 1 */
         e.page = EMU_PAGE_BRIDGE;
 
-        /* [C] с Мостика — страница КАМПАНИЯ (2/8), шапка и список миссий. */
+        /* T-0125: [C] с Мостика — ВЫСАДКА (2/7); страницы КАМПАНИИ в меню нет. */
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_CAMPAIGN,
-                "U: [C] с Мостика — страница КАМПАНИЯ");
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE &&
+                        EMU_PAGE_COUNT == 7,
+                "U: T-0125 [C] с Мостика — ВЫСАДКА (2/7), КАМПАНИИ в меню нет");
         t_check(&t, emu_mission_unlocked(&e, 1) == 1 &&
                         emu_mission_unlocked(&e, 2) == 0,
-                "U: на странице — миссия 1 открыта, 2 закрыта (замок)");
-        t_frames(&t, 2, 0);
-        t_shot(&t, "t0094_campaign_page");
+                "U: миссия 1 открыта, 2 закрыта (замок)");
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.page == EMU_PAGE_BRIDGE, "U: [A] — назад на Мостик");
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.page == EMU_PAGE_CAMPAIGN, "U: [C] снова КАМПАНИЯ (2/8)");
+        t_check(&t, e.page == EMU_PAGE_SORTIE, "U: [C] снова ВЫСАДКА (2/7)");
 
-        /* [B] — вход в список: ST_LIST, курсор на миссии 1. */
+        /* [B] — список ВЫСАДКИ; первый пункт МИССИИ → список миссий. */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_CAMPAIGN &&
-                        e.mission_cursor == 0,
-                "U: [B] на странице КАМПАНИЯ — список миссий (курсор 1)");
+        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE &&
+                        e.sortie_screen == 0 && e.sortie_list_cursor == 0,
+                "U: T-0125 [B] на ВЫСАДКЕ — список, первый пункт МИССИИ");
         t_frames(&t, 2, 0);
-        t_shot(&t, "t0094_campaign_list");
+        t_shot(&t, "t0125_sortie_list");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 2 &&
+                        e.mission_cursor == 0,
+                "U: T-0125 [B] на МИССИИ — список миссий (курсор 1)");
+        t_frames(&t, 2, 0);
+        t_shot(&t, "t0125_mission_list");
 
         /* Закрытая миссия 2: [C] курсор 1, [B] — плашка МИССИЯ ЗАКРЫТА, не СБОР. */
         t_tap(&t, SDLK_RIGHT);
@@ -4694,18 +4724,18 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_shot(&t, "t0094_campaign_brief");
         t_tap(&t, SDLK_RIGHT);
         t_check(&t, e.mission_brief_active == 0 && e.g.state == ST_LIST &&
-                        e.page == EMU_PAGE_CAMPAIGN,
-                "U: брифинг [C] НАЗАД -> список КАМПАНИИ");
+                        e.page == EMU_PAGE_SORTIE && e.sortie_screen == 2,
+                "U: брифинг [C] НАЗАД -> список миссий (ВЫСАДКА → МИССИИ)");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission_brief_active == 1, "U: снова брифинг миссии 1");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.loadout_active == 1 && e.loadout_def == emu_mission_map(1),
                 "U: брифинг [B] НАЧАТЬ -> экран СБОР");
         t_shot(&t, "t0094_campaign_loadout");
-        /* Долгое [B] — отмена СБОРа -> назад в список КАМПАНИИ. */
+        /* Долгое [B] — отмена СБОРа -> назад в список миссий. */
         t_hold(&t, SDLK_SPACE, 1100.0);
         t_check(&t, e.loadout_active == 0 && e.g.state == ST_LIST &&
-                        e.page == EMU_PAGE_CAMPAIGN,
+                        e.page == EMU_PAGE_SORTIE && e.sortie_screen == 2,
                 "U: долгое [B] в СБОРе — назад в список миссий");
         /* Снова [B] -> брифинг -> СБОР -> В БОЙ: карта tut3, миссия 1. */
         t_tap(&t, SDLK_SPACE);
@@ -4717,29 +4747,42 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.map_active == 1 && e.walk.def != NULL &&
                         strcmp(e.walk.def->id, "tut3") == 0 &&
                         e.mission.mission_no == 1u,
-                "U: В БОЙ из КАМПАНИИ — карта tut3 (миссия 1)");
+                "U: В БОЙ из ВЫСАДКИ → МИССИИ — карта tut3 (миссия 1)");
         t_frames(&t, 2, 0);
         t_shot(&t, "t0094_campaign_mission1");
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
-        e.page = EMU_PAGE_CAMPAIGN;
+        e.page = EMU_PAGE_SORTIE;
 
-        /* Долгое [B] из списка — назад на страницу КАМПАНИЯ. */
+        /* T-0125: долгое [B] из списка миссий — назад к списку ВЫСАДКИ. */
         t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.sortie_screen == 2, "U: T-0125 снова список миссий");
         t_hold(&t, SDLK_SPACE, 1100.0);
-        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_CAMPAIGN,
-                "U: долгое [B] из списка — назад на страницу КАМПАНИЯ");
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 &&
+                        e.sortie_list_cursor == 0,
+                "U: T-0125 долгое [B] из списка миссий — назад к списку ВЫСАДКИ");
+        /* T-0125: [C] в списке — назад (долгое [C]); короткое [C] — курсор. */
+        t_tap(&t, SDLK_SPACE); /* войти в МИССИИ */
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.sortie_screen == 2 && e.mission_cursor == 1,
+                "U: T-0125 короткое [C] в списке миссий — курсор на миссии 2");
+        t_hold(&t, SDLK_RIGHT, 1100.0);
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 &&
+                        e.sortie_list_cursor == 0,
+                "U: T-0125 долгое [C] в списке миссий — назад к списку ВЫСАДКИ");
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE,
+                "U: долгое [B] со списка ВЫСАДКИ — назад в карусель");
 
-        /* Старый вход с Мостика работает: короткое [B] -> меню миссий. */
+        /* T-0125: с Мостика в миссии больше не попасть. */
         e.page = EMU_PAGE_BRIDGE;
         e.mission_menu_active = 0;
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.mission_menu_active == 1 && e.g.state == ST_MAIN,
-                "U: старый вход с Мостика ([B]) — меню миссий как раньше");
-        t_shot(&t, "t0094_bridge_legacy_entry");
-        t_hold(&t, SDLK_SPACE, 1100.0);
-        t_check(&t, e.mission_menu_active == 0,
-                "U: долгое [B] закрыло меню с Мостика");
+        t_check(&t, e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
+                        e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE,
+                "U: T-0125 [B] на Мостике не открывает миссии");
+        t_shot(&t, "t0125_bridge_no_missions");
 
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
@@ -4757,6 +4800,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_SORTIE;
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.state == ST_LIST, "V: список Вылазки");
+        t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE); /* скип заставки «ВЫСАДКА» */
@@ -4914,8 +4958,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_MAIN, "W: MAIN");
         e.page = EMU_PAGE_SORTIE;
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 && e.sortie_mode == 0,
-                "W: ВЫСАДКА — экран 1, режим ЗАЧИСТКА");
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 &&
+                      e.sortie_list_cursor == 0,
+                "W: ВЫСАДКА — список пунктов (первый МИССИИ)");
         t_check(&t, emu_sortie_choice_count() == 4, "W: 4 пункта (1 зачистка + 3 поиска)");
         for (k = 0; k < emu_sortie_choice_count(); k++) {
             if (emu_sortie_choice_get(&e, k, &opt) && !opt.is_patrol && opt.val == 2) {
@@ -4923,6 +4968,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             }
         }
         t_check(&t, nzach == 1, "W: зачистка ровно одна — 2 мин (3/5 мин убраны)");
+        t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+        t_check(&t, e.sortie_list_cursor == 1 && e.sortie_mode == 0,
+                "W: T-0125 выбран пункт ЗАЧИСТКА");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.sortie_screen == 1 && e.sortie_cursor == 0 && e.g.state == ST_LIST,
                 "W: экран 2 — описание ЗАЧИСТКИ СКИТАЛЬЦА");
@@ -5041,8 +5089,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.state == ST_MAIN, "X: MAIN");
         e.page = EMU_PAGE_SORTIE;
-        t_tap(&t, SDLK_SPACE); /* экран 1 — режимы */
-        t_tap(&t, SDLK_SPACE); /* экран 2 — описание зачистки */
+        t_tap(&t, SDLK_SPACE); /* список ВЫСАДКИ */
+        t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
+        t_tap(&t, SDLK_SPACE); /* экран описания зачистки */
         t_tap(&t, SDLK_SPACE); /* [B] НАЧАТЬ */
         t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
         t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
@@ -5321,9 +5370,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_results == 1, "Y: T-0101 [B] на итогах провала не работает");
         t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.map_active == 0 && e.g.state == ST_MAIN &&
-                        e.page == EMU_PAGE_CAMPAIGN,
-                "Y: T-0101 [C] ДАЛЬШЕ — итоги провала → КАМПАНИЯ");
+        t_check(&t, e.map_active == 0 && e.g.state == ST_LIST &&
+                        e.page == EMU_PAGE_SORTIE && e.sortie_screen == 2,
+                "Y: T-0125 [C] ДАЛЬШЕ — итоги провала → ВЫСАДКА → МИССИИ");
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
 
@@ -5398,19 +5447,23 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         wah_mission_goal_kind(4) == WAH_GOAL_OBJECT_EXIT,
                 "A5: основные цели миссий как были (улей/реликвия)");
 
-        /* Брифинг: меню -> брифинг -> [C] НАЗАД -> меню -> [B] -> [B] НАЧАТЬ -> СБОР. */
-        t_tap(&t, SDLK_SPACE); /* Мостик -> меню миссий */
-        t_check(&t, e.mission_menu_active == 1, "A5: Мостик -> меню миссий");
+        /* Брифинг: ВЫСАДКА → МИССИИ → брифинг → [C] НАЗАД → список → [B] → [B] НАЧАТЬ → СБОР. */
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE); /* ВЫСАДКА → список пунктов */
+        t_tap(&t, SDLK_SPACE); /* пункт МИССИИ → список миссий */
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 2 &&
+                        e.mission_cursor == 0,
+                "A5: T-0125 ВЫСАДКА → МИССИИ");
         t_tap(&t, SDLK_SPACE); /* миссия 1 -> брифинг */
-        t_check(&t, e.mission_brief_active == 1 && e.mission_menu_active == 0 &&
-                        e.mission_brief_back == 0 && e.loadout_active == 0 &&
-                        e.map_active == 0,
+        t_check(&t, e.mission_brief_active == 1 && e.mission_brief_back == 1 &&
+                        e.loadout_active == 0 && e.map_active == 0,
                 "A5: выбор миссии -> брифинг (до старта)");
         t_frames(&t, 2, 0);
         t_shot(&t, "t0105_briefing");
         t_tap(&t, SDLK_RIGHT); /* [C] НАЗАД */
-        t_check(&t, e.mission_brief_active == 0 && e.mission_menu_active == 1,
-                "A5: брифинг [C] НАЗАД -> меню миссий");
+        t_check(&t, e.mission_brief_active == 0 &&
+                        e.sortie_screen == 2 && e.g.state == ST_LIST,
+                "A5: брифинг [C] НАЗАД -> список миссий");
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission_brief_active == 1, "A5: снова брифинг");
         t_tap(&t, SDLK_SPACE); /* [B] НАЧАТЬ */
@@ -6159,6 +6212,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         e.page = EMU_PAGE_SORTIE;
         t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
@@ -6462,9 +6516,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_MAIN &&
                         strstr(e.toast, "ЗАНЯТ: АПОТЕКАРИОН") != NULL,
                 "Z5: T-0103 — ВЫСАДКА [B] во время процедуры заблокирована");
-        /* Список кампании — брифинг не открывается. */
+        /* Список миссий (ВЫСАДКА → МИССИИ) — брифинг не открывается. */
         e.g.state = ST_LIST;
-        e.page = EMU_PAGE_CAMPAIGN;
+        e.page = EMU_PAGE_SORTIE;
+        e.sortie_screen = 2;
         e.mission_cursor = 0;
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission_brief_active == 0 &&
@@ -6502,9 +6557,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         emu_busy_line(&e, bl, sizeof(bl)) == 0,
                 "Z5: T-0103 — процедура завершена (+10 HP), боец свободен");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.mission_menu_active == 1,
-                "Z5: T-0103 — после процедуры Мостик [B] снова открывает миссии");
-        emu_mission_menu_close(&e);
+        t_check(&t, e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
+                        e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE,
+                "Z5: T-0103 — после процедуры [B] на Мостике миссии не открывает");
 
         /* Ремонт — та же блокировка и своя строка «ЗАНЯТ: РЕМОНТ (01:00)». */
         e.g.marine.armor = 20u;
@@ -6898,6 +6953,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         e.page = EMU_PAGE_SORTIE;
         t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
@@ -8330,6 +8386,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         e.page = EMU_PAGE_SORTIE;
         t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
@@ -8395,6 +8452,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_tap(&t, SDLK_SPACE);
         e.page = EMU_PAGE_SORTIE;
         t_tap(&t, SDLK_SPACE);
+        t_tap(&t, SDLK_RIGHT); /* T-0125: пункт ЗАЧИСТКА СКИТАЛЬЦА */
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE);
         t_tap(&t, SDLK_SPACE); /* [B]-скип заставки «ВЫСАДКА» */
@@ -8508,6 +8566,118 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z18: T-0124 — цель в окне крита: крестик золотой");
         t_shot(&t, "t0124_crosshair_crit");
         WAH_PRINTF("selftest: Z18 T-0124 beam-only/crosshair/nearest-next/no-rings=ok\n");
+    }
+
+    /* ==== Z19. T-0125: навигация — миссии в ВЫСАДКЕ, имена миссий ==== */
+    {
+        static const char *const NAMES[6] = {
+            "СЛЕДЫ В ТРЮМЕ", "ПЕЧАТЬ КАРАНТИНА", "СКЛАДЫ СЕРВИТОРОВ",
+            "ПЕЧАТЬ РЕЛИКВИИ", "ИНКУБАТОР", "КАПИТАНСКИЙ МОСТИК"
+        };
+        static const char *const IDS[6] = {
+            "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
+        };
+        int i;
+
+        emu_init(&e, seed + 125u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE,
+                "Z19: MAIN на Мостике");
+
+        t_check(&t, EMU_PAGE_COUNT == 7 && EMU_PAGE_SORTIE == 1 &&
+                        EMU_PAGE_RITUAL == 2 && EMU_PAGE_DOSSIER == 3 &&
+                        EMU_PAGE_RELIQUARY == 4 && EMU_PAGE_CHRONICLE == 5 &&
+                        EMU_PAGE_COGITATOR == 6,
+                "Z19: T-0125 меню из 7 страниц (индексы пересчитаны)");
+        for (i = 1; i <= 6; i++) {
+            t_check(&t, strcmp(emu_mission_name(i), NAMES[i - 1]) == 0 &&
+                            emu_mission_map(i) != NULL &&
+                            strcmp(emu_mission_map(i)->id, IDS[i - 1]) == 0,
+                    "Z19: T-0125 имя миссии вместо id карты");
+        }
+        t_check(&t, strcmp(emu_mission_name(0), "?") == 0 &&
+                        strcmp(emu_mission_name(7), "?") == 0,
+                "Z19: T-0125 вне 1..6 — «?»");
+
+        /* 1) С Мостика миссии недоступны (ни [B], ни долгое [B]). */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE &&
+                        e.mission_menu_active == 0 && e.mission_brief_active == 0 &&
+                        e.loadout_active == 0 && e.map_active == 0,
+                "Z19: T-0125 с Мостика миссии недоступны");
+        emu_render(&e);
+        t_shot(&t, "t0125_menu");
+
+        /* 2) ВЫСАДКА → первый пункт МИССИИ → список 6 миссий. */
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE,
+                "Z19: T-0125 [C] → ВЫСАДКА (2/7)");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.page == EMU_PAGE_SORTIE &&
+                        e.sortie_screen == 0 && e.sortie_list_cursor == 0,
+                "Z19: T-0125 ВЫСАДКА — список, первый пункт МИССИИ");
+        emu_render(&e);
+        t_shot(&t, "t0125_sortie");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.sortie_list_cursor == 1, "Z19: T-0125 [C] — пункт ЗАЧИСТКА СКИТАЛЬЦА");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.sortie_list_cursor == 2, "Z19: T-0125 [C] — пункт ПОИСКОВАЯ МИССИЯ");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.sortie_list_cursor == 0, "Z19: T-0125 список ВЫСАДКИ по кругу");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 2 &&
+                        e.mission_cursor == 0 && emu_mission_unlocked(&e, 1) &&
+                        !emu_mission_unlocked(&e, 2),
+                "Z19: T-0125 МИССИИ — список 6 миссий (1 открыта, 2 замок)");
+        emu_render(&e);
+        t_shot(&t, "t0125_mission_list");
+
+        /* 3) Бриф миссии 1: имя вместо id, [C] НАЗАД → список миссий. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 1 && e.mission_brief_back == 1 &&
+                        e.mission_cursor == 0 && e.loadout_active == 0,
+                "Z19: T-0125 список → бриф миссии 1");
+        emu_render(&e);
+        t_shot(&t, "t0125_brief");
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.mission_brief_active == 0 && e.g.state == ST_LIST &&
+                        e.sortie_screen == 2 && e.mission_cursor == 0,
+                "Z19: T-0125 бриф [C] НАЗАД → список миссий");
+
+        /* 4) Все 6 миссий открываются в бриф по имени (кампания пройдена). */
+        e.g.progress.missionsDone = 0x3Fu;
+        e.g.marine.level = 35u;
+        for (i = 1; i <= 6; i++) {
+            e.mission_cursor = i - 1;
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.mission_brief_active == 1 && e.mission_cursor == i - 1 &&
+                            strcmp(emu_mission_name(e.mission_cursor + 1), NAMES[i - 1]) == 0,
+                    "Z19: T-0125 бриф по имени — миссия из 6");
+            t_tap(&t, SDLK_RIGHT); /* [C] НАЗАД */
+        }
+        t_check(&t, e.mission_brief_active == 0 && e.g.state == ST_LIST &&
+                        e.sortie_screen == 2,
+                "Z19: T-0125 после 6 брифов снова список миссий");
+        e.g.progress.missionsDone = 0u;
+        e.g.marine.level = 1u;
+
+        /* 5) Навигация списка ВЫСАДКИ после возврата из миссий. */
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 0 &&
+                        e.sortie_list_cursor == 0,
+                "Z19: T-0125 долгое [B] из списка миссий → список ВЫСАДКИ");
+        t_tap(&t, SDLK_RIGHT);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.sortie_screen == 1 && e.sortie_mode == 0,
+                "Z19: T-0125 пункт ЗАЧИСТКА → экран радара");
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.sortie_screen == 0 && e.sortie_list_cursor == 1,
+                "Z19: T-0125 назад к списку ВЫСАДКИ (пункт ЗАЧИСТКА)");
+        t_hold(&t, SDLK_SPACE, 1100.0);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE,
+                "Z19: T-0125 долгое [B] из ВЫСАДКИ → в карусель");
+        WAH_PRINTF("selftest: Z19 T-0125 nav (7 pages/no-missions-on-bridge/sortie-missions/names/brief/list-back)=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
