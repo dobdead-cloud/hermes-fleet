@@ -488,6 +488,18 @@ static void process_due(wah_game *g)
             }
             did = 1;
         }
+        if (r->elapsed_ms >= r->melee_next_ms) {
+            /* T-0134 (доп. 24.12): авто-мили по ближней цели (ring 1 и ближе) —
+             * урон/задержка как у мили, без патронов и нагрева. */
+            uint32_t md = r->melee_delay_ms ? (uint32_t)r->melee_delay_ms : WAH_RADAR_MELEE_MS;
+
+            (void)wah_combat_melee_apply(g);
+            if (r->status != WAH_RADAR_ACTIVE) {
+                return;
+            }
+            r->melee_next_ms = r->elapsed_ms + md;
+            did = 1;
+        }
         for (i = 0; i < (int)WAH_MAX_BLIPS && r->status == WAH_RADAR_ACTIVE; i++) {
             wah_blip *b = &r->blips[i];
             if (!b->active) {
@@ -589,6 +601,12 @@ static uint32_t next_event_time(const wah_game *g)
     }
     if (r->parry_active && r->parry_deadline_ms < next) {
         next = r->parry_deadline_ms;
+    }
+    /* T-0134 (доп. 24.12): авто-мили — ближайший удар, только пока есть
+     * ближняя мили-цель (иначе таймер не будит радар). */
+    if (r->status == WAH_RADAR_ACTIVE && wah_combat_melee_target(g) >= 0 &&
+        r->melee_next_ms < next) {
+        next = r->melee_next_ms;
     }
     if (r->c_down && r->status == WAH_RADAR_ACTIVE) {
         uint32_t need = (r->c_hold_ms < WAH_EVAC_HOLD_MS) ?

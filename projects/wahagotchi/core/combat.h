@@ -41,8 +41,22 @@ void wah_combat_radar_default_loadout(struct wah_game *g);
 void wah_combat_radar_loadout(struct wah_game *g, int weapon_id);
 int wah_combat_blip_in_beam(const struct wah_game *g, const wah_blip *b);
 /* T-0124/T-0134: цель под крестиком — ближайший в секторе луча ±22° (индекс
- * или -1); вне луча (в т.ч. ring 1 «вплотную») — не цель. */
+ * или -1) НЕ в мили-зоне (ring 1/point_blank — мили-цель, крестика нет; доп.
+ * владельца 24.12); вне луча — не цель. В melee_only ствола нет — крестика нет
+ * никогда (ближних бьёт авто-мили). */
 int wah_combat_aim_target(const struct wah_game *g);
+/* T-0134 (доп. 24.12): ближняя мили-цель — активный блип в мили-зоне
+ * (wah_radar_blip_point_blank, ring 1 и ближе), ближайший к центру; -1 если
+ * таких нет. Луч для мили-цели не важен. */
+int wah_combat_melee_target(const struct wah_game *g);
+/* T-0134 (доп. 24.12): один автоматический мили-удар по ближней цели — урон
+ * как у мили (СБОР/ранг, реликвия на урон, Рота Смерти ×1.5), без патронов и
+ * без нагрева; убитая цель снимается, награда/флаг Патриарха — как у выстрела.
+ * Возвращает 1, если удар нанесён, 0 — если бить некого. */
+int wah_combat_melee_apply(struct wah_game *g);
+/* T-0134 (доп. 24.12): ближний ствол для авто-мили радара (урон и задержка из
+ * каталога СБОРа); weapon_id < 0 — дефолт ранга (урон ствола ранга, 400 мс). */
+void wah_combat_radar_melee_loadout(struct wah_game *g, int weapon_id);
 uint8_t wah_combat_blip_bright(const struct wah_game *g, const wah_blip *b);
 uint8_t wah_combat_radar_reloading(const struct wah_game *g);
 void wah_combat_radar_reload_step(struct wah_game *g);

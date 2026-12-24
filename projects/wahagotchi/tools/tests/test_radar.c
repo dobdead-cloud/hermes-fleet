@@ -57,6 +57,7 @@ int main(void)
         g.radar.next_spawn_ms = 100000000u;
         g.radar.boss_at_ms = 0u;
         g.radar.boss_spawned = 1u;
+        g.radar.melee_next_ms = g.radar.elapsed_ms + 1000000u; /* T-0134: тест про видимость/затухание, не про мили */
         b->active = 1u;
         b->kind = WAH_BLIP_SINGLE;
         b->ring = 0u;
@@ -254,6 +255,7 @@ int main(void)
         b->lit_age_ms = 9999999u;
         b->hp = 30u;
         b->next_move_ms = g.radar.elapsed_ms + 100000000u;
+        g.radar.melee_next_ms = g.radar.elapsed_ms + 1000000u; /* T-0134: тест видимости, не про мили */
         CHECK(wah_radar_blip_point_blank(&g.radar, b) == 1u);
         CHECK(wah_radar_visible_count(&g) == 1u);
         CHECK(wah_radar_first_visible(&g) == b);
@@ -262,11 +264,19 @@ int main(void)
         wah_radar_advance(&g, 6000u);
         CHECK(g.radar.blips[0].active == 1u);
         CHECK(wah_radar_visible_count(&g) == 1u);
-        /* В цель вплотную блип берётся, хотя лит-возраст давно за окном. */
+        /* T-0134 доп. 24.12: вплотную — мили-цель, не крестик: [B] по ней
+         * холостой (патрон цел), урон наносит авто-мили без патронов/нагрева. */
         g.radar.heat = 0u;
         g.radar.jammed = 0u;
         g.radar.beam_angle = g.radar.blips[0].angle; /* T-0104: луч на цель */
-        CHECK(wah_combat_press_b(&g) > 0);
+        CHECK(wah_combat_aim_target(&g) == -1);
+        CHECK(wah_combat_melee_target(&g) == 0);
+        CHECK(wah_combat_press_b(&g) == 4); /* холостой */
+        CHECK(g.radar.blips[0].hp == 30u);
+        CHECK(g.radar.heat == 0u);
+        CHECK(wah_combat_melee_apply(&g) == 1);
+        CHECK(g.radar.blips[0].hp < 30u && g.radar.blips[0].active == 1u);
+        CHECK(g.radar.heat == 0u);
     }
 
     /* T-0133: трассер выстрела — 200 мс, гаснет по времени; база затухания 1300. */
@@ -277,7 +287,7 @@ int main(void)
         CHECK(WAH_RADAR_FADE_REF_MS == 1800u);
         CHECK(WAH_RADAR_TRACER_MS == 200u);
         CHECK(g.radar.fade_ms == 1300u);
-        b->ring = 1u;
+        b->ring = 0u; /* T-0134 доп.: ring 1 — мили-цель (крестика нет), берём ring 0 */
         b->micro = 0u;
         b->hp = 100u;
         b->max_hp = 100u;
@@ -297,13 +307,13 @@ int main(void)
         g.radar.jammed = 0u;
         g.radar.reload_until_ms = 0u;
         g.radar.shot_flash_ms = 0u;
-        /* затухание −28%: ring 1 → 5000*1300/1800 = 3611 мс (было 5000) */
-        CHECK(wah_radar_blip_lit_ms(&g.radar, b) == 3611u);
+        /* затухание −28%: ring 0 → 10000*1300/1800 = 7222 мс (было 10000) */
+        CHECK(wah_radar_blip_lit_ms(&g.radar, b) == 7222u);
         CHECK(wah_combat_aim_target(&g) == 0);
         CHECK(wah_combat_press_b(&g) > 0);
         CHECK(g.radar.shot_flash_ms == WAH_RADAR_TRACER_MS);
         CHECK(g.radar.shot_angle == 90u);
-        CHECK(g.radar.shot_pos_milli == 1000u);
+        CHECK(g.radar.shot_pos_milli == 0u);
         wah_radar_advance(&g, 100u);
         CHECK(g.radar.shot_flash_ms == 100u);
         wah_radar_advance(&g, 150u);

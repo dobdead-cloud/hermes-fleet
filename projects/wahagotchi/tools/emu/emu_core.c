@@ -142,6 +142,8 @@ static void splash_finish(Emu *e)
                 wid = (int)e->loadout.w[WAH_LSLOT_PISTOL];
             }
             wah_combat_radar_loadout(&e->g, wid);
+            /* T-0134 (доп. 24.12): ближний ствол из СБОРа — урон/задержка авто-мили. */
+            wah_combat_radar_melee_loadout(&e->g, (int)e->loadout.w[WAH_LSLOT_MELEE]);
             e->page = EMU_PAGE_SORTIE;
         }
     } else if (rc == -2) {

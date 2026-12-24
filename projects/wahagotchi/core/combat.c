@@ -170,6 +170,41 @@ void wah_combat_radar_default_loadout(wah_game *g)
         break;
     }
     wah_combat_radar_loadout(g, wid);
+    {
+        /* T-0134: ближний ствол по умолчанию для авто-мили — из СБОРа ранга. */
+        wah_loadout lo;
+        int mid = -1;
+
+        wah_loadout_default(&lo, (int)br);
+        if (lo.w[WAH_LSLOT_MELEE] >= 0) {
+            mid = (int)lo.w[WAH_LSLOT_MELEE];
+        }
+        wah_combat_radar_melee_loadout(g, mid);
+    }
+}
+
+/* T-0134 (доп. 24.12): ближний ствол для авто-мили (урон и задержка — как у
+ * мили). Нет ближнего ствола — урон ствола ранга (как в melee_only) и задержка
+ * WAH_RADAR_MELEE_MS. Патроны/нагрев мили не тратит. */
+void wah_combat_radar_melee_loadout(wah_game *g, int weapon_id)
+{
+    const wah_weapon_def *w = NULL;
+    wah_radar *r;
+
+    if (g == NULL) {
+        return;
+    }
+    r = &g->radar;
+    if (weapon_id >= 0) {
+        w = wah_loadout_weapon_at(weapon_id);
+    }
+    if (w == NULL) {
+        r->melee_damage = (uint16_t)wah_combat_weapon(base_rank(g))->damage;
+        r->melee_delay_ms = (uint16_t)WAH_RADAR_MELEE_MS;
+        return;
+    }
+    r->melee_damage = (uint16_t)w->damage;
+    r->melee_delay_ms = (uint16_t)(w->melee_delay_ms ? w->melee_delay_ms : WAH_RADAR_MELEE_MS);
 }
 
 /* T-0104: блип накрыт лучом — угол в секторе beam_angle ± половина сектора. */
@@ -861,10 +896,48 @@ static int blip_aim_key(const wah_blip *b)
  * по которой можно ударить (яркая/тусклая; «еле видно» — не цель).
  * T-0134 (владелец 24.12, отменяет исключение T-0129): луч — единственное
  * условие. Цель в ring 1 «вплотную» вне луча — не крестик и не стреляется.
- * В melee_only (стрельбы нет, бой только вплотную) цель — ближайшая в луче
- * и вплотную; вне луча — не цель.
+ * T-0134 (доп. владельца 24.12, жёсткое правило): крестик — ТОЛЬКО на цели в
+ * луче ВНЕ мили-зоны (ring 1/point_blank — мили-цель, красный круг, авто-мили;
+ * даже если она в луче). В melee_only ствола нет — крестика нет никогда.
  * Возвращает индекс блипа или -1. */
 int wah_combat_aim_target(const wah_game *g)
+{
+    int best = -1;
+    int best_key = -1;
+    int i;
+
+    if (g == NULL) {
+        return -1;
+    }
+    if (g->radar.melee_only) {
+        return -1; /* T-0134 доп.: без ствола стрельбы нет, ближних бьёт авто-мили */
+    }
+    for (i = 0; i < (int)WAH_MAX_BLIPS; i++) {
+        const wah_blip *b = &g->radar.blips[i];
+        int key;
+
+        if (!blip_visible(g, b)) {
+            continue;
+        }
+        if (!wah_combat_blip_in_beam(g, b)) {
+            continue; /* T-0134: вне луча — не цель, исключений нет */
+        }
+        if (wah_radar_blip_point_blank(&g->radar, b)) {
+            continue; /* T-0134 доп.: ring 1 — мили-цель (красный круг), не крестик */
+        }
+        key = blip_aim_key(b);
+        if (key > best_key) {
+            best_key = key;
+            best = i;
+        }
+    }
+    return best;
+}
+
+/* T-0134 (доп. владельца 24.12): ближняя мили-цель — активный блип в мили-зоне
+ * (ring 1 и ближе, wah_radar_blip_point_blank), ближайший к центру. Луч не
+ * важен: мили-атака автоматическая. Возвращает индекс блипа или -1. */
+int wah_combat_melee_target(const wah_game *g)
 {
     int best = -1;
     int best_key = -1;
@@ -877,14 +950,11 @@ int wah_combat_aim_target(const wah_game *g)
         const wah_blip *b = &g->radar.blips[i];
         int key;
 
-        if (!blip_visible(g, b)) {
+        if (!b->active || b->venting) {
             continue;
         }
-        if (!wah_combat_blip_in_beam(g, b)) {
-            continue; /* T-0134: вне луча — не цель, исключений нет */
-        }
-        if (g->radar.melee_only && !wah_radar_blip_point_blank(&g->radar, b)) {
-            continue; /* ближний бой бьёт только вплотную */
+        if (!wah_radar_blip_point_blank(&g->radar, b)) {
+            continue;
         }
         key = blip_aim_key(b);
         if (key > best_key) {
@@ -893,6 +963,72 @@ int wah_combat_aim_target(const wah_game *g)
         }
     }
     return best;
+}
+
+/* T-0134 (доп. владельца 24.12): один автоматический мили-удар по ближней
+ * цели. Урон — как у мили (ближний ствол из СБОРа или ствол ранга; бонус
+ * реликвии на урон, Рота Смерти ×1.5). Патроны и нагрев не тратятся, промаха
+ * нет (вплотную мимо не бьют). Убийство — как у выстрела: награда, счётчик,
+ * флаг Патриарха/ачивка. Возвращает 1, если удар нанесён. */
+int wah_combat_melee_apply(wah_game *g)
+{
+    wah_radar *r;
+    int idx;
+    wah_blip *b;
+    uint32_t dmg;
+    int bonus;
+
+    if (g == NULL) {
+        return 0;
+    }
+    r = &g->radar;
+    if (r->status != WAH_RADAR_ACTIVE) {
+        return 0;
+    }
+    idx = wah_combat_melee_target(g);
+    if (idx < 0) {
+        return 0;
+    }
+    b = &r->blips[idx];
+    dmg = r->melee_damage ? (uint32_t)r->melee_damage
+                          : (uint32_t)wah_combat_weapon(base_rank(g))->damage;
+    bonus = wah_relic_param_sum(&g->progress, WCH_RP_DAMAGE_BONUS_PCT);
+    if (bonus < -90) {
+        bonus = -90;
+    }
+    if (bonus > 0) {
+        dmg = (dmg * (uint32_t)(100 + bonus) + 99u) / 100u;
+    } else {
+        dmg = dmg * (uint32_t)(100 + bonus) / 100u;
+    }
+    if (dmg < 1u) {
+        dmg = 1u;
+    }
+    if (g->marine.rank == WAH_RANK_DEATH_COMPANY) {
+        dmg = dmg * 3u / 2u;
+    }
+    if (dmg >= (uint32_t)b->hp) {
+        b->hp = 0u;
+    } else {
+        b->hp = (uint16_t)(b->hp - (uint16_t)dmg);
+    }
+    if (b->hp == 0u) {
+        uint8_t k = b->kind;
+
+        b->active = 0u;
+        if (r->blip_count > 0u) {
+            r->blip_count--;
+        }
+        r->kills++;
+        if (k == WAH_BLIP_PATRIARCH) {
+            r->patriarch_killed = 1u;
+            (void)wah_progression_unlock_trigger(g, WCH_ACH_PATRIARCH_KILLED);
+        }
+        reward_kill(g, 0u);
+    } else if (b->kind == WAH_BLIP_PATRIARCH) {
+        wah_combat_boss_hit(g, (uint8_t)idx);
+    }
+    return 1;
 }
 
 int wah_combat_press_b(wah_game *g)
