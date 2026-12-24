@@ -1337,7 +1337,7 @@ Issue: #87
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0124 | agent: vm | status: review
+### T-0124 | agent: vm | status: done (ревью: принято — selftest 1720/0, Z18; крестик на ближайшей в луче, вне луча холостой, круги сняты)
 
 Issue: #88
 
@@ -1443,7 +1443,7 @@ Issue: #91
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0128 | agent: home | status: review
+### T-0128 | agent: home | status: done (ревью: принято — selftest 112/0 воспроизведён, TZ_V7 сверен с core/game.h; вариант B — наблюдаем)
 
 Issue: #92
 
