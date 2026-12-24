@@ -49,9 +49,10 @@ int main(void)
     wah_nav_top_label(5, buf, sizeof(buf));
     CHECK(strcmp(buf, "РАЗДЕЛ 6/6 · КОГИТАТОР") == 0);
 
-    /* 3. Подсказки: верх — «A/C — РАЗДЕЛЫ», подэкран — стандартная. */
-    CHECK(strcmp(wah_nav_hint(0, NULL), "A/C — РАЗДЕЛЫ") == 0);
-    CHECK(strcmp(wah_nav_hint(0, "что угодно"), "A/C — РАЗДЕЛЫ") == 0);
+    /* 3. Подсказки: верх пуст (T-0135: текста «A/C — РАЗДЕЛЫ» нет — вместо
+     * него счётчик «[A] N/6 [C]»), подэкран — стандартная. */
+    CHECK(strcmp(wah_nav_hint(0, NULL), "") == 0);
+    CHECK(strcmp(wah_nav_hint(0, "что угодно"), "") == 0);
     CHECK(strcmp(wah_nav_hint(1, NULL),
                  "A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД") == 0);
     CHECK(strcmp(wah_nav_hint(1, ""),

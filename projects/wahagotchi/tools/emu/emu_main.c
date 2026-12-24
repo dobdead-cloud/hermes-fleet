@@ -986,11 +986,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                   emu_utf8_chars(EMU_HINT_BRIDGE) * 6 <= EMU_W &&
                   emu_utf8_chars(EMU_HINT_BRIDGE_DOSSIER) * 6 <= EMU_W,
             "A: подсказки навигации не обрезаны (верх/подэкран/Мостик)");
-    t_check(&t, strcmp(EMU_HINT_TOP, "A/C — РАЗДЕЛЫ") == 0 &&
+    t_check(&t, strcmp(EMU_HINT_TOP, "") == 0 &&
                   strcmp(EMU_HINT_SUB, "A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД") == 0 &&
                   strstr(EMU_HINT_BRIDGE, "[B]") != NULL &&
                   strstr(EMU_HINT_BRIDGE_DOSSIER, "ДОСЬЕ") != NULL,
-            "A: T-0130 подсказки: верх «A/C — РАЗДЕЛЫ», подэкран «A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД»");
+            "A: T-0130/T-0135 подсказки: верх пуст (вместо текста счётчик «[A] N/6 [C]»), подэкран «A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД»");
     t_check(&t, strcmp(EMU_SORTIE_TITLE_SHORT, "ВЫСАДКА") == 0 &&
                   strcmp(EMU_SORTIE_TITLE_FULL, "ВЫСАДКА НА СКИТАЛЬЦА") == 0,
             "A: название 2/7 ВЫСАДКА НА СКИТАЛЬЦА / ВЫСАДКА");
@@ -9416,7 +9416,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
 
     /* ==== Z25. T-0130: навигация «раздел / внутри» — 6 разделов (без ДОСЬЕ),
-     * заголовок «РАЗДЕЛ N/6 · ИМЯ» и подсказка «A/C — РАЗДЕЛЫ» наверху;
+     * заголовок «РАЗДЕЛ N/6 · ИМЯ» наверху (T-0135: вместо подсказки
+     * «A/C — РАЗДЕЛЫ» — счётчик «[A] N/6 [C]»);
      * подэкраны с крошками («ВЫСАДКА › МИССИИ») и подсказкой «A/C — ВЫБОР ·
      * B — ОК · ДОЛГОЕ B — НАЗАД», индикатор N/6 скрыт, A/C внутри не листает
      * разделы; Досье — подэкран Мостика ([B]), назад из Досье — на Мостик;
@@ -9432,14 +9433,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         emu_nav_depth(&e) == 0 &&
                         emu_nav_crumb(&e, crumb, sizeof(crumb)) == 0,
                 "Z25: верхний уровень — Мостик, крошек нет");
-        t_check(&t, strcmp(wah_nav_hint(emu_nav_depth(&e), NULL), "A/C — РАЗДЕЛЫ") == 0,
-                "Z25: подсказка верхнего уровня «A/C — РАЗДЕЛЫ»");
+        t_check(&t, strcmp(wah_nav_hint(emu_nav_depth(&e), NULL), "") == 0,
+                "Z25: T-0135 подсказка верхнего уровня пуста (текста «A/C — РАЗДЕЛЫ» нет)");
         t_frames(&t, 8, 0);
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, 40, 2, 200, 15, EMU_COL_FG) > 20,
                 "Z25: заголовок «РАЗДЕЛ 1/6 · МОСТИК» в шапке верхнего уровня");
-        t_check(&t, zone_color_pixels(&e, 90, 222, 150, 234, EMU_COL_FG) > 5,
-                "Z25: индикатор «1/6» внизу на верхнем уровне");
+        t_check(&t, zone_color_pixels(&e, 78, 220, 162, 233, EMU_COL_GOLD_BRIGHT) > 20,
+                "Z25: T-0135 счётчик «[A] 1/6 [C]» внизу на верхнем уровне (жёлтый)");
         t_shot(&t, "t0130_menu_bridge");
 
         /* 6 разделов по кругу; пункта ДОСЬЕ в меню нет. */
@@ -9481,8 +9482,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, 2, 2, 238, 16, EMU_COL_GOLD) > 20,
                 "Z25: крошки в золотой рамке (вложенный экран)");
-        t_check(&t, zone_color_pixels(&e, 90, 222, 150, 234, EMU_COL_FG) == 0,
-                "Z25: индикатор «N/6» в подэкране скрыт");
+        t_check(&t, zone_color_pixels(&e, 78, 220, 162, 233, EMU_COL_GOLD_BRIGHT) == 0 &&
+                        zone_color_pixels(&e, 78, 220, 162, 233, EMU_COL_GOLD) == 0,
+                "Z25: T-0135 в подэкране плашки-счётчика нет");
         t_shot(&t, "t0130_sortie_list_crumbs");
         /* A/C внутри — только пункты экрана, раздел ВЫСАДКА не меняется. */
         t_tap(&t, SDLK_RIGHT);
@@ -9595,6 +9597,101 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     "Z25: выход из Досье — назад на Мостик, шторка dir -1");
         }
         WAH_PRINTF("selftest: Z25 T-0130 nav (6 sections/crumbs/hints/inner A-C/dossier->bridge/curtain)=ok\n");
+    }
+
+    /* ==== Z26. T-0135: нижняя строка верхнего уровня — счётчик «[A] N/6 [C]»
+     * жёлтым в рамке вместо текста «A/C — РАЗДЕЛЫ»; внутри подэкранов строки
+     * нет (как и индикатора N/6 в T-0130) ==== */
+    {
+        char cnt[24];
+        uint16_t hint_c = emu_color_shade(EMU_COL_FG, 70);
+        int w;
+        int x0;
+        int y0 = EMU_COUNTER_Y;
+        int y1 = EMU_COUNTER_Y + EMU_COUNTER_H - 1;
+
+        emu_init(&e, seed + 235u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_BRIDGE &&
+                        emu_nav_depth(&e) == 0,
+                "Z26: верхний уровень — Мостик");
+
+        /* 1) Текста «A/C — РАЗДЕЛЫ» больше нет: подсказка верха пуста. */
+        t_check(&t, strcmp(wah_nav_hint(0, NULL), "") == 0 && strcmp(EMU_HINT_TOP, "") == 0,
+                "Z26: T-0135 текста «A/C — РАЗДЕЛЫ» нет (подсказка верха пуста)");
+
+        /* 2) Счётчик: [A] слева и [C] справа вплотную к «N/6». */
+        wah_nav_top_counter(0, cnt, sizeof(cnt));
+        t_check(&t, strcmp(cnt, "[A] 1/6 [C]") == 0,
+                "Z26: T-0135 счётчик раздела 1 — «[A] 1/6 [C]»");
+        wah_nav_top_counter(2, cnt, sizeof(cnt));
+        t_check(&t, strcmp(cnt, "[A] 3/6 [C]") == 0,
+                "Z26: T-0135 счётчик раздела 3 — «[A] 3/6 [C]»");
+        wah_nav_top_counter(5, cnt, sizeof(cnt));
+        t_check(&t, strcmp(cnt, "[A] 6/6 [C]") == 0,
+                "Z26: T-0135 счётчик раздела 6 — «[A] 6/6 [C]»");
+        t_check(&t, emu_utf8_chars("[A] 3/6 [C]") * 6 + EMU_COUNTER_PAD * 2 <= EMU_W,
+                "Z26: T-0135 строка с рамкой влезает в экран (78 px <= 240)");
+        t_check(&t, wah_nav_top_active(0) == 1 && wah_nav_top_active(1) == 0,
+                "Z26: T-0135 строка активна только на верхнем уровне");
+
+        /* 3) Верхний уровень: строка жёлтая (GOLD_BRIGHT) в рамке (GOLD). */
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        wah_nav_top_counter(e.page, cnt, sizeof(cnt));
+        w = emu_utf8_chars(cnt) * 6;
+        x0 = (EMU_W - w) / 2 - EMU_COUNTER_PAD;
+        t_check(&t, e.fb[y0 * EMU_W + x0] == EMU_COL_GOLD &&
+                        e.fb[y1 * EMU_W + x0] == EMU_COL_GOLD &&
+                        e.fb[y0 * EMU_W + EMU_W - 1 - x0] == EMU_COL_GOLD,
+                "Z26: T-0135 на верхнем уровне строка в рамке (углы плашки GOLD)");
+        t_check(&t, zone_color_pixels(&e, 78, y0, 162, y1, EMU_COL_GOLD_BRIGHT) > 30,
+                "Z26: T-0135 на верхнем уровне строка жёлтая (GOLD_BRIGHT)");
+        t_check(&t, zone_color_pixels(&e, 0, 209, EMU_W - 1, 218, hint_c) == 0,
+                "Z26: T-0135 текста подсказки «A/C — РАЗДЕЛЫ» на экране нет");
+        t_shot(&t, "t0135_menu_bridge");
+
+        /* [C] — раздел 2/6: счётчик «[A] 2/6 [C]», та же жёлтая плашка. */
+        t_tap(&t, SDLK_RIGHT);
+        t_check(&t, e.page == EMU_PAGE_SORTIE && emu_nav_depth(&e) == 0,
+                "Z26: [C] — раздел 2/6 ВЫСАДКА");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_check(&t, e.fb[y0 * EMU_W + x0] == EMU_COL_GOLD &&
+                        zone_color_pixels(&e, 78, y0, 162, y1, EMU_COL_GOLD_BRIGHT) > 30,
+                "Z26: T-0135 на 2/6 плашка жёлтая в рамке");
+        t_shot(&t, "t0135_menu_sortie");
+
+        /* 4) Подэкран «ВЫСАДКА › ВЫБОР»: плашки-счётчика нет, подсказка своя. */
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_LIST && emu_nav_depth(&e) == 1,
+                "Z26: подэкран ВЫСАДКИ (глубина 1)");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 78, y0, 162, y1, EMU_COL_GOLD_BRIGHT) == 0 &&
+                        zone_color_pixels(&e, 78, y0, 162, y1, EMU_COL_GOLD) == 0,
+                "Z26: T-0135 в подэкране строки-счётчика нет (не жёлтая, без рамки)");
+        t_check(&t, zone_color_pixels(&e, 0, 209, EMU_W - 1, 218, hint_c) > 30,
+                "Z26: T-0135 в подэкране нарисована своя подсказка");
+        t_shot(&t, "t0135_sortie_list");
+
+        /* 5) Досье (подэкран Мостика): счётчика тоже нет. */
+        t_hold(&t, SDLK_SPACE, 1100.0); /* долгое B — назад на верхний уровень */
+        t_check(&t, e.g.state == ST_MAIN && e.page == EMU_PAGE_SORTIE &&
+                        emu_nav_depth(&e) == 0,
+                "Z26: долгое B — назад на верхний уровень (2/6)");
+        t_tap(&t, SDLK_LEFT); /* Мостик 1/6 */
+        t_tap(&t, SDLK_SPACE); /* Досье */
+        t_check(&t, e.g.state == ST_LIST && e.dossier_open == 1 && emu_nav_depth(&e) == 1,
+                "Z26: Досье — подэкран Мостика");
+        t_frames(&t, 8, 0);
+        emu_render(&e);
+        t_check(&t, zone_color_pixels(&e, 78, y0, 162, y1, EMU_COL_GOLD_BRIGHT) == 0 &&
+                        zone_color_pixels(&e, 78, y0, 162, y1, EMU_COL_GOLD) == 0,
+                "Z26: T-0135 в Досье строки-счётчика нет");
+        t_shot(&t, "t0135_dossier");
+        WAH_PRINTF("selftest: Z26 T-0135 counter [A] N/6 [C] gold+frame on top, none inside=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

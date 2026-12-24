@@ -196,6 +196,13 @@ static uint16_t color_shade(uint16_t c, int pct)
     return (uint16_t)(((unsigned)r << 11) | ((unsigned)g << 5) | (unsigned)b);
 }
 
+/* T-0135: обёртка над color_shade для самотеста (проверка «текста подсказки
+ * на верхнем уровне нет» по цвету). */
+uint16_t emu_color_shade(uint16_t c, int pct)
+{
+    return color_shade(c, pct);
+}
+
 /* Линейная интерполяция RGB565: num/den от a к b (v3.3, фиолетовое затухание). */
 static uint16_t color_lerp(uint16_t a, uint16_t b, int num, int den)
 {
@@ -1471,22 +1478,26 @@ static void render_footer(Emu *e, const char *hint)
     char buf[24];
     int depth = emu_nav_depth(e);
     int w;
-    uint16_t tri_c = color_shade(EMU_COL_FG, 75);
+    int x;
 
-    /* T-0130: верх — всегда «A/C — РАЗДЕЛЫ»; подэкран — своя подсказка или
-     * стандартная «A/C — ВЫБОР · B — ОК · ДОЛГОЕ B — НАЗАД». */
+    /* T-0135: на верхнем уровне текста «A/C — РАЗДЕЛЫ» нет — внизу плашка
+     * «[A] N/6 [C]» жёлтым в рамке (A/C листают разделы); подэкран — своя
+     * подсказка или стандартная, плашка скрыта. */
     hint = wah_nav_hint(depth, hint);
     if (hint != NULL && hint[0] != '\0') {
         fb_text_center(e, 211, hint, color_shade(EMU_COL_FG, 70), 1);
     }
-    if (depth != 0) {
+    if (!wah_nav_top_active(depth)) {
         return; /* T-0130: индикатор разделов N/6 в подэкранах скрыт */
     }
-    snprintf(buf, sizeof(buf), "%d/%d", e->page + 1, EMU_PAGE_COUNT);
+    wah_nav_top_counter(e->page, buf, sizeof(buf));
     w = emu_utf8_chars(buf) * 6;
-    fb_text(e, (EMU_W - w) / 2, 224, buf, EMU_COL_FG, 1);
-    draw_tri(e, (EMU_W - w) / 2 - 14, 224, -1, tri_c);
-    draw_tri(e, (EMU_W + w) / 2 + 9, 224, 1, tri_c);
+    x = (EMU_W - w) / 2;
+    fb_rect(e, x - EMU_COUNTER_PAD, EMU_COUNTER_Y, w + EMU_COUNTER_PAD * 2, EMU_COUNTER_H,
+            EMU_COL_DARK);
+    fb_frame(e, x - EMU_COUNTER_PAD, EMU_COUNTER_Y, w + EMU_COUNTER_PAD * 2, EMU_COUNTER_H,
+             EMU_COL_GOLD);
+    fb_text(e, x, EMU_COUNTER_Y + 2, buf, EMU_COL_GOLD_BRIGHT, 1);
 }
 
 static void render_toast(Emu *e)

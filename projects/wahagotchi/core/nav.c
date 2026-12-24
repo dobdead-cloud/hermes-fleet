@@ -94,10 +94,32 @@ void wah_nav_crumbs(int sub, char *out, size_t cap)
 const char *wah_nav_hint(int depth, const char *custom)
 {
     if (depth <= 0) {
-        return WAH_NAV_HINT_TOP;
+        return WAH_NAV_HINT_TOP; /* T-0135: пусто — вместо текста счётчик [A] N/6 [C] */
     }
     if (custom != NULL && custom[0] != '\0') {
         return custom;
     }
     return WAH_NAV_HINT_SUB;
+}
+
+void wah_nav_top_counter(int page, char *out, size_t cap)
+{
+    int n;
+
+    if (out == NULL || cap == 0u) {
+        return;
+    }
+    n = page + 1;
+    if (n < 1) {
+        n = 1;
+    }
+    if (n > WAH_NAV_PAGE_COUNT) {
+        n = WAH_NAV_PAGE_COUNT;
+    }
+    snprintf(out, cap, "[A] %d/%d [C]", n, WAH_NAV_PAGE_COUNT);
+}
+
+int wah_nav_top_active(int depth)
+{
+    return depth <= 0 ? 1 : 0;
 }

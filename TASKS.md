@@ -1617,7 +1617,7 @@ F. Если цель в ring 1 и в луче — она всё равно ми�
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
 
 
-### T-0135 | agent: laptop | status: todo
+### T-0135 | agent: laptop | status: review
 
 Issue: #99
 
@@ -1636,4 +1636,5 @@ Issue: #99
 Ограничения: T-0082..T-0134 не ломать (файл `emu_render.c` может параллельно править T-0134 — при конфликте ребейз);
 `maps/*.map.json` не трогать.
 Формат сдачи: TASKS.md → `review`, метки Issue `status:review`, комментарий-отчёт в Issue.
+Итог: `core/nav.{c,h}` — `WAH_NAV_HINT_TOP` пуст (текста «A/C — РАЗДЕЛЫ» нет), `wah_nav_top_counter` («[A] N/6 [C]»), `wah_nav_top_active` (1 только на верху); эмулятор — плашка `[A] N/6 [C]` жёлтым (`GOLD_BRIGHT`) в рамке (`GOLD`) на верхнем уровне, внутри подэкранов скрыта; selftest PASS 1888/0 (Z26 +18 проверок), юнит-тесты 26/26, 30.00 FPS; скрины `visual/t0135/`; SPEC §8.0/8.1 + дополнение T-0135; см. reports/T-0135.md.
 
