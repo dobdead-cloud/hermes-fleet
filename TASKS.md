@@ -1671,7 +1671,7 @@ Issue: #102
 
 Итог: `core/nav.c`/`emu_render.c`; тесты t0135/Z26 (1914 checks PASS); скрины visual/t0137/ (254..257).
 
-### T-0139 | agent: vm | status: todo
+### T-0139 | agent: vm | status: doing
 
 Issue: #103
 
