@@ -1640,7 +1640,7 @@ Issue: #99
 Итог: `core/nav.{c,h}` — `WAH_NAV_HINT_TOP` пуст (текста «A/C — РАЗДЕЛЫ» нет), `wah_nav_top_counter` («[A] N/6 [C]»), `wah_nav_top_active` (1 только на верху); эмулятор — плашка `[A] N/6 [C]` жёлтым (`GOLD_BRIGHT`) в рамке (`GOLD`) на верхнем уровне, внутри подэкранов скрыта; selftest PASS 1888/0 (Z26 +18 проверок), юнит-тесты 26/26, 30.00 FPS; скрины `visual/t0135/`; SPEC §8.0/8.1 + дополнение T-0135; см. reports/T-0135.md.
 
 
-### T-0136 | agent: laptop | status: doing
+### T-0136 | agent: laptop | status: done
 
 Issue: #100
 
@@ -1648,3 +1648,5 @@ Issue: #100
 
 Критерий приёмки: комментарий в Issue #100 с сайтом (+ссылкой), цитатой, списком анимаций и путями; `reports/T-0136.md` (5 пунктов).
 Ограничения: сессии только читать; токены не печатать; файлы не менять.
+
+Итог: анимации Джонни делались в SpriteLab — https://spritelab.dev/app (Animate 20 CR / Smart Transform 2 CR); сессия от 14–15.12, набор 8 анимаций (128×160, 16 цветов), файлы `~/projects/speaker/docs/avatar_out/MANIFEST.md` и `docs/avatar_out/*.gif`; см. reports/T-0136.md.
