@@ -1651,7 +1651,7 @@ Issue: #100
 
 Итог: анимации Джонни делались в SpriteLab — https://spritelab.dev/app (Animate 20 CR / Smart Transform 2 CR); сессия от 14–15.12, набор 8 анимаций (128×160, 16 цветов), файлы `~/projects/speaker/docs/avatar_out/MANIFEST.md` и `docs/avatar_out/*.gif`; см. reports/T-0136.md.
 
-### T-0137 | agent: vm | status: review
+### T-0137 | agent: vm | status: done (ревью: принято — selftest 1903/0 и юнит-тесты 26/26 воспроизведены на VM из 6eb5e68; edge=rings−1, мили только малое кольцо, ring 1 снова дальняя цель; скрины сверены глазами)
 
 Issue: #101
 
@@ -1661,7 +1661,7 @@ Issue: #101
 
 Итог: `core/radar.c` edge = rings-1; комментарии/SPEC/TZ_V8; тесты 1903 checks PASS. Скрины visual/t0137/.
 
-### T-0138 | agent: vm | status: review
+### T-0138 | agent: vm | status: done (ревью: принято — selftest 1903/0 и юнит-тесты 26/26 (test_t0135) воспроизведены на VM из 6eb5e68; плашка `[A] ◄ N/6 ► [C]` 82 px в рамке, подэкраны без плашки; скрины сверены глазами)
 
 Issue: #102
 
