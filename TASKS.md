@@ -1671,9 +1671,11 @@ Issue: #102
 
 Итог: `core/nav.c`/`emu_render.c`; тесты t0135/Z26 (1914 checks PASS); скрины visual/t0137/ (254..257).
 
-### T-0139 | agent: vm | status: doing
+### T-0139 | agent: vm | status: review
 
 Issue: #103
+
+Итог: seed миссии от часов (`wah_mission_seed_mix`, эмулятор `SDL_GetTicks64()`, selftest фиксированный), миграция k2 = 1 + mission_no/6 ловушек после волны и отбитой засады (манхэттен >= 6 от игрока), размер засады 1/2/3/4 по номеру; selftest PASS 1926/0, test_mapmission 27226/0.
 
 Спека: `projects/wahagotchi/TZ_V9.md` §1 (владелец, 28.12).
 
