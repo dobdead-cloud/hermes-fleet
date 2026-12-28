@@ -1671,7 +1671,7 @@ Issue: #102
 
 Итог: `core/nav.c`/`emu_render.c`; тесты t0135/Z26 (1914 checks PASS); скрины visual/t0137/ (254..257).
 
-### T-0139 | agent: vm | status: review
+### T-0139 | agent: vm | status: done (ревью: принято — selftest 1926/0 и test_mapmission 27226/0 воспроизведены на VM из 414aea2; seed от часов + override в selftest, миграция k2=1+mission_no/6 после волны и засады, манхэттен>=6, засада 1/2/3/4; Z27 ok)
 
 Issue: #103
 
