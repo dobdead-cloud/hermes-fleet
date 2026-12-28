@@ -1,4 +1,5 @@
 #include <math.h>
+#include <SDL.h>
 #include "emu.h"
 
 #include <stdio.h>
@@ -404,6 +405,14 @@ void emu_reset_progress(Emu *e)
     e->dirty = 0;
 }
 
+/* T-0139: фиксированный seed миссии (--selftest); 0 — от часов. */
+static uint32_t g_mission_seed_override = 0u;
+
+void emu_mission_seed_override(uint32_t seed)
+{
+    g_mission_seed_override = seed;
+}
+
 void emu_init(Emu *e, uint64_t seed, const char *save_path, int fresh)
 {
     int loaded = 0;
@@ -414,6 +423,7 @@ void emu_init(Emu *e, uint64_t seed, const char *save_path, int fresh)
     }
     memset(e, 0, sizeof(*e));
     e->seed = seed;
+    e->mission_seed = g_mission_seed_override; /* T-0139: 0 — от часов */
     e->ritual_prayer_hours = 6; /* T-0119: Молитва по умолчанию 6 ч */
     e->time_mult = 1.0;
     e->sound_on = 1;
@@ -1120,7 +1130,30 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     }
     /* T-0100: в миссиях дверей нет — '+' грузится полом (карты не меняются). */
     wah_walk_disable_doors(&e->walk);
-    (void)wah_mission_init(&e->mission, def, 0, (uint32_t)(e->seed ^ 0x9E3779B9u));
+    /* T-0139: seed миссии — от часов (новый при каждом старте миссии);
+     * в --selftest e->mission_seed фиксированный (детерминизм). */
+    {
+        int mno = wah_mission_default_no(def->id);
+        uint32_t mseed;
+
+        if (mno < 1) {
+            mno = 1;
+        }
+        if (mno > WAH_MISSION_COUNT) {
+            mno = WAH_MISSION_COUNT;
+        }
+        if (e->mission_seed != 0u) {
+            mseed = e->mission_seed;
+        } else {
+            mseed = wah_mission_seed_mix((uint64_t)SDL_GetTicks64(),
+                                         (uint32_t)mno,
+                                         (uint32_t)e->g.marine.level,
+                                         (uint32_t)e->g.progress.missionsDone,
+                                         e->mission_prev_seed);
+        }
+        e->mission_prev_seed = mseed;
+        (void)wah_mission_init(&e->mission, def, mno, mseed);
+    }
     /* T-0100: скрытые одноразовые засады на проходимых тайлах (K=4+(W+H)/20). */
     wah_mission_setup_traps(&e->mission, (int)e->walk.x, (int)e->walk.y);
     /* T-0105: цели-точки миссии (ОСМОТРЕТЬ/ВКЛЮЧИТЬ/ОТКЛЮЧИТЬ) + objects[] карты. */

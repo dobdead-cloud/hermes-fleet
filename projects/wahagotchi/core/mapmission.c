@@ -603,6 +603,8 @@ void wah_mission_setup_traps(wah_mission *m, int sx, int sy)
     }
     m->trap_count = 0u;
     m->traps_triggered = 0u;
+    m->trap_start_x = (uint8_t)sx;
+    m->trap_start_y = (uint8_t)sy;
     k = wah_mission_trap_count_calc(W, H);
     if (k > (int)WAH_MISSION_MAX_TRAPS) {
         k = (int)WAH_MISSION_MAX_TRAPS;
@@ -641,6 +643,168 @@ int wah_mission_trap_check(wah_mission *m, int x, int y)
         }
     }
     return 0;
+}
+
+/* T-0139: seed миссии от часов. mix32 от свёрнутых clock/no/level/done/prev. */
+uint32_t wah_mission_seed_mix(uint64_t clock_ms, uint32_t mission_no,
+                              uint32_t level, uint32_t missions_done,
+                              uint32_t prev_seed)
+{
+    uint32_t h = (uint32_t)((clock_ms >> 32) ^ clock_ms);
+
+    h ^= mission_no * 0x9E3779B1u;
+    h ^= level * 0x85EBCA6Bu;
+    h ^= missions_done * 0xC2B2AE35u;
+    h ^= prev_seed;
+    h ^= h >> 16;
+    h *= 0x7FEB352Du;
+    h ^= h >> 15;
+    h *= 0x846CA68Bu;
+    h ^= h >> 16;
+    return (h != 0u) ? h : 0x9E3779B9u;
+}
+
+/* T-0139: тайл годится для перестановки ловушки при миграции. */
+static int trap_migrate_tile_ok(const wah_mission *m, int x, int y, int px,
+                                int py)
+{
+    int i;
+
+    if (trap_excluded(m, x, y, (int)m->trap_start_x, (int)m->trap_start_y)) {
+        return 0;
+    }
+    {
+        int dx = x - px;
+        int dy = y - py;
+
+        if (dx < 0) {
+            dx = -dx;
+        }
+        if (dy < 0) {
+            dy = -dy;
+        }
+        if (dx + dy < WAH_MISSION_TRAP_MIGRATE_DIST) {
+            return 0;
+        }
+    }
+    for (i = 0; i < (int)m->goal_point_count; i++) {
+        if ((int)m->goal_point_x[i] == x && (int)m->goal_point_y[i] == y) {
+            return 0;
+        }
+    }
+    for (i = 0; i < (int)m->trap_count; i++) {
+        if (m->trap_armed[i] && (int)m->trap_x[i] == x &&
+            (int)m->trap_y[i] == y) {
+            return 0;
+        }
+    }
+    for (i = 0; i < (int)m->mob_count; i++) {
+        if (m->mobs[i].alive && (int)m->mobs[i].x == x &&
+            (int)m->mobs[i].y == y) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int wah_mission_migrate_traps(wah_mission *m, int px, int py)
+{
+    static uint8_t cand_x[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+    static uint8_t cand_y[WAH_MAP_MAX_DIM * WAH_MAP_MAX_DIM];
+    uint8_t armed[WAH_MISSION_MAX_TRAPS];
+    uint8_t orig_x[WAH_MISSION_MAX_TRAPS];
+    uint8_t orig_y[WAH_MISSION_MAX_TRAPS];
+    const wah_map_def *def;
+    int W;
+    int H;
+    int armed_n = 0;
+    int k2;
+    int i;
+    int n = 0;
+    int done = 0;
+
+    if (m == NULL || m->def == NULL || m->def->rows == NULL) {
+        return 0;
+    }
+    if (m->mission_done || m->failed) {
+        return 0;
+    }
+    def = m->def;
+    W = (int)def->width;
+    H = (int)def->height;
+    if (W * H > (int)sizeof(cand_x)) {
+        return 0;
+    }
+    k2 = 1 + (int)m->mission_no / 6;
+    if (k2 > (int)WAH_MISSION_MAX_TRAPS) {
+        k2 = (int)WAH_MISSION_MAX_TRAPS;
+    }
+    for (i = 0; i < (int)m->trap_count; i++) {
+        if (m->trap_armed[i]) {
+            armed[armed_n++] = (uint8_t)i;
+        }
+    }
+    if (armed_n == 0) {
+        return 0;
+    }
+    if (k2 > armed_n) {
+        k2 = armed_n;
+    }
+    /* Снимаем k2 случайных ещё не сработавших ловушек. */
+    for (i = 0; i < k2; i++) {
+        int j = i + (int)(ms_rand(m) % (uint32_t)(armed_n - i));
+        uint8_t tmp = armed[i];
+
+        armed[i] = armed[j];
+        armed[j] = tmp;
+        m->trap_armed[armed[i]] = 0u;
+        orig_x[i] = m->trap_x[armed[i]];
+        orig_y[i] = m->trap_y[armed[i]];
+    }
+    for (i = 0; i < W * H; i++) {
+        int x = i % W;
+        int y = i / W;
+        int skip = 0;
+        int j;
+
+        if (!trap_migrate_tile_ok(m, x, y, px, py)) {
+            continue;
+        }
+        /* Снятая ловушка не возвращается на свой старый тайл. */
+        for (j = 0; j < k2; j++) {
+            if (x == (int)orig_x[j] && y == (int)orig_y[j]) {
+                skip = 1;
+                break;
+            }
+        }
+        if (skip) {
+            continue;
+        }
+        cand_x[n] = (uint8_t)x;
+        cand_y[n] = (uint8_t)y;
+        n++;
+    }
+    for (i = 0; i < k2 && n > 0; i++) {
+        int j = (int)(ms_rand(m) % (uint32_t)n);
+        int ti = (int)armed[i];
+
+        m->trap_x[ti] = cand_x[j];
+        m->trap_y[ti] = cand_y[j];
+        m->trap_armed[ti] = 1u;
+        cand_x[j] = cand_x[n - 1];
+        cand_y[j] = cand_y[n - 1];
+        n--;
+        done++;
+    }
+    /* Не хватило плиток — снятые ловушки возвращаем на место. */
+    for (i = done; i < k2; i++) {
+        int ti = (int)armed[i];
+
+        m->trap_x[ti] = orig_x[i];
+        m->trap_y[ti] = orig_y[i];
+        m->trap_armed[ti] = 1u;
+    }
+    return done;
 }
 
 /* T-0105: цели-точки. */
@@ -956,7 +1120,13 @@ int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
     if (m == NULL || m->def == NULL) {
         return 0;
     }
-    want = (m->mission_no >= 4u) ? 2 : 1;
+    want = 1 + ((int)m->mission_no - 1) / 5; /* T-0139: 1/2/3/4 по номеру */
+    if (want < 1) {
+        want = 1;
+    }
+    if (want > 4) {
+        want = 4;
+    }
     for (k = 0; k < 4 && got < want; k++) {
         int nx = px + adx[k];
         int ny = py + ady[k];
@@ -1023,6 +1193,11 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
     }
     if (m->failed) {
         return;
+    }
+    /* T-0139: засада отбита — часть ловушек уходит с насиженных точек. */
+    if (m->ambush_migrate_pending) {
+        m->ambush_migrate_pending = 0u;
+        (void)wah_mission_migrate_traps(m, px, py);
     }
     /* T-0100: общий таймер миссии тикает всегда (на плашке-паузе эмулятор
      * update не зовёт). T-0115: пока идёт засада (ambush_active) — таймер
@@ -1101,6 +1276,7 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
             m->phase = WAH_WAVE_IDLE;
             m->timer_ms = m->timer_total_ms;
             m->waves_cleared++;
+            (void)wah_mission_migrate_traps(m, px, py); /* T-0139: после зачистки */
         }
         break;
     default:
@@ -1199,6 +1375,7 @@ int wah_mission_kill_mob_at(wah_mission *m, int x, int y)
         }
         if (m->ambush_left == 0u) {
             m->ambush_active = 0u;
+            m->ambush_migrate_pending = 1u; /* T-0139: отбитая засада */
         }
     }
     if (m->wave_alive == 0u && m->wave_spawned >= m->wave_total &&

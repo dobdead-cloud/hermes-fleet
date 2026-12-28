@@ -312,6 +312,10 @@ typedef struct Emu {
     int dirty;
     double last_save_ms;
     uint64_t seed;
+    /* T-0139: seed миссии. 0 — от часов (новый при каждом старте миссии);
+     * --selftest задаёт фиксированный (детерминизм тестов). */
+    uint32_t mission_seed;
+    uint32_t mission_prev_seed;
 
     uint32_t epoch;
     double epoch_acc_ms;
@@ -423,6 +427,8 @@ typedef struct Emu {
 } Emu;
 
 void emu_init(Emu *e, uint64_t seed, const char *save_path, int fresh);
+/* T-0139: фиксированный seed миссии для --selftest (0 — от часов). */
+void emu_mission_seed_override(uint32_t seed);
 void emu_finish_boot(Emu *e);
 void emu_update(Emu *e, double dt_ms);
 void emu_button_down(Emu *e, int button);

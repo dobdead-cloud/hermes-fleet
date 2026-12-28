@@ -26,6 +26,7 @@ struct wah_game;
 /* T-0100: скрытые одноразовые засады K = 4 + (W+H)/20. */
 #define WAH_MISSION_MAX_TRAPS 16
 #define WAH_MISSION_TRAP_DIST 3
+#define WAH_MISSION_TRAP_MIGRATE_DIST 6 /* T-0139: манхэттен от игрока при перестановке */
 /* T-0109: провал по времени — боец жив, HP = min(текущее, 20% maxHP). */
 #define WAH_MISSION_FAIL_HP_MAX_PCT 20
 #define WAH_MISSION_MARKERS 3
@@ -125,6 +126,10 @@ typedef struct {
     uint16_t ambushes_sprung;
     uint8_t ambush_active; /* 1 — засадники живы, ходьба заблокирована */
     uint8_t ambush_left;
+    /* T-0139: точка старта миссии (для перестановки ловушек). */
+    uint8_t trap_start_x;
+    uint8_t trap_start_y;
+    uint8_t ambush_migrate_pending; /* T-0139: засада отбита — переставить ловушки */
     /* T-0113: итог броска на реликвию (d100 1..100) и гарантия (relic-цель). */
     uint8_t reward_relic_guaranteed;
     uint8_t reward_relic_roll;
@@ -187,6 +192,17 @@ int wah_mission_trap_check(wah_mission *m, int x, int y);
 /* После [B]: 1 генокрад (2 при mission_no >= 4) на ближайших свободных
  * соседних тайлах; ambush_active=1 — ходьба заблокирована, пока живы. */
 int wah_mission_ambush_spawn(wah_mission *m, int px, int py);
+/* T-0139: миграция ловушек. k2 = 1 + mission_no/6 несработавших ловушек
+ * снимаются и переставляются в случайные допустимые тайлы на манхэттене
+ * >= WAH_MISSION_TRAP_MIGRATE_DIST от игрока (px,py); не цель-точка, не
+ * объект/выход/старт, не '!'. Возвращает число переставленных ловушек. */
+int wah_mission_migrate_traps(wah_mission *m, int px, int py);
+/* T-0139: seed миссии от часов — mix32(clock_ms ^ mission_no ^ level ^
+ * missions_done ^ prev_seed). Порт: плата берёт clock_ms из esp_timer, эмулятор
+ * из SDL_GetTicks64(), --selftest задаёт seed явно (детерминизм). */
+uint32_t wah_mission_seed_mix(uint64_t clock_ms, uint32_t mission_no,
+                              uint32_t level, uint32_t missions_done,
+                              uint32_t prev_seed);
 /* Бой на карте идёт: волна HUNT или засада (автоогонь/ближний бой). */
 int wah_mission_combat_active(const wah_mission *m);
 

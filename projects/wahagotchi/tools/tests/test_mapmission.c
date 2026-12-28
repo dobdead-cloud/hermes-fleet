@@ -459,8 +459,8 @@ static void test_t0100(void)
     CHECK(m.ambush_active == 0u && m.ambush_left == 0u);
     CHECK(wah_mission_walk_allowed(&m) == 1);
 
-    /* mission_no >= 4 -> 2 генокрада вплотную. */
-    CHECK(wah_mission_init(&m, &TEST_MAP, 4, 9u) == 1);
+    /* mission_no 6 -> 2 генокрада вплотную (T-0139: 1/2/3/4 по номеру). */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 6, 9u) == 1);
     CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 2);
     CHECK(m.mob_count == 2u && m.ambush_left == 2u && m.ambush_active == 1u);
     CHECK((int)m.mobs[0].x != (int)m.mobs[1].x ||
@@ -873,6 +873,169 @@ static void test_t0115(void)
     CHECK(m.time_left_ms == 500.0);
 }
 
+/* T-0139: seed миссии от часов, миграция ловушек, размер засады. */
+static void test_t0139(void)
+{
+    wah_mission m;
+    int i;
+    int n;
+    int changed;
+
+    /* seed: разные часы → разные, одинаковые входы → один и тот же. */
+    CHECK(wah_mission_seed_mix(1000u, 1u, 5u, 3u, 77u) !=
+          wah_mission_seed_mix(1001u, 1u, 5u, 3u, 77u));
+    CHECK(wah_mission_seed_mix(1000u, 1u, 5u, 3u, 77u) ==
+          wah_mission_seed_mix(1000u, 1u, 5u, 3u, 77u));
+    CHECK(wah_mission_seed_mix(1000u, 1u, 5u, 3u, 77u) !=
+          wah_mission_seed_mix(1000u, 2u, 5u, 3u, 77u));
+    CHECK(wah_mission_seed_mix(1000u, 1u, 5u, 3u, 77u) !=
+          wah_mission_seed_mix(1000u, 1u, 5u, 3u, 78u));
+    CHECK(wah_mission_seed_mix(1000u, 1u, 5u, 3u, 77u) != 0u);
+
+    /* Два seed → разные наборы ловушек; один seed → одинаковые. */
+    {
+        uint8_t ax[WAH_MISSION_MAX_TRAPS];
+        uint8_t ay[WAH_MISSION_MAX_TRAPS];
+        int na;
+
+        CHECK(wah_mission_init(&m, &TEST_MAP, 1, 111u) == 1);
+        wah_mission_setup_traps(&m, 1, 1);
+        na = (int)m.trap_count;
+        CHECK(na >= 4);
+        for (i = 0; i < na; i++) {
+            ax[i] = m.trap_x[i];
+            ay[i] = m.trap_y[i];
+        }
+        CHECK(wah_mission_init(&m, &TEST_MAP, 1, 111u) == 1);
+        wah_mission_setup_traps(&m, 1, 1);
+        changed = 0;
+        for (i = 0; i < na; i++) {
+            if (m.trap_x[i] != ax[i] || m.trap_y[i] != ay[i]) {
+                changed++;
+            }
+        }
+        CHECK(changed == 0);
+        CHECK(wah_mission_init(&m, &TEST_MAP, 1, 222u) == 1);
+        wah_mission_setup_traps(&m, 1, 1);
+        changed = 0;
+        for (i = 0; i < na; i++) {
+            if (m.trap_x[i] != ax[i] || m.trap_y[i] != ay[i]) {
+                changed++;
+            }
+        }
+        CHECK(changed > 0);
+    }
+
+    /* Размер засады по номеру: 1 (1–5), 2 (6–10), 3 (11–15), 4 (16–20). */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 1, 9u) == 1);
+    CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 1);
+    CHECK(wah_mission_init(&m, &TEST_MAP, 5, 9u) == 1);
+    CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 1);
+    CHECK(wah_mission_init(&m, &TEST_MAP, 6, 9u) == 1);
+    CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 2);
+    CHECK(wah_mission_init(&m, &TEST_MAP, 1, 9u) == 1);
+    m.mission_no = 11u; /* init пока клампит на 6; T-0141 расширит кампанию */
+    CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 3);
+    CHECK(wah_mission_init(&m, &TEST_MAP, 1, 9u) == 1);
+    m.mission_no = 16u;
+    CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 4);
+
+    /* Миграция напрямую: k2 = 1 + mission_no/6, манхэттен >= 6 от игрока. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 1, 321u) == 1);
+    wah_mission_setup_traps(&m, 1, 1);
+    n = (int)m.trap_count;
+    {
+        uint8_t ox[WAH_MISSION_MAX_TRAPS];
+        uint8_t oy[WAH_MISSION_MAX_TRAPS];
+
+        for (i = 0; i < n; i++) {
+            ox[i] = m.trap_x[i];
+            oy[i] = m.trap_y[i];
+        }
+        CHECK(wah_mission_migrate_traps(&m, 1, 1) == 1);
+        changed = 0;
+        for (i = 0; i < n; i++) {
+            if (m.trap_x[i] != ox[i] || m.trap_y[i] != oy[i]) {
+                int dx = (int)m.trap_x[i] - 1;
+                int dy = (int)m.trap_y[i] - 1;
+
+                if (dx < 0) {
+                    dx = -dx;
+                }
+                if (dy < 0) {
+                    dy = -dy;
+                }
+                CHECK(dx + dy >= WAH_MISSION_TRAP_MIGRATE_DIST);
+                CHECK(!(m.trap_x[i] == m.trap_start_x &&
+                        m.trap_y[i] == m.trap_start_y));
+                CHECK(wah_mission_goal_point_at(&m, (int)m.trap_x[i],
+                                                (int)m.trap_y[i]) < 0);
+                changed++;
+            }
+        }
+        CHECK(changed == 1);
+    }
+
+    /* После зачистки волны (BREATHE→IDLE) 1–2 ловушки меняют координаты. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 6, 321u) == 1);
+    wah_mission_setup_traps(&m, 1, 1);
+    n = (int)m.trap_count;
+    {
+        uint8_t ox[WAH_MISSION_MAX_TRAPS];
+        uint8_t oy[WAH_MISSION_MAX_TRAPS];
+
+        for (i = 0; i < n; i++) {
+            ox[i] = m.trap_x[i];
+            oy[i] = m.trap_y[i];
+        }
+        m.timer_ms = 1e9;
+        m.phase = WAH_WAVE_CLEAR;
+        m.wave_alive = 0u;
+        m.wave_spawned = m.wave_total;
+        wah_mission_update(&m, 16.0, 1, 1);
+        CHECK(m.phase == WAH_WAVE_BREATHE);
+        wah_mission_update(&m, WAH_WAVE_BREATHE_MS + 50.0, 1, 1);
+        CHECK(m.phase == WAH_WAVE_IDLE);
+        CHECK(m.waves_cleared == 1u);
+        changed = 0;
+        for (i = 0; i < n; i++) {
+            if (m.trap_x[i] != ox[i] || m.trap_y[i] != oy[i]) {
+                changed++;
+            }
+        }
+        CHECK(changed >= 1 && changed <= 2);
+    }
+
+    /* После отбитой засады (kill_mob -> pending -> update) тоже миграция. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 1, 555u) == 1);
+    wah_mission_setup_traps(&m, 1, 1);
+    n = (int)m.trap_count;
+    CHECK(wah_mission_ambush_spawn(&m, 5, 5) == 1);
+    CHECK(m.ambush_migrate_pending == 0u);
+    CHECK(wah_mission_kill_mob_at(&m, (int)m.mobs[0].x, (int)m.mobs[0].y) == 1);
+    CHECK(m.ambush_migrate_pending == 1u);
+    {
+        uint8_t ox[WAH_MISSION_MAX_TRAPS];
+        uint8_t oy[WAH_MISSION_MAX_TRAPS];
+
+        for (i = 0; i < n; i++) {
+            ox[i] = m.trap_x[i];
+            oy[i] = m.trap_y[i];
+        }
+        m.timer_ms = 1e9;
+        m.phase = WAH_WAVE_IDLE;
+        wah_mission_update(&m, 16.0, 5, 5);
+        CHECK(m.ambush_migrate_pending == 0u);
+        changed = 0;
+        for (i = 0; i < n; i++) {
+            if (m.trap_x[i] != ox[i] || m.trap_y[i] != oy[i]) {
+                changed++;
+            }
+        }
+        CHECK(changed == 1);
+    }
+}
+
 int main(void)
 {
     test_table();
@@ -885,6 +1048,7 @@ int main(void)
     test_t0113();
     test_t0114();
     test_t0115();
+    test_t0139();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

@@ -962,6 +962,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     }
 
     /* ==== A. STATE_TITLE, карусель, 7 страниц, подэкраны, timeScale 60x ==== */
+    emu_mission_seed_override((uint32_t)(seed ^ 0x9E3779B9u)); /* T-0139: seed миссии фиксирован */
     emu_init(&e, seed, save_path[0] != '\0' ? save_path : NULL, 1);
     t_check(&t, e.g.state == ST_BOOT, "A: старт в ST_BOOT");
     t_frames(&t, 22, 1);
@@ -5423,9 +5424,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
 
-        /* mission_no >= 4 -> 2 засадника. */
+        /* mission_no 6 -> 2 засадника (T-0139: 1/2/3/4 по номеру 1–5/6–10/11–15/16–20). */
         t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: перезаход (2 засадника)");
-        e.mission.mission_no = 4u;
+        e.mission.mission_no = 6u;
         selftest_place(&e.walk, (int)e.mission.trap_x[0], (int)e.mission.trap_y[0], 0);
         t_frames(&t, 1, 0);
         t_plaque_c(&t);
@@ -9787,6 +9788,149 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z26: T-0135 в Досье строки-счётчика нет");
         t_shot(&t, "t0135_dossier");
         WAH_PRINTF("selftest: Z26 T-0135/T-0138 counter [A] < N/6 > [C] gold+frame on top, none inside=ok\n");
+    }
+
+    /* ==== Z27. T-0139: seed миссии от часов + миграция ловушек ==== */
+    {
+        uint32_t s1;
+        uint32_t s2;
+        uint8_t ax[WAH_MISSION_MAX_TRAPS];
+        uint8_t ay[WAH_MISSION_MAX_TRAPS];
+        int na;
+        int i;
+        int same;
+
+        s1 = wah_mission_seed_mix(1000u, 1u, 5u, 3u, 77u);
+        s2 = wah_mission_seed_mix(1001u, 1u, 5u, 3u, 77u);
+        t_check(&t, s1 != s2, "Z27: T-0139 seed от часов — разные часы → разные seed");
+        t_check(&t, wah_mission_seed_mix(1000u, 1u, 5u, 3u, 77u) == s1,
+                "Z27: T-0139 один seed → одинаковый");
+
+        /* Два разных seed → разные наборы ловушек; один seed → те же. */
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.mission_seed = 111u;
+        t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
+                "Z27: T-0139 вход в tut3 (seed A)");
+        na = (int)e.mission.trap_count;
+        for (i = 0; i < na; i++) {
+            ax[i] = e.mission.trap_x[i];
+            ay[i] = e.mission.trap_y[i];
+        }
+        t_check(&t, na >= 4, "Z27: T-0139 ловушки расставлены");
+
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.mission_seed = 111u;
+        t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
+                "Z27: T-0139 перезаход тот же seed");
+        same = 1;
+        for (i = 0; i < na && i < (int)e.mission.trap_count; i++) {
+            if ((int)e.mission.trap_x[i] != (int)ax[i] ||
+                (int)e.mission.trap_y[i] != (int)ay[i]) {
+                same = 0;
+            }
+        }
+        t_check(&t, same && (int)e.mission.trap_count == na,
+                "Z27: T-0139 один seed → те же точки ловушек");
+
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        e.mission_seed = 222u;
+        t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
+                "Z27: T-0139 вход в tut3 (seed B)");
+        same = 1;
+        for (i = 0; i < na && i < (int)e.mission.trap_count; i++) {
+            if ((int)e.mission.trap_x[i] != (int)ax[i] ||
+                (int)e.mission.trap_y[i] != (int)ay[i]) {
+                same = 0;
+            }
+        }
+        t_check(&t, !same, "Z27: T-0139 другой seed → другие точки ловушек");
+
+        /* Ловушки не на старте / целях / выходе / '!'. */
+        {
+            int bad = 0;
+            int W = (int)e.mission.def->width;
+            int H = (int)e.mission.def->height;
+
+            for (i = 0; i < (int)e.mission.trap_count; i++) {
+                int x = (int)e.mission.trap_x[i];
+                int y = (int)e.mission.trap_y[i];
+
+                if (x == (int)e.mission.trap_start_x &&
+                    y == (int)e.mission.trap_start_y) {
+                    bad++;
+                }
+                if (wah_mission_goal_point_at(&e.mission, x, y) >= 0) {
+                    bad++;
+                }
+                if (x < 0 || y < 0 || x >= W || y >= H) {
+                    bad++;
+                } else {
+                    char ch = e.mission.def->rows[y * W + x];
+                    if (ch == '!' || ch == '#' || ch == '^') {
+                        bad++;
+                    }
+                }
+            }
+            t_check(&t, bad == 0, "Z27: T-0139 ловушки не на старте/целях/выходе/'!'");
+        }
+
+        /* Зачистка волны → миграция: 1–2 ловушки сменили координаты, >= 6 от игрока. */
+        {
+            uint8_t bx[WAH_MISSION_MAX_TRAPS];
+            uint8_t by[WAH_MISSION_MAX_TRAPS];
+            int bc = (int)e.mission.trap_count;
+            int changed = 0;
+
+            for (i = 0; i < bc; i++) {
+                bx[i] = e.mission.trap_x[i];
+                by[i] = e.mission.trap_y[i];
+            }
+            e.mission.phase = WAH_WAVE_CLEAR;
+            e.mission.wave_alive = 0u;
+            e.mission.wave_spawned = e.mission.wave_total;
+            wah_mission_update(&e.mission, 16.0, (int)e.walk.x, (int)e.walk.y);
+            wah_mission_update(&e.mission, WAH_WAVE_BREATHE_MS + 100.0, (int)e.walk.x,
+                               (int)e.walk.y);
+            t_check(&t, e.mission.phase == WAH_WAVE_IDLE,
+                    "Z27: T-0139 волна зачищена → IDLE");
+            for (i = 0; i < bc; i++) {
+                if (e.mission.trap_x[i] != bx[i] || e.mission.trap_y[i] != by[i]) {
+                    changed++;
+                }
+            }
+            t_check(&t, changed >= 1 && changed <= 2,
+                    "Z27: T-0139 после волны 1–2 ловушки сменили координаты");
+            {
+                int near = 0;
+
+                for (i = 0; i < bc; i++) {
+                    int dx = (int)e.mission.trap_x[i] - (int)e.walk.x;
+                    int dy = (int)e.mission.trap_y[i] - (int)e.walk.y;
+
+                    if (dx < 0) {
+                        dx = -dx;
+                    }
+                    if (dy < 0) {
+                        dy = -dy;
+                    }
+                    if (e.mission.trap_armed[i] &&
+                        dx + dy < WAH_MISSION_TRAP_MIGRATE_DIST) {
+                        near++;
+                    }
+                }
+                t_check(&t, near == 0,
+                        "Z27: T-0139 после миграции ловушки не ближе 6 от игрока");
+            }
+        }
+        emu_map_stop(&e);
+        e.g.state = ST_MAIN;
+        e.page = EMU_PAGE_BRIDGE;
+        WAH_PRINTF("selftest: Z27 T-0139 mission seed from clock + trap migration=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
