@@ -86,8 +86,8 @@
 #define EMU_HINT_TOP WAH_NAV_HINT_TOP
 #define EMU_HINT_SUB WAH_NAV_HINT_SUB
 #define EMU_NAV_ANIM_MS 180.0 /* шторка входа/выхода подэкрана, реальные мс */
-/* T-0135: плашка счётчика разделов «[A] N/6 [C]» на верхнем уровне — жёлтым
- * в рамке; в подэкранах скрыта (WAH_NAV_HINT_TOP пуст). */
+/* T-0135/T-0138: плашка счётчика разделов «[A] ◄ N/6 ► [C]» на верхнем уровне —
+ * жёлтым в рамке (стрелки вернули, [A]/[C] рядом с ними); в подэкранах скрыта. */
 #define EMU_COUNTER_Y 221
 #define EMU_COUNTER_H 11
 #define EMU_COUNTER_PAD 6

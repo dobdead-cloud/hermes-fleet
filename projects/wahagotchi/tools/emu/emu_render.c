@@ -1479,10 +1479,12 @@ static void render_footer(Emu *e, const char *hint)
     int depth = emu_nav_depth(e);
     int w;
     int x;
+    int total;
+    int lx;
 
-    /* T-0135: на верхнем уровне текста «A/C — РАЗДЕЛЫ» нет — внизу плашка
-     * «[A] N/6 [C]» жёлтым в рамке (A/C листают разделы); подэкран — своя
-     * подсказка или стандартная, плашка скрыта. */
+    /* T-0135/T-0138: на верхнем уровне текста «A/C — РАЗДЕЛЫ» нет — внизу плашка
+     * «[A] ◄ N/6 ► [C]» жёлтым в рамке (A/C листают разделы, стрелки вернули);
+     * подэкран — своя подсказка или стандартная, плашка скрыта. */
     hint = wah_nav_hint(depth, hint);
     if (hint != NULL && hint[0] != '\0') {
         fb_text_center(e, 211, hint, color_shade(EMU_COL_FG, 70), 1);
@@ -1492,12 +1494,23 @@ static void render_footer(Emu *e, const char *hint)
     }
     wah_nav_top_counter(e->page, buf, sizeof(buf));
     w = emu_utf8_chars(buf) * 6;
-    x = (EMU_W - w) / 2;
-    fb_rect(e, x - EMU_COUNTER_PAD, EMU_COUNTER_Y, w + EMU_COUNTER_PAD * 2, EMU_COUNTER_H,
+    /* [A](18) + 2 + ◄(4) + 2 + счётчик + 2 + ►(4) + 2 + [C](18) */
+    total = 18 + 2 + 4 + 2 + w + 2 + 4 + 2 + 18;
+    x = (EMU_W - total) / 2;
+    fb_rect(e, x - EMU_COUNTER_PAD, EMU_COUNTER_Y, total + EMU_COUNTER_PAD * 2, EMU_COUNTER_H,
             EMU_COL_DARK);
-    fb_frame(e, x - EMU_COUNTER_PAD, EMU_COUNTER_Y, w + EMU_COUNTER_PAD * 2, EMU_COUNTER_H,
+    fb_frame(e, x - EMU_COUNTER_PAD, EMU_COUNTER_Y, total + EMU_COUNTER_PAD * 2, EMU_COUNTER_H,
              EMU_COL_GOLD);
-    fb_text(e, x, EMU_COUNTER_Y + 2, buf, EMU_COL_GOLD_BRIGHT, 1);
+    lx = x;
+    fb_text(e, lx, EMU_COUNTER_Y + 2, "[A]", EMU_COL_GOLD_BRIGHT, 1);
+    lx += 18 + 2;
+    draw_tri(e, lx, EMU_COUNTER_Y + 2, -1, EMU_COL_GOLD_BRIGHT);
+    lx += 4 + 2;
+    fb_text(e, lx, EMU_COUNTER_Y + 2, buf, EMU_COL_GOLD_BRIGHT, 1);
+    lx += w + 2;
+    draw_tri(e, lx, EMU_COUNTER_Y + 2, 1, EMU_COL_GOLD_BRIGHT);
+    lx += 4 + 2;
+    fb_text(e, lx, EMU_COUNTER_Y + 2, "[C]", EMU_COL_GOLD_BRIGHT, 1);
 }
 
 static void render_toast(Emu *e)
@@ -3270,7 +3283,7 @@ static void render_radar(Emu *e)
             /* T-0124/T-0134: круги-индикаторы состояния вокруг целей отменены;
              * остаётся только затухание (цвет блипа: яркая/тусклая/еле видно).
              * T-0134 (доп. владельца 24.12): мили-цели (ring 1 и ближе,
-             * point_blank) — КРАСНЫЙ КРУГ вокруг блипа («подошли вплотную»),
+             * point_blank — малое кольцо rings-1) — КРАСНЫЙ КРУГ вокруг блипа («подошли вплотную»),
              * не крестик; урон им наносится авто-мили без патронов и нагрева.
              * Крестик — только на цели в луче ВНЕ мили-зоны. */
             if (wah_radar_blip_point_blank(r, b)) {

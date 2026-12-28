@@ -40,13 +40,13 @@ uint32_t wah_combat_reload_ms(int weapon_id);
 void wah_combat_radar_default_loadout(struct wah_game *g);
 void wah_combat_radar_loadout(struct wah_game *g, int weapon_id);
 int wah_combat_blip_in_beam(const struct wah_game *g, const wah_blip *b);
-/* T-0124/T-0134: цель под крестиком — ближайший в секторе луча ±22° (индекс
- * или -1) НЕ в мили-зоне (ring 1/point_blank — мили-цель, крестика нет; доп.
- * владельца 24.12); вне луча — не цель. В melee_only ствола нет — крестика нет
+/* T-0124/T-0134/T-0137: цель под крестиком — ближайший в секторе луча ±22° (индекс
+ * или -1) НЕ в мили-зоне (point_blank = малое кольцо rings-1 — мили-цель, крестика
+ * нет); вне луча — не цель. В melee_only ствола нет — крестика нет
  * никогда (ближних бьёт авто-мили). */
 int wah_combat_aim_target(const struct wah_game *g);
 /* T-0134 (поправка 24.12): ближняя мили-цель — активный блип в мили-зоне
- * (wah_radar_blip_point_blank, ring 1 и ближе), ближайший к центру; -1 если
+ * (wah_radar_blip_point_blank, малое кольцо rings-1), ближайший к центру; -1 если
  * таких нет. Луч для мили-цели не важен. */
 int wah_combat_melee_target(const struct wah_game *g);
 /* T-0134 (поправка 24.12): мили-удар [B] по ближней цели (не автоматический) —

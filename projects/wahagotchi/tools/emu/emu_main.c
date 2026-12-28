@@ -7110,8 +7110,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.auspex_ms = 0u;
         e.g.radar.elapsed_ms = 400u;
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 90u, 1u, 0u);
-        set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 2u), 100u, 270u,
-                 0u, 99999u); /* ring 1 (R≈46 из 78): ближний бой, но ВНЕ луча */
+        set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 100u, 270u,
+                 0u, 99999u); /* T-0137: малое кольцо (ring 2 из 3): ближний бой, но ВНЕ луча */
         e.g.radar.blip_count = 2u;
         e.g.radar.beam_angle = 90u;
         e.g.radar.heat = 0u;
@@ -7119,7 +7119,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.reload_until_ms = 0u;
         t_check(&t, wah_radar_blip_point_blank(&e.g.radar, &e.g.radar.blips[1]) == 1u &&
                         wah_radar_blip_point_blank(&e.g.radar, &e.g.radar.blips[0]) == 0u,
-                "Z8: T-0111 — ближний бой = ring 1 (среднее кольцо), ring 0 — нет");
+                "Z8: T-0137 — ближний бой = малое кольцо (ring rings-1), ring 1/0 — нет");
         t_check(&t, wah_radar_blip_state(&e.g.radar, &e.g.radar.blips[1]) == 2u,
                 "Z8: T-0111 — блип на ring 1 виден постоянно (не затухает)");
         t_check(&t, wah_combat_aim_target(&e.g) == 0,
@@ -8552,7 +8552,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         clear_radar_blips(&e.g);
         e.g.radar.elapsed_ms = 400u;
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 88u, 1u, 0u); /* дальняя в луче */
-        set_blip(&e.g, 1, WAH_BLIP_SINGLE, 1u, 100u, 96u, 1u, 0u); /* ближняя в луче */
+        set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 100u, 96u, 1u, 0u); /* ближняя (малое кольцо) в луче */
         e.g.radar.blip_count = 2u;
         e.g.radar.beam_angle = 90u;
         e.g.radar.heat = 0u;
@@ -8953,7 +8953,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
          * — [B] стреляет по крестику в луче. */
         clear_radar_blips(&e.g);
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 90u, 1u, 500u); /* яркая, окно крита истекло */
-        set_blip(&e.g, 1, WAH_BLIP_SINGLE, 1u, 100u, 270u, 0u, 99999u);
+        set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 100u, 270u, 0u, 99999u);
         e.g.radar.blip_count = 2u;
         e.g.radar.beam_angle = 90u;
         t_check(&t, wah_combat_blip_in_beam(&e.g, &e.g.radar.blips[0]) == 1 &&
@@ -8970,7 +8970,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.flash_text[0] = '\0';
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, 198 - 14, 122 - 14, 198 + 14, 122 + 14, EMU_COL_WHITE) > 8 &&
-                        zone_color_pixels(&e, 74 - 14, 122 - 14, 74 + 14, 122 + 14,
+                        zone_color_pixels(&e, 106 - 8, 122 - 8, 106 + 8, 122 + 8,
                                           EMU_COL_WHITE) == 0,
                 "Z21: T-0134 — визуал: крестик на дальней в луче, на ближнем вне луча пусто");
         t_shot(&t, "t0134_crosshair_in_beam");
@@ -9006,7 +9006,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.flash_text[0] = '\0';
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, 198 - 14, 122 - 14, 198 + 14, 122 + 14, EMU_COL_WHITE) == 0 &&
-                        zone_color_pixels(&e, 74 - 14, 122 - 14, 74 + 14, 122 + 14, EMU_COL_WHITE) == 0,
+                        zone_color_pixels(&e, 106 - 8, 122 - 8, 106 + 8, 122 + 8, EMU_COL_WHITE) == 0,
                 "Z21: T-0134 — визуал: луч ушёл — крестиков нет");
         t_shot(&t, "t0134_target_out_beam");
         {
@@ -9023,7 +9023,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.blips[1].hp = 100u;
         e.g.radar.blips[1].max_hp = 100u;
         e.g.radar.blips[1].kind = WAH_BLIP_SINGLE;
-        e.g.radar.blips[1].ring = 1u;
+        e.g.radar.blips[1].ring = (uint8_t)(e.g.radar.rings - 1u);
         e.g.radar.blips[1].angle = 270u;
         e.g.radar.blips[1].lit = 0u;
         e.g.radar.blips[1].lit_age_ms = 99999u;
@@ -9043,9 +9043,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.flash_until_ms = 0u;
         e.flash_text[0] = '\0';
         emu_render(&e);
-        t_check(&t, zone_color_pixels(&e, 74 - 16, 122 - 16, 74 + 16, 122 + 16,
+        t_check(&t, zone_color_pixels(&e, 106 - 16, 122 - 16, 106 + 16, 122 + 16,
                                       EMU_COL_RED_BRIGHT) > 8 &&
-                        zone_color_pixels(&e, 74 - 14, 122 - 14, 74 + 14, 122 + 14,
+                        zone_color_pixels(&e, 106 - 8, 122 - 8, 106 + 8, 122 + 8,
                                           EMU_COL_WHITE) == 0,
                 "Z21: T-0134 доп. — визуал: красный круг вокруг ближней, крестика нет");
         t_shot(&t, "t0134_melee_red_circle");
@@ -9066,7 +9066,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         clear_radar_blips(&e.g);
         e.g.radar.elapsed_ms = 400u;
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 88u, 1u, 0u);       /* дальняя в луче */
-        set_blip(&e.g, 1, WAH_BLIP_SINGLE, 1u, 100u, 96u, 1u, 0u);       /* ближняя в луче */
+        set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 100u, 96u, 1u, 0u);       /* ближняя (малое кольцо) в луче */
         set_blip(&e.g, 2, WAH_BLIP_SINGLE, 1u, 100u, 270u, 0u, 99999u);  /* ближняя вне луча */
         e.g.radar.blip_count = 3u;
         e.g.radar.beam_angle = 90u;
@@ -9120,7 +9120,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             e.g.radar.heat = 0u;
             clear_radar_blips(&e.g);
             set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 100u, 90u, 1u, 0u);       /* дальняя в луче */
-            set_blip(&e.g, 1, WAH_BLIP_SINGLE, 1u, 100u, 96u, 1u, 0u);       /* ближняя в луче */
+            set_blip(&e.g, 1, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 100u, 96u, 1u, 0u);       /* ближняя (малое кольцо) в луче */
             set_blip(&e.g, 2, WAH_BLIP_SINGLE, 1u, 100u, 270u, 0u, 99999u);  /* ближняя ВНЕ луча */
             e.g.radar.blip_count = 3u;
             e.g.radar.beam_angle = 90u;
@@ -9711,18 +9711,19 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, strcmp(wah_nav_hint(0, NULL), "") == 0 && strcmp(EMU_HINT_TOP, "") == 0,
                 "Z26: T-0135 текста «A/C — РАЗДЕЛЫ» нет (подсказка верха пуста)");
 
-        /* 2) Счётчик: [A] слева и [C] справа вплотную к «N/6». */
+        /* 2) T-0138: счётчик — только «N/6»; [A] и [C] — рядом со стрелками ◄ ►
+         * (не вместо них), как было до T-0135. */
         wah_nav_top_counter(0, cnt, sizeof(cnt));
-        t_check(&t, strcmp(cnt, "[A] 1/6 [C]") == 0,
-                "Z26: T-0135 счётчик раздела 1 — «[A] 1/6 [C]»");
+        t_check(&t, strcmp(cnt, "1/6") == 0,
+                "Z26: T-0138 счётчик раздела 1 — «1/6»");
         wah_nav_top_counter(2, cnt, sizeof(cnt));
-        t_check(&t, strcmp(cnt, "[A] 3/6 [C]") == 0,
-                "Z26: T-0135 счётчик раздела 3 — «[A] 3/6 [C]»");
+        t_check(&t, strcmp(cnt, "3/6") == 0,
+                "Z26: T-0138 счётчик раздела 3 — «3/6»");
         wah_nav_top_counter(5, cnt, sizeof(cnt));
-        t_check(&t, strcmp(cnt, "[A] 6/6 [C]") == 0,
-                "Z26: T-0135 счётчик раздела 6 — «[A] 6/6 [C]»");
-        t_check(&t, emu_utf8_chars("[A] 3/6 [C]") * 6 + EMU_COUNTER_PAD * 2 <= EMU_W,
-                "Z26: T-0135 строка с рамкой влезает в экран (78 px <= 240)");
+        t_check(&t, strcmp(cnt, "6/6") == 0,
+                "Z26: T-0138 счётчик раздела 6 — «6/6»");
+        t_check(&t, 18 + 2 + 4 + 2 + 18 + 2 + 4 + 2 + 18 + EMU_COUNTER_PAD * 2 <= EMU_W,
+                "Z26: T-0138 строка [A] ◄ N/6 ► [C] с рамкой влезает (82 px <= 240)");
         t_check(&t, wah_nav_top_active(0) == 1 && wah_nav_top_active(1) == 0,
                 "Z26: T-0135 строка активна только на верхнем уровне");
 
@@ -9731,13 +9732,17 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         emu_render(&e);
         wah_nav_top_counter(e.page, cnt, sizeof(cnt));
         w = emu_utf8_chars(cnt) * 6;
-        x0 = (EMU_W - w) / 2 - EMU_COUNTER_PAD;
+        x0 = (EMU_W - (18 + 2 + 4 + 2 + w + 2 + 4 + 2 + 18)) / 2 - EMU_COUNTER_PAD;
         t_check(&t, e.fb[y0 * EMU_W + x0] == EMU_COL_GOLD &&
                         e.fb[y1 * EMU_W + x0] == EMU_COL_GOLD &&
                         e.fb[y0 * EMU_W + EMU_W - 1 - x0] == EMU_COL_GOLD,
                 "Z26: T-0135 на верхнем уровне строка в рамке (углы плашки GOLD)");
         t_check(&t, zone_color_pixels(&e, 78, y0, 162, y1, EMU_COL_GOLD_BRIGHT) > 30,
-                "Z26: T-0135 на верхнем уровне строка жёлтая (GOLD_BRIGHT)");
+                "Z26: T-0138 на верхнем уровне строка жёлтая (GOLD_BRIGHT)");
+        t_check(&t, zone_color_pixels(&e, 79, y0 + 1, 79 + 23, y1 - 1, EMU_COL_GOLD_BRIGHT) > 8,
+                "Z26: T-0138 [A] + стрелка ◄ слева от счётчика");
+        t_check(&t, zone_color_pixels(&e, 131, y0 + 1, 160, y1 - 1, EMU_COL_GOLD_BRIGHT) > 8,
+                "Z26: T-0138 стрелка ► + [C] справа от счётчика");
         t_check(&t, zone_color_pixels(&e, 0, 209, EMU_W - 1, 218, hint_c) == 0,
                 "Z26: T-0135 текста подсказки «A/C — РАЗДЕЛЫ» на экране нет");
         t_shot(&t, "t0135_menu_bridge");
@@ -9781,7 +9786,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         zone_color_pixels(&e, 78, y0, 162, y1, EMU_COL_GOLD) == 0,
                 "Z26: T-0135 в Досье строки-счётчика нет");
         t_shot(&t, "t0135_dossier");
-        WAH_PRINTF("selftest: Z26 T-0135 counter [A] N/6 [C] gold+frame on top, none inside=ok\n");
+        WAH_PRINTF("selftest: Z26 T-0135/T-0138 counter [A] < N/6 > [C] gold+frame on top, none inside=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

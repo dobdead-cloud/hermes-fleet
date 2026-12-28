@@ -42,9 +42,10 @@ static uint32_t blip_micro_interval_ms(uint32_t beam_period_ms, uint8_t kind)
     return v;
 }
 
-/* T-0098: блип на среднем/ближнем кольце (ближний бой) — не гаснет и не скрывается.
- * T-0111 (ревью): ближний бой — СРЕДНЕЕ кольцо ring 1 (R≈46 из 78), а не только
- * малое кольцо у крестика: порог ring >= rings-2 (для rings=3 это ring 1 и 2). */
+/* T-0098: блип на ближнем кольце (ближний бой) — не гаснет и не скрывается.
+ * T-0137 (владелец 28.12): ближний бой — ТОЛЬКО малое кольцо у крестика
+ * (ring >= rings-1, для rings=3 это ring 2, R≈14 из 78). Среднее кольцо
+ * (ring 1, R≈46) — ещё НЕ мили-зона: порог T-0111 (rings-2) отменён. */
 uint8_t wah_radar_blip_point_blank(const wah_radar *r, const wah_blip *b)
 {
     uint8_t edge;
@@ -55,7 +56,7 @@ uint8_t wah_radar_blip_point_blank(const wah_radar *r, const wah_blip *b)
     if (r->rings < 2u) {
         return 1u;
     }
-    edge = (r->rings >= 3u) ? (uint8_t)(r->rings - 2u) : (uint8_t)(r->rings - 1u);
+    edge = (uint8_t)(r->rings - 1u);
     return (uint8_t)(b->ring >= edge ? 1u : 0u);
 }
 

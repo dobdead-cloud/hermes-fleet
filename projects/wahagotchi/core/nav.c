@@ -116,7 +116,9 @@ void wah_nav_top_counter(int page, char *out, size_t cap)
     if (n > WAH_NAV_PAGE_COUNT) {
         n = WAH_NAV_PAGE_COUNT;
     }
-    snprintf(out, cap, "[A] %d/%d [C]", n, WAH_NAV_PAGE_COUNT);
+    /* T-0138: только сам счётчик «N/6»; [A] / [C] и стрелки ◄ ► рисует
+     * эмулятор по краям (владелец 28.12: стрелки вернуть, A/C — рядом с ними). */
+    snprintf(out, cap, "%d/%d", n, WAH_NAV_PAGE_COUNT);
 }
 
 int wah_nav_top_active(int depth)

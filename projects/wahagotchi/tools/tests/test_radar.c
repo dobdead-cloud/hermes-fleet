@@ -231,12 +231,15 @@ int main(void)
         g.marine.rank = WAH_RANK_SCOUT;
     }
 
-    /* T-0111: ближний бой — СРЕДНЕЕ кольцо ring 1 (rings-2), не только ring 2. */
+    /* T-0137: ближний бой — ТОЛЬКО малое кольцо ring rings-1 (для 3 колец ring 2;
+     * среднее кольцо ring 1 — ещё НЕ мили-зона, порог T-0111 rings-2 отменён). */
     {
         wah_blip *b = &g.radar.blips[0];
         b->ring = (uint8_t)(g.radar.rings - 2u);
         b->lit = 0u;
         b->lit_age_ms = 9999999u;
+        CHECK(wah_radar_blip_point_blank(&g.radar, b) == 0u);
+        b->ring = (uint8_t)(g.radar.rings - 1u);
         CHECK(wah_radar_blip_point_blank(&g.radar, b) == 1u);
         CHECK(wah_radar_blip_state(&g.radar, b) == 2u);
         b->ring = 0u;
