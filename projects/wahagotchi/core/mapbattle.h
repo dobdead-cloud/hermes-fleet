@@ -6,6 +6,7 @@
 #include "loadout.h"
 #include "mapmission.h"
 #include "mapwalk.h"
+#include "rankperk.h"
 
 /* T-0084: бой на карте — автобой с двумя рычагами (TZ_V6 §T-0084).
  * Автоогонь по ближайшему генокраду в LOS и радиусе ствола раз в 0.6 с,
@@ -148,6 +149,12 @@ typedef struct {
     int relic_armor_taken_pct;
     uint8_t dc_dmg_x15; /* Рота Смерти: урон x1.5 (как в combat.c) */
     uint32_t crit_seq;
+
+    /* T-0145: перки рангов (core/rankperk.h). perk_rank — ранг 0..6 из сбора,
+     * 0xFF — перков нет (старые числа/без сбора). */
+    uint8_t perk_rank;
+    uint8_t ideal_streak;  /* Сержант: идеальных выстрелов подряд */
+    uint8_t parry_combo;   /* Сангвинарная гвардия: ступень комбо 0..4 */
 } wah_battle;
 
 void wah_battle_init(wah_battle *b, const wah_map_def *def, uint32_t seed);
@@ -182,5 +189,7 @@ double wah_battle_aim_pos(const wah_battle *b);  /* позиция ползун�
 int wah_battle_aim_acc(const wah_battle *b);     /* WAH_AIM_* по позиции */
 int wah_battle_aim_active(const wah_battle *b);  /* 1 — есть цель, ползунок */
 double wah_battle_aim_ideal_pct(const wah_battle *b); /* ширина окна ИДЕАЛ, % */
+/* T-0145: множитель мили-комбо Сангвинарной гвардии в % (100..200). */
+int wah_battle_melee_combo_pct(const wah_battle *b);
 
 #endif /* WAH_MAPBATTLE_H */

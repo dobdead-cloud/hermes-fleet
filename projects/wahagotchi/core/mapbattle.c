@@ -134,6 +134,12 @@ void wah_battle_apply_loadout(wah_battle *b, const wah_loadout *lo,
         }
     }
     b->dc_dmg_x15 = (lo->rank == (uint8_t)WAH_RANK_DEATH_COMPANY) ? 1u : 0u;
+    /* T-0145: перки ранга — данные из core/rankperk.h; 7+ (Рота Смерти,
+     * Дредноут) перков таблицы не имеют. */
+    b->perk_rank = (lo->rank < (uint8_t)WAH_PERK_RANKS) ? lo->rank
+                                                         : (uint8_t)WAH_PERK_RANK_NONE;
+    b->ideal_streak = 0u;
+    b->parry_combo = 0u;
     b->melee_cd_ms = 0.0;
     b->crit_seq = 0u;
 }
@@ -178,6 +184,7 @@ void wah_battle_init(wah_battle *b, const wah_map_def *def, uint32_t seed)
     b->parry_target = -1;
     b->aim_target = -1;
     b->burst_acc = (uint8_t)WAH_AIM_HIT;
+    b->perk_rank = (uint8_t)WAH_PERK_RANK_NONE;
     for (i = 0; i < (int)WAH_MAP_MAX_ALIENS; i++) {
         b->door_bx[i] = -1;
         b->door_by[i] = -1;
@@ -594,6 +601,7 @@ static int fire_base_heat(const wah_battle *b, struct wah_game *g)
 double wah_battle_aim_ideal_pct(const wah_battle *b)
 {
     double scale = 1.0;
+    int perk_pct;
 
     if (b == NULL) {
         return WAH_BATTLE_AIM_IDEAL_PCT;
@@ -601,7 +609,28 @@ double wah_battle_aim_ideal_pct(const wah_battle *b)
     if (b->use_loadout && b->crit_ms > 0.0) {
         scale = b->crit_ms / WAH_BATTLE_CRIT_MS;
     }
+    /* T-0145: Скаут +25%, Тактик +30% к окну ИДЕАЛА. */
+    perk_pct = b->use_loadout
+                   ? wah_perk_param((int)b->perk_rank, (int)WAH_PERK_AIM_WINDOW_PCT)
+                   : 0;
+    if (perk_pct > 0) {
+        scale *= (double)(100 + perk_pct) / 100.0;
+    }
     return WAH_BATTLE_AIM_IDEAL_PCT * scale;
+}
+
+int wah_battle_melee_combo_pct(const wah_battle *b)
+{
+    int perk;
+
+    if (b == NULL || !b->use_loadout) {
+        return 100;
+    }
+    perk = wah_perk_param((int)b->perk_rank, (int)WAH_PERK_MELEE_COMBO);
+    if (perk <= 0) {
+        return 100;
+    }
+    return 100 + perk * (int)b->parry_combo;
 }
 
 double wah_battle_aim_pos(const wah_battle *b)
@@ -659,23 +688,38 @@ static int fire_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int best
                      int acc)
 {
     int dmg;
+    int base_dmg;
     int base_heat;
+    int streak_need;
 
     if (best < 0 || best >= (int)m->mob_count || !m->mobs[best].alive) {
         return 0;
     }
     dmg = fire_base_damage(b, g);
+    base_dmg = dmg;
     base_heat = fire_base_heat(b, g);
     if (acc == (int)WAH_AIM_IDEAL) {
         dmg = dmg * 3 / 2; /* крит x1.5 */
         b->crits++;
-    } else if (acc == (int)WAH_AIM_GRAZE) {
-        dmg = dmg / 2;
-        if (dmg < 1) {
-            dmg = 1;
+        b->ideal_streak++;
+        /* T-0145: Сержант — каждый 3-й идеальный подряд крит ×2. */
+        streak_need = b->use_loadout
+                          ? wah_perk_param((int)b->perk_rank,
+                                           (int)WAH_PERK_IDEAL_STREAK_CRIT)
+                          : 0;
+        if (streak_need > 0 && (int)(b->ideal_streak % (uint8_t)streak_need) == 0) {
+            dmg = base_dmg * 2;
         }
-    } else if (acc == (int)WAH_AIM_MISS) {
-        dmg = 0;
+    } else {
+        b->ideal_streak = 0u; /* серия идеальных прервана */
+        if (acc == (int)WAH_AIM_GRAZE) {
+            dmg = dmg / 2;
+            if (dmg < 1) {
+                dmg = 1;
+            }
+        } else if (acc == (int)WAH_AIM_MISS) {
+            dmg = 0;
+        }
     }
     b->shots++;
     b->shot_x = (int8_t)m->mobs[best].x;
@@ -711,6 +755,13 @@ int wah_battle_try_fire(wah_battle *b, wah_mission *m, struct wah_game *g, int a
     }
     fire_shot(b, m, g, best, acc);
     burst = (b->use_loadout && b->w_burst > 0) ? b->w_burst : 1;
+    /* T-0145: Опустошитель — очередь 2 из таблицы перков (если оружие не даёт). */
+    if (b->use_loadout) {
+        int pb = wah_perk_param((int)b->perk_rank, (int)WAH_PERK_BURST);
+        if (pb > burst) {
+            burst = pb;
+        }
+    }
     if (burst > 1 && b->overheat_ms <= 0.0) {
         b->burst_left = burst - 1;
         b->burst_ms = (double)b->w_burst_ms;
@@ -732,6 +783,10 @@ int wah_battle_press_b(wah_battle *b, wah_mission *m, struct wah_game *g)
 {
     int t;
     int dmg;
+    int perk;
+    int i;
+    int px;
+    int py;
 
     if (b == NULL || m == NULL || !b->parry_active) {
         return 0;
@@ -754,8 +809,58 @@ int wah_battle_press_b(wah_battle *b, wah_mission *m, struct wah_game *g)
     if (b->use_loadout && b->dc_dmg_x15) {
         dmg = dmg * 3 / 2;
     }
+    if (b->use_loadout) {
+        /* T-0145: Сержант — ответ после парирования +25% урона. */
+        perk = wah_perk_param((int)b->perk_rank, (int)WAH_PERK_PARRY_REPLY_PCT);
+        if (perk != 0) {
+            dmg = pct_apply(dmg, perk);
+        }
+        /* T-0145: Сангвинарная гвардия — мили-комбо 1.0→1.25→1.5→1.75→2.0
+         * за серию парирований с ударом без ошибок. */
+        perk = wah_perk_param((int)b->perk_rank, (int)WAH_PERK_MELEE_COMBO);
+        if (perk > 0) {
+            dmg = pct_apply(dmg, perk * (int)b->parry_combo);
+        }
+    }
+    if (dmg < 1) {
+        dmg = 1;
+    }
     b->melee_hits++;
     hit_mob(b, m, t, dmg);
+    if (b->use_loadout &&
+        wah_perk_has((int)b->perk_rank, (int)WAH_PERK_MELEE_COMBO)) {
+        if (b->parry_combo + 1u < (uint8_t)WAH_PERK_COMBO_STEPS) {
+            b->parry_combo++;
+        }
+    }
+    /* T-0145: Штурмовик — «Размах»: удар бьёт по 2 соседним целям. */
+    if (b->use_loadout) {
+        int targets = wah_perk_param((int)b->perk_rank, (int)WAH_PERK_MELEE_CLEAVE);
+
+        px = b->last_px;
+        py = b->last_py;
+        for (i = 0; targets > 1 && i < (int)m->mob_count; i++) {
+            int dx;
+            int dy;
+
+            if (i == t || !m->mobs[i].alive) {
+                continue;
+            }
+            dx = (int)m->mobs[i].x - px;
+            if (dx < 0) {
+                dx = -dx;
+            }
+            dy = (int)m->mobs[i].y - py;
+            if (dy < 0) {
+                dy = -dy;
+            }
+            if (dx + dy != 1) {
+                continue;
+            }
+            hit_mob(b, m, i, dmg);
+            targets--;
+        }
+    }
     if (b->use_loadout) {
         b->melee_cd_ms = b->w_melee_delay_ms;
     }
@@ -934,6 +1039,22 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
                     dmg = pct_apply(dmg, b->relic_armor_taken_pct);
                     if (dmg < 1) {
                         dmg = 1;
+                    }
+                }
+                /* T-0145: Терминатор — «Термо-броня»: −20% входящего урона. */
+                if (b->use_loadout) {
+                    int perk = wah_perk_param((int)b->perk_rank,
+                                              (int)WAH_PERK_ARMOR_TAKEN_PCT);
+                    if (perk != 0) {
+                        dmg = pct_apply(dmg, perk);
+                        if (dmg < 1) {
+                            dmg = 1;
+                        }
+                    }
+                    /* T-0145: Сангвинарная гвардия — промах парирования
+                     * (пропущенный удар) сбрасывает мили-комбо. */
+                    if (wah_perk_has((int)b->perk_rank, (int)WAH_PERK_MELEE_COMBO)) {
+                        b->parry_combo = 0u;
                     }
                 }
                 b->mob_hits++;

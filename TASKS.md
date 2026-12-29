@@ -1751,7 +1751,7 @@ Issue: #108
 
 Критерий приёмки: selftest PASS; тесты: ideal ×1.5, hit ×1, graze ×0.5, miss 0, heat на промахе, мили-зона без стрельбы; скрин ползунка; отчёт `reports/T-0144.md`.
 
-### T-0145 | agent: vm | status: doing
+### T-0145 | agent: vm | status: review
 
 Issue: #109
 
