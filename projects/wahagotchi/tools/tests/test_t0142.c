@@ -6,6 +6,7 @@
 #include "balance.h"
 #include "mapbattle.h"
 #include "mapmission.h"
+#include "mapwalk.h"
 
 static int fails = 0;
 static int checks = 0;
@@ -18,6 +19,141 @@ static int checks = 0;
             printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
         }                                                                     \
     } while (0)
+
+static const char DROWS[] =
+    "############"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "############";
+
+static wah_map_def make_dens_map(void)
+{
+    wah_map_def d;
+
+    memset(&d, 0, sizeof(d));
+    d.id = "dens";
+    d.width = 12u;
+    d.height = 8u;
+    d.rows = DROWS;
+    d.spawn_count = 4u;
+    d.spawns[0].x = 2u; d.spawns[0].y = 2u;
+    d.spawns[1].x = 3u; d.spawns[1].y = 2u;
+    d.spawns[2].x = 4u; d.spawns[2].y = 2u;
+    d.spawns[3].x = 5u; d.spawns[3].y = 2u;
+    return d;
+}
+
+/* T-0142: стартовая плотность + бюджет B(m): волна режется остатком,
+ * засада тоже из бюджета, исчерпанный бюджет волн не поднимает. */
+static void test_density_and_budget(void)
+{
+    wah_map_def def = make_dens_map();
+    wah_mission mm;
+    int i;
+    int j;
+    int got;
+    int alive;
+    int ok;
+
+    /* м1: 4 спавн-точки + m/3 = 0 → 4 стартовых, волна 4, бюджет B(1)=8. */
+    CHECK(wah_mission_init(&mm, &def, 1, 0x1234u) == 1);
+    CHECK(mm.spawn_total == 0);
+    got = wah_mission_start_density(&mm, 6, 5);
+    CHECK(got == 4);
+    CHECK(mm.spawn_total == 4);
+    CHECK(mm.mob_count == 4);
+    CHECK(mm.wave_spawned == 0u && mm.wave_alive == 0u);
+    CHECK(mm.phase == WAH_WAVE_IDLE);
+    CHECK(wah_mission_walk_allowed(&mm) == 1);
+    alive = 0;
+    ok = 1;
+    for (i = 0; i < (int)mm.mob_count; i++) {
+        int mx;
+        int my;
+
+        if (!mm.mobs[i].alive) {
+            continue;
+        }
+        alive++;
+        mx = (int)mm.mobs[i].x;
+        my = (int)mm.mobs[i].y;
+        if (def.rows[my * 12 + mx] == '#') {
+            ok = 0; /* не в стене */
+        }
+        if (mx == 6 && my == 5) {
+            ok = 0; /* не в тайле игрока */
+        }
+        for (j = i + 1; j < (int)mm.mob_count; j++) {
+            if (mm.mobs[j].alive && (int)mm.mobs[j].x == mx &&
+                (int)mm.mobs[j].y == my) {
+                ok = 0; /* без дублей на одном тайле */
+            }
+        }
+    }
+    CHECK(alive == 4);
+    CHECK(ok == 1);
+    /* Второй вызов на том же состоянии: бюджет тот же, но спавн-точки заняты
+     * (BFS уводит на свободные тайлы, пока есть место) — счётчик не врёт. */
+    CHECK(wah_mission_start_density(NULL, 6, 5) == 0);
+
+    /* м3: 4 + 1 (m/3) = 5 стартовых. */
+    CHECK(wah_mission_init(&mm, &def, 3, 0x77u) == 1);
+    CHECK(wah_mission_start_density(&mm, 6, 5) == 5);
+    CHECK(mm.spawn_total == 5);
+    CHECK(mm.mob_count == 5);
+
+    /* м20: 4 + 6 = 10 стартовых (бюджет 46 — не режет). */
+    CHECK(wah_mission_init(&mm, &def, 20, 0x88u) == 1);
+    CHECK(wah_mission_start_density(&mm, 6, 5) == 10);
+    CHECK(mm.spawn_total == 10);
+
+    /* Волна режется остатком бюджета: м1, старт 4 → волна 4 = 8 (B исчерпан). */
+    CHECK(wah_mission_init(&mm, &def, 1, 0x99u) == 1);
+    CHECK(wah_mission_start_density(&mm, 6, 5) == 4);
+    mm.alarm = WAH_ALARM_MAX;
+    wah_mission_update(&mm, 16.0, 6, 5);
+    CHECK(mm.phase == WAH_WAVE_SPAWN);
+    CHECK(mm.wave_total == 4);
+    for (i = 0; i < 20 && mm.wave_spawned < mm.wave_total; i++) {
+        wah_mission_update(&mm, WAH_WAVE_SPAWN_INTERVAL_MS, 6, 5);
+    }
+    CHECK(mm.wave_spawned == 4);
+    CHECK(mm.spawn_total == 8); /* == B(1) */
+    /* Бюджет исчерпан: тревога 100 волны не поднимает, шкала сбрасывается. */
+    mm.phase = WAH_WAVE_IDLE;
+    mm.alarm = WAH_ALARM_MAX;
+    wah_mission_update(&mm, 16.0, 6, 5);
+    CHECK(mm.phase == WAH_WAVE_IDLE);
+    CHECK(mm.waves_started == 1u);
+    CHECK(mm.alarm == 0.0);
+
+    /* Ветка «остаток меньше размера волны»: м1, занято 6 → волна 2. */
+    CHECK(wah_mission_init(&mm, &def, 1, 0xABu) == 1);
+    mm.spawn_total = 6;
+    mm.alarm = WAH_ALARM_MAX;
+    wah_mission_update(&mm, 16.0, 6, 5);
+    CHECK(mm.phase == WAH_WAVE_SPAWN);
+    CHECK(mm.wave_total == 2);
+
+    /* Засада тоже из бюджета: остаток 1 → засада 1 (а не 1... бэнды м1=1). */
+    CHECK(wah_mission_init(&mm, &def, 1, 0xCDu) == 1);
+    mm.spawn_total = 7;
+    CHECK(wah_mission_ambush_spawn(&mm, 6, 5) == 1);
+    CHECK(mm.spawn_total == 8);
+    CHECK(wah_mission_init(&mm, &def, 1, 0xEFu) == 1);
+    mm.spawn_total = 8;
+    CHECK(wah_mission_ambush_spawn(&mm, 6, 5) == 0);
+    CHECK(mm.spawn_total == 8);
+    /* м20 (бэнды 16-20 → 4): остаток 2 → засада 2. */
+    CHECK(wah_mission_init(&mm, &def, 20, 0xF1u) == 1);
+    mm.spawn_total = 44;
+    CHECK(wah_mission_ambush_spawn(&mm, 6, 5) == 2);
+    CHECK(mm.spawn_total == 46);
+}
 
 int main(void)
 {
@@ -68,6 +204,8 @@ int main(void)
     CHECK(strcmp(buf, "УГРОЗА: волна 9 · засад 4") == 0);
     CHECK(wah_bal_threat_line(1, NULL, 10) == 0);
     CHECK(wah_bal_threat_line(1, buf, 4) > 0); /* обрезано, но без падения */
+
+    test_density_and_budget();
 
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks,
            fails);

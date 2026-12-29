@@ -531,6 +531,19 @@ static int nearest_open_tile(const wah_mission *m, int sx, int sy, int px, int p
     return 0;
 }
 
+/* T-0142 (TZ_V10 §1C): остаток бюджета B(m) — сколько ещё генокрадов миссия
+ * имеет право выставить (всего за миссию, не одновременно). */
+static int budget_left(const wah_mission *m)
+{
+    int b;
+
+    if (m == NULL) {
+        return 0;
+    }
+    b = wah_bal_total((int)m->mission_no) - (int)m->spawn_total;
+    return (b > 0) ? b : 0;
+}
+
 static int spawn_one(wah_mission *m, int px, int py)
 {
     const wah_map_def *def = m->def;
@@ -540,6 +553,9 @@ static int spawn_one(wah_mission *m, int px, int py)
 
     if (def == NULL || def->spawn_count == 0u || m->mob_count >= WAH_MAP_MAX_ALIENS) {
         return 0;
+    }
+    if (budget_left(m) <= 0) {
+        return 0; /* T-0142: бюджет B(m) исчерпан — новых генокрадов нет */
     }
     n = (int)def->spawn_count;
     start = ms_rand(m) % (uint32_t)n;
@@ -558,6 +574,7 @@ static int spawn_one(wah_mission *m, int px, int py)
         m->mobs[m->mob_count].x = (uint8_t)tx;
         m->mobs[m->mob_count].y = (uint8_t)ty;
         m->mob_count++;
+        m->spawn_total++; /* T-0142: бюджет B(m) */
         m->wave_spawned++;
         m->wave_alive++;
         return 1;
@@ -572,13 +589,21 @@ int wah_mission_wave_size(int mission_no)
 }
 
 /* T-0140 (TZ_V9 §2): «ПРОБУЖДЕНИЕ» — шкала дошла до 100, волна по ТЗ.
- * Броска d100 на пустоту больше нет; шкала → 0, множитель роста +0.25. */
-static void wave_wake(wah_mission *m, int px, int py)
+ * Броска d100 на пустоту больше нет; шкала → 0, множитель роста +0.25.
+ * T-0142: волна режется остатком бюджета B(m); бюджет исчерпан → 0. */
+static int wave_wake(wah_mission *m, int px, int py)
 {
     int tot = wah_mission_wave_size((int)m->mission_no);
+    int left = budget_left(m);
 
     (void)px;
     (void)py;
+    if (left <= 0) {
+        return 0; /* T-0142: генокрадов за миссию больше нет */
+    }
+    if (tot > left) {
+        tot = left;
+    }
     if (tot > (int)WAH_MAP_MAX_ALIENS) {
         tot = (int)WAH_MAP_MAX_ALIENS;
     }
@@ -600,6 +625,68 @@ static void wave_wake(wah_mission *m, int px, int py)
     if (m->alarm_mult > WAH_ALARM_MULT_MAX) {
         m->alarm_mult = WAH_ALARM_MULT_MAX;
     }
+    return 1;
+}
+
+/* T-0142 (TZ_V10 §1C): стартовая плотность — по генокраду на спавн-точку карты
+ * плюс m/3 из случайных проходимых тайлов, в пределах бюджета B(m).
+ * wave_* не трогаются (идёт WAVE_IDLE). Возвращает число заспавненных. */
+int wah_mission_start_density(wah_mission *m, int px, int py)
+{
+    const wah_map_def *def;
+    int got = 0;
+    int i;
+    int extra;
+    int att;
+
+    if (m == NULL || m->def == NULL || m->def->rows == NULL ||
+        m->def->width == 0u || m->def->height == 0u) {
+        return 0;
+    }
+    def = m->def;
+    for (i = 0; i < (int)def->spawn_count; i++) {
+        int tx = 0;
+        int ty = 0;
+
+        if (budget_left(m) <= 0 || m->mob_count >= WAH_MAP_MAX_ALIENS) {
+            break;
+        }
+        if (!nearest_open_tile(m, (int)def->spawns[i].x, (int)def->spawns[i].y,
+                               px, py, &tx, &ty)) {
+            continue;
+        }
+        m->mobs[m->mob_count].alive = 1u;
+        m->mobs[m->mob_count].x = (uint8_t)tx;
+        m->mobs[m->mob_count].y = (uint8_t)ty;
+        m->mob_count++;
+        m->spawn_total++;
+        got++;
+    }
+    extra = wah_bal_start_extra((int)m->mission_no);
+    for (att = 0; extra > 0 && att < 400; att++) {
+        int x;
+        int y;
+
+        if (budget_left(m) <= 0 || m->mob_count >= WAH_MAP_MAX_ALIENS) {
+            break;
+        }
+        x = (int)(ms_rand(m) % (uint32_t)def->width);
+        y = (int)(ms_rand(m) % (uint32_t)def->height);
+        if (def->rows[y * (int)def->width + x] == '#') {
+            continue;
+        }
+        if (!spawn_tile_free(m, x, y, px, py)) {
+            continue;
+        }
+        m->mobs[m->mob_count].alive = 1u;
+        m->mobs[m->mob_count].x = (uint8_t)x;
+        m->mobs[m->mob_count].y = (uint8_t)y;
+        m->mob_count++;
+        m->spawn_total++;
+        got++;
+        extra--;
+    }
+    return got;
 }
 
 double wah_mission_alarm_add(wah_mission *m, double amount)
@@ -1244,6 +1331,9 @@ int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
         return 0;
     }
     want = wah_bal_ambush((int)m->mission_no); /* T-0139/T-0142: 1/2/3/4 */
+    if (want > budget_left(m)) {
+        want = budget_left(m); /* T-0142: засада тоже из бюджета B(m) */
+    }
     for (k = 0; k < 4 && got < want; k++) {
         int nx = px + adx[k];
         int ny = py + ady[k];
@@ -1273,6 +1363,7 @@ int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
         m->mobs[m->mob_count].x = (uint8_t)nx;
         m->mobs[m->mob_count].y = (uint8_t)ny;
         m->mob_count++;
+        m->spawn_total++; /* T-0142: бюджет B(m) */
         got++;
     }
     /* Свободных соседних нет — ближайший свободный тайл по BFS. */
@@ -1286,6 +1377,7 @@ int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
         m->mobs[m->mob_count].x = (uint8_t)tx;
         m->mobs[m->mob_count].y = (uint8_t)ty;
         m->mob_count++;
+        m->spawn_total++; /* T-0142: бюджет B(m) */
         got++;
     }
     if (got <= 0) {
@@ -1342,8 +1434,8 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
             if (m->alarm_skip_wave) {
                 m->alarm_skip_wave = 0u; /* ОТКЛЮЧИТЬ терминал: волна не пришла */
                 m->alarm = 0.0;
-            } else {
-                wave_wake(m, px, py);
+            } else if (!wave_wake(m, px, py)) {
+                m->alarm = 0.0; /* T-0142: бюджет B(m) исчерпан — волн больше нет */
             }
         }
         break;
