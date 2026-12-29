@@ -1798,7 +1798,7 @@ Issue: #112
 
 Критерий приёмки: selftest PASS; тесты порогов/периода; скрин ползунка в центре; отчёт `reports/T-0148.md`.
 
-### T-0149 | agent: vm | status: todo (29.12 TTL: doing 2 ч, блокер T-0141 снят — selftest PASS на 21e0956; код+тесты 9e16eed)
+### T-0149 | agent: vm | status: doing (29.12 тик 2: код+тесты 9e16eed, гоняю selftest на текущем main)
 
 Issue: #113
 
