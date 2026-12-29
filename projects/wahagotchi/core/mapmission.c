@@ -280,25 +280,24 @@ void wah_mission_goal_plan(int mission_no, int *examine, int *sw_on, int *sw_off
     int on = 0;
     int off = 0;
 
-    /* T-0141: на 20 миссий шаблон по m % 4: 1 — ОСМОТРЕТЬ; 2 — +ВКЛЮЧИТЬ;
-     * 3 — +ОТКЛЮЧИТЬ; 0 — все три. */
-    switch (mission_no % 4) {
-    case 1:
+    /* T-0140 (TZ_V9 §2): миссия 1 — 2 точки; 1–4 → 2, 5–9 → 3, 10–20 → 4.
+     * Виды — как в T-0105: пара ОСМОТРЕТЬ + терминал (чёт — ВКЛЮЧИТЬ, нечёт —
+     * ОТКЛЮЧИТЬ), с 5-й миссии оба терминала, с 10-й — два осмотра. */
+    if (mission_no <= 4) {
         ex = 1;
-        break;
-    case 2:
-        ex = 1;
-        on = 1;
-        break;
-    case 3:
-        ex = 1;
-        off = 1;
-        break;
-    default:
+        if (mission_no % 2 == 0) {
+            off = 1;
+        } else {
+            on = 1;
+        }
+    } else if (mission_no <= 9) {
         ex = 1;
         on = 1;
         off = 1;
-        break;
+    } else {
+        ex = 2;
+        on = 1;
+        off = 1;
     }
     if (examine != NULL) {
         *examine = ex;
@@ -365,6 +364,10 @@ int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                             (double)((int)def->width + (int)def->height)) *
                        1000.0;
     m->time_left_ms = m->time_total_ms;
+    /* T-0140: шкала ТРЕВОГА; множитель роста сбрасывается в новой миссии. */
+    m->alarm = 0.0;
+    m->alarm_mult = 1.0;
+    m->goal_mark = WAH_GOAL_MARK_NONE;
     /* T-0088: на карте без '!'-тайла (cm1) «запечатать улей» — кампанийная
      * комната ROOM (cleanse из оригинальной миссии), иначе улей не взять. */
     m->seal_uses_rooms =
@@ -402,6 +405,9 @@ int wah_mission_exit_open(const wah_mission *m)
 
     if (m == NULL) {
         return 0;
+    }
+    if (m->exit_forced) {
+        return 1; /* T-0140: ВКЛЮЧИТЬ терминал открыл выход */
     }
     switch (m->goal) {
     case WAH_GOAL_EXIT:
@@ -558,31 +564,33 @@ static int spawn_one(wah_mission *m, int px, int py)
     return 0;
 }
 
-static void wave_roll_start(wah_mission *m, int px, int py)
+int wah_mission_wave_size(int mission_no)
 {
-    /* T-0102: первая волна миссии — гарантированно не пустая (pct = 0). */
-    int pct = m->first_wave ? 0 : wah_mission_empty_pct((int)m->mission_no);
+    int m = mission_no;
+
+    if (m < 1) {
+        m = 1;
+    }
+    return 4 + m / 4; /* TZ_V10 §1C: 4 + m/4 (4 → 9) */
+}
+
+/* T-0140 (TZ_V9 §2): «ПРОБУЖДЕНИЕ» — шкала дошла до 100, волна по ТЗ.
+ * Броска d100 на пустоту больше нет; шкала → 0, множитель роста +0.25. */
+static void wave_wake(wah_mission *m, int px, int py)
+{
+    int tot = wah_mission_wave_size((int)m->mission_no);
 
     (void)px;
     (void)py;
-    m->wave_roll = (uint8_t)(1u + ms_rand(m) % 100u);
-    if ((int)m->wave_roll <= pct || m->def->spawn_count == 0u) {
-        /* Пустая волна — тишина, таймер заводится заново. */
-        m->wave_empty = 1u;
-        m->waves_empty++;
-        m->timer_ms = m->timer_total_ms;
-        return;
+    if (tot > (int)WAH_MAP_MAX_ALIENS) {
+        tot = (int)WAH_MAP_MAX_ALIENS;
+    }
+    if (tot < 1) {
+        tot = 1;
     }
     m->wave_empty = 0u;
     m->first_wave = 0u;
-    /* T-0114: минимум 5–6 в волне — wave_total = 5 + rand % (mission_no + 1). */
-    {
-        uint32_t tot = 5u + ms_rand(m) % (uint32_t)(m->mission_no + 1);
-        if (tot > (uint32_t)WAH_MAP_MAX_ALIENS) {
-            tot = (uint32_t)WAH_MAP_MAX_ALIENS;
-        }
-        m->wave_total = (uint8_t)tot;
-    }
+    m->wave_total = (uint8_t)tot;
     m->wave_spawned = 0u;
     m->wave_alive = 0u;
     m->mob_count = 0u;
@@ -590,6 +598,46 @@ static void wave_roll_start(wah_mission *m, int px, int py)
     m->spawn_ms = WAH_WAVE_SPAWN_INTERVAL_MS; /* первый — сразу на входе в SPAWN */
     m->phase = WAH_WAVE_SPAWN;
     m->waves_started++;
+    m->alarm = 0.0;
+    m->alarm_mult += WAH_ALARM_MULT_STEP;
+    if (m->alarm_mult > WAH_ALARM_MULT_MAX) {
+        m->alarm_mult = WAH_ALARM_MULT_MAX;
+    }
+}
+
+double wah_mission_alarm_add(wah_mission *m, double amount)
+{
+    if (m == NULL) {
+        return 0.0;
+    }
+    if (amount > 0.0) {
+        double mult = (m->alarm_mult > 0.0) ? m->alarm_mult : 1.0;
+
+        amount *= mult;
+    }
+    m->alarm += amount;
+    if (m->alarm < 0.0) {
+        m->alarm = 0.0;
+    }
+    if (m->alarm > WAH_ALARM_MAX) {
+        m->alarm = WAH_ALARM_MAX;
+    }
+    return m->alarm;
+}
+
+void wah_mission_alarm_step(wah_mission *m)
+{
+    (void)wah_mission_alarm_add(m, WAH_ALARM_STEP);
+}
+
+void wah_mission_alarm_shot(wah_mission *m)
+{
+    (void)wah_mission_alarm_add(m, WAH_ALARM_SHOT);
+}
+
+void wah_mission_alarm_melee(wah_mission *m)
+{
+    (void)wah_mission_alarm_add(m, WAH_ALARM_MELEE);
 }
 
 /* T-0100: скрытая засада-ловушка. Одноразовая, не рисуется. */
@@ -1279,17 +1327,12 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
         m->ambush_migrate_pending = 0u;
         (void)wah_mission_migrate_traps(m, px, py);
     }
-    /* T-0100: общий таймер миссии тикает всегда (на плашке-паузе эмулятор
-     * update не зовёт). T-0115: пока идёт засада (ambush_active) — таймер
-     * миссии и таймеры волны стоят. Ноль — провал «ВРЕМЯ ВЫШЛО». */
-    if (!m->ambush_active) {
+    /* T-0140 (TZ_V9 §2): провала «ВРЕМЯ ВЫШЛО» больше нет — time_left_ms
+     * остался только счётчиком времени в миссии для экрана итогов. */
+    if (!m->ambush_active && m->time_left_ms > 0.0) {
         m->time_left_ms -= dt_ms;
-        if (m->time_left_ms <= 0.0) {
+        if (m->time_left_ms < 0.0) {
             m->time_left_ms = 0.0;
-            m->failed = 1u;
-            m->phase = WAH_WAVE_IDLE;
-            m->ambush_active = 0u;
-            return;
         }
     }
     /* Цель миссии: выход открыт — и боец в exit-зоне. */
@@ -1304,10 +1347,15 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
     }
     switch (m->phase) {
     case WAH_WAVE_IDLE:
-        m->timer_ms -= dt_ms;
-        if (m->timer_ms <= 0.0) {
-            m->timer_ms = 0.0;
-            wave_roll_start(m, px, py);
+        /* T-0140: волны — только по шкале ТРЕВОГА (100), таймера-стены нет. */
+        m->timer_ms = 0.0;
+        if (m->alarm >= WAH_ALARM_MAX) {
+            if (m->alarm_skip_wave) {
+                m->alarm_skip_wave = 0u; /* ОТКЛЮЧИТЬ терминал: волна не пришла */
+                m->alarm = 0.0;
+            } else {
+                wave_wake(m, px, py);
+            }
         }
         break;
     case WAH_WAVE_SPAWN:
@@ -1380,6 +1428,38 @@ int wah_mission_interact(wah_mission *m, int x, int y)
         }
         m->goal_point_done[i] = 1u;
         m->goal_point_done_count++;
+        /* T-0140: точка +10; эффект по виду точки. */
+        (void)wah_mission_alarm_add(m, WAH_ALARM_POINT);
+        switch ((int)m->goal_point_type[i]) {
+        case WAH_GOAL_POINT_EXAMINE: {
+            int k;
+            int next = -1;
+
+            (void)wah_mission_alarm_add(m, -WAH_ALARM_EXAMINE_DEC); /* −15 */
+            for (k = i + 1; k < (int)m->goal_point_count; k++) {
+                if (!m->goal_point_done[k]) {
+                    next = k;
+                    break;
+                }
+            }
+            for (k = 0; next < 0 && k < (int)m->goal_point_count; k++) {
+                if (!m->goal_point_done[k]) {
+                    next = k;
+                }
+            }
+            m->goal_mark = (next >= 0) ? (uint8_t)next : (uint8_t)WAH_GOAL_MARK_NONE;
+            break;
+        }
+        case WAH_GOAL_POINT_SWITCH_ON:
+            m->exit_forced = 1u; /* терминал включён — выход открыт */
+            break;
+        case WAH_GOAL_POINT_SWITCH_OFF:
+            (void)wah_mission_alarm_add(m, -WAH_ALARM_SWITCH_OFF_DEC); /* −30 */
+            m->alarm_skip_wave = 1u; /* следующая волна не придёт */
+            break;
+        default:
+            break;
+        }
         return 1;
     }
     if (m->goal == WAH_GOAL_SEAL_EXIT) {
@@ -1444,6 +1524,7 @@ int wah_mission_kill_mob_at(wah_mission *m, int x, int y)
     }
     m->mobs[i].alive = 0u;
     m->kills++;
+    (void)wah_mission_alarm_add(m, WAH_ALARM_KILL); /* T-0140: убийство +0.5 */
     m->hunt_ms = 0.0; /* T-0095: убийство сбрасывает таймер волны */
     if (m->wave_alive > 0u) {
         m->wave_alive--;

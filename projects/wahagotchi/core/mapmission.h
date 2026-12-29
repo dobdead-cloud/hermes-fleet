@@ -31,6 +31,20 @@ struct wah_game;
 #define WAH_MISSION_FAIL_HP_MAX_PCT 20
 #define WAH_MISSION_MARKERS 3
 #define WAH_MISSION_COUNT 20 /* T-0141: кампания из 20 миссий (TZ_V9 §3) */
+/* T-0140 (TZ_V9 §2): таймер-стены и провала «ВРЕМЯ ВЫШЛО» нет. Шкала ТРЕВОГА
+ * 0..100: шаг +0.4, выстрел +3, мили-удар +2, цель-точка +10, убийство +0.5;
+ * при 100 — волна, шкала → 0, множитель роста +0.25 (макс ×2). */
+#define WAH_ALARM_MAX 100.0
+#define WAH_ALARM_STEP 0.4
+#define WAH_ALARM_SHOT 3.0
+#define WAH_ALARM_MELEE 2.0
+#define WAH_ALARM_POINT 10.0
+#define WAH_ALARM_KILL 0.5
+#define WAH_ALARM_EXAMINE_DEC 15.0
+#define WAH_ALARM_SWITCH_OFF_DEC 30.0
+#define WAH_ALARM_MULT_STEP 0.25
+#define WAH_ALARM_MULT_MAX 2.0
+#define WAH_GOAL_MARK_NONE 0xFF
 
 typedef enum {
     WAH_WAVE_IDLE = 0,  /* таймер тикает, можно ходить */
@@ -40,7 +54,7 @@ typedef enum {
     WAH_WAVE_BREATHE = 4 /* выдох 2.5 с, потом таймер заново */
 } wah_wave_phase;
 
-#define WAH_MISSION_MAX_GOALS 3
+#define WAH_MISSION_MAX_GOALS 4
 #define WAH_MISSION_GOAL_MIN_DIST 8 /* T-0105: манхэттен от старта до цели */
 #define WAH_MISSION_GOAL_MIN_GAP 2  /* T-0105: между целями-точками */
 
@@ -114,8 +128,15 @@ typedef struct {
     /* T-0100: общий таймер миссии (тикает всегда; на плашке-паузе эмулятор
      * не зовёт update — таймер стоит). failed — провал «ВРЕМЯ ВЫШЛО». */
     double time_total_ms;
-    double time_left_ms;
-    uint8_t failed;
+    double time_left_ms; /* T-0140: только статистика для экрана итогов, не провал */
+    uint8_t failed;      /* T-0140: больше не ставится (совместимость полей) */
+
+    /* T-0140: шкала ТРЕВОГА. */
+    double alarm;            /* 0..100 */
+    double alarm_mult;       /* множитель роста 1.0 .. 2.0 */
+    uint8_t alarm_skip_wave; /* 1 — следующая волна не придёт (ОТКЛЮЧИТЬ терминал) */
+    uint8_t exit_forced;     /* 1 — ВКЛЮЧИТЬ терминал открыл выход */
+    uint8_t goal_mark;       /* индекс подсвеченной цели-точки или WAH_GOAL_MARK_NONE */
 
     /* T-0100: скрытые одноразовые ловушки-засады и их спавн. */
     uint8_t trap_count;
@@ -145,6 +166,14 @@ int wah_mission_unlocked_ex(uint32_t missions_done, uint8_t level, int mission_n
  * все 20 миссий открыты, в ×1 — гейт по уровню + цепочке. */
 int wah_mission_unlocked_game(const struct wah_game *g, int mission_no);
 uint8_t wah_mission_level_gate(int mission_no); /* T-0097: 1/6/11/16/21/26 */
+/* T-0140: шкала ТРЕВОГА. alarm_add возвращает новое значение 0..100;
+ * положительный прирост умножается на alarm_mult, снижение — нет. */
+double wah_mission_alarm_add(wah_mission *m, double amount);
+void wah_mission_alarm_step(wah_mission *m);  /* шаг по тайлу: +0.4 */
+void wah_mission_alarm_shot(wah_mission *m);  /* выстрел: +3 */
+void wah_mission_alarm_melee(wah_mission *m); /* мили-удар: +2 */
+/* T-0140 (TZ_V10 §1C): размер волны 4 + m/4 (4 → 9). */
+int wah_mission_wave_size(int mission_no);
 int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                      uint32_t seed);
 void wah_mission_update(wah_mission *m, double dt_ms, int px, int py);
