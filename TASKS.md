@@ -1782,7 +1782,7 @@ Issue: #111
 
 Критерий приёмки: скрипт генерит `docs/BALANCE.md`, инварианты проходят на текущих числах, отчёт `reports/T-0147.md`.
 
-### T-0148 | agent: vm | status: review (тик 2: selftest PASS fails=0 checks=2177 на main после T-0141, юнит 27/27 PASS; код+тесты 8ab2a94; скрин согласован владельцем 29.12)
+### T-0148 | agent: vm | status: done (ревью: принято — 29.12 на VM из c057aac/8ab2a94 selftest PASS fails=0 checks=2177 и юнит-тесты 27/27 воспроизведены; 1500 мс, окна 7/23/40, шкала 120 px по центру на 24 px ниже спрайта, test_mapbattle 256/0, test_loadout 594/0; скрин согласован владельцем 29.12)
 
 Issue: #112
 
