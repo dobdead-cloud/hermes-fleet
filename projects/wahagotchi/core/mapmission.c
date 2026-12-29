@@ -112,6 +112,17 @@ int wah_mission_unlocked(uint32_t missions_done, uint8_t level, int mission_no)
     return wah_mission_unlocked_ex(missions_done, level, mission_no, 0);
 }
 
+/* T-0141 (TZ_V10 §1E, слово владельца 29.12): в «УСКОРЕНИЕ ×5» миссии открыты сразу,
+ * в ×1 — гейт по уровню + цепочке. */
+int wah_mission_unlocked_game(const struct wah_game *g, int mission_no)
+{
+    if (g == NULL) {
+        return wah_mission_unlocked_ex(0u, 1u, mission_no, 0);
+    }
+    return wah_mission_unlocked_ex(g->progress.missionsDone, g->marine.level, mission_no,
+                                   g->progress.timeScale == 5u ? 1 : 0);
+}
+
 static int map_has_tile(const wah_map_def *def, char tile)
 {
     size_t i;

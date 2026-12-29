@@ -1039,6 +1039,32 @@ static void test_t0139(void)
     }
 }
 
+/* T-0141 (TZ_V10 §1E): режим «УСКОРЕНИЕ ×5» открывает все 20 миссий сразу,
+ * в ×1 гейт работает по уровню + цепочке. */
+static void test_t0141_x5(void)
+{
+    wah_game g;
+    int m;
+
+    game_init(&g, 77u, 0u);
+    g.marine.level = 1u;
+    g.progress.missionsDone = 0u;
+    CHECK(wah_mission_unlocked_game(&g, 1) == 1);
+    CHECK(wah_mission_unlocked_game(&g, 2) == 0);
+    CHECK(wah_mission_unlocked_game(&g, 20) == 0);
+    game_set_time_scale(&g, 5u, 0u);
+    for (m = 1; m <= WAH_MISSION_COUNT; m++) {
+        CHECK(wah_mission_unlocked_game(&g, m) == 1);
+    }
+    game_set_time_scale(&g, 1u, 0u);
+    g.marine.level = 35u;
+    g.progress.missionsDone = 0xFFFFFu; /* все 20 бит */
+    CHECK(wah_mission_unlocked_game(&g, 20) == 1);
+    g.progress.missionsDone = 0u;
+    CHECK(wah_mission_unlocked_game(&g, 20) == 0);
+    CHECK(wah_mission_unlocked_game(NULL, 20) == 0);
+}
+
 int main(void)
 {
     test_table();
@@ -1052,6 +1078,7 @@ int main(void)
     test_t0114();
     test_t0115();
     test_t0139();
+    test_t0141_x5();
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks, fails);
     return fails == 0 ? 0 : 1;
 }

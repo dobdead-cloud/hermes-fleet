@@ -138,9 +138,12 @@ typedef struct {
 int wah_mission_default_no(const char *map_id); /* T-0088: tut3→1, cm1→2, orig4→3, cmp01→4, cmp03→5, cm5→6 */
 int wah_mission_empty_pct(int mission_no);      /* 50/35/25/15/5/0 */
 int wah_mission_unlocked(uint32_t missions_done, uint8_t level, int mission_no);
-/* T-0141: то же, но с тумблером «ТЕСТ: ВСЕ МИССИИ ОТКРЫТЫ» (unlock_all != 0 — обход обоих условий). */
+/* T-0141: то же, но с обходом обоих условий (unlock_all != 0 — режим «УСКОРЕНИЕ ×5»). */
 int wah_mission_unlocked_ex(uint32_t missions_done, uint8_t level, int mission_no,
                             int unlock_all); /* T-0097: N открыта после N-1 и по уровню */
+/* T-0141 (TZ_V10 §1E): то же по состоянию игры: при progress.timeScale == 5 (УСКОРЕНИЕ ×5)
+ * все 20 миссий открыты, в ×1 — гейт по уровню + цепочке. */
+int wah_mission_unlocked_game(const struct wah_game *g, int mission_no);
 uint8_t wah_mission_level_gate(int mission_no); /* T-0097: 1/6/11/16/21/26 */
 int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                      uint32_t seed);

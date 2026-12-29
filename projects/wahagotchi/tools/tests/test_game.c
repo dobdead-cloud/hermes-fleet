@@ -284,5 +284,22 @@ int main(void)
     CHECK(g.marine.xp == 200u);
     CHECK(g.progress.requisitionPoints == 15u);
 
+    /* T-0141 (TZ_V10 §1E): в «УСКОРЕНИЕ ×5» лечение и ремонт мгновенные (0 с),
+     * в ×1 — обычная длительность 60 с на 10 единиц. */
+    game_init(&g, 13u, 0u);
+    g.marine.hp = 10u;
+    g.marine.armor = 10u;
+    CHECK(game_ritual_apothecary_sec(&g, 10) == 60u);
+    CHECK(game_ritual_repair_sec(&g, 10) == 60u);
+    game_set_time_scale(&g, 5u, 0u);
+    CHECK(g.progress.timeScale == 5u);
+    CHECK(game_ritual_apothecary_sec(&g, 10) == 0u);
+    CHECK(game_ritual_repair_sec(&g, 10) == 0u);
+    CHECK(game_ritual_apothecary_sec(&g, 600) == 0u);
+    CHECK(game_ritual_repair_sec(&g, 600) == 0u);
+    game_set_time_scale(&g, 1u, 0u);
+    CHECK(game_ritual_apothecary_sec(&g, 10) == 60u);
+    CHECK(game_ritual_repair_sec(&g, 10) == 60u);
+
     return 0;
 }

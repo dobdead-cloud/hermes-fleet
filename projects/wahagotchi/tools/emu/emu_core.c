@@ -357,8 +357,6 @@ void emu_reset_progress(Emu *e)
         (void)remove(e->save_path);
     }
     game_init(&e->g, e->seed, 0u);
-    /* T-0141: в эмуляторе тумблер «ТЕСТ: ВСЕ МИССИИ ОТКРЫТЫ» по умолчанию ВКЛ. */
-    e->g.progress.missionTestUnlock = 1u;
     e->g.progress.dailyQuestType =
         (uint8_t)wah_rng_bounded(&e->g.rng, (uint32_t)WCH_DAY_ORDERS_COUNT);
     e->g.state = ST_TITLE;
@@ -452,7 +450,6 @@ void emu_init(Emu *e, uint64_t seed, const char *save_path, int fresh)
     }
     if (!loaded) {
         game_init(&e->g, seed, 0u);
-        e->g.progress.missionTestUnlock = 1u; /* T-0141: в эмуляторе ВКЛ */
         e->g.progress.dailyQuestType =
             (uint8_t)wah_rng_bounded(&e->g.rng, (uint32_t)WCH_DAY_ORDERS_COUNT);
         now = 0u;
@@ -1024,9 +1021,8 @@ int emu_mission_unlocked(const Emu *e, int mission_no)
     if (e == NULL) {
         return 0;
     }
-    /* T-0141: тумблер «ТЕСТ: ВСЕ МИССИИ ОТКРЫТЫ» обходит уровень и цепочку. */
-    return wah_mission_unlocked_ex(e->g.progress.missionsDone, e->g.marine.level,
-                                   mission_no, (int)e->g.progress.missionTestUnlock);
+    /* T-0141 (TZ_V10 §1E): в режиме «УСКОРЕНИЕ ×5» все миссии открыты. */
+    return wah_mission_unlocked_game(&e->g, mission_no);
 }
 
 int emu_mission_menu_open(Emu *e)

@@ -329,6 +329,10 @@ uint32_t game_ritual_repair_sec(const wah_game *g, int choice)
 {
     uint32_t sec;
 
+    /* T-0141 (TZ_V10 §1E): в «УСКОРЕНИЕ ×5» ремонт мгновенный. */
+    if (g != NULL && g->progress.timeScale == 5u) {
+        return 0u;
+    }
     if (choice < 10) {
         choice = 10;
     }
@@ -455,6 +459,10 @@ uint32_t game_ritual_apothecary_sec(const wah_game *g, int choice)
 {
     uint32_t sec;
 
+    /* T-0141 (TZ_V10 §1E): в «УСКОРЕНИЕ ×5» лечение мгновенное. */
+    if (g != NULL && g->progress.timeScale == 5u) {
+        return 0u;
+    }
     if (choice < 10) {
         choice = 10;
     }

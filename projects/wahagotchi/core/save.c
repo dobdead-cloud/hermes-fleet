@@ -260,7 +260,6 @@ static void write_progress(wr_t *w, const wah_progress *p)
     w_u16(w, p->ritualArtCount);
     w_u16(w, p->dayOrdersDone);
     w_u32(w, p->missionsDone); /* T-0141: 20 бит */
-    w_u8(w, p->missionTestUnlock); /* T-0141 */
 }
 
 static void read_progress(rd_t *r, wah_progress *p, uint8_t save_ver)
@@ -284,10 +283,8 @@ static void read_progress(rd_t *r, wah_progress *p, uint8_t save_ver)
     /* T-0141: save v8 (до 20 миссий) писал маску одним байтом, v9 — uint32. */
     if (save_ver >= 9u) {
         p->missionsDone = r_u32(r);
-        p->missionTestUnlock = r_u8(r);
     } else {
         p->missionsDone = (uint32_t)r_u8(r);
-        p->missionTestUnlock = 0u;
     }
 }
 
