@@ -17,14 +17,15 @@
  * тайл — ждать 0.2 с, закрытую дверь ломают 3..5 ударов по 0.8 с.
  * Числа черновые (TZ: тюнить после первого прогона). */
 
-/* T-0144: ручная стрельба — ползунок 0..100 % ходит за 1100 мс (0→100→0 за
- * 2200 мс), центр = 50; |pos-50| <= 5 ИДЕАЛ, <= 18 попадание, <= 38 зацеп,
+/* T-0144: ручная стрельба — ползунок 0..100 % ходит за 1500 мс (0→100→0 за
+ * 3000 мс; T-0148: было 1100), центр = 50; |pos-50| <= ideal (7, T-0148:
+ * было 5) ИДЕАЛ, <= 23 попадание (было 18), <= 40 зацеп (было 38),
  * дальше промах. Урон: ИДЕАЛ x1.5 (крит), попадание x1, зацеп x0.5 (мин. 1),
  * промах 0; heat/очередь тратятся на любой выстрел. */
-#define WAH_BATTLE_AIM_MS 1100.0
-#define WAH_BATTLE_AIM_IDEAL_PCT 5.0
-#define WAH_BATTLE_AIM_HIT_PCT 18.0
-#define WAH_BATTLE_AIM_GRAZE_PCT 38.0
+#define WAH_BATTLE_AIM_MS 1500.0
+#define WAH_BATTLE_AIM_IDEAL_PCT 7.0
+#define WAH_BATTLE_AIM_HIT_PCT 23.0
+#define WAH_BATTLE_AIM_GRAZE_PCT 40.0
 #define WAH_AIM_IDEAL 0
 #define WAH_AIM_HIT 1
 #define WAH_AIM_GRAZE 2

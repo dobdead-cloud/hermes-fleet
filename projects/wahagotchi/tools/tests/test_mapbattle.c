@@ -189,21 +189,34 @@ static void test_manual_fire(void)
     CHECK(b.hp[0] == hp0);
     CHECK(b.heat > 17.0); /* 10 - охлаждение + 8 за выстрел */
 
-    /* Ползунок: 0→100→0 за 2200 мс, центр 50. */
+    /* T-0148: ползунок 0→100→0 за 3000 мс (было 2200), центр 50;
+     * окна |pos-50|: ИДЕАЛ <= 7, попадание <= 23, зацеп <= 40 (было 5/18/38). */
+    CHECK(WAH_BATTLE_AIM_MS == 1500.0);
+    CHECK(WAH_BATTLE_AIM_IDEAL_PCT == 7.0);
+    CHECK(WAH_BATTLE_AIM_HIT_PCT == 23.0);
+    CHECK(WAH_BATTLE_AIM_GRAZE_PCT == 40.0);
     b.aim_ms = 0.0;
     CHECK(wah_battle_aim_pos(&b) == 0.0);
     CHECK(wah_battle_aim_acc(&b) == WAH_AIM_MISS);
-    b.aim_ms = 550.0;
+    b.aim_ms = 750.0; /* 1500/2 — центр */
     CHECK(wah_battle_aim_pos(&b) == 50.0);
     CHECK(wah_battle_aim_acc(&b) == WAH_AIM_IDEAL);
-    b.aim_ms = 620.0;
+    b.aim_ms = 852.0; /* pos 56.8: d=6.8 — ИДЕАЛ (<=7) */
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_IDEAL);
+    b.aim_ms = 858.0; /* pos 57.2: d=7.2 — уже попадание */
     CHECK(wah_battle_aim_acc(&b) == WAH_AIM_HIT);
-    b.aim_ms = 780.0;
+    b.aim_ms = 1092.0; /* pos 72.8: d=22.8 — попадание (<=23) */
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_HIT);
+    b.aim_ms = 1104.0; /* pos 73.6: d=23.6 — зацеп */
     CHECK(wah_battle_aim_acc(&b) == WAH_AIM_GRAZE);
-    b.aim_ms = 1100.0;
+    b.aim_ms = 1344.0; /* pos 89.6: d=39.6 — зацеп (<=40) */
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_GRAZE);
+    b.aim_ms = 1356.0; /* pos 90.4: d=40.4 — промах */
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_MISS);
+    b.aim_ms = 1500.0;
     CHECK(wah_battle_aim_pos(&b) == 100.0);
     CHECK(wah_battle_aim_acc(&b) == WAH_AIM_MISS);
-    b.aim_ms = 1650.0; /* обратный ход */
+    b.aim_ms = 2250.0; /* обратный ход, 1500+750 */
     CHECK(wah_battle_aim_pos(&b) == 50.0);
     CHECK(wah_battle_aim_acc(&b) == WAH_AIM_IDEAL);
 

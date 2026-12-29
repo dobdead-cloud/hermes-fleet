@@ -693,19 +693,19 @@ static void test_battle_relics(void)
     }
     CHECK(b2.heat > 41.5 && b2.heat < 42.5);
 
-    /* T-0127/T-0144: Грозовой коготь +12% окна крита: crit_ms 300 → 336 —
-     * теперь это ширина окна ИДЕАЛА: 5 % → 5.6 %; при позиции ползунка
-     * 55.3 % с реликвией ИДЕАЛ, без — обычное попадание. */
+    /* T-0127/T-0144/T-0148: Грозовой коготь +12% окна крита: crit_ms 300 → 336 —
+     * теперь это ширина окна ИДЕАЛА: 7 % → 7.84 %; при позиции ползунка
+     * 57.4 % с реликвией ИДЕАЛ, без — обычное попадание. */
     wah_loadout_relic_effect(&p, 26, &re);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.crit_ms > 335.0 && b.crit_ms < 337.0);
-    CHECK(wah_battle_aim_ideal_pct(&b) > 5.55 && wah_battle_aim_ideal_pct(&b) < 5.65);
+    CHECK(wah_battle_aim_ideal_pct(&b) > 7.7 && wah_battle_aim_ideal_pct(&b) < 8.0);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
-    b.aim_ms = 608.3; /* позиция 55.3 % */
+    b.aim_ms = 861.0; /* позиция 57.4 % */
     CHECK(wah_battle_aim_acc(&b) == WAH_AIM_IDEAL);
     CHECK(wah_battle_try_fire(&b, &m, &g, wah_battle_aim_acc(&b)) == 1);
     CHECK(b.shots == 1 && b.crits == 1u && b.hp[0] == 76u); /* 100 − 24 */
@@ -718,7 +718,7 @@ static void test_battle_relics(void)
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b2, &m, 0, 100);
     (void)wah_battle_update(&b2, &m, &w, &g, 10.0, 1, 1);
-    b2.aim_ms = 608.3;
+    b2.aim_ms = 861.0;
     CHECK(wah_battle_aim_acc(&b2) == WAH_AIM_HIT);
     CHECK(wah_battle_try_fire(&b2, &m, &g, wah_battle_aim_acc(&b2)) == 1);
     CHECK(b2.shots == 1 && b2.crits == 0u && b2.hp[0] == 84u);

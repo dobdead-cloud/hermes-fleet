@@ -221,17 +221,18 @@ static void t_frames(TestCtx *t, int n, int do_render)
     }
 }
 
-/* T-0144: ручной выстрел в selftest — ставим ползунок в точность acc (позиция
- * в %), жмём [B]. 1 — выстрел прошёл (shots вырос). */
+/* T-0144/T-0148: ручной выстрел в selftest — ставим ползунок в точность acc
+ * (позиция в %), жмём [B]. 1 — выстрел прошёл (shots вырос).
+ * Окна T-0148: ИДЕАЛ ±7, попадание ±23, зацеп ±40. */
 static double t_aim_frac(int acc)
 {
     switch (acc) {
     case WAH_AIM_IDEAL:
-        return 50.0; /* центр — ИДЕАЛ (±5 %) */
+        return 50.0; /* центр — ИДЕАЛ (±7 %) */
     case WAH_AIM_HIT:
-        return 62.0; /* |pos-50| = 12 — попадание (±18 %) */
+        return 62.0; /* |pos-50| = 12 — попадание (±23 %) */
     case WAH_AIM_GRAZE:
-        return 70.0; /* 20 — зацеп (±38 %) */
+        return 78.0; /* 28 — зацеп (±40 %) */
     default:
         return 92.0; /* 42 — промах */
     }

@@ -5129,26 +5129,38 @@ static void render_map(Emu *e)
             fb_rect(e, 79, 200, (int)(156.0 * frac), 5, bc);
         }
     }
-    /* T-0144: прицел-ползунок ручной стрельбы в нижней плашке — только при
-     * цели в LOS/радиусе (в мили-зоне ползунка нет, там окно [B]). */
+    /* T-0144/T-0148: прицел-ползунок ручной стрельбы — по центру экрана по
+     * горизонтали, на 24 px ниже спрайта бойца (TZ_V10 §1B, правка 29.12:
+     * было в нижней плашке); только при цели в LOS/радиусе (в мили-зоне
+     * ползунка нет, там окно [B]). */
     if (wah_battle_aim_active(&e->battle) && !e->battle.parry_active) {
         double pos = wah_battle_aim_pos(&e->battle);
         double ideal = wah_battle_aim_ideal_pct(&e->battle);
-        int iw = (int)(ideal * 1.56);
-        int bx = 79 + (int)(pos * 1.56);
+        const int bw = 120;               /* шкала 0..100 % */
+        const int bx0 = (EMU_W - bw) / 2; /* 60: центр шкалы = центр экрана */
+        int sy = fy + 8 + 24;             /* 24 px ниже спрайта (TZ: 20–30) */
+        int iw = (int)(ideal * (double)bw / 100.0);
+        int bx = bx0 + (int)(pos * (double)bw / 100.0);
         uint16_t mc = (pos >= 50.0 - ideal && pos <= 50.0 + ideal)
                           ? EMU_COL_WHITE : EMU_COL_GOLD_BRIGHT;
 
+        if (sy < 36) {
+            sy = 36;
+        }
+        if (sy > 192) {
+            sy = 192;
+        }
+        fb_rect(e, bx0, sy, bw, 9, EMU_COL_PANEL);
+        fb_frame(e, bx0, sy, bw, 9, color_shade(EMU_COL_FG, 45));
+        /* окно ИДЕАЛА (|pos-50| <= ideal) — зелёная зона вокруг центра */
+        fb_rect(e, EMU_W / 2 - iw, sy + 2, iw * 2, 5, EMU_COL_FG_DIM);
+        /* метка центра (50 %) */
+        fb_rect(e, EMU_W / 2, sy - 2, 1, 13, EMU_COL_GOLD_BRIGHT);
+        /* бегунок */
+        fb_rect(e, bx - 1, sy - 1, 3, 11, mc);
+        /* подсказка клавиши в нижней плашке (сам ползунок — над бойцом) */
         fb_rect(e, 0, 194, EMU_W, 16, EMU_COL_BG);
         fb_text(e, 3, 197, "[B] ОГОНЬ", EMU_COL_STEEL, 1);
-        fb_rect(e, 78, 201, 158, 7, EMU_COL_PANEL);
-        fb_frame(e, 78, 201, 158, 7, color_shade(EMU_COL_FG, 45));
-        /* окно ИДЕАЛА (|pos-50| <= ideal) — зелёная зона вокруг центра */
-        fb_rect(e, 157 - iw, 202, iw * 2, 5, EMU_COL_FG_DIM);
-        /* метка центра (50 %) */
-        fb_rect(e, 157, 199, 1, 11, EMU_COL_GOLD_BRIGHT);
-        /* бегунок */
-        fb_rect(e, bx - 1, 200, 3, 9, mc);
     }
 
     /* T-0110: рамка-когитатор (вариант A) поверх карты/боя, до HUD.
