@@ -1798,7 +1798,7 @@ Issue: #112
 
 Критерий приёмки: selftest PASS; тесты порогов/периода; скрин ползунка в центре; отчёт `reports/T-0148.md`.
 
-### T-0149 | agent: vm | status: review (29.12 тик 2: selftest PASS fails=0 checks=2177, юнит-тесты 27/27, отчёт обновлён)
+### T-0149 | agent: vm | status: done (ревью: принято — 29.12 на VM из 9e16eed/e5d99cc selftest PASS fails=0 checks=2177 и юнит-тесты 27/27 воспроизведены; луч 6500, #38 → 5652, выстрел в пустоту: −патрон/+heat/ТРАССА/missed/TH+0.5/RG+1, melee_only холостой; Z3/Z8/Z18/Z24/Z26/Z27)
 
 Issue: #113
 
