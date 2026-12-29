@@ -1922,6 +1922,20 @@ static void handle_short_b(Emu *e)
         if (e->mission.failed) {
             return; /* T-0100: провал по таймеру — плашка ВРЕМЯ ВЫШЛО */
         }
+        /* T-0143: [B] в дуэли с Патриархом — парирование/удар по окну. */
+        if (wah_mission_patriarch_active(&e->mission)) {
+            int prc = wah_mission_patriarch_press_b(&e->mission);
+
+            if (prc == 2) {
+                emu_toast(e, "ПАРИРОВАНО — ЖДИ ОКНО УДАРА");
+            } else if (prc == 1) {
+                emu_toast(e, "УДАР ПО ПАТРИАРХУ");
+            } else {
+                emu_toast(e, "ЖДИ ОКНО [B]");
+            }
+            e->dirty = 1;
+            return;
+        }
         /* T-0084/T-0100: [B] в бою (волна HUNT или засада) — рычаг 2, удар
          * в окно 0.8 с (T-0113). */
         if (wah_mission_combat_active(&e->mission)) {
@@ -2698,6 +2712,25 @@ void emu_update(Emu *e, double dt_ms)
                 wah_mission_alarm_step(&e->mission);
             }
         }
+        /* T-0143: дуэль с Патриархом (миссия 20) — подход на манхэттен <= 2
+         * запускает бой; урон промаха парирования идёт в HP бойца. */
+        if (!e->mission.mission_done && !e->mission.failed &&
+            wah_mission_patriarch_spawned(&e->mission)) {
+            int pdmg = wah_mission_patriarch_update(&e->mission, dt_ms,
+                                                    (int)e->walk.x,
+                                                    (int)e->walk.y, &e->g);
+
+            if (pdmg > 0) {
+                e->dmg_flash_until_ms = e->now_ms + EMU_DMG_FLASH_MS;
+                e->dmg_flashes++;
+                emu_toast(e, "ПРОМАХ ПАРИРОВАНИЯ — 20 УРОНА");
+            }
+            if (e->g.marine.hp == 0u || e->g.pendingDeath) {
+                emu_map_stop(e);
+                sync_after_core(e);
+                return;
+            }
+        }
         /* T-0100: встал на скрытую ловушку — пауза, плашка «ЗАСАДА», warning. */
         if (!e->mission.mission_done && !e->mission.failed &&
             !e->mission.ambush_active &&
@@ -2770,6 +2803,7 @@ void emu_update(Emu *e, double dt_ms)
         now_in_exit = wah_mission_exit_zone_hit(e->walk.def, (int)e->walk.x, (int)e->walk.y);
         if (!was_done && e->mission.mission_done) {
             static char rsub[56];
+            static char finalsub[96];
             wah_mission_reward rw;
 
             /* T-0083: пройдена — флаг missionsDone в прогрессе (бит миссии-1). */
@@ -2792,10 +2826,24 @@ void emu_update(Emu *e, double dt_ms)
             } else {
                 rsub[0] = '\0';
             }
-            /* T-0087: плашка «МИССИЯ ВЫПОЛНЕНА» и пауза до [B]. */
-            map_results_capture(e, 1, &rw); /* T-0101: снимок для экрана итогов */
-            map_plaque(e, EMU_PLAQUE_MISSION_DONE, EMU_PLAQUE_T_DONE,
-                       (rsub[0] != '\0') ? rsub : NULL, NULL);
+            /* T-0143: финал кампании — ачивка Патриарха и экран
+             * «ПАТРИАРХ ПОВЕРЖЕН» с лором «ГРЕХ ПРОКЛЯТИЯ ЗАЧИЩЕН». */
+            if (e->mission.mission_no == WAH_MISSION_COUNT &&
+                wah_patriarch_victory(&e->mission.patriarch)) {
+                (void)wah_progression_unlock_trigger(&e->g,
+                                                     WCH_ACH_PATRIARCH_KILLED);
+                /* Строка лора одна: с «РЕКВ/XP» не влезает в 240 px. */
+                snprintf(finalsub, sizeof(finalsub), "%s",
+                         wah_patriarch_lore_text());
+                map_results_capture(e, 1, &rw);
+                map_plaque(e, EMU_PLAQUE_MISSION_DONE,
+                           wah_patriarch_victory_text(), finalsub, NULL);
+            } else {
+                /* T-0087: плашка «МИССИЯ ВЫПОЛНЕНА» и пауза до [B]. */
+                map_results_capture(e, 1, &rw); /* T-0101: снимок для экрана итогов */
+                map_plaque(e, EMU_PLAQUE_MISSION_DONE, EMU_PLAQUE_T_DONE,
+                           (rsub[0] != '\0') ? rsub : NULL, NULL);
+            }
             (void)emu_save(e);
         } else if (now_in_exit && !prev_in_exit && !e->mission.mission_done) {
             /* T-0087: вход в exit-зону с невыполненной целью — плашка эвакдвери. */

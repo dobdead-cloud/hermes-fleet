@@ -5061,6 +5061,16 @@ static void render_map(Emu *e)
         ay = (int)e->mission.mobs[i].y * T + T / 2 - e->walk.cam_y;
         fb_fill_circle(e, ax, ay, 3, EMU_COL_PURPLE);
     }
+    /* T-0143: Патриарх в зале — крупная фиолетовая плитка с золотой рамкой. */
+    if (e->mission.patriarch_spawned &&
+        e->mission.patriarch.state != WAH_PAT_DEAD) {
+        int px = (int)e->mission.pat_x * T + T / 2 - e->walk.cam_x;
+        int py = (int)e->mission.pat_y * T + T / 2 - e->walk.cam_y;
+
+        fb_rect(e, px - 6, py - 6, 13, 13, EMU_COL_PURPLE);
+        fb_frame(e, px - 6, py - 6, 13, 13, EMU_COL_GOLD_BRIGHT);
+        map_draw_diamond(e, px, py, EMU_COL_RED_BRIGHT);
+    }
     /* Боец — спрайт «Кровавый Ангел вид сверху» (T-0107), 16×16, 4 направления. */
     fx = wah_walk_px_x(&e->walk) - e->walk.cam_x;
     fy = wah_walk_px_y(&e->walk) - e->walk.cam_y;
@@ -5227,6 +5237,72 @@ static void render_map(Emu *e)
                  (unsigned)e->mission.waves_started,
                  (unsigned)e->mission.kills);
         fb_text(e, 3, 20, lb, EMU_COL_GOLD, 1);
+    }
+
+    /* T-0143 (TZ_V9 §5): HUD дуэли с Патриархом — HP, комбо, окно [B]
+     * (замах -> парирование -> удар) полосой над нижней строкой. */
+    if (e->mission.patriarch_spawned &&
+        e->mission.patriarch.state != WAH_PAT_WAIT &&
+        e->mission.patriarch.state != WAH_PAT_DEAD &&
+        !e->mission.mission_done) {
+        const wah_patriarch *pp = &e->mission.patriarch;
+        char lb[40];
+        const char *wl = NULL;
+        uint16_t wc = EMU_COL_STEEL;
+        double wf = 0.0;
+        int hpw = 0;
+
+        fb_rect(e, 96, 0, 144, 30, EMU_COL_BG);
+        snprintf(lb, sizeof(lb), "ПАТРИАРХ %d/%d", pp->hp, pp->hp_max);
+        fb_text(e, 99, 2, lb, EMU_COL_PURPLE, 1);
+        if (pp->hp_max > 0) {
+            hpw = (int)((double)pp->hp * 120.0 / (double)pp->hp_max);
+        }
+        if (hpw < 0) {
+            hpw = 0;
+        }
+        fb_rect(e, 99, 11, 120, 5, EMU_COL_PANEL);
+        fb_rect(e, 99, 11, hpw, 5, EMU_COL_PURPLE);
+        snprintf(lb, sizeof(lb), "КОМБО x1.%02d Ф%u",
+                 wah_patriarch_combo_pct(pp) - 100, (unsigned)pp->phase);
+        fb_text(e, 99, 19, lb, EMU_COL_GOLD_BRIGHT, 1);
+
+        switch (pp->state) {
+        case WAH_PAT_RHYTHM:
+            wl = "РИТМ";
+            wc = EMU_COL_STEEL;
+            wf = pp->t_ms / wah_patriarch_rhythm_ms(pp);
+            break;
+        case WAH_PAT_WINDUP:
+            wl = "ЗАМАХ";
+            wc = EMU_COL_GOLD;
+            wf = pp->t_ms / WAH_PATRIARCH_WINDUP_MS;
+            break;
+        case WAH_PAT_PARRY:
+            wl = "[B] ПАРИРОВАТЬ";
+            wc = EMU_COL_FG;
+            wf = pp->t_ms / WAH_PATRIARCH_PARRY_MS;
+            break;
+        case WAH_PAT_REPLY:
+            wl = "[B] УДАР";
+            wc = EMU_COL_RED_BRIGHT;
+            wf = pp->t_ms / WAH_PATRIARCH_REPLY_MS;
+            break;
+        default:
+            break;
+        }
+        if (wl != NULL) {
+            if (wf < 0.0) {
+                wf = 0.0;
+            }
+            if (wf > 1.0) {
+                wf = 1.0;
+            }
+            fb_rect(e, 0, 194, EMU_W, 16, EMU_COL_BG);
+            fb_text(e, 3, 197, wl, wc, 1);
+            fb_rect(e, 96, 199, 120, 6, EMU_COL_PANEL);
+            fb_rect(e, 96, 199, (int)(120.0 * wf), 6, wc);
+        }
     }
 
     /* T-0083/T-0100: HUD — низ: ЭВАК mm:ss, цель (динамически) и фаза волны. */

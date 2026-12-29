@@ -10194,6 +10194,149 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         WAH_PRINTF("selftest: T-0141 campaign20 menu/brief7/unlock x1-x5=ok\n");
     }
 
+    /* ==== T-0143: финал — 4 улья -> Патриарх, дуэль, победа ==== */
+    {
+        const wah_map_def *def20 = emu_mission_map(20);
+        int i;
+        int zi;
+        int seals = 0;
+        int hp0;
+        int guard;
+        int ach = 0;
+
+        emu_init(&e, seed + 143u, NULL, 1);
+        emu_finish_boot(&e);
+        game_set_time_scale(&e.g, 5u, e.epoch);
+        e.g.marine.hp = 100u;
+        e.g.marine.armor = 100u;
+        t_check(&t, def20 != NULL, "T-0143: карта миссии 20 (hist2_4)");
+        if (def20 != NULL && st_map_start(&e, def20) == 1) {
+            t_check(&t, wah_mission_init(&e.mission, def20, 20, 143u) == 1,
+                    "T-0143: миссия 20 инициализирована");
+            e.mission.phase = WAH_WAVE_IDLE;
+            e.mission.mob_count = 0u;
+            e.mission.trap_count = 0u;
+            t_check(&t, wah_mission_seal_need(&e.mission) == 4,
+                    "T-0143: в финале 4 улья");
+            t_check(&t, e.mission.patriarch_spawned == 0,
+                    "T-0143: до ульев Патриарха нет");
+            /* 4 ROOM-зоны (1x1, тайл cleanse) — запечатать каждую. */
+            for (zi = 0; zi < (int)def20->zone_count && seals < 4; zi++) {
+                const wah_map_zone *z = &def20->zones[zi];
+                int zx = (int)z->x + (int)z->w / 2;
+                int zy = (int)z->y + (int)z->h / 2;
+
+                if (z->kind != WAH_MAP_ZONE_ROOM || z->w == 0u || z->h == 0u) {
+                    continue;
+                }
+                if (wah_mission_interact(&e.mission, zx, zy)) {
+                    seals++;
+                }
+            }
+            t_check(&t, seals == 4 && wah_mission_seals_done(&e.mission) == 4 &&
+                            e.mission.patriarch_spawned == 1,
+                    "T-0143: после 4 ульев Патриарх в зале");
+            t_check(&t, def20->rows[(int)e.mission.pat_y * (int)def20->width +
+                                    (int)e.mission.pat_x] == '.',
+                    "T-0143: тайл Патриарха — пол");
+            /* Подход на соседний тайл — дуэль стартует. */
+            {
+                static const int ndx[4] = { 1, -1, 0, 0 };
+                static const int ndy[4] = { 0, 0, 1, -1 };
+                int placed = 0;
+
+                for (i = 0; i < 4 && !placed; i++) {
+                    int nx = (int)e.mission.pat_x + ndx[i];
+                    int ny = (int)e.mission.pat_y + ndy[i];
+
+                    if (nx <= 0 || ny <= 0 ||
+                        nx >= (int)def20->width - 1 ||
+                        ny >= (int)def20->height - 1) {
+                        continue;
+                    }
+                    if (def20->rows[ny * (int)def20->width + nx] == '.') {
+                        selftest_place(&e.walk, nx, ny, 0);
+                        placed = 1;
+                    }
+                }
+                t_check(&t, placed == 1, "T-0143: рядом с Патриархом есть пол");
+            }
+            for (i = 0; i < 20 && !wah_mission_patriarch_active(&e.mission); i++) {
+                emu_update(&e, t.dt);
+                t.frames++;
+            }
+            t_check(&t, wah_mission_patriarch_active(&e.mission),
+                    "T-0143: подход — дуэль началась");
+            /* Парировать в окно и ударить в ответ. */
+            hp0 = e.mission.patriarch.hp;
+            guard = 0;
+            while (e.mission.patriarch.state != WAH_PAT_PARRY && guard++ < 400) {
+                emu_update(&e, t.dt);
+                t.frames++;
+            }
+            t_check(&t, e.mission.patriarch.state == WAH_PAT_PARRY,
+                    "T-0143: окно парирования 0.8 с");
+            emu_render(&e);
+            t_shot(&t, "t0143_patriarch_parry");
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.mission.patriarch.parries == 1u,
+                    "T-0143: [B] в окне — парировано");
+            guard = 0;
+            while (e.mission.patriarch.state != WAH_PAT_REPLY && guard++ < 200) {
+                emu_update(&e, t.dt);
+                t.frames++;
+            }
+            t_check(&t, e.mission.patriarch.state == WAH_PAT_REPLY,
+                    "T-0143: окно удара 1.2 с");
+            t_tap(&t, SDLK_SPACE);
+            t_check(&t, e.mission.patriarch.hp == hp0 - WAH_PATRIARCH_HIT_DMG &&
+                            e.mission.patriarch.combo == 1u,
+                    "T-0143: удар 12, комбо выросло");
+            emu_render(&e);
+            t_shot(&t, "t0143_patriarch_duel");
+            /* Добить: HP 30 — фаза 2 (двойной замах). */
+            e.mission.patriarch.hp = 30;
+            guard = 0;
+            while (!wah_patriarch_victory(&e.mission.patriarch) &&
+                   guard++ < 3000) {
+                emu_update(&e, t.dt);
+                t.frames++;
+                if (e.mission.patriarch.state == WAH_PAT_PARRY ||
+                    e.mission.patriarch.state == WAH_PAT_REPLY) {
+                    t_tap(&t, SDLK_SPACE);
+                }
+            }
+            t_check(&t, wah_patriarch_victory(&e.mission.patriarch),
+                    "T-0143: Патриарх побеждён");
+            for (i = 0; i < 20 && !e.mission.mission_done; i++) {
+                emu_update(&e, t.dt);
+                t.frames++;
+            }
+            t_check(&t, e.mission.mission_done == 1,
+                    "T-0143: победа — миссия 20 выполнена");
+            t_check(&t, e.map_pause_title != NULL &&
+                            strcmp(e.map_pause_title, "ПАТРИАРХ ПОВЕРЖЕН") == 0,
+                    "T-0143: плашка «ПАТРИАРХ ПОВЕРЖЕН»");
+            t_check(&t, e.map_pause_sub != NULL &&
+                            strstr(e.map_pause_sub,
+                                   "ГРЕХ ПРОКЛЯТИЯ ЗАЧИЩЕН") != NULL,
+                    "T-0143: лор «ГРЕХ ПРОКЛЯТИЯ ЗАЧИЩЕН»");
+            for (i = 0; i < (int)WCH_ACHIEVEMENTS_COUNT; i++) {
+                if (wch_achievements[i].trigger == WCH_ACH_PATRIARCH_KILLED &&
+                    wah_achievement_has(&e.g.progress, (uint8_t)i)) {
+                    ach = 1;
+                }
+            }
+            t_check(&t, ach == 1, "T-0143: ачивка PATRIARCH_KILLED");
+            emu_render(&e);
+            t_shot(&t, "t0143_patriarch_victory");
+            emu_map_stop(&e);
+            e.g.state = ST_MAIN;
+            e.page = EMU_PAGE_BRIDGE;
+        }
+        WAH_PRINTF("selftest: T-0143 final duel (4 hives/patriarch/combo/victory)=ok\n");
+    }
+
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",
                t.fails == 0 ? "PASS" : "FAIL", t.fails, t.checks, t.frames, t.shot_no);
     SDL_Quit();
