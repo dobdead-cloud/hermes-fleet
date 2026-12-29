@@ -275,7 +275,7 @@ def main() -> int:
     out = []
     out.append("# BALANCE — баланс-стенд миссий (TZ_V10 §2)")
     out.append("")
-    out.append(f"Сгенерировано `tools/balance/bench.py` · {now} · ядро `{src_sha}`.")
+    out.append(f"Сгенерировано `tools/balance/bench.py` · {now} · HEAD `{src_sha}`.")
     out.append("Правки руками не держать — перегенерировать: `python3 tools/balance/bench.py`.")
     out.append("")
     out.append("## Модель")

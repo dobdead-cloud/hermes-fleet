@@ -1,6 +1,6 @@
 # BALANCE — баланс-стенд миссий (TZ_V10 §2)
 
-Сгенерировано `tools/balance/bench.py` · 2026-12-29 11:50 UTC · ядро `efd957f`.
+Сгенерировано `tools/balance/bench.py` · 2026-12-29 11:51 UTC · HEAD `37a90e6`.
 Правки руками не держать — перегенерировать: `python3 tools/balance/bench.py`.
 
 ## Модель
