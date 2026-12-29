@@ -2919,7 +2919,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     {
         static const char *const MAP_IDS[3] = { "tut3", "cm1", "cmp01" };
         static const double DELAY_S[3] = { 30.0, 7.0, 145.0 };
-        static const int MISS_NO[3] = { 1, 2, 4 };
+        static const int MISS_NO[3] = { 1, 2, 3 }; /* T-0141: cmp01 — миссия 3 */
+        static const wah_goal_kind GOAL[3] = { WAH_GOAL_EXIT, WAH_GOAL_SEAL_EXIT,
+                                               WAH_GOAL_OBJECT_EXIT };
         static const char T2_ROWS[] = "########"
                                       "#..!...#"
                                       "#......#"
@@ -2949,7 +2951,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             e.g.progress.missionsDone = 0u;
             t_check(&t, st_map_start(&e, def) == 1, "O: вход в карту");
             t_check(&t, e.mission.mission_no == (uint8_t)MISS_NO[mi] &&
-                            e.mission.goal == (wah_goal_kind)MISS_NO[mi],
+                            e.mission.goal == GOAL[mi],
                     "O: сценарий миссии по карте");
             t_check(&t, e.mission.timer_total_ms == DELAY_S[mi] * 1000.0,
                     "O: таймер волны (30 с / wave.delay карты)");
@@ -3026,8 +3028,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 selftest_place(&e.walk, ex, ey, 0);
                 t_frames(&t, 2, 0);
                 t_check(&t, e.mission.mission_done == 1, "O: миссия 4 — реликвия и выход");
-                t_check(&t, (e.g.progress.missionsDone & 0x08u) != 0u,
-                        "O: missionsDone — бит миссии 4");
+                t_check(&t, (e.g.progress.missionsDone & 0x04u) != 0u,
+                        "O: missionsDone — бит миссии 3 (бит = номер-1)");
             }
             /* Сброс карты перед следующей. */
             e.mission.mission_done = 1u; /* не даём таймеру волны стартовать на выходе */
@@ -3631,7 +3633,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
         /* Маркеры: «СЛЕДЫ ЭКСПЕДИЦИИ НАЙДЕНЫ» и «ПРОПАВШИЙ БРАТ НАЙДЕН» (subtype 0x0600). */
         t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (маркеры)");
-        t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 3, 7u) == 1, "Q: миссия 3 init");
+        t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 4, 7u) == 1,
+                "Q: миссия 4 init (T-0141: маркеры — миссия 4)");
         selftest_place(&e.walk, 1, 3, 0);
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission.markers_taken == 1u && e.map_pause == 1 &&
@@ -3654,7 +3657,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
         /* Реликвия: «ВЫ НАШЛИ РЕЛИКВИЮ». */
         t_check(&t, st_map_start(&e, &Q_DEF) == 1, "Q: перезаход (реликвия)");
-        t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 4, 11u) == 1, "Q: миссия 4 init");
+        t_check(&t, wah_mission_init(&e.mission, &Q_DEF, 3, 11u) == 1,
+                "Q: миссия 3 init (T-0141: реликвия — миссия 3)");
         selftest_place(&e.walk, 1, 3, 0);
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.mission.object_taken == 1u && e.map_pause == 1 &&
@@ -5046,9 +5050,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                       wah_rank_for_level(26u) == WAH_RANK_TERMINATOR &&
                       wah_rank_for_level(31u) == WAH_RANK_SANGUINARY_GUARD,
                 "W: ранги каждые 5 уровней (6/11/16/21/26/31)");
-        /* T-0141: гейт L(m) = 1 + round((m-1)*34/19), миссий 20. */
+        /* T-0141: гейт L(m) = 1 + round((m-1)*34/19), миссий 20.
+         * Список в TZ_V9 §3 на m=8 даёт 13, формула — 14; код идёт по формуле. */
         {
-            static const uint8_t L[20] = { 1, 3, 5, 6, 8, 10, 12, 13, 15, 17,
+            static const uint8_t L[20] = { 1, 3, 5, 6, 8, 10, 12, 14, 15, 17,
                                            19, 21, 22, 24, 26, 28, 30, 31, 33, 35 };
             int gm;
             int gok = 1;
@@ -5062,7 +5067,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_mission_unlocked(0x01u, 2u, 2) == 0 &&
                       wah_mission_unlocked(0x01u, 3u, 2) == 1 &&
                       wah_mission_unlocked(0x00u, 3u, 2) == 0 &&
-                      wah_mission_unlocked(0x7FFFFu, 35u, 20) == 0 &&
+                      wah_mission_unlocked(0x3FFFFu, 35u, 20) == 0 &&
                       wah_mission_unlocked(0xFFFFFu, 35u, 20) == 1 &&
                       wah_mission_unlocked(0u, 1u, 1) == 1 &&
                       wah_mission_unlocked_ex(0u, 1u, 20, 1) == 1,
@@ -5561,13 +5566,17 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "A5: план миссии 3 — ОСМОТРЕТЬ + ОТКЛЮЧИТЬ");
         wah_mission_goal_plan(4, &ex, &on, &off);
         t_check(&t, ex == 1 && on == 1 && off == 1, "A5: план миссии 4 — 3 точки");
+        /* T-0141: шаблон плана по m % 4 на все 20 миссий. */
         wah_mission_goal_plan(5, &ex, &on, &off);
-        t_check(&t, ex + on + off == 3, "A5: план миссии 5 — 3 точки");
+        t_check(&t, ex == 1 && on == 0 && off == 0,
+                "A5: план миссии 5 — 1 точка ОСМОТРЕТЬ (m % 4 == 1)");
         wah_mission_goal_plan(6, &ex, &on, &off);
-        t_check(&t, ex + on + off == 3, "A5: план миссии 6 — 3 точки");
+        t_check(&t, ex == 1 && on == 1 && off == 0,
+                "A5: план миссии 6 — ОСМОТРЕТЬ + ВКЛЮЧИТЬ (m % 4 == 2)");
         t_check(&t, wah_mission_goal_kind(2) == WAH_GOAL_SEAL_EXIT &&
-                        wah_mission_goal_kind(4) == WAH_GOAL_OBJECT_EXIT,
-                "A5: основные цели миссий как были (улей/реликвия)");
+                        wah_mission_goal_kind(3) == WAH_GOAL_OBJECT_EXIT &&
+                        wah_mission_goal_kind(4) == WAH_GOAL_MARKERS_EXIT,
+                "A5: основные цели миссий как были (улей/реликвия/маркеры)");
 
         /* Брифинг: ВЫСАДКА → МИССИИ → брифинг → [C] НАЗАД → список → [B] → [B] НАЧАТЬ → СБОР. */
         e.page = EMU_PAGE_SORTIE;
@@ -5679,14 +5688,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
 
-        /* Миссия 3 (orig4): 2 точки, 3 маркера не требуются (objects 0);
-         * плашка терминала ОТКЛЮЧЁН, затем ВЫХОД ОТКРЫТ. */
-        t_check(&t, emu_map_start(&e, emu_mission_map(3)) == 1,
-                "A5: вход в миссию 3 (orig4)");
-        t_check(&t, e.mission.goal_point_count == 2u &&
+        /* T-0141: orig4 — миссия 4 (миссия 3 — cmp01): 3 точки (ОСМОТРЕТЬ +
+         * ВКЛЮЧИТЬ + ОТКЛЮЧИТЬ); плашка терминала, затем ВЫХОД ОТКРЫТ. */
+        t_check(&t, emu_map_start(&e, emu_mission_map(4)) == 1,
+                "A5: вход в миссию 4 (orig4)");
+        t_check(&t, e.mission.goal_point_count == 3u &&
                         e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE &&
-                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_OFF,
-                "A5: orig4 — 2 точки: ОСМОТРЕТЬ + ОТКЛЮЧИТЬ");
+                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON &&
+                        e.mission.goal_point_type[2] == WAH_GOAL_POINT_SWITCH_OFF,
+                "A5: orig4 — 3 точки: ОСМОТРЕТЬ + ВКЛЮЧИТЬ + ОТКЛЮЧИТЬ");
         t_check(&t, wah_mission_exit_open(&e.mission) == 0,
                 "A5: orig4 — выход закрыт до целей");
         selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
@@ -5701,12 +5711,22 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_mission_exit_open(&e.mission) == 0,
                 "A5: orig4 — после первой точки выход ещё закрыт");
         t_check(&t, wah_mission_objectives_done(&e.mission) == 1 &&
-                        wah_mission_objectives_total(&e.mission) == 2,
-                "A5: orig4 — HUD ЦЕЛИ 1/2");
+                        wah_mission_objectives_total(&e.mission) == 3,
+                "A5: orig4 — HUD ЦЕЛИ 1/3");
         st_place_near_goal(&e, 1);
         t_shot(&t, "t0105_goal_terminal");
         selftest_place(&e.walk, (int)e.mission.goal_point_x[1],
                        (int)e.mission.goal_point_y[1], 0);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_GOAL_POINT &&
+                        strcmp(e.map_pause_title, "ТЕРМИНАЛ СВЯЗИ") == 0 &&
+                        strcmp(e.map_pause_sub, "КАНАЛ ОТКРЫТ") == 0,
+                "A5/T-0113: orig4 — плашка ТЕРМИНАЛ СВЯЗИ / КАНАЛ ОТКРЫТ");
+        t_plaque_c(&t);
+        t_check(&t, wah_mission_exit_open(&e.mission) == 0,
+                "A5: orig4 — после второй точки выход ещё закрыт");
+        selftest_place(&e.walk, (int)e.mission.goal_point_x[2],
+                       (int)e.mission.goal_point_y[2], 0);
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_EXIT_OPEN &&
                         strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
@@ -7355,7 +7375,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(l->result,
                                "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ") == 0,
                 "Z9: T-0113 — лор кельи (tut3)");
-        l = wah_mission_goal_lore(4, WAH_GOAL_POINT_EXAMINE);
+        l = wah_mission_goal_lore(3, WAH_GOAL_POINT_EXAMINE); /* T-0141: cmp01 — миссия 3 */
         t_check(&t, l != NULL && strcmp(l->name, "РЕЛИКВАРИЙ") == 0 &&
                         strcmp(l->hud, "РЕЛИКВ.") == 0,
                 "Z9: T-0113 — лор реликвария (cmp01)");
@@ -7367,7 +7387,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.marine.level = 35u;
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
-        e.mission_cursor = 3; /* cmp01 */
+        e.mission_cursor = 2; /* T-0141: cmp01 — миссия 3, индекс 2 */
         e.mission_brief_active = 1;
         t_frames(&t, 8, 0); /* T-0130: дождаться конца шторки перехода */
         emu_render(&e);
@@ -7403,11 +7423,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         /* 4a) cmp01: плашка «РЕЛИКВАРИЙ» / «ПЕЧАТЬ ЦЕЛА — РЕЛИКВИЯ РЯДОМ». */
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
-        t_check(&t, emu_map_start(&e, emu_mission_map(4)) == 1,
+        t_check(&t, emu_map_start(&e, emu_mission_map(3)) == 1,
                 "Z9: T-0113 — вход в cmp01");
-        t_check(&t, e.mission.goal_point_count == 3u &&
-                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE,
-                "Z9: T-0113 — на cmp01 3 цели-точки");
+        t_check(&t, e.mission.goal_point_count == 2u &&
+                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE &&
+                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_OFF,
+                "Z9: T-0113 — на cmp01 2 цели-точки (T-0141: m % 4 == 3)");
         selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
                        (int)e.mission.goal_point_y[0], 0);
         t_tap(&t, SDLK_SPACE);
@@ -7482,53 +7503,44 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     "Z9: T-0113 — XP миссии по таблице 25..250");
         }
 
-        /* 7) Реликвия: гарантия на relic-цели (cmp01), иначе 15% (d100). */
+        /* 7) T-0141: награда-реликвия за миссию выключена до T-0146 (relic = -1,
+         * ни гарантии, ни броска d100), даже на relic-цели (cmp01 = миссия 3). */
         {
             wah_game g;
             wah_mission m;
             wah_mission_reward rw;
+            int k;
+            int bad = 0;
 
             game_init(&g, 444u, 0u);
             memset(&m, 0, sizeof(m));
-            m.mission_no = 4u;
+            m.mission_no = 3u;
             m.mission_done = 1u;
             m.goal = WAH_GOAL_OBJECT_EXIT;
+            rw.relic = -1;
             t_check(&t, wah_mission_grant_reward(&m, &g, &rw) == 1 &&
-                            m.reward_relic_guaranteed == 1u &&
-                            m.reward_relic_roll == 0u && rw.relic >= 0,
-                    "Z9: T-0113 — реликвия гарантирована на relic-цели (cmp01)");
-        }
-        {
-            int hits = 0;
-            int bad = 0;
+                            m.reward_relic_guaranteed == 0u &&
+                            m.reward_relic_roll == 0u && rw.relic == -1,
+                    "Z9: T-0141 — реликвия за миссию выключена (relic = -1, до T-0146)");
+            for (k = 1; k <= 20; k++) {
+                wah_game gk;
+                wah_mission mk;
+                wah_mission_reward rwk;
 
-            for (k = 0; k < 500; k++) {
-                wah_game g;
-                wah_mission m;
-                wah_mission_reward rw;
-
-                game_init(&g, 12000u + (uint64_t)k, 0u);
-                memset(&m, 0, sizeof(m));
-                m.mission_no = 1u;
-                m.mission_done = 1u;
-                m.rng = (uint32_t)(k + 1); /* T-0113: бросок d100 */
-                if (wah_mission_grant_reward(&m, &g, &rw) != 1 ||
-                    m.reward_relic_guaranteed != 0u ||
-                    m.reward_relic_roll < 1u || m.reward_relic_roll > 100u) {
-                    bad++;
-                    continue;
-                }
-                if (m.reward_relic_roll <= 15u) {
-                    hits++;
-                    if (rw.relic < 0) {
-                        bad++;
-                    }
-                } else if (rw.relic != -1) {
+                game_init(&gk, 12000u + (uint64_t)k, 0u);
+                memset(&mk, 0, sizeof(mk));
+                mk.mission_no = (uint8_t)k;
+                mk.mission_done = 1u;
+                mk.rng = (uint32_t)(k + 1);
+                rwk.relic = -1;
+                if (wah_mission_grant_reward(&mk, &gk, &rwk) != 1 ||
+                    mk.reward_relic_guaranteed != 0u ||
+                    mk.reward_relic_roll != 0u || rwk.relic != -1) {
                     bad++;
                 }
             }
-            t_check(&t, bad == 0 && hits > 45 && hits < 105,
-                    "Z9: T-0113 — обычная миссия: реликвия ~15% (500 бросков)");
+            t_check(&t, bad == 0,
+                    "Z9: T-0141 — все 20 миссий: награда-реликвия выключена");
         }
         WAH_PRINTF("selftest: Z9 T-0113 lore-goals/ambush0.8-1.4/xp25-250/relic15=ok\n");
     }
@@ -8804,12 +8816,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
     /* ==== Z19. T-0125: навигация — миссии в ВЫСАДКЕ, имена миссий ==== */
     {
-        static const char *const NAMES[6] = {
-            "СЛЕДЫ В ТРЮМЕ", "ПЕЧАТЬ КАРАНТИНА", "СКЛАДЫ СЕРВИТОРОВ",
-            "ПЕЧАТЬ РЕЛИКВИИ", "ИНКУБАТОР", "КАПИТАНСКИЙ МОСТИК"
+        /* T-0141: 20 миссий (TZ_V9 §3); 3 — cmp01, 4 — orig4. */
+        static const char *const NAMES[20] = {
+            "СЛЕДЫ В ТРЮМЕ", "ПЕЧАТЬ КАРАНТИНА", "ПЕЧАТЬ РЕЛИКВИИ",
+            "СКЛАДЫ СЕРВИТОРОВ", "ИНКУБАТОР", "КАПИТАНСКИЙ МОСТИК",
+            "ХОЛОДНЫЕ ТРЮМЫ", "НИЖНИЕ ПАЛУБЫ", "ГИБЕЛЬНЫЙ ГРУЗ", "СУХОЙ ДОК",
+            "ГОСПИТАЛЬ", "РЕАКТОРНЫЙ КОРИДОР", "ОРУЖЕЙНАЯ", "ГЕНЕРАТОРНАЯ",
+            "ХРЕБЕТ СКИТАЛЬЦА", "ВЕРФЬ", "ГНЕЗДО УЛЬЯ", "ТИХАЯ ПАЛУБА",
+            "ВРАТА ГНЕЗДА", "ГНЕЗДО ПАТРИАРХА"
         };
-        static const char *const IDS[6] = {
-            "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
+        static const char *const IDS[20] = {
+            "tut3", "cm1", "cmp01", "orig4", "cmp03", "cm5",
+            "cmp17", "cmp18", "cmp19", "cmp20", "hist4_2", "cmp09",
+            "hist3_4", "hist4_1", "cmp12", "cmp04", "hist3_3", "cmp10",
+            "cmp11", "hist2_4"
         };
         int i;
 
@@ -8823,15 +8843,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         EMU_PAGE_RITUAL == 2 && EMU_PAGE_RELIQUARY == 3 &&
                         EMU_PAGE_CHRONICLE == 4 && EMU_PAGE_COGITATOR == 5,
                 "Z19: T-0130 меню из 6 разделов (ДОСЬЕ вкладкой не является)");
-        for (i = 1; i <= 6; i++) {
+        for (i = 1; i <= 20; i++) {
             t_check(&t, strcmp(emu_mission_name(i), NAMES[i - 1]) == 0 &&
                             emu_mission_map(i) != NULL &&
                             strcmp(emu_mission_map(i)->id, IDS[i - 1]) == 0,
                     "Z19: T-0125 имя миссии вместо id карты");
         }
         t_check(&t, strcmp(emu_mission_name(0), "?") == 0 &&
-                        strcmp(emu_mission_name(7), "?") == 0,
-                "Z19: T-0125 вне 1..6 — «?»");
+                        strcmp(emu_mission_name(21), "?") == 0,
+                "Z19: T-0125 вне 1..20 — «?»");
 
         /* 1) С Мостика миссии недоступны: [B] открывает ДОСЬЕ (подэкран
          * Мостика, T-0130); долгое [B] — назад на Мостик. */
@@ -8886,20 +8906,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         e.sortie_screen == 2 && e.mission_cursor == 0,
                 "Z19: T-0125 бриф [C] НАЗАД → список миссий");
 
-        /* 4) Все 6 миссий открываются в бриф по имени (кампания пройдена). */
-        e.g.progress.missionsDone = 0x3Fu;
+        /* 4) Все 20 миссий открываются в бриф по имени (кампания пройдена). */
+        e.g.progress.missionsDone = 0xFFFFFu;
         e.g.marine.level = 35u;
-        for (i = 1; i <= 6; i++) {
+        for (i = 1; i <= 20; i++) {
             e.mission_cursor = i - 1;
             t_tap(&t, SDLK_SPACE);
             t_check(&t, e.mission_brief_active == 1 && e.mission_cursor == i - 1 &&
                             strcmp(emu_mission_name(e.mission_cursor + 1), NAMES[i - 1]) == 0,
-                    "Z19: T-0125 бриф по имени — миссия из 6");
+                    "Z19: T-0125 бриф по имени — миссия из 20");
             t_tap(&t, SDLK_RIGHT); /* [C] НАЗАД */
         }
         t_check(&t, e.mission_brief_active == 0 && e.g.state == ST_LIST &&
                         e.sortie_screen == 2,
-                "Z19: T-0125 после 6 брифов снова список миссий");
+                "Z19: T-0125 после 20 брифов снова список миссий");
         e.g.progress.missionsDone = 0u;
         e.g.marine.level = 1u;
 
@@ -10093,6 +10113,62 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         WAH_PRINTF("selftest: Z27 T-0139 mission seed from clock + trap migration=ok\n");
+    }
+
+    /* ==== T-0141: кампания из 20 миссий — меню «ОТКРЫТО k/20» и бриф 7+ ==== */
+    {
+        int i;
+        int un;
+
+        emu_init(&e, seed + 141u, NULL, 1);
+        emu_finish_boot(&e);
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.g.state == ST_MAIN, "T-0141: MAIN");
+        e.page = EMU_PAGE_SORTIE;
+        t_tap(&t, SDLK_SPACE); /* список ВЫСАДКИ */
+        t_tap(&t, SDLK_SPACE); /* список миссий */
+        t_check(&t, e.g.state == ST_LIST && e.sortie_screen == 2 &&
+                        e.mission_cursor == 0,
+                "T-0141: список миссий открыт");
+
+        /* ×1, старт (уровень 1, цепочка пуста): открыта только миссия 1. */
+        game_set_time_scale(&e.g, 1u, e.epoch);
+        un = 0;
+        for (i = 1; i <= 20; i++) {
+            un += emu_mission_unlocked(&e, i);
+        }
+        t_check(&t, un == 1 && emu_mission_unlocked(&e, 1) == 1,
+                "T-0141: ×1 старт — открыта 1 из 20");
+        t_frames(&t, 4, 0);
+        emu_render(&e);
+        t_shot(&t, "t0141_menu20_x1");
+
+        /* ×5 (УСКОРЕНИЕ, правка владельца 29.12): все 20 открыты сразу. */
+        game_set_time_scale(&e.g, 5u, e.epoch);
+        un = 0;
+        for (i = 1; i <= 20; i++) {
+            un += emu_mission_unlocked(&e, i);
+        }
+        t_check(&t, un == 20, "T-0141: ×5 — открыты все 20 миссий");
+        t_frames(&t, 4, 0);
+        emu_render(&e);
+        t_shot(&t, "t0141_menu20_x5");
+
+        /* Бриф миссии 7 (ХОЛОДНЫЕ ТРЮМЫ) из списка на 20. */
+        for (i = 0; i < 6; i++) {
+            t_tap(&t, SDLK_RIGHT);
+        }
+        t_check(&t, e.mission_cursor == 6, "T-0141: курсор на миссии 7");
+        t_tap(&t, SDLK_SPACE);
+        t_check(&t, e.mission_brief_active == 1 && e.mission_cursor == 6 &&
+                        strcmp(emu_mission_name(7), "ХОЛОДНЫЕ ТРЮМЫ") == 0,
+                "T-0141: бриф миссии 7 открыт");
+        t_frames(&t, 4, 0);
+        emu_render(&e);
+        t_shot(&t, "t0141_brief7");
+
+        game_set_time_scale(&e.g, 1u, e.epoch);
+        WAH_PRINTF("selftest: T-0141 campaign20 menu/brief7/unlock x1-x5=ok\n");
     }
 
     WAH_PRINTF("selftest: %s (fails=%d, checks=%d, frames=%lu, screenshots=%d)\n",

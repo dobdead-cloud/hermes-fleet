@@ -13,7 +13,7 @@
 #define WAH_MAP_VIEW 13 /* 13x13 тайлов = 247 px >= 240 */
 #define WAH_MAP_VIEW_PX (WAH_MAP_TILE * WAH_MAP_VIEW)
 
-#define WAH_MAP_MAX_DIM 64
+#define WAH_MAP_MAX_DIM 96 /* T-0141: карты кампании до 84×88 (hist2_4 81×88) */
 #define WAH_MAP_MAX_MARINES 16 /* T-0088: cmp03 — 10 морпехов */
 #define WAH_MAP_MAX_ALIENS 32
 #define WAH_MAP_MAX_OBJECTS 16
