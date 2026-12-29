@@ -1772,7 +1772,7 @@ Issue: #110
 
 Критерий приёмки: тесты pity-последовательности, выдачи конкретной реликвии, «уже есть — не падает»; selftest PASS; отчёт `reports/T-0146.md`.
 
-### T-0147 | agent: vm | status: todo
+### T-0147 | agent: vm | status: doing
 
 Issue: #111
 
