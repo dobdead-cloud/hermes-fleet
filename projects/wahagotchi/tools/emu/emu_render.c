@@ -11,6 +11,7 @@
 #include "assets_v3_drop_pod_data.h"
 #include "assets_v3_extra_data.h"
 #include "assets_v3_frame_data.h"
+#include "balance.h"
 #include "combat.h"
 #include "content.h"
 #include "events.h"
@@ -2141,6 +2142,12 @@ static void render_mission_brief(Emu *e)
         snprintf(buf, sizeof(buf), "ЛИМИТ: %d С (120+2*(%d+%d))", tsec,
                  (int)md->width, (int)md->height);
         fb_text(e, 8, 168, buf, EMU_COL_STEEL, 1);
+    }
+    /* T-0142 (TZ_V10 §1C): бюджет угрозы числом — «УГРОЗА: волна N · засад M». */
+    {
+        char tbuf[48];
+        wah_bal_threat_line(no, tbuf, (int)sizeof(tbuf));
+        fb_text(e, 8, 152, tbuf, EMU_COL_STEEL, 1);
     }
     {
         int blink = ((int)(e->now_ms / 450.0)) & 1;

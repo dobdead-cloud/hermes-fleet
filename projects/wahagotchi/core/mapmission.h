@@ -101,6 +101,7 @@ typedef struct {
     uint16_t waves_cleared;
     uint8_t mob_count;
     uint8_t first_wave;    /* T-0102: 1 — первая волна ещё не бросалась (12 с, без пустоты) */
+    uint8_t spawn_total;   /* T-0142: всего генокрадов заспавнено за миссию (бюджет B(m)) */
     wah_wave_mob mobs[WAH_MAP_MAX_ALIENS];
     double hunt_ms;          /* T-0095: время в HUNT без убийств */
     uint16_t kills;          /* T-0095: убито мобов за миссию */
@@ -172,8 +173,12 @@ double wah_mission_alarm_add(wah_mission *m, double amount);
 void wah_mission_alarm_step(wah_mission *m);  /* шаг по тайлу: +0.4 */
 void wah_mission_alarm_shot(wah_mission *m);  /* выстрел: +3 */
 void wah_mission_alarm_melee(wah_mission *m); /* мили-удар: +2 */
-/* T-0140 (TZ_V10 §1C): размер волны 4 + m/4 (4 → 9). */
+/* T-0140 (TZ_V10 §1C): размер волны 4 + m/4 (4 → 9); T-0142 — из core/balance.h. */
 int wah_mission_wave_size(int mission_no);
+/* T-0142 (TZ_V10 §1C): стартовая плотность — по генокраду на спавн-точку карты
+ * плюс m/3 из случайных тайлов; в пределах бюджета B(m). Возвращает число
+ * заспавненных; spawn_total растёт, wave_* не трогаются (идёт WAVE_IDLE). */
+int wah_mission_start_density(wah_mission *m, int px, int py);
 int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                      uint32_t seed);
 void wah_mission_update(wah_mission *m, double dt_ms, int px, int py);

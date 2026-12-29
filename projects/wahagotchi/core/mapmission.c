@@ -1,4 +1,5 @@
 #include "mapmission.h"
+#include "balance.h"
 
 #include <string.h>
 
@@ -566,12 +567,8 @@ static int spawn_one(wah_mission *m, int px, int py)
 
 int wah_mission_wave_size(int mission_no)
 {
-    int m = mission_no;
-
-    if (m < 1) {
-        m = 1;
-    }
-    return 4 + m / 4; /* TZ_V10 §1C: 4 + m/4 (4 → 9) */
+    /* T-0142 (TZ_V10 §1C): формула волны — в core/balance.h, не дублировать. */
+    return wah_bal_wave(mission_no);
 }
 
 /* T-0140 (TZ_V9 §2): «ПРОБУЖДЕНИЕ» — шкала дошла до 100, волна по ТЗ.
@@ -643,10 +640,8 @@ void wah_mission_alarm_melee(wah_mission *m)
 /* T-0100: скрытая засада-ловушка. Одноразовая, не рисуется. */
 int wah_mission_trap_count_calc(int w, int h)
 {
-    if (w <= 0 || h <= 0) {
-        return 0;
-    }
-    return 4 + (w + h) / 20;
+    /* T-0142: 4 + (W+H)/20 — из core/balance.h (без ранга). */
+    return wah_bal_traps(w, h);
 }
 
 static int trap_excluded(const wah_mission *m, int x, int y, int sx, int sy)
@@ -1248,13 +1243,7 @@ int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
     if (m == NULL || m->def == NULL) {
         return 0;
     }
-    want = 1 + ((int)m->mission_no - 1) / 5; /* T-0139: 1/2/3/4 по номеру */
-    if (want < 1) {
-        want = 1;
-    }
-    if (want > 4) {
-        want = 4;
-    }
+    want = wah_bal_ambush((int)m->mission_no); /* T-0139/T-0142: 1/2/3/4 */
     for (k = 0; k < 4 && got < want; k++) {
         int nx = px + adx[k];
         int ny = py + ady[k];
