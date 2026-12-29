@@ -1813,7 +1813,7 @@ Issue: #113
 
 Критерий приёмки: selftest PASS; тест: выстрел в пустоту тратит патрон/жар/жажду, оборот 6500; отчёт `reports/T-0149.md`.
 
-### T-0150 | agent: vm | status: review
+### T-0150 | agent: vm | status: done (ревью: принято — 29.12 на VM из 63c8893 test_t0150 PASS 32014/0 (радар III тир 54→72, патруль 131→246), test_t0146 4680/0, test_content rc=0, pack.py --check OK; +8/+15 и tier3_loot_bonus_pct по TZ_V10 §1D, RELIQUARY совпадает с gen_reliquary; selftest fails=79 = база T-0140)
 
 Issue: #114
 
