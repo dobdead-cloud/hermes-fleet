@@ -3061,10 +3061,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, st_map_start(&e, def) == 1, "O: вход в cm1 для волны");
             t_check(&t, wah_mission_init(&e.mission, def, 3, 12345u) == 1,
                     "O: волна cm1 init");
-            t_frames(&t, 370, 0); /* 12.3 с */
+            e.mission.alarm = WAH_ALARM_MAX; /* T-0140: волна по шкале ТРЕВОГА */
+            t_frames(&t, 2, 0);
             /* T-0107: старт волны — плашка «КСЕНОСЫ АТАКУЮТ» и пауза до [C]. */
             t_check(&t, e.mission.waves_started >= 1u,
-                    "O: первая волна через 12 с — волна началась");
+                    "O: первая волна по шкале ТРЕВОГА (100) — волна началась");
             t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_WAVE,
                     "O: T-0107 плашка старта волны и пауза");
             t_check(&t, e.map_pause_title != NULL &&
@@ -3115,7 +3116,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     "O: зачистка -> CLEAR/выдох");
             t_frames(&t, 80, 0); /* 2.67 с > 2.5 с */
             t_check(&t, e.mission.phase == WAH_WAVE_IDLE, "O: выдох 2.5 с -> IDLE");
-            t_check(&t, e.mission.waves_cleared == 1u, "O: после зачистки таймер заново");
+            t_check(&t, e.mission.waves_cleared == 1u, "O: волна закрыта (waves_cleared=1)");
             t_check(&t, wah_mission_walk_allowed(&e.mission) == 1, "O: после выдоха ходить можно");
             emu_map_stop(&e);
             e.g.state = ST_MAIN;
@@ -4727,7 +4728,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, st_map_start(&e, &T6_DEF) == 1, "T: перезаход (волна)");
         e.mission.mission_no = 6u;
         e.mission.phase = WAH_WAVE_IDLE;
-        e.mission.timer_ms = 1.0;
+        e.mission.alarm = WAH_ALARM_MAX; /* T-0140 */
         t_frames(&t, 4, 0);
         /* T-0107: волна ставит плашку-паузу; звук волны — после [C]. */
         t_check(&t, e.mission.waves_started >= 1u && e.map_pause == 1 &&
@@ -6071,23 +6072,19 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z: вход в миссию 1 (tut3)");
         e.mission.trap_count = 0u; /* засады проверяются в Y */
         w0 = e.now_ms;
-        t_check(&t, e.mission.timer_ms == WAH_MISSION_FIRST_WAVE_MS &&
+        t_check(&t, e.mission.alarm == 0.0 && e.mission.alarm_mult == 1.0 &&
                         e.mission.first_wave == 1u,
-                "Z: первая волна — таймер 12 с");
+                "Z: T-0140 — старт: шкала ТРЕВОГА 0, множитель 1.0");
         t_frames(&t, 60, 0); /* 2 с */
         t_check(&t, e.mission.waves_started == 0u, "Z: до 12 с волны нет");
         banners0 = e.wave_banners;
-        {
-            int guard = 0;
-            while (e.mission.waves_started == 0u && guard++ < 400) {
-                t_frames(&t, 1, 0);
-            }
-        }
+        (void)w0;
+        e.mission.alarm = WAH_ALARM_MAX; /* T-0140: шкала дошла до 100 */
+        t_frames(&t, 2, 0);
         t_check(&t, e.mission.waves_started == 1u && e.mission.wave_empty == 0u,
-                "Z: первая волна стартовала и не пустая (через ~12 с)");
-        t_check(&t, e.now_ms - w0 >= WAH_MISSION_FIRST_WAVE_MS - 40.0 &&
-                        e.now_ms - w0 < WAH_MISSION_FIRST_WAVE_MS + 1500.0,
-                "Z: первая волна — через 12 с после старта");
+                "Z: первая волна стартовала и не пустая (шкала ТРЕВОГА=100)");
+        t_check(&t, e.mission.alarm_mult > 1.0 && e.mission.alarm == 0.0,
+                "Z: после волны шкала сброшена, множитель ×1.25");
         /* T-0107: старт волны — плашка на полэкрана и пауза до [C]. */
         t_check(&t, e.wave_banners == banners0 + 1u && e.map_pause == 1 &&
                         e.map_pause_kind == EMU_PLAQUE_WAVE,
@@ -6120,8 +6117,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             }
         }
         t_check(&t, e.mission.wave_spawned == e.mission.wave_total &&
-                        e.mission.wave_total >= 5u,
-                "Z: волна заспавнена целиком (5–6 генокрадов)");
+                        e.mission.wave_total == (uint8_t)wah_mission_wave_size(1),
+                "Z: волна заспавнена целиком (4+m/4 = 4 генокрада)");
         kills0 = e.mission.kills;
         while (e.mission.mob_count > 0u) {
             (void)wah_mission_kill_mob_at(
@@ -6137,9 +6134,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_frames(&t, 78, 0); /* 2.6 с: выдох 2.5 с */
         t_check(&t, e.mission.waves_cleared == 1u &&
                         e.mission.phase == WAH_WAVE_IDLE &&
-                        e.mission.timer_ms > e.mission.timer_total_ms - 400.0 &&
-                        e.mission.timer_ms <= e.mission.timer_total_ms,
-                "Z: после выдоха — таймер 30 с как был");
+                        e.mission.alarm_mult >= 1.25 &&
+                        e.mission.alarm < WAH_ALARM_MAX,
+                "Z: после выдоха — IDLE, множитель ×1.25, шкала не 100");
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
@@ -6854,7 +6851,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z6: T-0107 карта с болтером, дальность 3 (T-0115)");
         e.mission.phase = WAH_WAVE_IDLE;
         e.mission.mission_no = 1u;
-        e.mission.timer_ms = 1.0;
+        e.mission.alarm = WAH_ALARM_MAX; /* T-0140 */
         e.mission.first_wave = 1u;
         e.mission.mob_count = 0u;
         t_frames(&t, 4, 0);
@@ -7584,11 +7581,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, wah_mission_init(&m, emu_map_find("tut3"), 1,
                                          (uint32_t)(seed * 2654435761u)) == 1,
                     "Z10: T-0114 — init миссии 1");
-            for (tt = 0.0; tt < 13000.0; tt += 100.0) {
-                wah_mission_update(&m, 100.0, 1, 2);
-            }
+            (void)tt;
+            m.alarm = WAH_ALARM_MAX; /* T-0140: волна по шкале ТРЕВОГА */
+            wah_mission_update(&m, 100.0, 1, 2);
             if (m.phase == WAH_WAVE_SPAWN && !m.wave_empty) {
-                if (m.wave_total < 5u || m.wave_total > 6u) {
+                if (m.wave_total != (uint8_t)wah_mission_wave_size(1)) {
                     min1 = -1;
                 }
                 if ((int)m.wave_total < min1) {
@@ -7601,11 +7598,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, wah_mission_init(&m, emu_map_find("cm5"), 6,
                                          (uint32_t)(seed * 40503u + 11u)) == 1,
                     "Z10: T-0114 — init миссии 6");
-            for (tt = 0.0; tt < 13000.0; tt += 100.0) {
-                wah_mission_update(&m, 100.0, 1, 2);
-            }
+            (void)tt;
+            m.alarm = WAH_ALARM_MAX; /* T-0140: волна по шкале ТРЕВОГА */
+            wah_mission_update(&m, 100.0, 1, 2);
             if (m.phase == WAH_WAVE_SPAWN && !m.wave_empty) {
-                if (m.wave_total < 5u || m.wave_total > 11u) {
+                if (m.wave_total != (uint8_t)wah_mission_wave_size(6)) {
                     min6 = -1;
                 }
                 if ((int)m.wave_total < min6) {
@@ -7616,10 +7613,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 }
             }
         }
-        t_check(&t, min1 == 5 && max1 == 6,
-                "Z10: T-0114 — м1: волна 5–6 генокрадов");
-        t_check(&t, min6 == 5 && max6 == 11,
-                "Z10: T-0114 — м6: волна 5–11 генокрадов");
+        t_check(&t, min1 == 4 && max1 == 4,
+                "Z10: T-0140/T-0142 — м1: волна 4+m/4 = 4 генокрада");
+        t_check(&t, min6 == 5 && max6 == 5,
+                "Z10: T-0140/T-0142 — м6: волна 4+m/4 = 5 генокрадов");
 
         /* 2) Волна на живой карте tut3: спавн 1.2 с, мобы есть, кадр-скрин. */
         emu_init(&e, seed + 214u, NULL, 1);
@@ -7630,11 +7627,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
                 "Z10: T-0114 — вход в tut3");
-        t_frames(&t, 370, 0); /* 12.3 с — первая волна */
+        e.mission.alarm = WAH_ALARM_MAX; /* T-0140: волна по шкале */
+        t_frames(&t, 2, 0);
         t_check(&t, e.mission.waves_started >= 1u && e.mission.wave_empty == 0u,
                 "Z10: T-0114 — первая волна не пустая");
-        t_check(&t, e.mission.wave_total >= 5u && e.mission.wave_total <= 6u,
-                "Z10: T-0114 — на карте м1 wave_total 5–6");
+        t_check(&t, e.mission.wave_total == (uint8_t)wah_mission_wave_size(1),
+                "Z10: T-0140/T-0142 — на карте м1 wave_total 4 (4+m/4)");
         if (e.map_pause == 1) {
             t_plaque_c(&t);
         }
@@ -7723,11 +7721,12 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         t_check(&t, emu_map_start(&e, emu_mission_map(6)) == 1,
                 "Z10: T-0114 — вход в cm5");
-        t_frames(&t, 370, 0);
+        e.mission.alarm = WAH_ALARM_MAX; /* T-0140: волна по шкале */
+        t_frames(&t, 2, 0);
         t_check(&t, e.mission.waves_started >= 1u && e.mission.wave_empty == 0u,
                 "Z10: T-0114 — первая волна cm5 не пустая");
-        t_check(&t, e.mission.wave_total >= 5u && e.mission.wave_total <= 11u,
-                "Z10: T-0114 — на карте м6 wave_total 5–11");
+        t_check(&t, e.mission.wave_total == (uint8_t)wah_mission_wave_size(6),
+                "Z10: T-0140/T-0142 — на карте м6 wave_total 5 (4+m/4)");
         if (e.map_pause == 1) {
             t_plaque_c(&t);
         }
@@ -7964,8 +7963,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         m.ambush_active = 0u;
         m.ambush_left = 0u;
         wah_mission_update(&m, 1000.0, 1, 2);
-        t_check(&t, m.time_left_ms == t0 - 1000.0 && m.timer_ms == 4000.0,
-                "Z11: T-0115 после засады таймеры снова тикают");
+        t_check(&t, m.time_left_ms == t0 - 1000.0 && m.timer_ms == 0.0,
+                "Z11: T-0115 после засады счётчик времени тикает, таймера волны нет");
 
         /* 4) Отрисовка миссии: статические def->aliens (cm1 — 19 шт.) не
          *    рисуются; живые генокрады волны — рисуются. Плашка-пауза держит
