@@ -5235,10 +5235,9 @@ static void render_map(Emu *e)
         char right[24];
         double frac = 1.0;
         uint16_t bar_col = EMU_COL_FG;
-        double tleft = (e->mission.time_left_ms > 0.0)
-                           ? e->mission.time_left_ms
-                           : 0.0;
-        int secs = (int)((tleft + 999.0) / 1000.0);
+        /* T-0140 (TZ_V9 §2): таймера-стены нет — в HUD шкала ТРЕВОГА 0..100. */
+        double alarm = (e->mission.alarm > 0.0) ? e->mission.alarm : 0.0;
+        int aval = (int)(alarm + 0.5);
 
         fb_rect(e, 0, 223, EMU_W, 17, EMU_COL_BG);
         right[0] = '\0';
@@ -5252,8 +5251,8 @@ static void render_map(Emu *e)
             bar_col = EMU_COL_GOLD_BRIGHT;
         } else {
             if (wah_mission_exit_open(&e->mission)) {
-                snprintf(line, sizeof(line), "ЭВАК %d:%02d ВЫХОД ОТКРЫТ",
-                         secs / 60, secs % 60);
+                snprintf(line, sizeof(line), "ТРЕВОГА %u ВЫХОД ОТКРЫТ",
+                         (unsigned)aval);
             } else {
                 /* T-0105: HUD целей — ЦЕЛИ k/N (точки + основная цель).
                  * T-0113: кратко лорное имя следующей невыполненной точки. */
@@ -5272,14 +5271,14 @@ static void render_map(Emu *e)
                     }
                 }
                 if (hud != NULL) {
-                    snprintf(line, sizeof(line), "ЭВАК %d:%02d ЦЕЛИ %u/%u %s",
-                             secs / 60, secs % 60,
+                    snprintf(line, sizeof(line), "ТРЕВОГА %u ЦЕЛИ %u/%u %s",
+                             (unsigned)aval,
                              (unsigned)wah_mission_objectives_done(&e->mission),
                              (unsigned)wah_mission_objectives_total(&e->mission),
                              hud);
                 } else {
-                    snprintf(line, sizeof(line), "ЭВАК %d:%02d ЦЕЛИ %u/%u",
-                             secs / 60, secs % 60,
+                    snprintf(line, sizeof(line), "ТРЕВОГА %u ЦЕЛИ %u/%u",
+                             (unsigned)aval,
                              (unsigned)wah_mission_objectives_done(&e->mission),
                              (unsigned)wah_mission_objectives_total(&e->mission));
                 }
@@ -5298,11 +5297,11 @@ static void render_map(Emu *e)
                 snprintf(right, sizeof(right), "%s", "ВЫДОХ");
                 bar_col = EMU_COL_STEEL;
             }
-            frac = (e->mission.time_total_ms > 0.0)
-                       ? (e->mission.time_left_ms / e->mission.time_total_ms)
-                       : 0.0;
-            if (secs <= 30) {
+            frac = alarm / 100.0;
+            if (aval >= 70) {
                 bar_col = EMU_COL_RED_BRIGHT;
+            } else if (aval >= 40 && bar_col == EMU_COL_FG) {
+                bar_col = EMU_COL_GOLD_BRIGHT;
             }
         }
         if (frac < 0.0) {

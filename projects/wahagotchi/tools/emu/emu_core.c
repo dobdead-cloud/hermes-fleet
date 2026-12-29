@@ -1926,6 +1926,7 @@ static void handle_short_b(Emu *e)
          * в окно 0.8 с (T-0113). */
         if (wah_mission_combat_active(&e->mission)) {
             if (wah_battle_press_b(&e->battle, &e->mission, &e->g)) {
+                wah_mission_alarm_melee(&e->mission); /* T-0140: мили +2 */
                 emu_toast(e, "ПАРИРОВАНИЕ — УДАР БЛИЖНЕГО БОЯ");
                 e->dirty = 1;
             } else if (wah_battle_adjacent(&e->mission, (int)e->walk.x,
@@ -1936,6 +1937,7 @@ static void handle_short_b(Emu *e)
                 int acc = wah_battle_aim_acc(&e->battle);
 
                 if (wah_battle_try_fire(&e->battle, &e->mission, &e->g, acc)) {
+                    wah_mission_alarm_shot(&e->mission); /* T-0140: выстрел +3 */
                     emu_toast(e, (acc == WAH_AIM_IDEAL) ? "ИДЕАЛЬНО! x1.5"
                               : (acc == WAH_AIM_HIT) ? "ПОПАДАНИЕ"
                               : (acc == WAH_AIM_GRAZE) ? "ЗАЦЕП x0.5"
@@ -2685,7 +2687,17 @@ void emu_update(Emu *e, double dt_ms)
         }
         was_done = e->mission.mission_done;
         prev_in_exit = e->map_in_exit;
-        wah_walk_update(&e->walk, dt_ms);
+        {
+            int ptx = (int)e->walk.x;
+            int pty = (int)e->walk.y;
+
+            wah_walk_update(&e->walk, dt_ms);
+            /* T-0140 (TZ_V9 §2): шаг на новый тайл — ТРЕВОГА +0.4. */
+            if (!e->mission.mission_done && !e->mission.failed &&
+                ((int)e->walk.x != ptx || (int)e->walk.y != pty)) {
+                wah_mission_alarm_step(&e->mission);
+            }
+        }
         /* T-0100: встал на скрытую ловушку — пауза, плашка «ЗАСАДА», warning. */
         if (!e->mission.mission_done && !e->mission.failed &&
             !e->mission.ambush_active &&
