@@ -444,12 +444,16 @@ static uint16_t door_sig(const wah_walk *w, int px, int py)
     return sig;
 }
 
-static void wave_reset(wah_battle *b)
+static void wave_reset(wah_battle *b, const wah_mission *m)
 {
     int i;
 
     for (i = 0; i < (int)WAH_MAP_MAX_ALIENS; i++) {
-        b->hp[i] = 0u;
+        /* T-0142: живой моб (стартовая плотность/остаток) hp не теряет —
+         * сброс только для свободных слотов. */
+        if (!m->mobs[i].alive) {
+            b->hp[i] = 0u;
+        }
         b->step_ms[i] = 0.0;
         b->atk_ms[i] = 0.0;
         b->vis_ms[i] = 0.0;
@@ -891,7 +895,7 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
 
     /* Новая волна: сброс состояния по мобам. */
     if (m->phase == WAH_WAVE_SPAWN && b->prev_phase != WAH_WAVE_SPAWN) {
-        wave_reset(b);
+        wave_reset(b, m);
         /* T-0107: к старту волны ствол заряжен — первый выстрел по цели в
          * радиусе идёт сразу, а не через 1.1 с (генокрад с 3 тайлов успевал
          * дойти вплотную и автоогонь не стрелял вообще). */
@@ -899,8 +903,17 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
                          ? b->beam_period_ms
                          : WAH_BATTLE_BEAM_PERIOD_MS;
     }
-    /* Спавн по одному: инициализируем новых мобов. */
-    for (i = (int)b->mob_seen; i < (int)m->mob_count; i++) {
+    /* Спавн по одному: инициализируем новых мобов. T-0142: слоты
+     * переиспользуются (slot_alloc в mapmission), поэтому признак нового
+     * моба — alive && hp == 0, а не индекс за mob_seen. */
+    for (i = 0; i < (int)m->mob_count; i++) {
+        if (!m->mobs[i].alive) {
+            b->hp[i] = 0u; /* слот освободился — hp в ноль, слот переиспользуют */
+            continue;
+        }
+        if (b->hp[i] != 0u) {
+            continue;
+        }
         b->hp[i] = WAH_BATTLE_MOB_HP;
         b->step_ms[i] = 0.0;
         b->atk_ms[i] = 0.0;

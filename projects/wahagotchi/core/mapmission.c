@@ -715,14 +715,41 @@ static int budget_left(const wah_mission *m)
     return (b > 0) ? b : 0;
 }
 
+/* T-0142: свободный слот моба. m->mob_count — верхняя вода (high-water),
+ * мёртвые слоты (alive=0) переиспользуются: без этого массив 32 слота не
+ * вмещает B(20)=46 за миссию, а обнуление mob_count на волне стирало
+ * стартовую плотность. */
+static int slot_alloc(wah_mission *m)
+{
+    int i;
+
+    for (i = 0; i < (int)WAH_MAP_MAX_ALIENS; i++) {
+        if (!m->mobs[i].alive) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void mob_put(wah_mission *m, int idx, int x, int y)
+{
+    m->mobs[idx].alive = 1u;
+    m->mobs[idx].x = (uint8_t)x;
+    m->mobs[idx].y = (uint8_t)y;
+    if (idx + 1 > (int)m->mob_count) {
+        m->mob_count = (uint8_t)(idx + 1);
+    }
+}
+
 static int spawn_one(wah_mission *m, int px, int py)
 {
     const wah_map_def *def = m->def;
     int n;
     uint32_t start;
     int k;
+    int slot;
 
-    if (def == NULL || def->spawn_count == 0u || m->mob_count >= WAH_MAP_MAX_ALIENS) {
+    if (def == NULL || def->spawn_count == 0u) {
         return 0;
     }
     if (budget_left(m) <= 0) {
@@ -741,10 +768,11 @@ static int spawn_one(wah_mission *m, int px, int py)
         if (!nearest_open_tile(m, sx, sy, px, py, &tx, &ty)) {
             continue;
         }
-        m->mobs[m->mob_count].alive = 1u;
-        m->mobs[m->mob_count].x = (uint8_t)tx;
-        m->mobs[m->mob_count].y = (uint8_t)ty;
-        m->mob_count++;
+        slot = slot_alloc(m);
+        if (slot < 0) {
+            return 0; /* T-0142: все 32 слота заняты */
+        }
+        mob_put(m, slot, tx, ty);
         m->spawn_total++; /* T-0142: бюджет B(m) */
         m->wave_spawned++;
         m->wave_alive++;
@@ -781,12 +809,24 @@ static int wave_wake(wah_mission *m, int px, int py)
     if (tot < 1) {
         tot = 1;
     }
+    /* T-0142: стартовая плотность/остатки не стираются — волна добавляется к
+     * живым, mob_count не обнуляется (слоты выдаёт slot_alloc). Живые мобы
+     * входят в wave_alive, иначе волна «закрывалась» бы при живых врагах. */
+    {
+        int i;
+        uint8_t alive = 0u;
+
+        for (i = 0; i < (int)m->mob_count; i++) {
+            if (m->mobs[i].alive) {
+                alive++;
+            }
+        }
+        m->wave_alive = alive;
+    }
     m->wave_empty = 0u;
     m->first_wave = 0u;
     m->wave_total = (uint8_t)tot;
     m->wave_spawned = 0u;
-    m->wave_alive = 0u;
-    m->mob_count = 0u;
     m->hunt_ms = 0.0;
     m->spawn_ms = WAH_WAVE_SPAWN_INTERVAL_MS; /* первый — сразу на входе в SPAWN */
     m->phase = WAH_WAVE_SPAWN;
@@ -809,6 +849,7 @@ int wah_mission_start_density(wah_mission *m, int px, int py)
     int i;
     int extra;
     int att;
+    int slot;
 
     if (m == NULL || m->def == NULL || m->def->rows == NULL ||
         m->def->width == 0u || m->def->height == 0u) {
@@ -819,17 +860,18 @@ int wah_mission_start_density(wah_mission *m, int px, int py)
         int tx = 0;
         int ty = 0;
 
-        if (budget_left(m) <= 0 || m->mob_count >= WAH_MAP_MAX_ALIENS) {
+        if (budget_left(m) <= 0) {
             break;
         }
         if (!nearest_open_tile(m, (int)def->spawns[i].x, (int)def->spawns[i].y,
                                px, py, &tx, &ty)) {
             continue;
         }
-        m->mobs[m->mob_count].alive = 1u;
-        m->mobs[m->mob_count].x = (uint8_t)tx;
-        m->mobs[m->mob_count].y = (uint8_t)ty;
-        m->mob_count++;
+        slot = slot_alloc(m);
+        if (slot < 0) {
+            break;
+        }
+        mob_put(m, slot, tx, ty);
         m->spawn_total++;
         got++;
     }
@@ -838,7 +880,7 @@ int wah_mission_start_density(wah_mission *m, int px, int py)
         int x;
         int y;
 
-        if (budget_left(m) <= 0 || m->mob_count >= WAH_MAP_MAX_ALIENS) {
+        if (budget_left(m) <= 0) {
             break;
         }
         x = (int)(ms_rand(m) % (uint32_t)def->width);
@@ -849,10 +891,11 @@ int wah_mission_start_density(wah_mission *m, int px, int py)
         if (!spawn_tile_free(m, x, y, px, py)) {
             continue;
         }
-        m->mobs[m->mob_count].alive = 1u;
-        m->mobs[m->mob_count].x = (uint8_t)x;
-        m->mobs[m->mob_count].y = (uint8_t)y;
-        m->mob_count++;
+        slot = slot_alloc(m);
+        if (slot < 0) {
+            break;
+        }
+        mob_put(m, slot, x, y);
         m->spawn_total++;
         got++;
         extra--;
@@ -1497,6 +1540,7 @@ int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
     int want;
     int got = 0;
     int k;
+    int slot;
 
     if (m == NULL || m->def == NULL) {
         return 0;
@@ -1520,34 +1564,39 @@ int wah_mission_ambush_spawn(wah_mission *m, int px, int py)
         if (mob_at(m, nx, ny) >= 0) {
             continue;
         }
-        /* Не занимать тайл другим засадником (уже добавленным). */
-        for (i = m->mob_count - got; i < (int)m->mob_count; i++) {
-            if ((int)m->mobs[i].x == nx && (int)m->mobs[i].y == ny) {
+        /* Не занимать тайл другим засадником (уже добавленным): T-0142 —
+         * слоты переиспользуются, поэтому скан по всему массиву. */
+        for (i = 0; i < (int)WAH_MAP_MAX_ALIENS; i++) {
+            if (m->mobs[i].alive && (int)m->mobs[i].x == nx &&
+                (int)m->mobs[i].y == ny) {
                 nx = -1;
                 break;
             }
         }
-        if (nx < 0 || m->mob_count >= WAH_MAP_MAX_ALIENS) {
+        if (nx < 0) {
             continue;
         }
-        m->mobs[m->mob_count].alive = 1u;
-        m->mobs[m->mob_count].x = (uint8_t)nx;
-        m->mobs[m->mob_count].y = (uint8_t)ny;
-        m->mob_count++;
+        slot = slot_alloc(m);
+        if (slot < 0) {
+            break;
+        }
+        mob_put(m, slot, nx, ny);
         m->spawn_total++; /* T-0142: бюджет B(m) */
         got++;
     }
     /* Свободных соседних нет — ближайший свободный тайл по BFS. */
-    while (got < want && m->mob_count < WAH_MAP_MAX_ALIENS) {
+    while (got < want) {
         int tx = 0;
         int ty = 0;
+
         if (!nearest_open_tile(m, px, py, px, py, &tx, &ty)) {
             break;
         }
-        m->mobs[m->mob_count].alive = 1u;
-        m->mobs[m->mob_count].x = (uint8_t)tx;
-        m->mobs[m->mob_count].y = (uint8_t)ty;
-        m->mob_count++;
+        slot = slot_alloc(m);
+        if (slot < 0) {
+            break;
+        }
+        mob_put(m, slot, tx, ty);
         m->spawn_total++; /* T-0142: бюджет B(m) */
         got++;
     }

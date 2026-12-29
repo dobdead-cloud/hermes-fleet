@@ -7572,6 +7572,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         int seed;
         int min1 = 99, max1 = 0, min6 = 99, max6 = 0;
         int seen = 0;
+        uint16_t pre_alive = 0;
 
         /* 1) Формула на картах миссий: м1 (tut3) 5–6, м6 (cm5) 5–11. */
         for (seed = 1; seed <= 160; seed++) {
@@ -7627,6 +7628,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
                 "Z10: T-0114 — вход в tut3");
+        /* T-0142: стартовая плотность до волны (по генокраду на спавн-точку). */
+        {
+            int i2;
+            uint16_t pre = 0;
+
+            for (i2 = 0; i2 < (int)e.mission.mob_count; i2++) {
+                if (e.mission.mobs[i2].alive) {
+                    pre++;
+                }
+            }
+            t_check(&t, pre >= 1u && pre <= (uint16_t)wah_bal_total(1),
+                    "Z10: T-0142 — стартовая плотность м1 >0 и в бюджете B(1)");
+            pre_alive = pre;
+        }
         e.mission.alarm = WAH_ALARM_MAX; /* T-0140: волна по шкале */
         t_frames(&t, 2, 0);
         t_check(&t, e.mission.waves_started >= 1u && e.mission.wave_empty == 0u,
@@ -7646,8 +7661,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             }
         }
         t_check(&t, e.mission.wave_spawned == e.mission.wave_total &&
-                        e.mission.wave_alive == (uint16_t)e.mission.wave_total,
-                "Z10: T-0114 — все 5–6 генокрадов волны заспавнены");
+                        e.mission.wave_alive ==
+                            (uint16_t)(e.mission.wave_total + pre_alive),
+                "Z10: T-0114 — все 5–6 генокрадов волны заспавнены (T-0142: + плотность)");
         t_check(&t, e.mission.mobs[0].x < emu_map_find("tut3")->width &&
                         e.mission.mobs[0].y < emu_map_find("tut3")->height,
                 "Z10: T-0114 — моб на тайле карты");

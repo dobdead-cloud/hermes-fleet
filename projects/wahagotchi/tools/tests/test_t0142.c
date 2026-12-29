@@ -155,6 +155,99 @@ static void test_density_and_budget(void)
     CHECK(mm.spawn_total == 46);
 }
 
+/* T-0142: слоты мобов переиспользуются (mob_count — high-water), волна не
+ * стирает стартовую плотность, hp нового моба на переиспользованном слоте
+ * инициализируется заново. */
+static void test_slots_and_wave(void)
+{
+    wah_map_def def = make_dens_map();
+    wah_mission mm;
+    wah_battle b;
+    wah_walk w;
+    int i;
+    int alive;
+    uint8_t killed_x;
+    uint8_t killed_y;
+
+    CHECK(wah_mission_init(&mm, &def, 1, 0x5A5Au) == 1);
+    CHECK(wah_mission_start_density(&mm, 6, 5) == 4);
+    CHECK(mm.mob_count == 4);
+    CHECK(wah_walk_init(&w, &def) == 1);
+    wah_battle_init(&b, &def, 7u);
+    wah_battle_update(&b, &mm, &w, NULL, 16.0, 6, 5);
+    for (i = 0; i < 4; i++) {
+        CHECK(b.hp[i] == WAH_BATTLE_MOB_HP);
+    }
+
+    /* Убиваем слот 0 (не через hit_mob — как делают selftest-блоки). */
+    killed_x = mm.mobs[0].x;
+    killed_y = mm.mobs[0].y;
+    CHECK(wah_mission_kill_mob_at(&mm, killed_x, killed_y) == 1);
+    CHECK(mm.mobs[0].alive == 0u);
+    wah_battle_update(&b, &mm, &w, NULL, 16.0, 6, 5);
+    CHECK(b.hp[0] == 0u);
+
+    /* Волна: стартовая плотность (3 живых) остаётся, волна 4 из бюджета. */
+    mm.alarm = WAH_ALARM_MAX;
+    wah_mission_update(&mm, 16.0, 6, 5);
+    CHECK(mm.phase == WAH_WAVE_SPAWN);
+    CHECK(mm.wave_total == 4);
+    CHECK(mm.wave_alive == 3); /* [0] мёртв, [1..3] живы — вошли в волну */
+    for (i = 0; i < 20 && mm.wave_spawned < mm.wave_total; i++) {
+        wah_mission_update(&mm, WAH_WAVE_SPAWN_INTERVAL_MS, 6, 5);
+    }
+    CHECK(mm.wave_spawned == 4);
+    CHECK(mm.spawn_total == 8); /* 4 плотность + 4 волна = B(1) */
+    CHECK(mm.wave_alive == 7);  /* 3 остатка + 4 новых */
+
+    alive = 0;
+    for (i = 0; i < (int)mm.mob_count; i++) {
+        if (mm.mobs[i].alive) {
+            alive++;
+        }
+    }
+    CHECK(alive == 7);
+    CHECK(mm.mob_count == 7); /* слот 0 переиспользован, не вырос до 8 */
+    CHECK(mm.mobs[0].alive == 1u);
+
+    /* Новый моб на слоте 0 получает свежий hp (переинициализация). */
+    wah_battle_update(&b, &mm, &w, NULL, 16.0, 6, 5);
+    for (i = 0; i < 7; i++) {
+        CHECK(b.hp[i] == WAH_BATTLE_MOB_HP);
+    }
+
+    /* Бюджет исчерпан: новая волна не поднимается. */
+    mm.phase = WAH_WAVE_BREATHE;
+    mm.breathe_ms = 0.0;
+    for (i = 0; i < 200 && mm.phase != WAH_WAVE_IDLE; i++) {
+        wah_mission_update(&mm, 50.0, 6, 5);
+    }
+    mm.alarm = WAH_ALARM_MAX;
+    wah_mission_update(&mm, 16.0, 6, 5);
+    CHECK(mm.waves_started == 1u);
+
+    /* м20: 46 генокрадов за миссию через 32 слота — слоты переиспользуются. */
+    CHECK(wah_mission_init(&mm, &def, 20, 0xC0DEu) == 1);
+    CHECK(wah_mission_start_density(&mm, 6, 5) == 10);
+    for (i = 0; i < 3000 && mm.spawn_total < (int)wah_bal_total(20); i++) {
+        int j;
+
+        if (mm.phase == WAH_WAVE_IDLE) {
+            mm.alarm = WAH_ALARM_MAX;
+        }
+        wah_mission_update(&mm, 100.0, 6, 5);
+        /* Убиваем всех живых, чтобы освободить слоты (бюджет — счётчик). */
+        for (j = 0; j < (int)mm.mob_count; j++) {
+            if (mm.mobs[j].alive) {
+                (void)wah_mission_kill_mob_at(&mm, (int)mm.mobs[j].x,
+                                              (int)mm.mobs[j].y);
+            }
+        }
+    }
+    CHECK(mm.spawn_total == (int)wah_bal_total(20));
+    CHECK(mm.mob_count <= (int)WAH_MAP_MAX_ALIENS);
+}
+
 int main(void)
 {
     int m;
@@ -206,6 +299,7 @@ int main(void)
     CHECK(wah_bal_threat_line(1, buf, 4) > 0); /* обрезано, но без падения */
 
     test_density_and_budget();
+    test_slots_and_wave();
 
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks,
            fails);

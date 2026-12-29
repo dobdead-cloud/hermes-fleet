@@ -1162,6 +1162,9 @@ int emu_map_start(Emu *e, const wah_map_def *def)
     wah_mission_setup_traps(&e->mission, (int)e->walk.x, (int)e->walk.y);
     /* T-0105: цели-точки миссии (ОСМОТРЕТЬ/ВКЛЮЧИТЬ/ОТКЛЮЧИТЬ) + objects[] карты. */
     wah_mission_setup_goals(&e->mission, (int)e->walk.x, (int)e->walk.y);
+    /* T-0142 (TZ_V10 §1C): стартовая плотность — по генокраду на спавн-точку
+     * карты плюс m/3 из случайных проходимых тайлов, в пределах бюджета B(m). */
+    (void)wah_mission_start_density(&e->mission, (int)e->walk.x, (int)e->walk.y);
     wah_battle_init(&e->battle, def, (uint32_t)(e->seed ^ 0xA5A5A5A5u));
     /* T-0085: сбор с экрана СБОР доходит до боя на карте. */
     if (e->loadout_ready) {
