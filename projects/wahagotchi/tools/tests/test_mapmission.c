@@ -61,7 +61,7 @@ static void run_ms(wah_mission *m, double ms, int px, int py)
 
 static void test_table(void)
 {
-    int n;
+    /* T-0140: d100 на пустоту и «первая волна 12 с» отменены — волна по ТРЕВОГЕ. */
 
     /* T-0088: таблица кампании maps/CAMPAIGN.md. */
     CHECK(wah_mission_default_no("tut3") == 1);
@@ -109,76 +109,38 @@ static void test_table(void)
     CHECK(wah_mission_unlocked_ex(0x01u, 35u, 20, 0) == 0); /* цепочка */
     CHECK(wah_mission_unlocked_ex(0x01u, 3u, 2, 1) == 1);
     CHECK(wah_mission_unlocked_ex(0u, 1u, 0, 0) == 1);
-    /* Детерминированный d100: одинаковый seed -> одинаковый бросок. */
-    {
-        wah_mission a;
-        wah_mission b;
-        CHECK(wah_mission_init(&a, &TEST_MAP, 1, 12345u) == 1);
-        CHECK(wah_mission_init(&b, &TEST_MAP, 1, 12345u) == 1);
-        CHECK(a.timer_total_ms == WAH_WAVE_TIMER_DEFAULT_MS);
-        run_ms(&a, WAH_WAVE_TIMER_DEFAULT_MS, 1, 2);
-        run_ms(&b, WAH_WAVE_TIMER_DEFAULT_MS, 1, 2);
-        CHECK(a.wave_roll == b.wave_roll);
-        CHECK(a.wave_empty == b.wave_empty);
-        CHECK(a.phase == b.phase);
-        CHECK(a.wave_roll >= 1 && a.wave_roll <= 100);
-    }
-    /* Таймер из карты: wave.delay > 0 -> своё значение (после первой волны).
-     * T-0102: первая волна — через 12 с и гарантированно не пустая. */
+    /* T-0140/T-0142: размер волны 4 + m/4 (TZ_V10 §1C); d100 на пустоту нет. */
+    CHECK(wah_mission_wave_size(1) == 4);
+    CHECK(wah_mission_wave_size(4) == 5);
+    CHECK(wah_mission_wave_size(8) == 6);
+    CHECK(wah_mission_wave_size(12) == 7);
+    CHECK(wah_mission_wave_size(20) == 9);
     {
         wah_mission m;
-        CHECK(wah_mission_init(&m, &TIMER_MAP, 1, 7u) == 1);
-        CHECK(m.timer_total_ms == 7000.0);
-        CHECK(m.timer_ms == WAH_MISSION_FIRST_WAVE_MS);
-        CHECK(m.first_wave == 1u);
-        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS - 100.0, 1, 2);
-        CHECK(m.phase == WAH_WAVE_IDLE && m.waves_empty == 0 && m.waves_started == 0);
-        run_ms(&m, 200.0, 1, 2);
-        CHECK(m.waves_empty == 0 && m.waves_started == 1 && m.first_wave == 0u);
-    }
-    /* Доли пустых волн по таблице сложности (серии по 2000 бросков). */
-    for (n = 1; n <= 6; n++) {
-        int seed;
-        int empty = 0;
-        for (seed = 1; seed <= 2000; seed++) {
-            wah_mission m;
-            CHECK(wah_mission_init(&m, &TEST_MAP, n, (uint32_t)(seed * 2654435761u)) == 1);
-            /* T-0102: первая волна не пустая; долю пустых даёт обычный бросок. */
-            m.first_wave = 0u;
-            m.timer_ms = 1.0;
-            run_ms(&m, 2.0, 1, 2);
-            if (m.wave_empty) {
-                empty++;
-            }
-        }
-        {
-            int pct = wah_mission_empty_pct(n);
-            int diff = empty - (2000 * pct) / 100;
-            if (diff < 0) {
-                diff = -diff;
-            }
-            CHECK(diff < 160); /* +/-8 п.п. на 2000 бросков */
-        }
+        CHECK(wah_mission_init(&m, &TEST_MAP, 1, 12345u) == 1);
+        CHECK(m.alarm == 0.0 && m.alarm_mult == 1.0);
+        CHECK(m.failed == 0u && m.goal_mark == WAH_GOAL_MARK_NONE);
+        run_ms(&m, WAH_WAVE_TIMER_DEFAULT_MS, 1, 2); /* 30 с без тревоги */
+        CHECK(m.phase == WAH_WAVE_IDLE && m.waves_started == 0);
     }
 }
 
 static void test_wave_phases(void)
 {
     wah_mission m;
-    int seed;
-    int found = 0;
     uint16_t started0;
     int i;
     int alive_seen = 0;
 
-    for (seed = 1; seed < 500 && !found; seed++) {
-        CHECK(wah_mission_init(&m, &TEST_MAP, 5, (uint32_t)seed) == 1);
-        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2); /* T-0102: первая — 12 с */
-        if (!m.wave_empty) {
-            found = 1;
-        }
-    }
-    CHECK(found); /* есть seed с волной */
+    /* T-0140: волна — по шкале ТРЕВОГА = 100, таймера-стены нет. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 5, 1u) == 1);
+    run_ms(&m, 30000.0, 1, 2); /* 30 с без тревоги — волн нет */
+    CHECK(m.phase == WAH_WAVE_IDLE && m.waves_started == 0);
+    m.alarm = WAH_ALARM_MAX;
+    run_ms(&m, 100.0, 1, 2); /* тик IDLE видит 100 — ПРОБУЖДЕНИЕ */
+    CHECK(m.phase == WAH_WAVE_SPAWN && m.waves_started == 1);
+    CHECK(m.wave_empty == 0u && m.alarm == 0.0);
+    CHECK(m.alarm_mult == 1.0 + WAH_ALARM_MULT_STEP);
     CHECK(m.phase == WAH_WAVE_SPAWN);
     CHECK(m.wave_total >= 1 && m.wave_total <= WAH_MAP_MAX_ALIENS);
     CHECK(wah_mission_walk_allowed(&m) == 0); /* во время волны ходить нельзя */
@@ -218,7 +180,8 @@ static void test_wave_phases(void)
     CHECK(m.phase == WAH_WAVE_BREATHE);
     run_ms(&m, 300.0, 1, 2);
     CHECK(m.phase == WAH_WAVE_IDLE);
-    CHECK(m.timer_ms > m.timer_total_ms - 500.0); /* таймер заведён заново */
+    CHECK(m.timer_ms == 0.0); /* T-0140: таймера-стены нет */
+    CHECK(m.alarm_mult > 1.0); /* множитель роста сохранился после волны */
     CHECK(m.waves_cleared == 1);
     CHECK(wah_mission_walk_allowed(&m) == 1);
 }
@@ -229,6 +192,7 @@ static void test_goals(void)
 
     /* 1: найти выход. */
     CHECK(wah_mission_init(&m, &TEST_MAP, 1, 1u) == 1);
+    wah_mission_clear_goals(&m); /* T-0140: план точек — в test_t0105 */
     CHECK(m.goal == WAH_GOAL_EXIT && wah_mission_exit_open(&m) == 1);
     run_ms(&m, 100.0, 9, 1);
     CHECK(m.mission_done == 1);
@@ -236,6 +200,7 @@ static void test_goals(void)
 
     /* 2: запечатать улей в '!'-тайле, потом выход. */
     CHECK(wah_mission_init(&m, &TEST_MAP, 2, 1u) == 1);
+    wah_mission_clear_goals(&m); /* T-0140: план точек — в test_t0105 */
     CHECK(wah_mission_exit_open(&m) == 0);
     run_ms(&m, 100.0, 9, 1);
     CHECK(m.mission_done == 0); /* без печати выход закрыт */
@@ -249,6 +214,7 @@ static void test_goals(void)
 
     /* 4: три маркера (objects[0..2]), потом выход (T-0141: миссия 4 — маркеры). */
     CHECK(wah_mission_init(&m, &TEST_MAP, 4, 1u) == 1);
+    wah_mission_clear_goals(&m); /* T-0140: план точек — в test_t0105 */
     CHECK(m.markers_need == 3 && m.markers_taken == 0);
     CHECK(wah_mission_exit_open(&m) == 0);
     CHECK(wah_mission_interact(&m, 2, 2) == 1);
@@ -266,6 +232,7 @@ static void test_goals(void)
 
     /* 3: взять реликвию (objects[0]), потом выход (T-0141: миссия 3 — реликвия). */
     CHECK(wah_mission_init(&m, &TEST_MAP, 3, 1u) == 1);
+    wah_mission_clear_goals(&m); /* T-0140: план точек — в test_t0105 */
     CHECK(wah_mission_exit_open(&m) == 0);
     CHECK(wah_mission_interact(&m, 3, 2) == 0); /* не та цель */
     CHECK(wah_mission_interact(&m, 2, 2) == 1);
@@ -275,11 +242,13 @@ static void test_goals(void)
 
     /* T-0088: миссия 5 — улей (SEAL_EXIT), миссия 6 — реликвия (OBJECT_EXIT). */
     CHECK(wah_mission_init(&m, &TEST_MAP, 5, 1u) == 1);
+    wah_mission_clear_goals(&m); /* T-0140: план точек — в test_t0105 */
     CHECK(m.mission_no == 5u && m.goal == WAH_GOAL_SEAL_EXIT);
     CHECK(wah_mission_exit_open(&m) == 0);
     CHECK(wah_mission_interact(&m, 5, 1) == 1 && m.sealed == 1);
     CHECK(wah_mission_exit_open(&m) == 1);
     CHECK(wah_mission_init(&m, &TEST_MAP, 6, 1u) == 1);
+    wah_mission_clear_goals(&m); /* T-0140: план точек — в test_t0105 */
     CHECK(m.mission_no == 6u && m.goal == WAH_GOAL_OBJECT_EXIT);
     CHECK(wah_mission_interact(&m, 2, 2) == 1 && m.object_taken == 1);
 
@@ -301,6 +270,7 @@ static void test_goals(void)
             0u
         };
         CHECK(wah_mission_init(&m, &NO_SEAL, 2, 1u) == 1);
+    wah_mission_clear_goals(&m); /* T-0140: план точек — в test_t0105 */
         CHECK(m.goal == WAH_GOAL_SEAL_EXIT && m.seal_uses_rooms == 1u);
         CHECK(wah_mission_interact(&m, 1, 1) == 0); /* вне комнаты */
         CHECK(wah_mission_interact(&m, 3, 1) == 1); /* ROOM-зона */
@@ -308,6 +278,7 @@ static void test_goals(void)
         CHECK(wah_mission_interact(&m, 4, 2) == 0);
         /* На карте с '!' (TEST_MAP) ROOM-фолбэк не включается. */
         CHECK(wah_mission_init(&m, &TEST_MAP, 2, 1u) == 1);
+    wah_mission_clear_goals(&m); /* T-0140: план точек — в test_t0105 */
         CHECK(m.seal_uses_rooms == 0u);
     }
 }
@@ -366,20 +337,18 @@ static void test_t0100(void)
     wah_walk w;
     int i;
     int k;
-    int saw_min = 0;
-    int saw_max = 0;
 
-    /* Таймер: T = 120 + 2*(W+H); 12+8=20 -> 160 с. */
+    /* T-0140: провала «ВРЕМЯ ВЫШЛО» нет; time_left_ms — счётчик для итогов
+     * (T = 120 + 2*(W+H) = 160 с на 12x8), миссия по нулю не валится. */
     CHECK(wah_mission_init(&m, &TIMER_MAP, 1, 5u) == 1);
     CHECK(m.time_total_ms == 160000.0);
     CHECK(m.time_left_ms == 160000.0);
     CHECK(m.failed == 0u);
     run_ms(&m, 159000.0, 1, 2);
     CHECK(m.failed == 0u && m.time_left_ms > 500.0);
-    run_ms(&m, 2000.0, 1, 2);
-    CHECK(m.failed == 1u);
-    CHECK(m.time_left_ms == 0.0);
-    CHECK(wah_mission_walk_allowed(&m) == 0);
+    run_ms(&m, 3000.0, 1, 2);
+    CHECK(m.failed == 0u && m.time_left_ms == 0.0);
+    CHECK(wah_mission_walk_allowed(&m) == 1);
     CHECK(wah_mission_combat_active(&m) == 0);
     CHECK(wah_mission_grant_reward(&m, NULL, NULL) == 0);
 
@@ -395,26 +364,17 @@ static void test_t0100(void)
     CHECK(wah_walk_door_closed(&w, 2, 1) == 0);
     CHECK(wah_walk_close_door(&w) == 0);
 
-    /* T-0114: волна минимум 5–6: wave_total = 5 + rand % (mission_no + 1).
-     * Здесь mission_no = 3 -> 5..8. */
+    /* T-0140/T-0142: волна детерминирована — 4 + m/4; для миссии 3 это 4. */
     CHECK(wah_mission_trap_count_calc(12, 8) == 5);
     CHECK(wah_mission_trap_count_calc(30, 30) == 7);
     CHECK(wah_mission_trap_count_calc(50, 50) == 9);
     for (i = 1; i <= 40; i++) {
         CHECK(wah_mission_init(&m, &TIMER_MAP, 3, (uint32_t)i) == 1);
-        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2); /* T-0102: первая — 12 с */
-        if (m.phase != WAH_WAVE_SPAWN || m.wave_empty) {
-            continue;
-        }
-        CHECK(m.wave_total >= 5u && m.wave_total <= 8u);
-        if (m.wave_total == 5u) {
-            saw_min = 1;
-        }
-        if (m.wave_total == 8u) {
-            saw_max = 1;
-        }
+        m.alarm = WAH_ALARM_MAX;
+        run_ms(&m, 100.0, 1, 2);
+        CHECK(m.phase == WAH_WAVE_SPAWN);
+        CHECK(m.wave_total == 4u && m.wave_empty == 0u);
     }
-    CHECK(saw_min == 1 && saw_max == 1);
 
     /* Ловушки: K = 4 + (W+H)/20 на TEST_MAP (12x8) -> 5. */
     CHECK(wah_mission_init(&m, &TEST_MAP, 1, 7u) == 1);
@@ -523,18 +483,25 @@ static void test_t0105(void)
     int i;
     int j;
 
+    /* T-0140 (TZ_V9 §2): 1–4 → 2 точки (ОСМОТРЕТЬ + терминал: нечёт —
+     * ВКЛЮЧИТЬ, чёт — ОТКЛЮЧИТЬ), 5–9 → 3 (оба терминала), 10–20 → 4
+     * (2 ОСМОТРЕТЬ + оба терминала). */
     wah_mission_goal_plan(1, &ex, &on, &off);
-    CHECK(ex == 1 && on == 0 && off == 0);
+    CHECK(ex == 1 && on == 1 && off == 0);
     wah_mission_goal_plan(2, &ex, &on, &off);
-    CHECK(ex == 1 && on == 1 && off == 0);
-    wah_mission_goal_plan(3, &ex, &on, &off);
     CHECK(ex == 1 && on == 0 && off == 1);
-    wah_mission_goal_plan(4, &ex, &on, &off);
-    CHECK(ex == 1 && on == 1 && off == 1);
-    wah_mission_goal_plan(5, &ex, &on, &off);
-    CHECK(ex == 1 && on == 0 && off == 0); /* T-0141: шаблон по m % 4 */
-    wah_mission_goal_plan(6, &ex, &on, &off);
+    wah_mission_goal_plan(3, &ex, &on, &off);
     CHECK(ex == 1 && on == 1 && off == 0);
+    wah_mission_goal_plan(4, &ex, &on, &off);
+    CHECK(ex == 1 && on == 0 && off == 1);
+    wah_mission_goal_plan(5, &ex, &on, &off);
+    CHECK(ex == 1 && on == 1 && off == 1);
+    wah_mission_goal_plan(9, &ex, &on, &off);
+    CHECK(ex == 1 && on == 1 && off == 1);
+    wah_mission_goal_plan(10, &ex, &on, &off);
+    CHECK(ex == 2 && on == 1 && off == 1);
+    wah_mission_goal_plan(20, &ex, &on, &off);
+    CHECK(ex == 2 && on == 1 && off == 1);
     CHECK(wah_mission_goal_kind(1) == WAH_GOAL_EXIT);
     CHECK(wah_mission_goal_kind(2) == WAH_GOAL_SEAL_EXIT);
     CHECK(wah_mission_goal_kind(3) == WAH_GOAL_OBJECT_EXIT);
@@ -542,15 +509,17 @@ static void test_t0105(void)
     CHECK(wah_mission_goal_kind(6) == WAH_GOAL_OBJECT_EXIT);
     CHECK(wah_mission_goal_kind(20) == WAH_GOAL_SEAL_EXIT);
 
-    /* Миссия 1 на большой карте: 1 точка ОСМОТРЕТЬ, выход закрыт до неё. */
+    /* T-0140: миссия 1 на большой карте — 2 точки (ОСМОТРЕТЬ + ВКЛЮЧИТЬ),
+     * выход закрыт до них. */
     CHECK(wah_mission_init(&m, &FAR_MAP, 1, 21u) == 1);
     wah_mission_setup_goals(&m, 1, 1);
-    CHECK(wah_mission_goal_points_total(&m) == 1);
+    CHECK(wah_mission_goal_points_total(&m) == 2);
     CHECK(wah_mission_goal_points_done(&m) == 0);
     CHECK(m.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE);
+    CHECK(m.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON);
     CHECK(wah_mission_goal_examine_total(&m) == 1);
     CHECK(wah_mission_exit_open(&m) == 0);
-    CHECK(wah_mission_objectives_total(&m) == 1);
+    CHECK(wah_mission_objectives_total(&m) == 2);
     CHECK(wah_mission_objectives_done(&m) == 0);
     {
         int gx = (int)m.goal_point_x[0];
@@ -573,20 +542,24 @@ static void test_t0105(void)
         CHECK(wah_mission_goal_points_done(&m) == 1);
         CHECK(wah_mission_objectives_done(&m) == 1);
         CHECK(wah_mission_interact(&m, gx, gy) == 0); /* одноразово */
-        CHECK(wah_mission_exit_open(&m) == 1);
+        CHECK(wah_mission_exit_open(&m) == 0); /* вторая точка ещё не взята */
         CHECK(wah_mission_goal_examine_done(&m) == 1);
     }
+    CHECK(wah_mission_interact(&m, (int)m.goal_point_x[1],
+                               (int)m.goal_point_y[1]) == 1);
+    CHECK(wah_mission_goal_points_done(&m) == 2);
+    CHECK(wah_mission_exit_open(&m) == 1);
     /* clear_goals возвращает поведение без точек (старые блоки). */
     wah_mission_clear_goals(&m);
     CHECK(m.goal_point_count == 0u && m.goal_point_done_count == 0u);
     CHECK(wah_mission_exit_open(&m) == 1);
 
-    /* Миссия 2: 2 точки (ОСМОТРЕТЬ + ВКЛЮЧИТЬ), точка 0 — объект карты. */
+    /* Миссия 2 (чётная): 2 точки (ОСМОТРЕТЬ + ОТКЛЮЧИТЬ), точка 0 — объект. */
     CHECK(wah_mission_init(&m, &FAR_MAP, 2, 22u) == 1);
     wah_mission_setup_goals(&m, 1, 1);
     CHECK(m.goal_point_count == 2u);
     CHECK(m.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE);
-    CHECK(m.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON);
+    CHECK(m.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_OFF);
     CHECK(m.goal_point_x[0] == 18u && m.goal_point_y[0] == 8u);
     for (i = 0; i < 2; i++) {
         int gx = (int)m.goal_point_x[i];
@@ -616,12 +589,12 @@ static void test_t0105(void)
         }
     }
 
-    /* Миссия 7 (7 % 4 == 3) на TEST_MAP: маркеры (3 объекта) + 2 точки. */
+    /* Миссия 7 на TEST_MAP: маркеры (3 объекта) + 3 точки (5–9 → 3). */
     CHECK(wah_mission_init(&m, &TEST_MAP, 7, 23u) == 1);
     wah_mission_setup_goals(&m, 1, 2);
-    CHECK(wah_mission_goal_points_total(&m) == 2);
-    CHECK(wah_mission_objectives_total(&m) == 5);
-    for (i = 0; i < 2; i++) {
+    CHECK(wah_mission_goal_points_total(&m) == 3);
+    CHECK(wah_mission_objectives_total(&m) == 6);
+    for (i = 0; i < 3; i++) {
         /* цели-точки не садятся на цель-объекты (маркеры 0..2) */
         for (j = 0; j < 3; j++) {
             CHECK(!((int)m.goal_point_x[i] == (int)TEST_MAP.objects[j].x &&
@@ -635,13 +608,13 @@ static void test_t0105(void)
     CHECK(m.markers_taken == 3u);
     CHECK(wah_mission_objectives_done(&m) == 3);
     CHECK(wah_mission_exit_open(&m) == 0); /* точки ещё не выполнены */
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 3; i++) {
         CHECK(wah_mission_interact(&m, (int)m.goal_point_x[i],
                                    (int)m.goal_point_y[i]) == 1);
     }
     CHECK(wah_mission_exit_open(&m) == 1);
 
-    /* Миссия 3 (3 % 4 == 3) на FAR: 2 точки, object[0] — реликвия (не точка). */
+    /* Миссия 3 на FAR: 2 точки, object[0] — реликвия (не точка). */
     CHECK(wah_mission_init(&m, &FAR_MAP, 3, 24u) == 1);
     wah_mission_setup_goals(&m, 1, 1);
     CHECK(m.goal_point_count == 2u);
@@ -743,68 +716,32 @@ static void test_t0113(void)
     }
 }
 
-/* T-0114: минимум 5–6 генокрадов в волне: wave_total = 5 + rand % (mission_no + 1). */
+/* T-0140/T-0142: волна — детерминированный размер 4 + m/4 (d100-пустоты нет),
+ * спавн по 1.2 с, зачистка в CLEAR. */
 static void test_t0114(void)
 {
     wah_mission m;
-    int seed;
     int i;
-    int min1 = 99, max1 = 0;
-    int min6 = 99, max6 = 0;
-    int empty6 = 0;
-    int nonempty6 = 0;
+    int seed;
 
-    /* Миссия 1: 5–6; миссия 6: 5–11. Первая волна гарантированно не пустая. */
-    for (seed = 1; seed <= 400; seed++) {
-        CHECK(wah_mission_init(&m, &TEST_MAP, 1, (uint32_t)(seed * 2654435761u)) == 1);
-        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2);
-        CHECK(m.wave_empty == 0u && m.phase == WAH_WAVE_SPAWN);
-        CHECK(m.wave_total >= 5u && m.wave_total <= 6u);
-        if ((int)m.wave_total < min1) {
-            min1 = (int)m.wave_total;
-        }
-        if ((int)m.wave_total > max1) {
-            max1 = (int)m.wave_total;
-        }
-        CHECK(wah_mission_init(&m, &TEST_MAP, 6, (uint32_t)(seed * 40503u + 7u)) == 1);
-        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2);
-        CHECK(m.wave_empty == 0u && m.phase == WAH_WAVE_SPAWN);
-        CHECK(m.wave_total >= 5u && m.wave_total <= 11u);
+    /* Размер волны по номеру миссии: 4 (1) .. 9 (20); пустых волн нет. */
+    for (i = 1; i <= 20; i++) {
+        CHECK(wah_mission_init(&m, &TEST_MAP, i, (uint32_t)(i * 5171u + 3u)) == 1);
+        m.alarm = WAH_ALARM_MAX;
+        run_ms(&m, 100.0, 1, 2);
+        CHECK(m.phase == WAH_WAVE_SPAWN && m.wave_empty == 0u);
+        CHECK((int)m.wave_total == 4 + i / 4);
         CHECK(m.wave_total <= WAH_MAP_MAX_ALIENS);
-        if ((int)m.wave_total < min6) {
-            min6 = (int)m.wave_total;
-        }
-        if ((int)m.wave_total > max6) {
-            max6 = (int)m.wave_total;
-        }
+        CHECK(m.alarm == 0.0);
     }
-    CHECK(min1 == 5 && max1 == 6);
-    CHECK(min6 == 5 && max6 == 11);
-
-    /* Пустые волны по d100 остались (не трогали): пустая — пусто, непустая — 5..10
-     * (миссия 5: доля пустых 5%, у 6-й она 0). */
-    for (seed = 1; seed <= 400; seed++) {
-        CHECK(wah_mission_init(&m, &TEST_MAP, 5, (uint32_t)(seed * 7919u)) == 1);
-        m.first_wave = 0u;
-        m.timer_ms = 1.0;
-        run_ms(&m, 2.0, 1, 2);
-        if (m.wave_empty) {
-            empty6++;
-        } else {
-            nonempty6++;
-            CHECK(m.wave_total >= 5u && m.wave_total <= 10u);
-        }
-    }
-    CHECK(empty6 > 0 && nonempty6 > 0);
 
     /* Мобы спавнятся по 1.2 с и дохнут: волна доходит до HUNT и чистится в CLEAR. */
-    for (seed = 1; seed <= 50; seed++) {
+    for (seed = 1; seed <= 20; seed++) {
         int trial;
         CHECK(wah_mission_init(&m, &TEST_MAP, 6, (uint32_t)(seed * 1009u + 3u)) == 1);
-        run_ms(&m, WAH_MISSION_FIRST_WAVE_MS, 1, 2);
-        if (m.wave_empty) {
-            continue;
-        }
+        m.alarm = WAH_ALARM_MAX;
+        run_ms(&m, 100.0, 1, 2);
+        CHECK(m.phase == WAH_WAVE_SPAWN);
         trial = (int)m.wave_total;
         /* (trial-1) интервалов по 1.2 с + запас. */
         run_ms(&m, (double)(trial - 1) * WAH_WAVE_SPAWN_INTERVAL_MS + 500.0, 1, 2);
@@ -820,18 +757,16 @@ static void test_t0114(void)
     }
 }
 
-
-/* T-0115: пока идёт засада — таймер миссии и таймеры волны стоят. */
+/* T-0115: пока идёт засада — счётчик времени и фаза волны стоят, шкала ТРЕВОГА
+ * волну не поднимает. */
 static void test_t0115(void)
 {
     wah_mission m;
     double t0;
-    double w0;
 
-    /* IDLE: timer_ms до следующей волны стоит. */
+    /* IDLE: счётчик времени миссии стоит. */
     CHECK(wah_mission_init(&m, &TEST_MAP, 1, 9u) == 1);
     m.phase = WAH_WAVE_IDLE;
-    m.timer_ms = 5000.0;
     m.ambush_active = 1u;
     m.ambush_left = 1u;
     m.mobs[0].alive = 1u;
@@ -839,10 +774,8 @@ static void test_t0115(void)
     m.mobs[0].y = 2u;
     m.mob_count = 1u;
     t0 = m.time_left_ms;
-    w0 = m.timer_ms;
     wah_mission_update(&m, 1000.0, 5, 5);
     CHECK(m.time_left_ms == t0);
-    CHECK(m.timer_ms == w0);
     CHECK(m.phase == WAH_WAVE_IDLE);
 
     /* SPAWN: спавн и таймер спавна стоят. */
@@ -865,24 +798,22 @@ static void test_t0115(void)
     CHECK(m.phase == WAH_WAVE_HUNT);
     CHECK(m.time_left_ms == t0);
 
-    /* Засада кончилась — таймеры снова тикают. */
+    /* Засада кончилась — счётчик снова тикает, тревога 0 волну не поднимает. */
     m.ambush_active = 0u;
     m.ambush_left = 0u;
     m.phase = WAH_WAVE_IDLE;
-    m.timer_ms = 5000.0;
     t0 = m.time_left_ms;
     wah_mission_update(&m, 1000.0, 5, 5);
     CHECK(m.time_left_ms == t0 - 1000.0);
-    CHECK(m.timer_ms == 4000.0);
+    CHECK(m.phase == WAH_WAVE_IDLE && m.waves_started == 0);
 
-    /* Провал по таймеру во время засады не наступает. */
+    /* T-0140: засада держит и шкалу ТРЕВОГА — при 100 волна не поднимается. */
     m.ambush_active = 1u;
     m.ambush_left = 1u;
-    m.time_left_ms = 500.0;
-    m.failed = 0u;
+    m.alarm = WAH_ALARM_MAX;
     wah_mission_update(&m, 1000.0, 5, 5);
-    CHECK(m.failed == 0u);
-    CHECK(m.time_left_ms == 500.0);
+    CHECK(m.phase == WAH_WAVE_IDLE && m.alarm == WAH_ALARM_MAX);
+    CHECK(m.waves_started == 0);
 }
 
 /* T-0139: seed миссии от часов, миграция ловушек, размер засады. */
