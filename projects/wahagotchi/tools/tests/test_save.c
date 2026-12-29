@@ -138,7 +138,7 @@ int main(void)
     CHECK(len > 12u);
     CHECK(len <= WAH_SAVE_BLOB_MAX);
     CHECK(buf[0] == 'W' && buf[1] == 'A' && buf[2] == 'H' && buf[3] == 'G');
-    CHECK(buf[4] == 8u); /* T-0119: save version 8 */
+    CHECK(buf[4] == 9u); /* T-0119 / T-0141: save version 9 */
     CHECK(buf[5] == 0u);
     {
         uint16_t plen = (uint16_t)((uint16_t)buf[6] | ((uint16_t)buf[7] << 8));
@@ -153,7 +153,7 @@ int main(void)
     game_init(&g2, 1u, 0u);
     CHECK(save_deserialize(&g2, buf, len) == 0);
     CHECK(g2.state == ST_TITLE);
-    CHECK(g2.progress.saveVersion == 8u); /* T-0119 */
+    CHECK(g2.progress.saveVersion == 9u); /* T-0119 / T-0141 */
     CHECK(g2.progress.timeScale == 5u); /* T-0132: «УСКОРЕНИЕ ×5» */
     CHECK(g2.progress.requisitionPoints == 321u);
     CHECK(g2.progress.dailyQuestType == 5u);
@@ -273,7 +273,7 @@ int main(void)
     CHECK(g2.marine.thirst == 15u);
     CHECK(g2.marine.rage == 0u);
     CHECK(strncmp(g2.marine.name, "Брат ", 5) == 0);
-    CHECK(g2.progress.saveVersion == 8u); /* T-0119 */
+    CHECK(g2.progress.saveVersion == 9u); /* T-0119 / T-0141 */
     CHECK(g2.progress.timeScale == 1u);
     CHECK(g2.progress.requisitionPoints == 0u);
     CHECK(g2.progress.deadMarinesCount == 0u);

@@ -400,8 +400,7 @@ int main(void)
                 granted_bonus++;
             }
         }
-        CHECK(granted_plain > 10 && granted_plain < 50); /* ~15% */
-        CHECK(granted_bonus > granted_plain + 2);        /* ~18% */
+        CHECK(granted_plain == 0 && granted_bonus == 0); /* T-0141: выдача выключена до T-0146 */
     }
 
     printf("ok, T-0121 relics v2: 40 шт., DIM_NO_MISS, таймеры, эвакуация, "

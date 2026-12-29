@@ -66,8 +66,8 @@ static void test_table(void)
     /* T-0088: таблица кампании maps/CAMPAIGN.md. */
     CHECK(wah_mission_default_no("tut3") == 1);
     CHECK(wah_mission_default_no("cm1") == 2);
-    CHECK(wah_mission_default_no("orig4") == 3);
-    CHECK(wah_mission_default_no("cmp01") == 4);
+    CHECK(wah_mission_default_no("cmp01") == 3); /* T-0141: миссия 3 — ПЕЧАТЬ РЕЛИКВИИ */
+    CHECK(wah_mission_default_no("orig4") == 4); /* миссия 4 — СКЛАДЫ СЕРВИТОРОВ */
     CHECK(wah_mission_default_no("cmp03") == 5);
     CHECK(wah_mission_default_no("cm5") == 6);
     CHECK(wah_mission_default_no("tut1") == 1);
@@ -80,24 +80,35 @@ static void test_table(void)
     CHECK(wah_mission_empty_pct(6) == 0);
     CHECK(wah_mission_empty_pct(9) == 0);
     /* T-0088/T-0097: замки миссий — бит N-2 в missionsDone + гейт по уровню. */
-    CHECK(wah_mission_level_gate(1) == 1u && wah_mission_level_gate(2) == 6u &&
-          wah_mission_level_gate(3) == 11u && wah_mission_level_gate(4) == 16u &&
-          wah_mission_level_gate(5) == 21u && wah_mission_level_gate(6) == 26u);
+    /* T-0141: гейты 20 миссий — L(m) = 1 + round((m-1)*34/19). */
+    CHECK(wah_mission_level_gate(1) == 1u && wah_mission_level_gate(2) == 3u &&
+          wah_mission_level_gate(3) == 5u && wah_mission_level_gate(4) == 6u &&
+          wah_mission_level_gate(5) == 8u && wah_mission_level_gate(6) == 10u);
+    CHECK(wah_mission_level_gate(7) == 12u && wah_mission_level_gate(11) == 19u &&
+          wah_mission_level_gate(15) == 26u && wah_mission_level_gate(20) == 35u);
     CHECK(wah_mission_unlocked(0u, 1u, 1) == 1);
     CHECK(wah_mission_unlocked(0u, 1u, 2) == 0);
-    CHECK(wah_mission_unlocked(0x01u, 5u, 2) == 0); /* уровень < 6 */
-    CHECK(wah_mission_unlocked(0x01u, 6u, 2) == 1);
-    CHECK(wah_mission_unlocked(0x01u, 6u, 3) == 0);
-    CHECK(wah_mission_unlocked(0x03u, 10u, 3) == 0); /* уровень < 11 */
-    CHECK(wah_mission_unlocked(0x03u, 11u, 3) == 1);
-    CHECK(wah_mission_unlocked(0x03u, 11u, 4) == 0);
-    CHECK(wah_mission_unlocked(0x0Fu, 20u, 5) == 0); /* уровень < 21 */
-    CHECK(wah_mission_unlocked(0x0Fu, 21u, 5) == 1);
-    CHECK(wah_mission_unlocked(0x1Fu, 25u, 6) == 0); /* уровень < 26 */
-    CHECK(wah_mission_unlocked(0x1Fu, 26u, 6) == 1);
-    CHECK(wah_mission_unlocked(0x0Fu, 35u, 6) == 0);
-    CHECK(wah_mission_unlocked(0xFFu, 35u, 7) == 0);
+    CHECK(wah_mission_unlocked(0x01u, 2u, 2) == 0); /* уровень < 3 */
+    CHECK(wah_mission_unlocked(0x01u, 3u, 2) == 1);
+    CHECK(wah_mission_unlocked(0x01u, 3u, 3) == 0);
+    CHECK(wah_mission_unlocked(0x03u, 4u, 3) == 0); /* уровень < 5 */
+    CHECK(wah_mission_unlocked(0x03u, 5u, 3) == 1);
+    CHECK(wah_mission_unlocked(0x03u, 5u, 4) == 0);
+    CHECK(wah_mission_unlocked(0x0Fu, 7u, 5) == 0); /* уровень < 8 */
+    CHECK(wah_mission_unlocked(0x0Fu, 8u, 5) == 1);
+    CHECK(wah_mission_unlocked(0x1Fu, 9u, 6) == 0); /* уровень < 10 */
+    CHECK(wah_mission_unlocked(0x1Fu, 10u, 6) == 1);
+    CHECK(wah_mission_unlocked(0x0Fu, 35u, 6) == 0); /* цепочка: миссия 5 не пройдена */
+    CHECK(wah_mission_unlocked(0x1Fu, 35u, 7) == 0); /* цепочка: миссия 6 не пройдена */
+    CHECK(wah_mission_unlocked(0xFFu, 35u, 7) == 1);
     CHECK(wah_mission_unlocked(0xFFu, 1u, 0) == 1);
+    /* T-0141: тумблер «ТЕСТ: ВСЕ МИССИИ ОТКРЫТЫ» обходит оба условия. */
+    CHECK(wah_mission_unlocked_ex(0u, 1u, 20, 1) == 1);
+    CHECK(wah_mission_unlocked_ex(0u, 1u, 20, 0) == 0);
+    CHECK(wah_mission_unlocked_ex(0x01u, 3u, 20, 0) == 0); /* уровень < 35 */
+    CHECK(wah_mission_unlocked_ex(0x01u, 35u, 20, 0) == 0); /* цепочка */
+    CHECK(wah_mission_unlocked_ex(0x01u, 3u, 2, 1) == 1);
+    CHECK(wah_mission_unlocked_ex(0u, 1u, 0, 0) == 1);
     /* Детерминированный d100: одинаковый seed -> одинаковый бросок. */
     {
         wah_mission a;
@@ -236,8 +247,8 @@ static void test_goals(void)
     run_ms(&m, 100.0, 9, 1);
     CHECK(m.mission_done == 1);
 
-    /* 3: три маркера (objects[0..2]), потом выход. */
-    CHECK(wah_mission_init(&m, &TEST_MAP, 3, 1u) == 1);
+    /* 4: три маркера (objects[0..2]), потом выход (T-0141: миссия 4 — маркеры). */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 4, 1u) == 1);
     CHECK(m.markers_need == 3 && m.markers_taken == 0);
     CHECK(wah_mission_exit_open(&m) == 0);
     CHECK(wah_mission_interact(&m, 2, 2) == 1);
@@ -253,8 +264,8 @@ static void test_goals(void)
     run_ms(&m, 100.0, 9, 1);
     CHECK(m.mission_done == 1);
 
-    /* 4: взять реликвию (objects[0]), потом выход. */
-    CHECK(wah_mission_init(&m, &TEST_MAP, 4, 1u) == 1);
+    /* 3: взять реликвию (objects[0]), потом выход (T-0141: миссия 3 — реликвия). */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 3, 1u) == 1);
     CHECK(wah_mission_exit_open(&m) == 0);
     CHECK(wah_mission_interact(&m, 3, 2) == 0); /* не та цель */
     CHECK(wah_mission_interact(&m, 2, 2) == 1);
@@ -521,14 +532,15 @@ static void test_t0105(void)
     wah_mission_goal_plan(4, &ex, &on, &off);
     CHECK(ex == 1 && on == 1 && off == 1);
     wah_mission_goal_plan(5, &ex, &on, &off);
-    CHECK(ex + on + off == 3);
+    CHECK(ex == 1 && on == 0 && off == 0); /* T-0141: шаблон по m % 4 */
     wah_mission_goal_plan(6, &ex, &on, &off);
-    CHECK(ex + on + off == 3);
+    CHECK(ex == 1 && on == 1 && off == 0);
     CHECK(wah_mission_goal_kind(1) == WAH_GOAL_EXIT);
     CHECK(wah_mission_goal_kind(2) == WAH_GOAL_SEAL_EXIT);
-    CHECK(wah_mission_goal_kind(3) == WAH_GOAL_MARKERS_EXIT);
-    CHECK(wah_mission_goal_kind(4) == WAH_GOAL_OBJECT_EXIT);
+    CHECK(wah_mission_goal_kind(3) == WAH_GOAL_OBJECT_EXIT);
+    CHECK(wah_mission_goal_kind(4) == WAH_GOAL_MARKERS_EXIT);
     CHECK(wah_mission_goal_kind(6) == WAH_GOAL_OBJECT_EXIT);
+    CHECK(wah_mission_goal_kind(20) == WAH_GOAL_SEAL_EXIT);
 
     /* Миссия 1 на большой карте: 1 точка ОСМОТРЕТЬ, выход закрыт до неё. */
     CHECK(wah_mission_init(&m, &FAR_MAP, 1, 21u) == 1);
@@ -604,8 +616,8 @@ static void test_t0105(void)
         }
     }
 
-    /* Миссия 3 на TEST_MAP: маркеры (3 объекта) + 2 точки. */
-    CHECK(wah_mission_init(&m, &TEST_MAP, 3, 23u) == 1);
+    /* Миссия 7 (7 % 4 == 3) на TEST_MAP: маркеры (3 объекта) + 2 точки. */
+    CHECK(wah_mission_init(&m, &TEST_MAP, 7, 23u) == 1);
     wah_mission_setup_goals(&m, 1, 2);
     CHECK(wah_mission_goal_points_total(&m) == 2);
     CHECK(wah_mission_objectives_total(&m) == 5);
@@ -629,18 +641,18 @@ static void test_t0105(void)
     }
     CHECK(wah_mission_exit_open(&m) == 1);
 
-    /* Миссия 4 на FAR: 3 точки, object[0] — реликвия (не точка). */
-    CHECK(wah_mission_init(&m, &FAR_MAP, 4, 24u) == 1);
+    /* Миссия 3 (3 % 4 == 3) на FAR: 2 точки, object[0] — реликвия (не точка). */
+    CHECK(wah_mission_init(&m, &FAR_MAP, 3, 24u) == 1);
     wah_mission_setup_goals(&m, 1, 1);
-    CHECK(m.goal_point_count == 3u);
-    for (i = 0; i < 3; i++) {
+    CHECK(m.goal_point_count == 2u);
+    for (i = 0; i < 2; i++) {
         CHECK(!((int)m.goal_point_x[i] == 18 && (int)m.goal_point_y[i] == 8));
     }
     CHECK(wah_mission_exit_open(&m) == 0);
     CHECK(wah_mission_interact(&m, 18, 8) == 1); /* реликвия */
     CHECK(m.object_taken == 1u);
     CHECK(wah_mission_exit_open(&m) == 0); /* точки ещё нет */
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 2; i++) {
         CHECK(wah_mission_interact(&m, (int)m.goal_point_x[i],
                                    (int)m.goal_point_y[i]) == 1);
     }
@@ -657,8 +669,6 @@ static void test_t0113(void)
     const wah_goal_lore *l;
     int no;
     int k;
-    int good = 0;
-    int rolls = 0;
 
     /* Примеры из TZ_V8 §T-0113. */
     l = wah_mission_goal_lore(1, WAH_GOAL_POINT_EXAMINE);
@@ -669,14 +679,14 @@ static void test_t0113(void)
     CHECK(l != NULL && strcmp(l->name, "ТЕЛЕПОРТНАЯ КАМЕРА") == 0 &&
           strcmp(l->result, "АППАРАТ АКТИВЕН") == 0);
     l = wah_mission_goal_lore(3, WAH_GOAL_POINT_EXAMINE);
-    CHECK(l != NULL && strcmp(l->name, "СЕРВИТОР-СКЛАД") == 0 &&
-          strcmp(l->result, "ОБНАРУЖЕН СКЛАД") == 0);
+    CHECK(l != NULL && strcmp(l->name, "РЕЛИКВАРИЙ") == 0 &&
+          strcmp(l->result, "ПЕЧАТЬ ЦЕЛА — РЕЛИКВИЯ РЯДОМ") == 0);
     l = wah_mission_goal_lore(4, WAH_GOAL_POINT_SWITCH_OFF);
     CHECK(l != NULL && strcmp(l->name, "ГЕНЕРАТОР") == 0 &&
           strcmp(l->result, "ТОК В НОРМЕ") == 0);
 
-    /* Все 6 миссий × 3 типа: запись есть, строки не пусты и влезают в экран. */
-    for (no = 1; no <= 6; no++) {
+    /* T-0141: все 20 миссий × 3 типа — запись есть, строки не пусты и влезают. */
+    for (no = 1; no <= 20; no++) {
         for (k = 1; k <= 3; k++) {
             l = wah_mission_goal_lore(no, k);
             CHECK(l != NULL && l->name != NULL && l->result != NULL &&
@@ -689,27 +699,12 @@ static void test_t0113(void)
         }
     }
     CHECK(wah_mission_goal_lore(0, WAH_GOAL_POINT_EXAMINE) == NULL);
-    CHECK(wah_mission_goal_lore(7, WAH_GOAL_POINT_EXAMINE) == NULL);
+    CHECK(wah_mission_goal_lore(21, WAH_GOAL_POINT_EXAMINE) == NULL);
     CHECK(wah_mission_goal_lore(1, WAH_GOAL_POINT_NONE) == NULL);
 
-    /* Гарантия реликвии только в миссии с целью-реликвией (cmp01, OBJECT_EXIT). */
-    {
-        wah_game g;
-        wah_mission m;
-        wah_mission_reward rw;
-
-        game_init(&g, 777u, 0u);
-        CHECK(wah_mission_init(&m, &FAR_MAP, 4, 31u) == 1);
-        CHECK(m.goal == WAH_GOAL_OBJECT_EXIT);
-        m.mission_done = 1u;
-        CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
-        CHECK(m.reward_relic_guaranteed == 1u);
-        CHECK(m.reward_relic_roll == 0u);
-        CHECK(rw.relic >= 0);
-    }
-
-    /* Обычная миссия: шанс 15% (d100), иначе реликвии нет. */
-    for (k = 0; k < 2000; k++) {
+    /* T-0141: выдача реликвий по номеру миссии выключена до T-0146:
+     * relic == -1 на любой миссии, reward_relic_guaranteed/roll == 0. */
+    for (k = 0; k < 200; k++) {
         wah_game g;
         wah_mission m;
         wah_mission_reward rw;
@@ -719,16 +714,24 @@ static void test_t0113(void)
         m.mission_done = 1u;
         CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
         CHECK(m.reward_relic_guaranteed == 0u);
-        CHECK(m.reward_relic_roll >= 1u && m.reward_relic_roll <= 100u);
-        rolls++;
-        if (m.reward_relic_roll <= 15u) {
-            good++;
-            CHECK(rw.relic >= 0);
-        } else {
-            CHECK(rw.relic == -1);
-        }
+        CHECK(m.reward_relic_roll == 0u);
+        CHECK(rw.relic == -1);
     }
-    CHECK(rolls == 2000 && good > 220 && good < 380); /* ~15% */
+    /* Миссия 3 (реликвия) — та же выключенная выдача. */
+    {
+        wah_game g;
+        wah_mission m;
+        wah_mission_reward rw;
+
+        game_init(&g, 777u, 0u);
+        CHECK(wah_mission_init(&m, &FAR_MAP, 3, 31u) == 1);
+        CHECK(m.goal == WAH_GOAL_OBJECT_EXIT);
+        m.mission_done = 1u;
+        CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
+        CHECK(m.reward_relic_guaranteed == 0u);
+        CHECK(m.reward_relic_roll == 0u);
+        CHECK(rw.relic == -1);
+    }
 }
 
 /* T-0114: минимум 5–6 генокрадов в волне: wave_total = 5 + rand % (mission_no + 1). */
