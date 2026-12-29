@@ -2003,15 +2003,31 @@ static void render_mission_menu(Emu *e)
     int i;
     char buf[64];
 
+    int first;
+    int unlocked_total = 0;
+    int rows = 6; /* T-0141: в окне 6 строк, остальные — скролл за курсором */
+
     draw_bg(e, WAH_V3_GEN_BG_DROP_BAY);
     render_page_header(e, EMU_PAGE_SORTIE);
-    fb_text_center(e, 23, "ВЫБОР МИССИИ", EMU_COL_FG, 1);
-
+    fb_text(e, 8, 23, "ВЫБОР МИССИИ", EMU_COL_FG, 1);
     for (i = 0; i < WAH_MISSION_COUNT; i++) {
-        int y = 38 + i * 28;
+        unlocked_total += emu_mission_unlocked(e, i + 1) ? 1 : 0;
+    }
+    snprintf(buf, sizeof(buf), "ОТКРЫТО %d/%d", unlocked_total, WAH_MISSION_COUNT);
+    fb_text_right(e, 232, 23, buf, EMU_COL_GOLD, 1);
+    first = e->mission_cursor - 2;
+    if (first < 0) {
+        first = 0;
+    }
+    if (first > WAH_MISSION_COUNT - rows) {
+        first = WAH_MISSION_COUNT - rows;
+    }
+
+    for (i = first; i < first + rows && i < WAH_MISSION_COUNT; i++) {
+        int y = 38 + (i - first) * 28;
         int selected = (i == e->mission_cursor);
         int unlocked = emu_mission_unlocked(e, i + 1);
-        int done = (e->g.progress.missionsDone & (uint8_t)(1u << (unsigned)i)) != 0u;
+        int done = (e->g.progress.missionsDone & (1u << (unsigned)i)) != 0u;
         uint16_t fg = unlocked ? (selected ? EMU_COL_GOLD_BRIGHT : EMU_COL_FG)
                                : color_shade(EMU_COL_STEEL, 55);
         fb_rect(e, 6, y, 228, 24, selected ? EMU_COL_PANEL : EMU_COL_DARK);
@@ -2024,7 +2040,7 @@ static void render_mission_menu(Emu *e)
             fb_text_right(e, 230, y + 8, "ВЫП.", EMU_COL_GOLD, 1);
         } else if (!unlocked) {
             int prev_done = (i == 0) ? 1 : ((e->g.progress.missionsDone &
-                             (uint8_t)(1u << (unsigned)(i - 1))) != 0u);
+                             (1u << (unsigned)(i - 1))) != 0u);
             uint8_t gate = wah_mission_level_gate(i + 1);
             if (i > 0 && prev_done && e->g.marine.level < gate) {
                 /* T-0097: миссия закрыта уровнем — сказать, каким. */

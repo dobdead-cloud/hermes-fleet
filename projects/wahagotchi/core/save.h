@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #ifndef WAH_SAVE_VERSION
-#define WAH_SAVE_VERSION 8u /* T-0119: prayerHours в marine */
+#define WAH_SAVE_VERSION 9u /* T-0141: missionsDone uint32 + missionTestUnlock */
 #endif
 
 struct wah_game;

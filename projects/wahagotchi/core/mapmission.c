@@ -32,12 +32,16 @@ static char map_tile_at(const wah_map_def *def, int x, int y)
     return def->rows[y * (int)def->width + x];
 }
 
-/* T-0088: кампания из 6 карт (TZ_V6 §T-0083, maps/CAMPAIGN.md):
- * tut3(1) -> cm1(2) -> orig4(3) -> cmp01(4) -> cmp03(5) -> cm5(6). */
+/* T-0088/0141: кампания из 20 миссий (TZ_V9 §3): 6 прежних + 14 больших карт, финал — hist2_4. */
 int wah_mission_default_no(const char *map_id)
 {
+    /* T-0141: 20 миссий — 6 прежних + 14 самых больших карт по площади
+     * (TZ_V9 §3), финал — самая большая (hist2_4). */
     static const char *const IDS[WAH_MISSION_COUNT] = {
-        "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
+        "tut3", "cm1", "cmp01", "orig4", "cmp03", "cm5",
+        "cmp17", "cmp18", "cmp19", "cmp20", "hist4_2", "cmp09",
+        "hist3_4", "hist4_1", "cmp12", "cmp04", "hist3_3", "cmp10",
+        "cmp11", "hist2_4"
     };
     int i;
 
@@ -54,7 +58,11 @@ int wah_mission_default_no(const char *map_id)
 
 int wah_mission_empty_pct(int mission_no)
 {
-    static const int PCT[WAH_MISSION_COUNT] = { 50, 35, 25, 15, 5, 0 };
+    /* T-0141: те же 6 значений, дальше пустоты нет (миссии 7..20 — 0 %). */
+    static const int PCT[WAH_MISSION_COUNT] = {
+        50, 35, 25, 15, 5, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    };
 
     if (mission_no < 1) {
         mission_no = 1;
@@ -68,19 +76,21 @@ int wah_mission_empty_pct(int mission_no)
 /* T-0088: миссия N+1 закрыта, пока не пройдена N (бит N-1 в missionsDone). */
 uint8_t wah_mission_level_gate(int mission_no)
 {
-    /* T-0097: 2-я — ур. 6, 3-я — 11, 4-я — 16, 5-я — 21, 6-я — 26. */
-    static const uint8_t gates[WAH_MISSION_COUNT] = { 1u, 6u, 11u, 16u, 21u, 26u };
-
+    /* T-0141: L(m) = 1 + round((m-1)*34/19) — 1,3,5,6,8,10,12,13,15,17,19,
+     * 21,22,24,26,28,30,31,33,35 (TZ_V10 §1E). */
     if (mission_no < 1) {
         mission_no = 1;
     }
     if (mission_no > WAH_MISSION_COUNT) {
         return 255u;
     }
-    return gates[mission_no - 1];
+    return (uint8_t)(1 + ((mission_no - 1) * 34 + 9) / 19);
 }
 
-int wah_mission_unlocked(uint8_t missions_done, uint8_t level, int mission_no)
+/* T-0141 (TZ_V10 §1E): оба условия — уровень >= L(m) И пройдена m-1.
+ * unlock_all (тумблер Когитатора) обходит оба. */
+int wah_mission_unlocked_ex(uint32_t missions_done, uint8_t level, int mission_no,
+                            int unlock_all)
 {
     if (mission_no <= 1) {
         return 1;
@@ -88,10 +98,18 @@ int wah_mission_unlocked(uint8_t missions_done, uint8_t level, int mission_no)
     if (mission_no > WAH_MISSION_COUNT) {
         return 0;
     }
+    if (unlock_all) {
+        return 1;
+    }
     if (level < wah_mission_level_gate(mission_no)) {
         return 0;
     }
-    return (missions_done & (uint8_t)(1u << (unsigned)(mission_no - 2))) ? 1 : 0;
+    return (missions_done & (1u << (unsigned)(mission_no - 2))) ? 1 : 0;
+}
+
+int wah_mission_unlocked(uint32_t missions_done, uint8_t level, int mission_no)
+{
+    return wah_mission_unlocked_ex(missions_done, level, mission_no, 0);
 }
 
 static int map_has_tile(const wah_map_def *def, char tile)
@@ -111,22 +129,23 @@ static int map_has_tile(const wah_map_def *def, char tile)
     return 0;
 }
 
-/* T-0088: цель по номеру миссии кампании (1..4 — как T-0083, 5 — улей
- * сложнее, 6 — финал: реликвия + выход). */
+/* T-0141 (TZ_V9 §3): цели по номеру миссии:
+ * 1 — выход; 2,5,11..14 — улей+выход; 3,6,15..18 — реликвия+выход;
+ * 4,7..10,19 — маркеры+выход; 20 — финал: улей (4 улья) + Патриарх (T-0143). */
 static wah_goal_kind goal_for_mission(int mission_no)
 {
-    switch (mission_no) {
-    case 2:
-    case 5:
-        return WAH_GOAL_SEAL_EXIT;
-    case 3:
-        return WAH_GOAL_MARKERS_EXIT;
-    case 4:
-    case 6:
-        return WAH_GOAL_OBJECT_EXIT;
-    default:
+    if (mission_no <= 1) {
         return WAH_GOAL_EXIT;
     }
+    if (mission_no == 2 || mission_no == 5 || mission_no == 20 ||
+        (mission_no >= 11 && mission_no <= 14)) {
+        return WAH_GOAL_SEAL_EXIT;
+    }
+    if (mission_no == 3 || mission_no == 6 ||
+        (mission_no >= 15 && mission_no <= 18)) {
+        return WAH_GOAL_OBJECT_EXIT;
+    }
+    return WAH_GOAL_MARKERS_EXIT;
 }
 
 int wah_mission_goal_kind(int mission_no)
@@ -134,35 +153,90 @@ int wah_mission_goal_kind(int mission_no)
     return (int)goal_for_mission(mission_no);
 }
 
-/* T-0113: лорные имена/результаты целей-точек по миссии и типу.
+/* T-0113/0141: лорные имена/результаты целей-точек по миссии (1..20) и типу.
  * Индекс строки — (mission_no-1)*3 + (kind-1): [1] ОСМОТРЕТЬ, [2] ВКЛЮЧИТЬ,
- * [3] ОТКЛЮЧИТЬ; все три вида есть в плане миссий 4-6, остальные строки —
- * осмысленные значения (не NULL), чтобы вызов не ронял плашку. */
+ * [3] ОТКЛЮЧИТЬ; все три строки заполнены на каждую миссию (60 записей). */
 static const wah_goal_lore GOAL_LORE[WAH_MISSION_COUNT * 3] = {
-    /* 1 — tut3 */
+    /* 1 */
     { "КОГИТАТОРНАЯ КЕЛЬЯ", "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ", "КЕЛЬЯ" },
     { "ТЕЛЕПОРТНАЯ КАМЕРА", "АППАРАТ АКТИВЕН", "ТЕЛЕПОРТ" },
     { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
-    /* 2 — cm1 */
+    /* 2 */
     { "АПТЕЧНАЯ КАМЕРА", "ШКАФЫ ВСКРЫТЫ — ЛЕКАРСТВ НЕТ", "АПТЕКА" },
     { "ТЕЛЕПОРТНАЯ КАМЕРА", "АППАРАТ АКТИВЕН", "ТЕЛЕПОРТ" },
     { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
-    /* 3 — orig4 */
-    { "СЕРВИТОР-СКЛАД", "ОБНАРУЖЕН СКЛАД", "СКЛАД" },
-    { "ТЕРМИНАЛ СВЯЗИ", "КАНАЛ ОТКРЫТ", "СВЯЗЬ" },
-    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
-    /* 4 — cmp01 */
+    /* 3 */
     { "РЕЛИКВАРИЙ", "ПЕЧАТЬ ЦЕЛА — РЕЛИКВИЯ РЯДОМ", "РЕЛИКВ." },
     { "ТЕЛЕПОРТНАЯ КАМЕРА", "АППАРАТ АКТИВЕН", "ТЕЛЕПОРТ" },
     { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
-    /* 5 — cmp03 */
+    /* 4 */
+    { "СЕРВИТОР-СКЛАД", "ОБНАРУЖЕН СКЛАД", "СКЛАД" },
+    { "ТЕРМИНАЛ СВЯЗИ", "КАНАЛ ОТКРЫТ", "СВЯЗЬ" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 5 */
     { "ИНКУБАТОРНАЯ ПАЛАТА", "КЛАДКА ПУСТА — УЛЕЙ ГЛУБЖЕ", "ПАЛАТА" },
     { "СИГНАЛЬНЫЙ МАЯК", "МАЯК ВКЛЮЧЁН — ЗОВ УШЁЛ", "МАЯК" },
     { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" },
-    /* 6 — cm5 */
+    /* 6 */
     { "КАПИТАНСКИЙ МОСТИК", "ЖУРНАЛ ПРОЧТЁН — КУРС НА ЯДРО", "МОСТИК" },
     { "ТЕЛЕПОРТНАЯ КАМЕРА", "АППАРАТ АКТИВЕН", "ТЕЛЕПОРТ" },
-    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." }
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 7 */
+    { "ХОЛОДИЛЬНАЯ КАМЕРА", "ТРУПЫ В НАЛЕДИ — СЛЕД ВЕДЁТ ВНИЗ", "ХОЛОД." },
+    { "КРИО-ТЕРМИНАЛ", "РАЗМОРОЗКА ЗАПУЩЕНА", "КРИО" },
+    { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" },
+    /* 8 */
+    { "НАСОСНАЯ СТАНЦИЯ", "НАСОСЫ СУХИЕ — ВОДА УШЛА", "НАСОС" },
+    { "СИГНАЛЬНЫЙ МАЯК", "МАЯК ВКЛЮЧЁН — ЗОВ УШЁЛ", "МАЯК" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 9 */
+    { "ГРУЗОВОЙ ТРЮМ", "КОНТЕЙНЕРЫ ВСКРЫТЫ ИЗНУТРИ", "ГРУЗ" },
+    { "ТЕРМИНАЛ СВЯЗИ", "КАНАЛ ОТКРЫТ", "СВЯЗЬ" },
+    { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" },
+    /* 10 */
+    { "ДОКОВАЯ ШАХТА", "ШЛЮЗ ЗАКЛИНЕН ИЗНУТРИ", "ДОК" },
+    { "СИГНАЛЬНЫЙ МАЯК", "МАЯК ВКЛЮЧЁН — ЗОВ УШЁЛ", "МАЯК" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 11 */
+    { "ОПЕРАЦИОННАЯ", "СТОЛ ПУСТ — КРОВЬ СВЕЖАЯ", "ОПЕР." },
+    { "АВТОДОК", "РЕАНИМАЦИЯ ВКЛЮЧЕНА", "АВТОДОК" },
+    { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" },
+    /* 12 */
+    { "РЕАКТОРНЫЙ ЗАЛ", "СТЕРЖНИ В НОРМЕ — ТЕПЛО", "РЕАКТОР" },
+    { "ТЕРМИНАЛ СВЯЗИ", "КАНАЛ ОТКРЫТ", "СВЯЗЬ" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 13 */
+    { "ОРУЖЕЙНЫЙ СКЛАД", "ПИРАМИДЫ ПУСТЫ — ВСЁ ВЫНЕСЛИ", "ОРУЖ." },
+    { "СИГНАЛЬНЫЙ МАЯК", "МАЯК ВКЛЮЧЁН — ЗОВ УШЁЛ", "МАЯК" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 14 */
+    { "ГЕНЕРАТОРНЫЙ ЗАЛ", "ТУРБИНЫ МОЛЧАТ — ТОК В НОРМЕ", "ГЕНЗАЛ" },
+    { "ТЕРМИНАЛ СВЯЗИ", "КАНАЛ ОТКРЫТ", "СВЯЗЬ" },
+    { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" },
+    /* 15 */
+    { "КОСТЯНОЙ КОРИДОР", "СТЕНЫ ДЫШАТ — ТУТ ГНЕЗДО", "КОРИДОР" },
+    { "АВТОДОК", "РЕАНИМАЦИЯ ВКЛЮЧЕНА", "АВТОДОК" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 16 */
+    { "СБОРОЧНЫЙ СТАПЕЛЬ", "КОРПУС КОРАБЛЯ ЗАРОС", "СТАПЕЛЬ" },
+    { "СИГНАЛЬНЫЙ МАЯК", "МАЯК ВКЛЮЧЁН — ЗОВ УШЁЛ", "МАЯК" },
+    { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" },
+    /* 17 */
+    { "УЛЬЕВАЯ КАМЕРА", "СТЕНЫ ИЗ СМОЛЫ — ГНЕЗДО РЯДОМ", "КАМЕРА" },
+    { "ТЕРМИНАЛ СВЯЗИ", "КАНАЛ ОТКРЫТ", "СВЯЗЬ" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 18 */
+    { "ТИХИЙ ОТСЕК", "НИ ЗВУКА — ОНИ ЖДУТ", "ОТСЕК" },
+    { "АВТОДОК", "РЕАНИМАЦИЯ ВКЛЮЧЕНА", "АВТОДОК" },
+    { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" },
+    /* 19 */
+    { "ВРАТА ГНЕЗДА", "ПЕЧАТЬ НА ВРАТАХ ЦЕЛА", "ВРАТА" },
+    { "СИГНАЛЬНЫЙ МАЯК", "МАЯК ВКЛЮЧЁН — ЗОВ УШЁЛ", "МАЯК" },
+    { "ГЕНЕРАТОР", "ТОК В НОРМЕ", "ГЕНЕР." },
+    /* 20 */
+    { "ЗАЛ ПАТРИАРХА", "ОН ЗДЕСЬ — ДЫШИТ ТЯЖЕЛО", "ЗАЛ" },
+    { "РИТУАЛЬНЫЙ КРУГ", "КРУГ ЗАМКНУТ — ГНЕЗДО УКАЗАНО", "КРУГ" },
+    { "КИСЛОРОДНЫЙ УЗЕЛ", "ПОДАЧА ПЕРЕКРЫТА", "УЗЕЛ" }
 };
 
 const wah_goal_lore *wah_mission_goal_lore(int mission_no, int kind)
@@ -195,7 +269,9 @@ void wah_mission_goal_plan(int mission_no, int *examine, int *sw_on, int *sw_off
     int on = 0;
     int off = 0;
 
-    switch (mission_no) {
+    /* T-0141: на 20 миссий шаблон по m % 4: 1 — ОСМОТРЕТЬ; 2 — +ВКЛЮЧИТЬ;
+     * 3 — +ОТКЛЮЧИТЬ; 0 — все три. */
+    switch (mission_no % 4) {
     case 1:
         ex = 1;
         break;
@@ -207,13 +283,6 @@ void wah_mission_goal_plan(int mission_no, int *examine, int *sw_on, int *sw_off
         ex = 1;
         off = 1;
         break;
-    case 5:
-        on = 1;
-        off = 1;
-        ex = 1;
-        break;
-    case 4:
-    case 6:
     default:
         ex = 1;
         on = 1;
@@ -1392,7 +1461,7 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
     int req;
     int xp;
     int relic = -1;
-    uint8_t tier;
+    uint8_t tier = 0u;
 
     if (out != NULL) {
         out->req = 0;
@@ -1416,45 +1485,20 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
     /* T-0113: XP миссий 25/50/80/120/170/250 (первая — 25, иначе гринд);
      * миссия проще вылазки. Выдача через штатное XP с множителями. */
     {
+        /* T-0141: те же 25..250 за 1..6, дальше рост по таблице до 2140. */
         static const uint16_t mission_xp[WAH_MISSION_COUNT] = {
-            25u, 50u, 80u, 120u, 170u, 250u
+            25u, 50u, 80u, 120u, 170u, 250u,
+            320u, 400u, 490u, 590u, 700u, 820u,
+            950u, 1090u, 1240u, 1400u, 1570u, 1750u, 1940u, 2140u
         };
         xp = (int)wah_progression_award_xp(g, (uint32_t)mission_xp[no - 1]);
     }
-    /* Реликвия из тира по номеру миссии; нет свободной — -1. */
-    if (no <= 2) {
-        tier = 1u;
-    } else if (no <= 4) {
-        tier = 2u;
-    } else if (no == 5) {
-        tier = 3u;
-    } else {
-        tier = 4u;
-    }
-    /* T-0113: гарантия только в миссии с целью-реликвией (OBJECT_EXIT, cmp01);
-     * у остальных шанс 15% (d100 1..100), иначе «РЕЛИКВИИ НЕТ». */
+    /* T-0141: выдачу реликвий по номеру миссии в этой задаче выключили
+     * (relic = -1); включит T-0146 (тир 4 за миссии 11..20 + pity). */
+    (void)tier;
     m->reward_relic_guaranteed = 0u;
     m->reward_relic_roll = 0u;
-    if (m->goal == WAH_GOAL_OBJECT_EXIT) {
-        m->reward_relic_guaranteed = 1u;
-        relic = wah_progression_grant_relic_tier(g, tier);
-    } else {
-        uint32_t roll;
-        uint32_t chance;
-
-        /* T-0121: база 15% + реликвии «шанс найти реликвию в миссиях»
-         * (Когитатор +8, Кровь «Греха Проклятия» +15), итог не выше 75%. */
-        chance = (uint32_t)(15 + wah_relic_chance_sum(&g->progress,
-                                                      WCH_RP_RELIC_FIND_MISSION_PCT));
-        if (chance > 75u) {
-            chance = 75u;
-        }
-        roll = ms_rand(m) % 100u + 1u;
-        m->reward_relic_roll = (uint8_t)roll;
-        if (roll <= chance) {
-            relic = wah_progression_grant_relic_tier(g, tier);
-        }
-    }
+    relic = -1;
     /* TH как в бою: +0.05 TH за фраг (T-0112, SRC_FRAG). T-0117: сброс RG за победу отменён. */
     if (m->kills > 0u) {
         wah_curse_add_thirst_centi_src(g, (int)m->kills * 5, WAH_CURSE_SRC_FRAG);

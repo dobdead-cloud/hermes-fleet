@@ -357,6 +357,8 @@ void emu_reset_progress(Emu *e)
         (void)remove(e->save_path);
     }
     game_init(&e->g, e->seed, 0u);
+    /* T-0141: в эмуляторе тумблер «ТЕСТ: ВСЕ МИССИИ ОТКРЫТЫ» по умолчанию ВКЛ. */
+    e->g.progress.missionTestUnlock = 1u;
     e->g.progress.dailyQuestType =
         (uint8_t)wah_rng_bounded(&e->g.rng, (uint32_t)WCH_DAY_ORDERS_COUNT);
     e->g.state = ST_TITLE;
@@ -450,6 +452,7 @@ void emu_init(Emu *e, uint64_t seed, const char *save_path, int fresh)
     }
     if (!loaded) {
         game_init(&e->g, seed, 0u);
+        e->g.progress.missionTestUnlock = 1u; /* T-0141: в эмуляторе ВКЛ */
         e->g.progress.dailyQuestType =
             (uint8_t)wah_rng_bounded(&e->g.rng, (uint32_t)WCH_DAY_ORDERS_COUNT);
         now = 0u;
@@ -979,7 +982,10 @@ void emu_loadout_close(Emu *e)
 
 /* T-0088: кампания — 6 карт по таблице maps/CAMPAIGN.md (TZ_V6 §T-0083). */
 static const char *const EMU_CAMPAIGN_IDS[WAH_MISSION_COUNT] = {
-    "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"
+    "tut3", "cm1", "cmp01", "orig4", "cmp03", "cm5",
+    "cmp17", "cmp18", "cmp19", "cmp20", "hist4_2", "cmp09",
+    "hist3_4", "hist4_1", "cmp12", "cmp04", "hist3_3", "cmp10",
+    "cmp11", "hist2_4"
 };
 
 int emu_mission_count(void)
@@ -997,12 +1003,12 @@ const wah_map_def *emu_mission_map(int mission_no)
 
 /* T-0125: имена миссий вместо id карт (TZ_V8 §T-0125). */
 static const char *const EMU_MISSION_NAMES[WAH_MISSION_COUNT] = {
-    "СЛЕДЫ В ТРЮМЕ",
-    "ПЕЧАТЬ КАРАНТИНА",
-    "СКЛАДЫ СЕРВИТОРОВ",
-    "ПЕЧАТЬ РЕЛИКВИИ",
-    "ИНКУБАТОР",
-    "КАПИТАНСКИЙ МОСТИК"
+    "СЛЕДЫ В ТРЮМЕ", "ПЕЧАТЬ КАРАНТИНА", "ПЕЧАТЬ РЕЛИКВИИ",
+    "СКЛАДЫ СЕРВИТОРОВ", "ИНКУБАТОР", "КАПИТАНСКИЙ МОСТИК",
+    "ХОЛОДНЫЕ ТРЮМЫ", "НИЖНИЕ ПАЛУБЫ", "ГИБЕЛЬНЫЙ ГРУЗ", "СУХОЙ ДОК",
+    "ГОСПИТАЛЬ", "РЕАКТОРНЫЙ КОРИДОР", "ОРУЖЕЙНАЯ", "ГЕНЕРАТОРНАЯ",
+    "ХРЕБЕТ СКИТАЛЬЦА", "ВЕРФЬ", "ГНЕЗДО УЛЬЯ", "ТИХАЯ ПАЛУБА",
+    "ВРАТА ГНЕЗДА", "ГНЕЗДО ПАТРИАРХА"
 };
 
 const char *emu_mission_name(int mission_no)
@@ -1018,7 +1024,9 @@ int emu_mission_unlocked(const Emu *e, int mission_no)
     if (e == NULL) {
         return 0;
     }
-    return wah_mission_unlocked(e->g.progress.missionsDone, e->g.marine.level, mission_no);
+    /* T-0141: тумблер «ТЕСТ: ВСЕ МИССИИ ОТКРЫТЫ» обходит уровень и цепочку. */
+    return wah_mission_unlocked_ex(e->g.progress.missionsDone, e->g.marine.level,
+                                   mission_no, (int)e->g.progress.missionTestUnlock);
 }
 
 int emu_mission_menu_open(Emu *e)
@@ -2758,9 +2766,9 @@ void emu_update(Emu *e, double dt_ms)
 
             /* T-0083: пройдена — флаг missionsDone в прогрессе (бит миссии-1). */
             e->g.progress.missionsDone |=
-                (uint8_t)(1u << (unsigned)(e->mission.mission_no > 0u
-                                               ? e->mission.mission_no - 1u
-                                               : 0u));
+                1u << (unsigned)(e->mission.mission_no > 0u
+                                     ? e->mission.mission_no - 1u
+                                     : 0u);
             /* T-0095: награда за миссию — реквизиция, XP, реликвия (запись
              * в прогресс/реликвию/хроники), строка в плашку. */
             rw.req = 0;

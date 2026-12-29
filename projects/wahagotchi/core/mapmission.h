@@ -30,7 +30,7 @@ struct wah_game;
 /* T-0109: провал по времени — боец жив, HP = min(текущее, 20% maxHP). */
 #define WAH_MISSION_FAIL_HP_MAX_PCT 20
 #define WAH_MISSION_MARKERS 3
-#define WAH_MISSION_COUNT 6 /* T-0088: кампания из 6 карт */
+#define WAH_MISSION_COUNT 20 /* T-0141: кампания из 20 миссий (TZ_V9 §3) */
 
 typedef enum {
     WAH_WAVE_IDLE = 0,  /* таймер тикает, можно ходить */
@@ -137,7 +137,10 @@ typedef struct {
 
 int wah_mission_default_no(const char *map_id); /* T-0088: tut3→1, cm1→2, orig4→3, cmp01→4, cmp03→5, cm5→6 */
 int wah_mission_empty_pct(int mission_no);      /* 50/35/25/15/5/0 */
-int wah_mission_unlocked(uint8_t missions_done, uint8_t level, int mission_no); /* T-0097: N открыта после N-1 и по уровню */
+int wah_mission_unlocked(uint32_t missions_done, uint8_t level, int mission_no);
+/* T-0141: то же, но с тумблером «ТЕСТ: ВСЕ МИССИИ ОТКРЫТЫ» (unlock_all != 0 — обход обоих условий). */
+int wah_mission_unlocked_ex(uint32_t missions_done, uint8_t level, int mission_no,
+                            int unlock_all); /* T-0097: N открыта после N-1 и по уровню */
 uint8_t wah_mission_level_gate(int mission_no); /* T-0097: 1/6/11/16/21/26 */
 int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
                      uint32_t seed);

@@ -259,10 +259,11 @@ static void write_progress(wr_t *w, const wah_progress *p)
     w_u32(w, p->deadMarinesCount);
     w_u16(w, p->ritualArtCount);
     w_u16(w, p->dayOrdersDone);
-    w_u8(w, p->missionsDone);
+    w_u32(w, p->missionsDone); /* T-0141: 20 бит */
+    w_u8(w, p->missionTestUnlock); /* T-0141 */
 }
 
-static void read_progress(rd_t *r, wah_progress *p)
+static void read_progress(rd_t *r, wah_progress *p, uint8_t save_ver)
 {
     uint8_t i;
 
@@ -280,7 +281,14 @@ static void read_progress(rd_t *r, wah_progress *p)
     p->deadMarinesCount = r_u32(r);
     p->ritualArtCount = r_u16(r);
     p->dayOrdersDone = r_u16(r);
-    p->missionsDone = r_u8(r);
+    /* T-0141: save v8 (до 20 миссий) писал маску одним байтом, v9 — uint32. */
+    if (save_ver >= 9u) {
+        p->missionsDone = r_u32(r);
+        p->missionTestUnlock = r_u8(r);
+    } else {
+        p->missionsDone = (uint32_t)r_u8(r);
+        p->missionTestUnlock = 0u;
+    }
 }
 
 static void write_report(wr_t *w, const wah_report *rep)
@@ -569,6 +577,7 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
     rd_t r;
     wah_game tmp;
     uint8_t i;
+    uint8_t save_ver; /* T-0141: версия blob для миграции progress */
 
     if (g == NULL || buf == NULL) {
         return -1;
@@ -582,8 +591,10 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
         save_reset_game(g);
         return -3;
     }
-    if (buf[4] != (uint8_t)WAH_SAVE_VERSION) {
-        /* версия не 3 (в т.ч. v2): чистый сброс — новый Скаут */
+    save_ver = buf[4];
+    if (save_ver != (uint8_t)WAH_SAVE_VERSION && save_ver != 8u) {
+        /* T-0141: принимаем v9 и v8 (миграция missionsDone uint8 -> uint32);
+         * прочие версии — чистый сброс, новый Скаут */
         save_reset_game(g);
         return -4;
     }
@@ -616,7 +627,7 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
     tmp.selectedDurationIdx = r_u8(&r);
     tmp.listCursor = r_u8(&r);
     read_marine(&r, &tmp.marine);
-    read_progress(&r, &tmp.progress);
+    read_progress(&r, &tmp.progress, save_ver);
     for (i = 0u; i < 4u; i++) {
         tmp.rng.s[i] = r_u64(&r);
     }
