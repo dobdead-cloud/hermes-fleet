@@ -176,6 +176,8 @@ void wah_battle_init(wah_battle *b, const wah_map_def *def, uint32_t seed)
     b->rng = (seed != 0u) ? seed : 1u;
     b->prev_phase = (uint8_t)WAH_WAVE_IDLE;
     b->parry_target = -1;
+    b->aim_target = -1;
+    b->burst_acc = (uint8_t)WAH_AIM_HIT;
     for (i = 0; i < (int)WAH_MAP_MAX_ALIENS; i++) {
         b->door_bx[i] = -1;
         b->door_by[i] = -1;
@@ -564,55 +566,157 @@ static double react_delay_ms(int facing, int dx, int dy)
     return WAH_BATTLE_REACT_SIDE_MS; /* сбоку */
 }
 
-static int auto_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int px,
-                     int py, int max_shots)
+/* T-0144: ручная стрельба — база урона/нагрева с учётом сбора и реликвии. */
+static int fire_base_damage(const wah_battle *b, struct wah_game *g)
 {
-    int best;
-    int fired = 0;
-    int range = b->use_loadout ? b->w_range : WAH_BATTLE_RANGE_TILES;
-    int burst = (b->use_loadout && b->w_burst > 0) ? b->w_burst : 1;
-    int base_dmg = b->use_loadout ? b->w_damage : weapon_damage(g);
-    int base_heat = b->use_loadout ? b->w_heat : weapon_heat(g);
-    double crit_ms = b->use_loadout ? b->crit_ms : WAH_BATTLE_CRIT_MS;
-    int s;
+    int dmg = b->use_loadout ? b->w_damage : weapon_damage(g);
 
-    if (max_shots > 0 && max_shots < burst) {
-        burst = max_shots;
-    }
     if (b->use_loadout) {
-        base_dmg = pct_apply(base_dmg, b->relic_damage_pct);
-        base_heat = pct_apply(base_heat, b->relic_heat_pct);
-    }
-    for (s = 0; s < burst; s++) {
-        int dmg;
-        int crit;
-
-        best = find_shot_target(b, m, px, py, range);
-        if (best < 0) {
-            break; /* нет цели — ствол остаётся заряженным */
-        }
-        crit = (b->vis_ms[best] <= crit_ms) ? 1 : 0;
-        dmg = base_dmg;
-        if (b->use_loadout && b->dc_dmg_x15) {
+        dmg = pct_apply(dmg, b->relic_damage_pct);
+        if (b->dc_dmg_x15) {
             dmg = dmg * 3 / 2;
         }
-        if (crit) {
-            dmg *= 2;
-            b->crits++;
-        }
-        b->shots++;
-        b->shot_hits++;
-        b->shot_x = (int8_t)m->mobs[best].x;
-        b->shot_y = (int8_t)m->mobs[best].y;
-        b->shot_flash_ms = 150.0;
-        hit_mob(b, m, best, dmg);
-        battle_add_heat(b, base_heat);
-        fired = 1;
-        if (b->overheat_ms > 0.0) {
-            break;
-        }
     }
-    return fired;
+    return dmg;
+}
+
+static int fire_base_heat(const wah_battle *b, struct wah_game *g)
+{
+    int heat = b->use_loadout ? b->w_heat : weapon_heat(g);
+
+    if (b->use_loadout) {
+        heat = pct_apply(heat, b->relic_heat_pct);
+    }
+    return heat;
+}
+
+/* T-0144: окно ИДЕАЛА масштабируется параметром crit (реликвии/перки ранга). */
+double wah_battle_aim_ideal_pct(const wah_battle *b)
+{
+    double scale = 1.0;
+
+    if (b == NULL) {
+        return WAH_BATTLE_AIM_IDEAL_PCT;
+    }
+    if (b->use_loadout && b->crit_ms > 0.0) {
+        scale = b->crit_ms / WAH_BATTLE_CRIT_MS;
+    }
+    return WAH_BATTLE_AIM_IDEAL_PCT * scale;
+}
+
+double wah_battle_aim_pos(const wah_battle *b)
+{
+    double t;
+
+    if (b == NULL) {
+        return 0.0;
+    }
+    t = b->aim_ms;
+    while (t >= 2.0 * WAH_BATTLE_AIM_MS) {
+        t -= 2.0 * WAH_BATTLE_AIM_MS;
+    }
+    if (t < 0.0) {
+        t = 0.0;
+    }
+    if (t <= WAH_BATTLE_AIM_MS) {
+        return (t / WAH_BATTLE_AIM_MS) * 100.0;
+    }
+    return (2.0 - t / WAH_BATTLE_AIM_MS) * 100.0;
+}
+
+int wah_battle_aim_acc(const wah_battle *b)
+{
+    double d;
+    double pos;
+
+    if (b == NULL) {
+        return (int)WAH_AIM_MISS;
+    }
+    pos = wah_battle_aim_pos(b);
+    d = pos - 50.0;
+    if (d < 0.0) {
+        d = -d;
+    }
+    if (d <= wah_battle_aim_ideal_pct(b)) {
+        return (int)WAH_AIM_IDEAL;
+    }
+    if (d <= WAH_BATTLE_AIM_HIT_PCT) {
+        return (int)WAH_AIM_HIT;
+    }
+    if (d <= WAH_BATTLE_AIM_GRAZE_PCT) {
+        return (int)WAH_AIM_GRAZE;
+    }
+    return (int)WAH_AIM_MISS;
+}
+
+int wah_battle_aim_active(const wah_battle *b)
+{
+    return (b != NULL && b->aim_active) ? 1 : 0;
+}
+
+/* T-0144: один выстрел по цели best с точностью acc. 1 — выстрел был. */
+static int fire_shot(wah_battle *b, wah_mission *m, struct wah_game *g, int best,
+                     int acc)
+{
+    int dmg;
+    int base_heat;
+
+    if (best < 0 || best >= (int)m->mob_count || !m->mobs[best].alive) {
+        return 0;
+    }
+    dmg = fire_base_damage(b, g);
+    base_heat = fire_base_heat(b, g);
+    if (acc == (int)WAH_AIM_IDEAL) {
+        dmg = dmg * 3 / 2; /* крит x1.5 */
+        b->crits++;
+    } else if (acc == (int)WAH_AIM_GRAZE) {
+        dmg = dmg / 2;
+        if (dmg < 1) {
+            dmg = 1;
+        }
+    } else if (acc == (int)WAH_AIM_MISS) {
+        dmg = 0;
+    }
+    b->shots++;
+    b->shot_x = (int8_t)m->mobs[best].x;
+    b->shot_y = (int8_t)m->mobs[best].y;
+    b->shot_flash_ms = 150.0;
+    if (dmg > 0) {
+        b->shot_hits++;
+        hit_mob(b, m, best, dmg);
+    }
+    battle_add_heat(b, base_heat);
+    return 1;
+}
+
+int wah_battle_try_fire(wah_battle *b, wah_mission *m, struct wah_game *g, int acc)
+{
+    int range;
+    int burst;
+    int best;
+
+    if (b == NULL || m == NULL) {
+        return 0;
+    }
+    if (acc < (int)WAH_AIM_IDEAL || acc > (int)WAH_AIM_MISS) {
+        return 0;
+    }
+    if (b->overheat_ms > 0.0 || b->cooling) {
+        return 0;
+    }
+    range = b->use_loadout ? b->w_range : WAH_BATTLE_RANGE_TILES;
+    best = find_shot_target(b, m, b->last_px, b->last_py, range);
+    if (best < 0) {
+        return 0; /* нет цели в LOS/радиусе или она в мили-зоне */
+    }
+    fire_shot(b, m, g, best, acc);
+    burst = (b->use_loadout && b->w_burst > 0) ? b->w_burst : 1;
+    if (burst > 1 && b->overheat_ms <= 0.0) {
+        b->burst_left = burst - 1;
+        b->burst_ms = (double)b->w_burst_ms;
+        b->burst_acc = (uint8_t)acc;
+    }
+    return 1;
 }
 
 int wah_battle_toggle_cooling(wah_battle *b)
@@ -677,6 +781,8 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
     if (w != NULL) {
         b->facing = (uint8_t)(w->dir & 3u); /* T-0115 */
     }
+    b->last_px = px;
+    b->last_py = py;
 
     /* Новая волна: сброс состояния по мобам. */
     if (m->phase == WAH_WAVE_SPAWN && b->prev_phase != WAH_WAVE_SPAWN) {
@@ -978,50 +1084,49 @@ void wah_battle_update(wah_battle *b, wah_mission *m, wah_walk *w,
             }
         }
 
-        /* Автоогонь: ближайший в LOS и радиусе (вплотную — не цель, там [B]).
-         * T-0107: генокрад вплотную больше не глушит ствол целиком — по
-         * остальным видимым целям в радиусе автоогонь продолжается.
-         * T-0115: тяжёлый болтер — 2 выстрела в очереди через 600 мс
-         * (второй выстрел идёт отдельным таймером, волна-очередь 1100 мс). */
-        if (!b->cooling && b->overheat_ms <= 0.0) {
-            double period = (b->use_loadout && b->beam_period_ms > 0.0)
-                                ? b->beam_period_ms
-                                : WAH_BATTLE_BEAM_PERIOD_MS;
-            int spaced = (b->use_loadout && b->w_burst_ms > 0 &&
-                          b->w_burst > 1) ? 1 : 0;
+        /* T-0144: очередь (тяжёлый болтер) после ручного выстрела [B]. */
+        if (b->burst_left > 0) {
+            if (b->cooling || b->overheat_ms > 0.0) {
+                b->burst_left = 0;
+            } else {
+                int range = b->use_loadout ? b->w_range : WAH_BATTLE_RANGE_TILES;
+                int step = (b->use_loadout && b->w_burst_ms > 0) ? b->w_burst_ms
+                                                                 : (int)WAH_BATTLE_BEAM_PERIOD_MS;
 
-            if (b->burst_left > 0) {
                 b->burst_ms -= dt_ms;
                 while (b->burst_left > 0 && b->burst_ms <= 0.0) {
-                    if (!auto_shot(b, m, g, px, py, 1)) {
+                    int best = find_shot_target(b, m, px, py, range);
+
+                    if (best < 0) {
                         b->burst_left = 0;
                         break;
                     }
+                    fire_shot(b, m, g, best, (int)b->burst_acc);
                     b->burst_left--;
-                    b->burst_ms += (double)b->w_burst_ms;
+                    b->burst_ms += (double)step;
                     if (b->overheat_ms > 0.0) {
                         b->burst_left = 0;
                         break;
                     }
                 }
             }
-            b->beam_ms += dt_ms;
-            while (b->beam_ms >= period) {
-                if (!auto_shot(b, m, g, px, py, spaced ? 1 : 0)) {
-                    b->beam_ms = period; /* ствол готов */
-                    break;
-                }
-                b->beam_ms -= period;
-                if (b->overheat_ms > 0.0) {
-                    b->beam_ms = 0.0;
-                    b->burst_left = 0;
-                    break;
-                }
-                if (spaced) {
-                    b->burst_left = b->w_burst - 1;
-                    b->burst_ms = (double)b->w_burst_ms;
-                }
+        }
+    }
+
+    /* T-0144: прицел-ползунок — только при цели в LOS/радиусе (не в мили-зоне). */
+    {
+        int range = b->use_loadout ? b->w_range : WAH_BATTLE_RANGE_TILES;
+        int best = find_shot_target(b, m, px, py, range);
+
+        b->aim_target = (int8_t)best;
+        b->aim_active = (best >= 0) ? 1u : 0u;
+        if (b->aim_active) {
+            b->aim_ms += dt_ms;
+            while (b->aim_ms >= 2.0 * WAH_BATTLE_AIM_MS) {
+                b->aim_ms -= 2.0 * WAH_BATTLE_AIM_MS;
             }
+        } else {
+            b->aim_ms = 0.0;
         }
     }
 

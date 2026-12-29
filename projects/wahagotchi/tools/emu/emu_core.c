@@ -1601,7 +1601,7 @@ static void handle_short_ac(Emu *e, int button)
                 (e->mission.phase == WAH_WAVE_HUNT ||
                  e->mission.phase == WAH_WAVE_SPAWN)) {
                 int on = wah_battle_toggle_cooling(&e->battle);
-                emu_toast(e, on ? "ОХЛАДИТЬ: ВКЛ" : "АВТООГОНЬ: ВКЛ");
+                emu_toast(e, on ? "ОХЛАДИТЬ: ВКЛ" : "ОГОНЬ: ВКЛ");
                 e->dirty = 1;
             }
             return;
@@ -1928,7 +1928,22 @@ static void handle_short_b(Emu *e)
                                            (int)e->walk.y)) {
                 emu_toast(e, "ЖДИ ОКНО [B]");
             } else {
-                emu_toast(e, "БОЙ идет — СТОЯТЬ");
+                /* T-0144: [B] — ручной выстрел по таймингу ползунка. */
+                int acc = wah_battle_aim_acc(&e->battle);
+
+                if (wah_battle_try_fire(&e->battle, &e->mission, &e->g, acc)) {
+                    emu_toast(e, (acc == WAH_AIM_IDEAL) ? "ИДЕАЛЬНО! x1.5"
+                              : (acc == WAH_AIM_HIT) ? "ПОПАДАНИЕ"
+                              : (acc == WAH_AIM_GRAZE) ? "ЗАЦЕП x0.5"
+                                                       : "ПРОМАХ");
+                    e->dirty = 1;
+                } else if (e->battle.cooling) {
+                    emu_toast(e, "ОХЛАДИТЬ — ОГОНЬ НЕ ИДЕТ");
+                } else if (e->battle.overheat_ms > 0.0) {
+                    emu_toast(e, "ПЕРЕГРЕВ — ЖДИ");
+                } else {
+                    emu_toast(e, "НЕТ ЦЕЛИ В ПРИЦЕЛЕ");
+                }
             }
             return;
         }

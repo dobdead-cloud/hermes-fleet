@@ -17,6 +17,19 @@
  * тайл — ждать 0.2 с, закрытую дверь ломают 3..5 ударов по 0.8 с.
  * Числа черновые (TZ: тюнить после первого прогона). */
 
+/* T-0144: ручная стрельба — ползунок 0..100 % ходит за 1100 мс (0→100→0 за
+ * 2200 мс), центр = 50; |pos-50| <= 5 ИДЕАЛ, <= 18 попадание, <= 38 зацеп,
+ * дальше промах. Урон: ИДЕАЛ x1.5 (крит), попадание x1, зацеп x0.5 (мин. 1),
+ * промах 0; heat/очередь тратятся на любой выстрел. */
+#define WAH_BATTLE_AIM_MS 1100.0
+#define WAH_BATTLE_AIM_IDEAL_PCT 5.0
+#define WAH_BATTLE_AIM_HIT_PCT 18.0
+#define WAH_BATTLE_AIM_GRAZE_PCT 38.0
+#define WAH_AIM_IDEAL 0
+#define WAH_AIM_HIT 1
+#define WAH_AIM_GRAZE 2
+#define WAH_AIM_MISS 3
+
 /* T-0100: интервал выстрела 1100 мс; T-0115: дальность 3 тайла. */
 #define WAH_BATTLE_BEAM_PERIOD_MS 1100.0
 #define WAH_BATTLE_RANGE_TILES 3       /* радиус ствола, тайлов (T-0115: 4→3) */
@@ -54,7 +67,11 @@ typedef struct {
     double heat;         /* 0..100 */
     double overheat_ms;  /* остаток блокировки после ПЕРЕГРЕВА */
     uint8_t cooling;     /* 1 — «ОХЛАДИТЬ»: автоогонь выключен, heat падает 20/с */
-    double beam_ms;      /* накопитель периода автоогня 0.6 с */
+    double beam_ms;      /* T-0144: устарел (автобой убран), оставлен для совместимости */
+    double aim_ms;       /* T-0144: фаза ползунка 0..2200 мс (треугольник) */
+    int8_t aim_target;   /* T-0144: цель в прицеле, -1 — нет */
+    uint8_t aim_active;  /* T-0144: 1 — ползунок показан */
+    uint8_t burst_acc;   /* T-0144: точность очереди, замороженная на [B] */
 
     /* Окно парирования (рычаг 2). */
     uint8_t parry_active;
@@ -154,5 +171,13 @@ int wah_battle_adjacent(const wah_mission *m, int px, int py);
 double wah_battle_melee_wait_frac(const wah_battle *b, const wah_mission *m,
                                   int px, int py);
 int wah_battle_heat_pct(const wah_battle *b);
+/* T-0144: ручная стрельба. acc — WAH_AIM_IDEAL/HIT/GRAZE/MISS.
+ * 1 — выстрел сделан (heat/очередь потрачены); 0 — нет цели в LOS/радиусе,
+ * мили-зона, «ОХЛАДИТЬ» или ПЕРЕГРЕВ. */
+int wah_battle_try_fire(wah_battle *b, wah_mission *m, struct wah_game *g, int acc);
+double wah_battle_aim_pos(const wah_battle *b);  /* позиция ползунка 0..100 */
+int wah_battle_aim_acc(const wah_battle *b);     /* WAH_AIM_* по позиции */
+int wah_battle_aim_active(const wah_battle *b);  /* 1 — есть цель, ползунок */
+double wah_battle_aim_ideal_pct(const wah_battle *b); /* ширина окна ИДЕАЛ, % */
 
 #endif /* WAH_MAPBATTLE_H */

@@ -5113,6 +5113,28 @@ static void render_map(Emu *e)
             fb_rect(e, 79, 200, (int)(156.0 * frac), 5, bc);
         }
     }
+    /* T-0144: прицел-ползунок ручной стрельбы в нижней плашке — только при
+     * цели в LOS/радиусе (в мили-зоне ползунка нет, там окно [B]). */
+    if (wah_battle_aim_active(&e->battle) && !e->battle.parry_active) {
+        double pos = wah_battle_aim_pos(&e->battle);
+        double ideal = wah_battle_aim_ideal_pct(&e->battle);
+        int iw = (int)(ideal * 1.56);
+        int bx = 79 + (int)(pos * 1.56);
+        uint16_t mc = (pos >= 50.0 - ideal && pos <= 50.0 + ideal)
+                          ? EMU_COL_WHITE : EMU_COL_GOLD_BRIGHT;
+
+        fb_rect(e, 0, 194, EMU_W, 16, EMU_COL_BG);
+        fb_text(e, 3, 197, "[B] ОГОНЬ", EMU_COL_STEEL, 1);
+        fb_rect(e, 78, 201, 158, 7, EMU_COL_PANEL);
+        fb_frame(e, 78, 201, 158, 7, color_shade(EMU_COL_FG, 45));
+        /* окно ИДЕАЛА (|pos-50| <= ideal) — зелёная зона вокруг центра */
+        fb_rect(e, 157 - iw, 202, iw * 2, 5, EMU_COL_FG_DIM);
+        /* метка центра (50 %) */
+        fb_rect(e, 157, 199, 1, 11, EMU_COL_GOLD_BRIGHT);
+        /* бегунок */
+        fb_rect(e, bx - 1, 200, 3, 9, mc);
+    }
+
     /* T-0110: рамка-когитатор (вариант A) поверх карты/боя, до HUD.
      * Альфа исходника бинарная (0/255): прозрачный индекс пропускаем — окно
      * 31..209 остаётся картой, бордюр перекрывает края экрана. */
