@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "content.h"
+#include "combat.h"
 #include "curse.h"
 #include "game.h"
 #include "progression.h"
@@ -139,6 +140,83 @@ static int map_has_tile(const wah_map_def *def, char tile)
         }
     }
     return 0;
+}
+
+/* T-0088/T-0143: тайл Патриарха в финале (миссия 20) — проходимый пол '.'
+ * ближе всего к центру ROOM-зон (4 улья в зале). Детерминированно по карте. */
+static void patriarch_pick_tile(wah_mission *m)
+{
+    const wah_map_def *def = m->def;
+    int i;
+    int n = 0;
+    int cx = 0;
+    int cy = 0;
+    int best_d = 0;
+    int bx = 0;
+    int by = 0;
+
+    if (def == NULL || def->rows == NULL || def->width == 0u || def->height == 0u) {
+        return;
+    }
+    for (i = 0; i < (int)def->zone_count; i++) {
+        const wah_map_zone *z = &def->zones[i];
+
+        if (z->kind != WAH_MAP_ZONE_ROOM || z->w == 0u || z->h == 0u) {
+            continue;
+        }
+        cx += (int)z->x + (int)z->w / 2;
+        cy += (int)z->y + (int)z->h / 2;
+        n++;
+    }
+    if (n > 0) {
+        cx /= n;
+        cy /= n;
+    } else {
+        cx = (int)def->width / 2;
+        cy = (int)def->height / 2;
+    }
+    for (i = 0; i < (int)def->width * (int)def->height; i++) {
+        int x;
+        int y;
+        int dx;
+        int dy;
+        int d;
+
+        if (def->rows[i] != '.') {
+            continue;
+        }
+        x = i % (int)def->width;
+        y = i / (int)def->width;
+        if (x <= 0 || y <= 0 || x >= (int)def->width - 1 ||
+            y >= (int)def->height - 1) {
+            continue;
+        }
+        dx = x - cx;
+        dy = y - cy;
+        d = dx * dx + dy * dy;
+        if (bx == 0 && by == 0) {
+            best_d = d;
+            bx = x;
+            by = y;
+            continue;
+        }
+        if (d < best_d) {
+            best_d = d;
+            bx = x;
+            by = y;
+        }
+    }
+    m->pat_x = (uint8_t)bx;
+    m->pat_y = (uint8_t)by;
+}
+
+/* T-0143: все улья зачищены — Патриарх ждёт игрока в зале (WAIT). */
+static void patriarch_spawn(wah_mission *m)
+{
+    m->patriarch_spawned = 1u;
+    if (m->patriarch.hp_max <= 0) {
+        wah_patriarch_init(&m->patriarch, WAH_PATRIARCH_HP);
+    }
 }
 
 /* T-0141 (TZ_V9 §3): цели по номеру миссии:
@@ -373,6 +451,12 @@ int wah_mission_init(wah_mission *m, const wah_map_def *def, int mission_no,
      * комната ROOM (cleanse из оригинальной миссии), иначе улей не взять. */
     m->seal_uses_rooms =
         (m->goal == WAH_GOAL_SEAL_EXIT && !map_has_tile(def, '!')) ? 1u : 0u;
+    /* T-0143 (TZ_V9 §5): финал — 4 улья (ROOM-зоны cleanse) и Патриарх в зале. */
+    m->seal_need = (mission_no == WAH_MISSION_COUNT) ? WAH_MISSION_FINAL_ULERS : 1u;
+    if (mission_no == WAH_MISSION_COUNT) {
+        patriarch_pick_tile(m);
+    }
+    wah_patriarch_init(&m->patriarch, WAH_PATRIARCH_HP);
     if (m->goal == WAH_GOAL_MARKERS_EXIT) {
         m->markers_need = (def->object_count >= WAH_MISSION_MARKERS)
                               ? WAH_MISSION_MARKERS
@@ -387,7 +471,7 @@ int wah_mission_walk_allowed(const wah_mission *m)
         return 0;
     }
     return (m->phase == WAH_WAVE_IDLE && !m->mission_done && !m->failed &&
-            !m->ambush_active)
+            !m->ambush_active && !wah_mission_patriarch_active(m))
                ? 1
                : 0;
 }
@@ -398,6 +482,88 @@ int wah_mission_combat_active(const wah_mission *m)
         return 0;
     }
     return (m->phase == WAH_WAVE_HUNT || m->ambush_active) ? 1 : 0;
+}
+
+/* ---- T-0143 (TZ_V9 §5): финал миссии 20 — 4 улья и Патриарх ---- */
+
+uint8_t wah_mission_seal_need(const wah_mission *m)
+{
+    if (m == NULL || m->seal_need == 0u) {
+        return 1u;
+    }
+    return m->seal_need;
+}
+
+int wah_mission_seals_done(const wah_mission *m)
+{
+    return (m != NULL) ? (int)m->seal_count : 0;
+}
+
+int wah_mission_patriarch_spawned(const wah_mission *m)
+{
+    return (m != NULL && m->patriarch_spawned) ? 1 : 0;
+}
+
+int wah_mission_patriarch_active(const wah_mission *m)
+{
+    if (m == NULL || !m->patriarch_spawned) {
+        return 0;
+    }
+    switch (m->patriarch.state) {
+    case WAH_PAT_RHYTHM:
+    case WAH_PAT_WINDUP:
+    case WAH_PAT_PARRY:
+    case WAH_PAT_REPLY:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+int wah_mission_patriarch_update(wah_mission *m, double dt_ms, int px, int py,
+                                 struct wah_game *g)
+{
+    int dmg;
+
+    if (m == NULL || m->mission_no != WAH_MISSION_COUNT ||
+        !m->patriarch_spawned) {
+        return 0;
+    }
+    if (m->patriarch.state == WAH_PAT_WAIT) {
+        int dx = px - (int)m->pat_x;
+        int dy = py - (int)m->pat_y;
+
+        if (dx < 0) {
+            dx = -dx;
+        }
+        if (dy < 0) {
+            dy = -dy;
+        }
+        /* Подошёл к Патриарху — начался обмен (TZ_V9 §5). */
+        if (dx + dy <= WAH_MISSION_PATRIARCH_DIST) {
+            wah_patriarch_start(&m->patriarch);
+        }
+    }
+    dmg = wah_patriarch_update(&m->patriarch, dt_ms);
+    if (dmg > 0 && g != NULL) {
+        wah_combat_damage_apply(g, (uint32_t)dmg);
+        if (g->marine.hp == 0u || g->pendingDeath) {
+            wah_patriarch_player_dead(&m->patriarch);
+        }
+    }
+    return dmg;
+}
+
+int wah_mission_patriarch_press_b(wah_mission *m)
+{
+    if (m == NULL || m->mission_no != WAH_MISSION_COUNT ||
+        !m->patriarch_spawned) {
+        return 0;
+    }
+    if (m->patriarch.state == WAH_PAT_WAIT) {
+        return 0;
+    }
+    return wah_patriarch_press_b(&m->patriarch);
 }
 
 int wah_mission_exit_open(const wah_mission *m)
@@ -416,6 +582,11 @@ int wah_mission_exit_open(const wah_mission *m)
         break;
     case WAH_GOAL_SEAL_EXIT:
         base = m->sealed ? 1 : 0;
+        if (m->mission_no == WAH_MISSION_COUNT) {
+            /* T-0143: финал — выход только после победы над Патриархом. */
+            base = (m->patriarch_spawned &&
+                    wah_patriarch_victory(&m->patriarch)) ? 1 : 0;
+        }
         break;
     case WAH_GOAL_MARKERS_EXIT:
         base = (m->markers_taken >= m->markers_need) ? 1 : 0;
@@ -1416,10 +1587,21 @@ void wah_mission_update(wah_mission *m, double dt_ms, int px, int py)
             m->time_left_ms = 0.0;
         }
     }
+    /* T-0143: Патриарх побеждён — финал миссии 20 пройден. */
+    if (m->mission_no == WAH_MISSION_COUNT && m->patriarch_spawned &&
+        wah_patriarch_victory(&m->patriarch)) {
+        m->mission_done = 1u;
+        m->phase = WAH_WAVE_IDLE;
+        return;
+    }
     /* Цель миссии: выход открыт — и боец в exit-зоне. */
     if (wah_mission_exit_open(m) && wah_mission_exit_zone_hit(m->def, px, py)) {
         m->mission_done = 1u;
         m->phase = WAH_WAVE_IDLE;
+        return;
+    }
+    /* T-0143: финальная дуэль в зале — волны/засады сюда не лезут. */
+    if (m->mission_no == WAH_MISSION_COUNT && m->patriarch_spawned) {
         return;
     }
     /* T-0115: пока засадники живы — фаза волны и её таймеры не тикают. */
@@ -1549,6 +1731,10 @@ int wah_mission_interact(wah_mission *m, int x, int y)
         }
         if (map_tile_at(m->def, x, y) == '!') {
             m->sealed = 1u;
+            m->seal_count = m->seal_need;
+            if (m->mission_no == WAH_MISSION_COUNT) {
+                patriarch_spawn(m); /* T-0143: финал — улей взят, Патриарх в зале */
+            }
             return 1;
         }
         if (m->seal_uses_rooms) {
@@ -1560,7 +1746,22 @@ int wah_mission_interact(wah_mission *m, int x, int y)
                 }
                 if (x >= (int)z->x && x < (int)z->x + (int)z->w &&
                     y >= (int)z->y && y < (int)z->y + (int)z->h) {
-                    m->sealed = 1u;
+                    /* T-0143: улей-комната одноразовая (маска зон), в финале
+                     * их 4 — Патриарх появляется после всех. */
+                    if (zi < 16) {
+                        if ((m->seal_mask & (uint16_t)(1u << (unsigned)zi)) != 0u) {
+                            return 0;
+                        }
+                        m->seal_mask |= (uint16_t)(1u << (unsigned)zi);
+                    }
+                    m->seal_count++;
+                    if (m->seal_count >= m->seal_need) {
+                        m->seal_count = m->seal_need;
+                        m->sealed = 1u;
+                        if (m->mission_no == WAH_MISSION_COUNT) {
+                            patriarch_spawn(m);
+                        }
+                    }
                     return 1;
                 }
             }

@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "game.h"
+#include "mapmission.h"
 #include "patriarch.h"
 
 static int fails = 0;
@@ -315,6 +317,155 @@ static void test_fail_and_texts(void)
     CHECK(strcmp(wah_patriarch_lore_text(), "ГРЕХ ПРОКЛЯТИЯ ЗАЧИЩЕН") == 0);
 }
 
+/* ---- T-0143: интеграция финала — миссия 20: 4 улья -> Патриарх -> победа ---- */
+
+static const char FINAL_ROWS[] =
+    "############"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "#..........#"
+    "############";
+
+/* Миссия 20: 4 ROOM-зоны (улей-комнаты cleanse), '!'-тайла и exit-зоны нет. */
+static const wah_map_def FINAL_MAP = {
+    "hist2_4", 12u, 10u, FINAL_ROWS,
+    1u, { { 1u, 1u, 0u } },
+    0u, { { 0u, 0u, 0u } },
+    0u, { { 0u, 0u, 0u } },
+    4u, { { 2u, 2u, 1u, 1u, WAH_MAP_ZONE_ROOM }, { 3u, 2u, 1u, 1u, WAH_MAP_ZONE_ROOM },
+          { 4u, 2u, 1u, 1u, WAH_MAP_ZONE_ROOM }, { 5u, 2u, 1u, 1u, WAH_MAP_ZONE_ROOM } },
+    0u, { { 0u, 0u, 0u } },
+    0u
+};
+
+#define T_CUT(cond)                                                           \
+    do {                                                                      \
+        checks++;                                                             \
+        if (!(cond)) {                                                        \
+            fails++;                                                          \
+            printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+        }                                                                     \
+    } while (0)
+
+static void test_final_mission(void)
+{
+    wah_mission m;
+    wah_game g;
+    int i;
+    int px;
+    int py;
+    int guard;
+
+    /* T-0143 (TZ_V9 §5): миссия 20 — 4 улья (ROOM-зоны), после них Патриарх. */
+    CHECK(wah_mission_init(&m, &FINAL_MAP, 20, 0x1234u) == 1);
+    CHECK(m.goal == WAH_GOAL_SEAL_EXIT);
+    CHECK(wah_mission_seal_need(&m) == 4u);
+    CHECK(m.seal_uses_rooms == 1u);
+    CHECK(wah_mission_seals_done(&m) == 0);
+    CHECK(wah_mission_patriarch_spawned(&m) == 0);
+    CHECK(m.patriarch.state == WAH_PAT_WAIT);
+    CHECK(m.patriarch.hp == WAH_PATRIARCH_HP);
+    CHECK(FINAL_MAP.rows[(int)m.pat_y * (int)FINAL_MAP.width + (int)m.pat_x] == '.');
+    CHECK(wah_mission_exit_open(&m) == 0);
+    CHECK(wah_mission_patriarch_active(&m) == 0);
+
+    /* Первые три улья: печать растёт поштучно, Патриарха ещё нет. */
+    for (i = 0; i < 3; i++) {
+        CHECK(wah_mission_interact(&m, 2 + i, 2) == 1);
+        CHECK(wah_mission_seals_done(&m) == i + 1);
+        CHECK(m.sealed == 0u);
+        CHECK(wah_mission_patriarch_spawned(&m) == 0);
+        CHECK(wah_mission_exit_open(&m) == 0);
+    }
+    CHECK(wah_mission_interact(&m, 2, 2) == 0); /* тот же улей дважды — нет */
+    CHECK(wah_mission_seals_done(&m) == 3);
+    CHECK(wah_mission_interact(&m, 5, 2) == 1); /* четвёртый улей */
+    CHECK(wah_mission_seals_done(&m) == 4);
+    CHECK(m.sealed == 1u);
+    CHECK(wah_mission_patriarch_spawned(&m) == 1);
+    CHECK(m.patriarch.state == WAH_PAT_WAIT); /* ждёт подхода игрока */
+    CHECK(wah_mission_exit_open(&m) == 0);   /* выход — только после победы */
+    CHECK(wah_mission_patriarch_press_b(&m) == 0);
+    CHECK(wah_mission_patriarch_active(&m) == 0);
+    CHECK(wah_mission_walk_allowed(&m) == 1);
+
+    px = (int)m.pat_x;
+    py = (int)m.pat_y;
+
+    /* Далеко от зала — обмен не начался. */
+    CHECK(wah_mission_patriarch_update(&m, 100.0, 1, 1, NULL) == 0);
+    CHECK(m.patriarch.state == WAH_PAT_WAIT);
+    /* Подошёл (манхэттен <= WAH_MISSION_PATRIARCH_DIST) — бой начался. */
+    px = (int)m.pat_x + 1;
+    py = (int)m.pat_y;
+    CHECK(wah_mission_patriarch_update(&m, 100.0, px, py, NULL) == 0);
+    CHECK(m.patriarch.state == WAH_PAT_RHYTHM);
+    CHECK(wah_mission_patriarch_active(&m) == 1);
+    CHECK(wah_mission_walk_allowed(&m) == 0);
+
+    /* Промах парирования: 20 урона игроку через g, комбо = 0. */
+    memset(&g, 0, sizeof(g));
+    g.marine.hp = 100u;
+    g.marine.armor = 0u;
+    for (i = 0; i < 31; i++) {
+        CHECK(wah_mission_patriarch_update(&m, 100.0, px, py, NULL) == 0);
+    }
+    CHECK(m.patriarch.state == WAH_PAT_PARRY); /* ритм 2500 + замах 600 */
+    CHECK(wah_mission_patriarch_update(&m, 800.0, px, py, &g) == 20);
+    CHECK(g.marine.hp == 80u);
+    CHECK(m.patriarch.combo == 0u);
+    CHECK(m.patriarch.parry_misses == 1u);
+    CHECK(m.patriarch.state == WAH_PAT_RHYTHM); /* фаза 1 — одиночный замах */
+
+    /* Чистый бой: парировать и бить в окна — 7 серий, Патриарх побеждён. */
+    guard = 0;
+    while (!wah_patriarch_victory(&m.patriarch) && guard++ < 20000) {
+        int st = (int)m.patriarch.state;
+
+        if (st == WAH_PAT_PARRY) {
+            CHECK(wah_mission_patriarch_press_b(&m) == 2);
+        } else if (st == WAH_PAT_REPLY) {
+            CHECK(wah_mission_patriarch_press_b(&m) == 1);
+        } else {
+            CHECK(wah_mission_patriarch_update(&m, 10.0, px, py, &g) == 0);
+        }
+    }
+    CHECK(wah_patriarch_victory(&m.patriarch) == 1);
+    CHECK(m.patriarch.hits == 7);
+    CHECK(m.mission_done == 0u); /* миссия закрывается тиком update() */
+    CHECK(wah_mission_exit_open(&m) == 1);
+    wah_mission_update(&m, 16.0, px, py);
+    CHECK(m.mission_done == 1u);
+    CHECK(m.failed == 0u);
+
+    /* Смерть игрока в дуэли — провал: HP 0, состояние FAILED, миссия не пройдена. */
+    CHECK(wah_mission_init(&m, &FINAL_MAP, 20, 0x99u) == 1);
+    for (i = 0; i < 4; i++) {
+        CHECK(wah_mission_interact(&m, 2 + i, 2) == 1);
+    }
+    px = (int)m.pat_x + 1;
+    py = (int)m.pat_y;
+    CHECK(wah_mission_patriarch_update(&m, 10.0, px, py, NULL) == 0);
+    for (i = 0; i < 31; i++) {
+        (void)wah_mission_patriarch_update(&m, 100.0, px, py, NULL);
+    }
+    CHECK(m.patriarch.state == WAH_PAT_PARRY);
+    memset(&g, 0, sizeof(g));
+    g.marine.hp = 10u;
+    g.mapMission = 1;
+    CHECK(wah_mission_patriarch_update(&m, 800.0, px, py, &g) == 20);
+    CHECK(g.pendingDeath == 1u); /* гибель бойца: kill_marine -> новый скаут */
+    CHECK(wah_patriarch_failed(&m.patriarch) == 1);
+    wah_mission_update(&m, 16.0, px, py);
+    CHECK(m.mission_done == 0u);
+    CHECK(wah_mission_patriarch_active(&m) == 0);
+}
+
 int main(void)
 {
     test_init_start();
@@ -324,6 +475,7 @@ int main(void)
     test_combo_cap();
     test_phases();
     test_fail_and_texts();
+    test_final_mission();
     printf("PASS: checks=%d fails=%d\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

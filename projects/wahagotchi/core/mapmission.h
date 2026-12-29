@@ -3,6 +3,7 @@
 
 #include "mapwalk.h"
 #include "model.h"
+#include "patriarch.h"
 
 struct wah_game;
 
@@ -118,6 +119,15 @@ typedef struct {
     uint16_t objects_got; /* битовая маска взятых objects[] */
     uint8_t mission_done;
     uint8_t seal_uses_rooms; /* T-0088: на карте нет '!', улей = ROOM-зона */
+
+    /* T-0143 (TZ_V9 §5) финал миссии 20: 4 улья (ROOM-зоны), затем Патриарх. */
+    uint8_t seal_need;       /* 4 — миссия 20; 1 — обычная (улей/'!'/комната) */
+    uint8_t seal_count;      /* сколько ульев уже зачищено */
+    uint16_t seal_mask;      /* битовая маска зачищенных ROOM-зон карты */
+    uint8_t patriarch_spawned; /* 1 — все улья зачищены, Патриарх в зале */
+    uint8_t pat_x;           /* тайл Патриарха (зал, проходимый пол) */
+    uint8_t pat_y;
+    wah_patriarch patriarch; /* автомат дуэли T-0143 (core/patriarch.h) */
 
     /* T-0105: цели-точки (ОСМОТРЕТЬ/ВКЛЮЧИТЬ/ОТКЛЮЧИТЬ) на карте. */
     uint8_t goal_point_count;
@@ -246,6 +256,23 @@ uint32_t wah_mission_seed_mix(uint64_t clock_ms, uint32_t mission_no,
                               uint32_t prev_seed);
 /* Бой на карте идёт: волна HUNT или засада (автоогонь/ближний бой). */
 int wah_mission_combat_active(const wah_mission *m);
+
+/* T-0143 (TZ_V9 §5): финал миссии 20 — 4 улья (ROOM-зоны cleanse), после них
+ * в зале Патриарх, бой 1-на-1 в ритме (core/patriarch.h). */
+#define WAH_MISSION_FINAL_ULERS 4
+#define WAH_MISSION_PATRIARCH_DIST 2 /* манхэттен от тайла Патриарха — старт боя */
+uint8_t wah_mission_seal_need(const wah_mission *m);   /* 4 (миссия 20) / 1 */
+int wah_mission_seals_done(const wah_mission *m);      /* зачищено ульев */
+int wah_mission_patriarch_spawned(const wah_mission *m); /* 1 — Патриарх в зале */
+int wah_mission_patriarch_active(const wah_mission *m);  /* 1 — дуэль идёт */
+/* Тик дуэли: подход к тайлу Патриарха — старт, урон игроку применяется к g
+ * (wah_combat_damage_apply; g == NULL — без применения). Возвращает урон
+ * игроку в этом тике (0 или WAH_PATRIARCH_MISS_DMG). */
+int wah_mission_patriarch_update(wah_mission *m, double dt_ms, int px, int py,
+                                 struct wah_game *g);
+/* [B] в дуэли: 1 — удар игрока (урон в patriarch.last_hit_dmg), 2 — парировано,
+ * 0 — не в окне / дуэль не идёт. */
+int wah_mission_patriarch_press_b(wah_mission *m);
 
 /* T-0095/T-0146: награда за выполненную миссию (один раз, после mission_done).
  * Реквизиция 20 + 12*(N-1) = 20..80 за миссию; XP по таблице T-0113/T-0141
