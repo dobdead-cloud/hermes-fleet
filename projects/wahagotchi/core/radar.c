@@ -280,6 +280,15 @@ static void radar_complete_normal(wah_game *g)
                 weights[2] = (uint8_t)((weights[2] * 115u + 50u) / 100u);
                 weights[3] = (uint8_t)((weights[3] * 115u + 50u) / 100u);
             }
+            if (open >= 3u) {
+                /* T-0150: параметр «вес тира III» (Кровь +15) — только если
+                 * тир III доступен (open >= 3u). */
+                int16_t t3w = wah_relic_param_sum(&g->progress, WCH_RP_TIER3_LOOT_BONUS_PCT);
+                if (t3w > 0) {
+                    uint16_t w2 = (uint16_t)weights[2] + (uint16_t)t3w;
+                    weights[2] = (w2 > 255u) ? 255u : (uint8_t)w2;
+                }
+            }
             tier = wah_progression_roll_tier(g, weights);
             if (tier >= 1u) {
                 relic_idx = wah_progression_grant_relic_tier(g, tier);

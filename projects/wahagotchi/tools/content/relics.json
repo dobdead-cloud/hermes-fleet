@@ -203,10 +203,10 @@
     "id": "ancient_cogitator",
     "name": "Древний когитатор",
     "tier": 3,
-    "effect": "+3 п.п. к шансу найти реликвию (миссии и патрули).",
+    "effect": "+3 п.п. к шансу найти реликвию в патруле, +8 п.п. в миссиях.",
     "params": {
       "patrol_loot_bonus_pct": 3,
-      "relic_find_mission_pct": 3
+      "relic_find_mission_pct": 8
     }
   },
   {
@@ -268,11 +268,11 @@
     "id": "curse_of_curse_blood",
     "name": "Кровь «Греха Проклятия»",
     "tier": 3,
-    "effect": "+5 п.п. к шансу найти реликвию везде и +15 к весу Тира IV.",
+    "effect": "+5 п.п. к шансу найти реликвию в патруле, +15 п.п. в миссиях и +15 к весу тира III в случайном луте (радар, патруль).",
     "params": {
       "patrol_loot_bonus_pct": 5,
-      "relic_find_mission_pct": 5,
-      "tier4_loot_bonus_pct": 15
+      "relic_find_mission_pct": 15,
+      "tier3_loot_bonus_pct": 15
     }
   },
   {

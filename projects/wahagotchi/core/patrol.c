@@ -141,6 +141,15 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
             weights[1] = 40u;
             weights[2] = 20u;
         }
+        if (weights[2] > 0u) {
+            /* T-0150: параметр «вес тира III» (Кровь +15) — только если тир III
+             * реально в пуле (часы 3, weights[2] > 0). */
+            int16_t t3w = wah_relic_param_sum(&g->progress, WCH_RP_TIER3_LOOT_BONUS_PCT);
+            if (t3w > 0) {
+                uint16_t w2 = (uint16_t)weights[2] + (uint16_t)t3w;
+                weights[2] = (w2 > 255u) ? 255u : (uint8_t)w2;
+            }
+        }
         tier = wah_progression_roll_tier(g, weights);
         if (tier >= 1u) {
             relic_idx = wah_progression_grant_relic_tier(g, tier);

@@ -43,7 +43,7 @@ RELIC_PARAMS = [
     "passive_thirst_pct", "day_order_reward_pct", "cooling_bonus_pct",
     "hp_max_bonus", "patrol_duration_pct", "post_battle_thirst_pct",
     "dread_save_bonus_pct", "armor_damage_taken_pct", "fall_resist_bonus_pct",
-    "auspex_cooldown_pct", "tier4_loot_bonus_pct", "passive_rage_pct", "hp_max_pct",
+    "auspex_cooldown_pct", "tier3_loot_bonus_pct", "passive_rage_pct", "hp_max_pct",
     "armor_max_pct", "guard_key", "center_autokill_single", "miss_no_rage",
     "dread_save_guarantee", "beam_speed_pct", "blip_fade_pct", "heat_gain_pct",
     "timer_heal_pct", "timer_repair_pct", "timer_prayer_pct",

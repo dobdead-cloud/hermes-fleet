@@ -726,9 +726,11 @@ class Life:
             weights = [60, 40, 0, 0]
         else:
             weights = [40, 40, 20, 0]
-        if self.level >= 15:
-            t4 = max(0, self.param_sum("tier4_loot_bonus_pct"))
-            weights[3] = 15 + t4
+        # T-0146/T-0150: тира IV в патруле нет; «вес тира III» (Кровь +15)
+        # добавляется к weights[2], только если тир III в пуле.
+        if weights[2] > 0:
+            t3 = max(0, self.param_sum("tier3_loot_bonus_pct"))
+            weights[2] += t3
         tier = self.roll_tier(weights)
         if tier <= 0:
             return -1
@@ -789,8 +791,9 @@ class Life:
         if self.rng.randrange(10000) >= chance_bp:
             return -1
         open_t = self.open_tiers()
-        if open_t >= 4:
-            weights = [28, 28, 29, 15]
+        if open_t >= 3:
+            # T-0146: тир IV из вылазки убран — пул 1..3 (33/33/34).
+            weights = [33, 33, 34, 0]
         else:
             share = 100 // open_t
             weights = [share if i < open_t else 0 for i in range(4)]
@@ -798,6 +801,9 @@ class Life:
             # T-0072: шанс III/IV тиров в вылазке +15% (вес ×1.15)
             weights[2] = (weights[2] * 115 + 50) // 100
             weights[3] = (weights[3] * 115 + 50) // 100
+        if open_t >= 3:
+            # T-0150: «вес тира III» (Кровь +15) — только если тир III доступен.
+            weights[2] += max(0, self.param_sum("tier3_loot_bonus_pct"))
         tier = self.roll_tier(weights)
         if tier <= 0:
             return -1

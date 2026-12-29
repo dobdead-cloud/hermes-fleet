@@ -163,7 +163,9 @@ int main(void)
         CHECK(relic_has_param(&wch_relics[13], WCH_RP_TIMER_PRAYER_PCT, -10));
         CHECK(relic_has_param(&wch_relics[16], WCH_RP_EVAC_CHANCE_PCT, 15)); /* Медальон */
         CHECK(relic_has_param(&wch_relics[18], WCH_RP_PATROL_DAMAGE_REDUCE_PCT, -10));
-        CHECK(relic_has_param(&wch_relics[22], WCH_RP_RELIC_FIND_MISSION_PCT, 3));
+        CHECK(relic_has_param(&wch_relics[22], WCH_RP_RELIC_FIND_MISSION_PCT, 8)); /* T-0150: 3 → 8 */
+        CHECK(relic_has_param(&wch_relics[29], WCH_RP_RELIC_FIND_MISSION_PCT, 15)); /* T-0150: 5 → 15 */
+        CHECK(relic_has_param(&wch_relics[29], WCH_RP_TIER3_LOOT_BONUS_PCT, 15)); /* T-0150: вес тира III */
         CHECK(relic_has_param(&wch_relics[23], WCH_RP_PRAYER_RAGE_EXTRA, 2)); /* Чаша жреца */
         CHECK(relic_has_param(&wch_relics[38], WCH_RP_INSTANT_FINISH_PCT, 15)); /* Хроника */
         /* T-0127: новые ключи #12 (нагрев), #31 (Ярость в бою), #40 (магазин) */

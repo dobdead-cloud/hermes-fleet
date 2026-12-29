@@ -293,7 +293,7 @@ PARAM_METRIC = {
     "patrol_duration_pct": ("patrol_min", "минут патруля/сутки", "+"),
     "patrol_loot_bonus_pct": ("relic_week", "реликвий/неделя", "+"),
     "relic_find_mission_pct": ("relic_week", "реликвий/неделя", "+"),
-    "tier4_loot_bonus_pct": ("relic_week", "вес IV тира", "+"),
+    "tier3_loot_bonus_pct": ("relic_week", "вес III тира", "+"),
     "evac_chance_pct": ("risk_day", "индекс риска/сутки", "+"),
     "dread_save_bonus_pct": ("risk_day", "индекс риска/сутки", "+"),
     "dread_save_guarantee": ("risk_day", "индекс риска/сутки", "+"),
@@ -428,7 +428,7 @@ def report(rank_name: str, rank: int, level: int, sc_name: str, relics) -> dict:
         for k, v in mods.items():
             key = PARAM_METRIC.get(k)
             if key is not None and key[0] == "relic_week" and "relic_week" in seen \
-                    and k != "tier4_loot_bonus_pct":
+                    and k != "tier3_loot_bonus_pct":
                 continue
             if key is not None and key[0] == "pool" and "pool" in seen:
                 continue
@@ -439,8 +439,8 @@ def report(rank_name: str, rank: int, level: int, sc_name: str, relics) -> dict:
             metric, label, _sign = key
             if metric == "patrol_min":
                 continue
-            if k == "tier4_loot_bonus_pct":
-                rows.append((r["idx"] + 1, r["tier"], r["name"], "вес IV тира",
+            if k == "tier3_loot_bonus_pct":
+                rows.append((r["idx"] + 1, r["tier"], r["name"], "вес III тира",
                              "—", f"+{v} п.п.", 0.0, "см. отчёт"))
                 continue
             if k in ("evac_chance_pct", "dread_save_bonus_pct", "dread_save_guarantee"):

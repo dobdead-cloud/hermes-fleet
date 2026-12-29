@@ -356,7 +356,7 @@ static const wah_relic_sum_row g_relic_sum_rows[] = {
     { WCH_RP_DAY_ORDER_REWARD_PCT, 1, "НАГРАДА ПРИКАЗА" },
     { WCH_RP_PATROL_LOOT_BONUS_PCT, 1, "РЕЛИКВИЯ В ПАТРУЛЕ" },
     { WCH_RP_RELIC_FIND_MISSION_PCT, 1, "РЕЛИКВИЯ В МИССИЯХ" },
-    { WCH_RP_TIER4_LOOT_BONUS_PCT, 1, "ДРОП ТИРА IV" },
+    { WCH_RP_TIER3_LOOT_BONUS_PCT, 1, "ДРОП ТИРА III" },
     { WCH_RP_PATROL_DURATION_PCT, 1, "ДЛИТЕЛЬНОСТЬ ПАТРУЛЯ" },
     { WCH_RP_PATROL_DAMAGE_REDUCE_PCT, 1, "УРОН В ПАТРУЛЕ" },
     { WCH_RP_PASSIVE_THIRST_PCT, 1, "ПАССИВНАЯ ЖАЖДА" },

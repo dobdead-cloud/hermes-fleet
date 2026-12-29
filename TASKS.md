@@ -1813,7 +1813,7 @@ Issue: #113
 
 Критерий приёмки: selftest PASS; тест: выстрел в пустоту тратит патрон/жар/жажду, оборот 6500; отчёт `reports/T-0149.md`.
 
-### T-0150 | agent: vm | status: doing
+### T-0150 | agent: vm | status: review
 
 Issue: #114
 

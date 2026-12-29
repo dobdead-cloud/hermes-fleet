@@ -8996,15 +8996,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             { 17u, WCH_RP_HP_MAX_BONUS, 15 },          /* №18 */
             { 19u, WCH_RP_POST_BATTLE_THIRST_PCT, -15 }, /* №20 */
             { 22u, WCH_RP_PATROL_LOOT_BONUS_PCT, 3 },  /* №23 патруль */
-            { 22u, WCH_RP_RELIC_FIND_MISSION_PCT, 3 }, /* №23 миссии */
+            { 22u, WCH_RP_RELIC_FIND_MISSION_PCT, 8 }, /* №23 миссии */
             { 24u, WCH_RP_ARMOR_DAMAGE_TAKEN_PCT, -15 }, /* №25 */
             { 26u, WCH_RP_CRIT_WINDOW_BONUS_PCT, 12 }, /* №27 */
             { 27u, WCH_RP_AUSPEX_COOLDOWN_PCT, -35 },  /* №28 */
             { 28u, WCH_RP_HP_MAX_BONUS, 20 },          /* №29 HP */
             { 28u, WCH_RP_ARMOR_MAX_BONUS, 20 },       /* №29 AR */
             { 29u, WCH_RP_PATROL_LOOT_BONUS_PCT, 5 },  /* №30 патруль */
-            { 29u, WCH_RP_RELIC_FIND_MISSION_PCT, 5 }, /* №30 миссии */
-            { 29u, WCH_RP_TIER4_LOOT_BONUS_PCT, 15 },  /* №30 вес IV */
+            { 29u, WCH_RP_RELIC_FIND_MISSION_PCT, 15 }, /* №30 миссии */
+            { 29u, WCH_RP_TIER3_LOOT_BONUS_PCT, 15 },  /* №30 вес III */
             { 30u, WCH_RP_PASSIVE_THIRST_PCT, -25 },   /* №31 Жажда */
             { 30u, WCH_RP_COMBAT_RAGE_ALL_PCT, -25 },  /* №31 Ярость в бою */
             { 37u, WCH_RP_BEAM_SPEED_PCT, 15 },        /* №38 луч */

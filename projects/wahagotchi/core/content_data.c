@@ -26,14 +26,14 @@ static const wah_content_relic_param g_relic_params_19[] = { { WCH_RP_PATROL_DUR
 static const wah_content_relic_param g_relic_params_20[] = { { WCH_RP_POST_BATTLE_THIRST_PCT, -15 } };
 static const wah_content_relic_param g_relic_params_21[] = { { WCH_RP_PARRY_WINDOW_PCT, 15 } };
 static const wah_content_relic_param g_relic_params_22[] = { { WCH_RP_DREAD_SAVE_BONUS_PCT, 15 } };
-static const wah_content_relic_param g_relic_params_23[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 3 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 3 } };
+static const wah_content_relic_param g_relic_params_23[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 3 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 8 } };
 static const wah_content_relic_param g_relic_params_24[] = { { WCH_RP_PRAYER_RAGE_EXTRA, 2 } };
 static const wah_content_relic_param g_relic_params_25[] = { { WCH_RP_ARMOR_DAMAGE_TAKEN_PCT, -15 } };
 static const wah_content_relic_param g_relic_params_26[] = { { WCH_RP_FALL_RESIST_BONUS_PCT, 12 } };
 static const wah_content_relic_param g_relic_params_27[] = { { WCH_RP_CRIT_WINDOW_BONUS_PCT, 12 } };
 static const wah_content_relic_param g_relic_params_28[] = { { WCH_RP_AUSPEX_COOLDOWN_PCT, -35 } };
 static const wah_content_relic_param g_relic_params_29[] = { { WCH_RP_HP_MAX_BONUS, 20 }, { WCH_RP_ARMOR_MAX_BONUS, 20 } };
-static const wah_content_relic_param g_relic_params_30[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 5 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 5 }, { WCH_RP_TIER4_LOOT_BONUS_PCT, 15 } };
+static const wah_content_relic_param g_relic_params_30[] = { { WCH_RP_PATROL_LOOT_BONUS_PCT, 5 }, { WCH_RP_RELIC_FIND_MISSION_PCT, 15 }, { WCH_RP_TIER3_LOOT_BONUS_PCT, 15 } };
 static const wah_content_relic_param g_relic_params_31[] = { { WCH_RP_PASSIVE_THIRST_PCT, -25 }, { WCH_RP_COMBAT_RAGE_ALL_PCT, -25 } };
 static const wah_content_relic_param g_relic_params_32[] = { { WCH_RP_XP_BONUS_PCT, 20 }, { WCH_RP_HP_MAX_PCT, 20 }, { WCH_RP_ARMOR_MAX_PCT, 20 } };
 static const wah_content_relic_param g_relic_params_33[] = { { WCH_RP_GUARD_KEY, 1 } };
@@ -757,14 +757,14 @@ const wah_content_relic wch_relics[WCH_RELICS_COUNT] = {
     { "baal_painter_brush", "Кисть художника Баала", 2u, "−15% к росту Жажды после боя.", g_relic_params_20, 1u },
     { "company_champion_blade", "Клинок Чемпиона роты", 3u, "+15% к окну парирования в засаде (больше времени на [B]).", g_relic_params_21, 1u },
     { "lithonius_skull", "Череп Литониуса", 3u, "+15% к шансу спасения в Дредноута при HP = 0.", g_relic_params_22, 1u },
-    { "ancient_cogitator", "Древний когитатор", 3u, "+3 п.п. к шансу найти реликвию (миссии и патрули).", g_relic_params_23, 2u },
+    { "ancient_cogitator", "Древний когитатор", 3u, "+3 п.п. к шансу найти реликвию в патруле, +8 п.п. в миссиях.", g_relic_params_23, 2u },
     { "sanguinary_priest_chalice", "Чаша Сангвинарного жреца", 3u, "Молитва дополнительно −2 Ярости (6 ч) / −5 (12 ч).", g_relic_params_24, 1u },
     { "cataphractii_plate", "Бронеплита «Катафракт»", 3u, "−15% к входящему урону по Броне (бой и патруль).", g_relic_params_25, 1u },
     { "librarian_folio", "Фолиант Библиариума", 3u, "+12% к сопротивлению срыву в Роту при Ярости 100.", g_relic_params_26, 1u },
     { "veteran_storm_claw", "Грозовой коготь ветерана", 3u, "+12% к шансу крита (окно идеального выстрела).", g_relic_params_27, 1u },
     { "reactor_heart", "Сердце Реактора", 3u, "−35% к перезарядке Ауспекс-импульса.", g_relic_params_28, 1u },
     { "angel_wing_relief", "Крыло Ангела (рельеф)", 3u, "+20 к Здоровью и +20 к Броне.", g_relic_params_29, 2u },
-    { "curse_of_curse_blood", "Кровь «Греха Проклятия»", 3u, "+5 п.п. к шансу найти реликвию везде и +15 к весу Тира IV.", g_relic_params_30, 3u },
+    { "curse_of_curse_blood", "Кровь «Греха Проклятия»", 3u, "+5 п.п. к шансу найти реликвию в патруле, +15 п.п. в миссиях и +15 к весу тира III в случайном луте (радар, патруль).", g_relic_params_30, 3u },
     { "sanguinius_tear", "Слеза Сангвиния", 4u, "−25% к пассивной Жажде и ко всей Ярости в бою.", g_relic_params_31, 2u },
     { "dante_armor_fragment", "Фрагмент доспеха Данте", 4u, "+20% к получаемому XP, +20 к HP и +20 к AR.", g_relic_params_32, 3u },
     { "primarch_wing_feather", "Перо из крыла Примарха", 4u, "Обязательный ключ к Сангвинарной гвардии; в пуле IV тира вес ×2, повышенный шанс за победу над Патриархом.", g_relic_params_33, 1u },

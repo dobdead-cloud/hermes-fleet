@@ -29,7 +29,7 @@
         "armor_damage_taken_pct": { "$ref": "#/$defs/param_value" },
         "fall_resist_bonus_pct": { "$ref": "#/$defs/param_value" },
         "auspex_cooldown_pct": { "$ref": "#/$defs/param_value" },
-        "tier4_loot_bonus_pct": { "$ref": "#/$defs/param_value" },
+        "tier3_loot_bonus_pct": { "$ref": "#/$defs/param_value" },
         "passive_rage_pct": { "$ref": "#/$defs/param_value" },
         "hp_max_pct": { "$ref": "#/$defs/param_value" },
         "armor_max_pct": { "$ref": "#/$defs/param_value" },

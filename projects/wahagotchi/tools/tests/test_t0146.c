@@ -140,15 +140,15 @@ static void test_chance_bonus(void)
     game_init(&g, 11u, 0u);
     CHECK(wah_relic_chance_sum(&g.progress, WCH_RP_RELIC_FIND_MISSION_PCT) == 0);
     CHECK(wah_mission_relic_chance(&g.progress, 12u) == 25);
-    /* Когитатор (idx 22) +3 п.п. */
+    /* Когитатор (idx 22) +8 п.п. (T-0150: было 3). */
     CHECK(wah_relic_unlock(&g.progress, 22u) == 1);
     b1 = wah_relic_chance_sum(&g.progress, WCH_RP_RELIC_FIND_MISSION_PCT);
-    CHECK(b1 == 3);
+    CHECK(b1 == 8);
     CHECK(wah_mission_relic_chance(&g.progress, 12u) == 25 + b1);
-    /* Кровь «Греха Проклятия» (idx 29) +5 п.п. */
+    /* Кровь «Греха Проклятия» (idx 29) +15 п.п. (T-0150: было 5). */
     CHECK(wah_relic_unlock(&g.progress, 29u) == 1);
     b2 = wah_relic_chance_sum(&g.progress, WCH_RP_RELIC_FIND_MISSION_PCT);
-    CHECK(b2 == b1 + 5);
+    CHECK(b2 == b1 + 15);
     CHECK(wah_mission_relic_chance(&g.progress, 12u) == 25 + b2);
     /* Потолок 100: pity 100 + бонус не превышает 100; на 3-х попытках тоже. */
     g.progress.missionRelicTries[11] = 3u;
