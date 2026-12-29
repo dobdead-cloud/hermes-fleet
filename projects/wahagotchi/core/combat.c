@@ -1078,9 +1078,34 @@ int wah_combat_press_b(wah_game *g)
     }
     idx = wah_combat_aim_target(g);
     if (idx < 0) {
-        /* T-0124: крестика нет — холостой (4): патрон не тратится, урона нет,
-         * ни нагрева, ни Жажды/Ярости за промах. */
-        return 4;
+        /* T-0149 (владелец 29.12): в луче нет цели — не «холостой», а выстрел
+         * в пустоту: −1 патрон (0 → ПЕРЕЗАРЯДКА как обычно), heat += w->heat,
+         * трассер по лучу до края радара, missed++, crit_streak = 0, Жажда/Ярость
+         * за промах по WAH_CURSE_SRC_MISS (+0.5 TH, +1 RG). Без ствола
+         * (melee_only) — по-прежнему холостой (4). */
+        if (r->melee_only) {
+            return 4; /* T-0134: в melee_only ствола нет — стрелять нечем */
+        }
+        w = wah_combat_weapon(base_rank(g));
+        if (r->ammo_max > 0u) {
+            r->ammo--;
+            if (r->ammo == 0u) {
+                r->reload_until_ms = r->elapsed_ms + (uint32_t)r->reload_ms;
+            }
+        }
+        r->shot_flash_ms = (uint16_t)WAH_RADAR_TRACER_MS;
+        r->shot_angle = (uint16_t)(r->beam_angle % 360u);
+        r->shot_pos_milli = 0u; /* трассер уходит по лучу до внешнего кольца */
+        r->missed++;
+        r->crit_streak = 0u;
+        wah_combat_add_heat(g, (int)w->heat);
+        wah_curse_add_thirst_centi_src(g, (int)wah_combat_th_gain_centi(g, 50u),
+                                       WAH_CURSE_SRC_MISS); /* +0.5 TH */
+        /* T-0127: «Знамя Осады Терры» (#36) — промах без Ярости. */
+        if (!wah_relic_param_has(&g->progress, WCH_RP_MISS_NO_RAGE)) {
+            wah_curse_add_rage_src(g, 1, WAH_CURSE_SRC_MISS); /* +1 RG */
+        }
+        return 0;
     }
     crit = blip_crit_ready(g, &r->blips[idx]);
 

@@ -91,10 +91,10 @@ int main(void)
     (void)wah_relic_unlock(&g.progress, 11u); /* #12 +20% охлаждение (T-0127) */
     CHECK(wah_combat_cooling_pct(&g) == 15u); /* 12 × 1.20 = 14.4 → вверх 15 */
     (void)wah_relic_unlock(&g.progress, 37u); /* #38 луч +15%, затухание +15% */
-    CHECK(wah_combat_beam_period_ms(&g) == 5000u * 100u / 115u);
+    CHECK(wah_combat_beam_period_ms(&g) == 6500u * 100u / 115u);
     CHECK(wah_combat_fade_ms(&g) == 1495u); /* T-0133: база 1300 ×1.15 (было 1000×1.15) */
     (void)wah_relic_unlock(&g.progress, 39u); /* #40 −50% нагрев */
-    CHECK(wah_combat_beam_period_ms(&g) > 4000u && wah_combat_beam_period_ms(&g) < 5000u);
+    CHECK(wah_combat_beam_period_ms(&g) > 5000u && wah_combat_beam_period_ms(&g) < 6500u);
     g.marine.rank = WAH_RANK_TERMINATOR;
     CHECK(wah_combat_jam_clear(&g) == 5u);
 
@@ -112,15 +112,20 @@ int main(void)
     CHECK(g.radar.rings == 4u);
     CHECK(g.radar.duration_ms == 300000u);
 
-    /* T-0124: без цели в луче (крестика нет) — холостой, ни нагрева, ни штрафа;
-     * клин и прочистка 3×A — теперь на стрельбе по цели в луче. */
+    /* T-0124: клин и прочистка 3×A — на стрельбе по цели в луче.
+     * T-0149 (владелец 29.12): без цели в луче — выстрел в пустоту: патрон,
+     * жар, missed++, Жажда +0.5 TH, Ярость +1 RG. */
     game_init(&g, 3u, 1000u);
     CHECK(start_radar(&g, 2u));
-    CHECK(wah_radar_press_b(&g) == 4); /* T-0124: пусто — холостой */
-    CHECK(g.radar.heat == 0u);
-    CHECK(g.marine.rage == 0u);
-    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 0u);
-    CHECK(g.radar.ammo == g.radar.ammo_max);
+    CHECK(wah_radar_press_b(&g) == 0); /* T-0149: выстрел в пустоту = промах */
+    CHECK(g.radar.heat == 8u);
+    CHECK(g.marine.rage == 1u);
+    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 50u); /* +0.5 TH */
+    CHECK(g.radar.ammo == g.radar.ammo_max - 1u);
+    CHECK(g.radar.missed == 1u);
+    CHECK(g.radar.shot_flash_ms == WAH_RADAR_TRACER_MS);
+    CHECK(g.radar.shot_angle == (uint16_t)(g.radar.beam_angle % 360u));
+    CHECK(g.radar.shot_pos_milli == 0u); /* трассер по лучу до внешнего кольца */
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 10000u, 0u);
     g.radar.heat = 80u;
     for (i = 0; i < 3; i++) {
@@ -164,14 +169,15 @@ int main(void)
     CHECK(wah_radar_press_b(&g) >= 1);
     CHECK(g.radar.heat == 28u); /* 20 + 8 за выстрел */
 
-    /* T-0124: промах в пустоту без цели — без штрафа; Знамя Осады Терры
-     * (#36 index 35) снимает Ярость за промах по тусклой цели (T-0117). */
+    /* T-0149: выстрел в пустоту бьёт по Жажде/Ярости; Знамя Осады Терры
+     * (#36 index 35) снимает Ярость за промах (T-0127) — TH и жар как обычно. */
     game_init(&g, 4u, 1000u);
     (void)wah_relic_unlock(&g.progress, 35u);
     CHECK(start_radar(&g, 2u));
-    CHECK(wah_radar_press_b(&g) == 4); /* T-0124: холостой */
-    CHECK(g.radar.heat == 0u);
-    CHECK(g.marine.rage == 0u);
+    CHECK(wah_radar_press_b(&g) == 0);
+    CHECK(g.radar.heat == 8u);
+    CHECK(g.marine.rage == 0u); /* #36: ПРОМАХ БЕЗ ЯРОСТИ */
+    CHECK(g.marine.thirst == 15u && g.marine.thirstFrac == 50u);
 
     /* Крит/обычное попадание, награды за фраг */
     game_init(&g, 5u, 1000u);
@@ -199,15 +205,16 @@ int main(void)
     CHECK(g.radar.heat == 16u);
 
     /* T-0079c: блип горит, пока идёт к внутреннему кольцу; сгорел — «еле видно».
-     * T-0111: по «еле видно» выстрел холостой — ни патрона, ни нагрева, ни промаха. */
+     * T-0149: по «еле видно» (в луче нет цели) — выстрел в пустоту: патрон,
+     * жар, missed++ (раньше T-0124 — холостой 4). */
     game_init(&g, 7u, 1000u);
     CHECK(start_radar(&g, 2u));
     add_blip(&g, WAH_BLIP_SINGLE, 0u, 30u, 20000u);
     CHECK(wah_radar_blip_state(&g.radar, &g.radar.blips[0]) == 0u);
-    CHECK(wah_radar_press_b(&g) == 4); /* T-0124: «еле видно» — не цель, холостой */
-    CHECK(g.radar.heat == 0u);
-    CHECK(g.radar.ammo == g.radar.ammo_max);
-    CHECK(g.radar.missed == 0u);
+    CHECK(wah_radar_press_b(&g) == 0); /* T-0149: выстрел в пустоту */
+    CHECK(g.radar.heat == 8u);
+    CHECK(g.radar.ammo == g.radar.ammo_max - 1u);
+    CHECK(g.radar.missed == 1u);
 
     /* Опустошитель: очередь 2 выстрела, нагрев за каждый */
     game_init(&g, 8u, 1000u);
@@ -695,12 +702,12 @@ int main(void)
         CHECK(g.radar.blips[0].hp < hp0);
         CHECK(g.radar.ammo == g.radar.ammo_max - 1u);
     }
-    /* нет ни ближних, ни цели в луче — холостой (код 4, патрон цел) */
+    /* нет ни ближних, ни цели в луче — T-0149: выстрел в пустоту (патрон −1) */
     g.radar.beam_angle = 180u;
     g.radar.ammo = g.radar.ammo_max;
     CHECK(wah_combat_aim_target(&g) == -1 && wah_combat_melee_target(&g) == -1);
-    CHECK(wah_radar_press_b(&g) == 4);
-    CHECK(g.radar.ammo == g.radar.ammo_max);
+    CHECK(wah_radar_press_b(&g) == 0);
+    CHECK(g.radar.ammo == g.radar.ammo_max - 1u);
 
     /* два ближних на малом кольце (ring 2, micro 0 и 2): крестика нет; [B] бьёт
      * ближайшую к центру (micro 2), после её гибели — следующую; патроны/нагрев целы */

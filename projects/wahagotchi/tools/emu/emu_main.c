@@ -1471,8 +1471,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
             "B: вылазка стартовала");
     t_check(&t, e.g.radar.duration_ms == 120000u, "B: длительность 2 мин = 120000 мс");
-    t_check(&t, e.g.radar.beam_period_ms == 5000u && WAH_RADAR_BEAM_MS == 5000u,
-            "B: луч x2 — период 5.0 с");
+    t_check(&t, e.g.radar.beam_period_ms == 6500u && WAH_RADAR_BEAM_MS == 6500u,
+            "B: T-0149 луч — период 6.5 с");
     t_check(&t, e.g.radar.fade_ms == WAH_RADAR_FADE_MS && WAH_RADAR_FADE_MS == 1300u,
             "B: T-0133 затухание блипов 1.3 с (было 1.8)");
     /* v3.3: фиолетовые круги, 4 микро-шага на кольцо, инвиз при движении */
@@ -1485,11 +1485,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     emu_render(&e);
     t_check(&t, radar_has_purple(&e) > 0, "B: метки целей — фиолетовые круги #9B30FF");
     t_shot(&t, "radar_purple");
-    t_frames(&t, 45, 0); /* T-0111: шаг 1475 мс → 45 кадров ~1500 мс */
+    t_frames(&t, 60, 0); /* T-0149: шаг 1918 мс → 60 кадров ~2000 мс */
     t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 0u &&
                   e.g.radar.blips[0].micro == 1u,
             "B: микро-шаг 1/4 кольца (1)");
-    t_frames(&t, 45, 0);
+    t_frames(&t, 60, 0);
     t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 0u &&
                   e.g.radar.blips[0].micro == 2u,
             "B: микро-шаг 1/4 кольца (2)");
@@ -1498,7 +1498,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                       wah_radar_blip_lit_ms(&e.g.radar, &e.g.radar.blips[0]) &&
                   wah_radar_visible_count(&e.g) == 1u,
             "B: T-0079c — блип горит дольше 1.8 с, пока идёт к внутреннему кольцу");
-    t_frames(&t, 90, 0);
+    t_frames(&t, 115, 0); /* T-0149: 4×1918 = 7672 мс; 2000+2000+3833 */
     t_check(&t, e.g.radar.blips[0].active == 1u && e.g.radar.blips[0].ring == 1u &&
                   e.g.radar.blips[0].micro == 0u,
             "B: 4 микро-шага = следующее кольцо (16/12)");
@@ -1568,20 +1568,22 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, strstr(e.flash_text, "ПОПАДАНИЕ") != NULL, "B: вспышка ПОПАДАНИЕ");
     }
 
-    /* T-0124: без цели в луче (крестика нет) — холостой: ни патрона, ни нагрева,
-     * ни Ярости; вспышка ХОЛОСТОЙ */
+    /* T-0149 (владелец 29.12): без цели в луче — выстрел в пустоту: −1 патрон,
+     * +heat, missed++, +0.5 TH / +1 RG; вспышка ПРОМАХ */
     clear_radar_blips(&e.g);
     e.g.radar.auspex_ms = 0u;
     radar_aim(&e, -1); /* T-0104: полный магазин */
     {
         uint16_t heat_before = e.g.radar.heat;
-        uint8_t rage_before = e.g.marine.rage;
         uint16_t ammo_before = e.g.radar.ammo;
+        uint16_t missed_before = e.g.radar.missed;
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.heat == heat_before && e.g.radar.ammo == ammo_before,
-                "B: T-0124 — без цели в луче холостой (ни нагрева, ни патрона)");
-        t_check(&t, e.g.marine.rage == rage_before, "B: T-0124 — холостой без Ярости");
-        t_check(&t, strstr(e.flash_text, "ХОЛОСТОЙ") != NULL, "B: T-0124 вспышка ХОЛОСТОЙ");
+        t_check(&t, e.g.radar.ammo == (uint16_t)(ammo_before - 1u) &&
+                        e.g.radar.missed == (uint16_t)(missed_before + 1u),
+                "B: T-0149 — без цели в луче выстрел в пустоту: −1 патрон, missed++");
+        t_check(&t, e.g.radar.heat > heat_before || e.g.radar.jammed,
+                "B: T-0149 — выстрел в пустоту греет ствол");
+        t_check(&t, strstr(e.flash_text, "ПРОМАХ") != NULL, "B: T-0149 вспышка ПРОМАХ");
     }
 
     /* Клин: доводим нагрев до 100 стрельбой по цели в луче (T-0124) */
@@ -5191,20 +5193,20 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.state == ST_SORTIE && e.g.radar.status == WAH_RADAR_ACTIVE,
                 "X: вылазка стартовала");
 
-        /* Скорость: T-0111 — шаг блипа 1475 мс (было 1059 в T-0098), кольцо 0->1 за 5900 мс. */
+        /* Скорость: T-0111 — шаг блипа; T-0149: оборот 6500 → шаг 1918 мс, кольцо 0->1 за 7672 мс. */
         clear_radar_blips(&e.g);
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 45u, 1u, 0u);
         e.g.radar.blip_count = 1u;
         step = wah_radar_blip_step_ms(&e.g, &e.g.radar.blips[0]);
-        t_check(&t, step == 1475u, "X: T-0111 — шаг блипа 1475 мс (медленнее на 18%)");
+        t_check(&t, step == 1918u, "X: T-0149 — шаг блипа 1918 мс (оборот 6500, +18%)");
         e.g.radar.blips[0].turns = 0u;
         e.g.radar.blips[0].next_move_ms = e.g.radar.elapsed_ms + step;
         t0 = e.g.radar.elapsed_ms;
         for (k = 0; k < 4; k++) {
             wah_radar_advance(&e.g, step);
         }
-        t_check(&t, e.g.radar.blips[0].ring == 1u && e.g.radar.elapsed_ms - t0 == 5900u,
-                "X: T-0111 — замер кольца 0->1 — 5900 мс (4×1475)");
+        t_check(&t, e.g.radar.blips[0].ring == 1u && e.g.radar.elapsed_ms - t0 == 7672u,
+                "X: T-0149 — замер кольца 0->1 — 7672 мс (4×1918)");
 
         /* Вплотную: лит погашен, но блип виден всегда и рисуется ярким. */
         clear_radar_blips(&e.g);
@@ -6340,9 +6342,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.blip_count = 1u;
         e.g.radar.beam_angle = 200u; /* цель вне сектора ±22° (T-0111) */
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.heat == 0u &&
-                        e.g.radar.ammo == 8u && wah_combat_aim_target(&e.g) == -1,
-                "Z3: T-0124 — вне луча крестика нет: холостой (hp цела, ни нагрева, ни патрона)");
+        t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.heat == 8u &&
+                        e.g.radar.ammo == 7u && wah_combat_aim_target(&e.g) == -1,
+                "Z3: T-0149 — вне луча крестика нет: выстрел в пустоту (hp цела, −1 патрон, +жар)");
         radar_aim(&e, 0);
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.g.radar.blips[0].hp < 30u,
@@ -7136,13 +7138,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.g.radar.blips[0].hp == 30u,
                 "Z8: T-0111 — выстрел на 23° цель не трогает");
 
-        /* 2) Генокрады медленнее: шаг блипа 1475 мс (было 1059). */
+        /* 2) Генокрады медленнее: шаг блипа 1918 мс (T-0149; было 1475 при обороте 5000). */
         clear_radar_blips(&e.g);
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 45u, 1u, 0u);
         e.g.radar.blip_count = 1u;
         step0 = wah_radar_blip_step_ms(&e.g, &e.g.radar.blips[0]);
-        t_check(&t, step0 == 1475u && step0 > 1059u,
-                "Z8: T-0111 — шаг блипа 1475 мс (медленнее на 18%)");
+        t_check(&t, step0 == 1918u && step0 > 1475u,
+                "Z8: T-0149 — шаг блипа 1918 мс (медленнее на 18%)");
 
         /* 3) Блип появляется независимо от положения луча (lit с рождения). */
         clear_radar_blips(&e.g);
@@ -7187,9 +7189,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.missed = 0u;
         e.g.radar.beam_angle = 90u;
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.ammo == 8u &&
-                        e.g.radar.heat == 0u && e.g.radar.missed == 0u,
-                "Z8: T-0111 — по «еле видно» выстрел холостой: без патрона, урона и промаха");
+        t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.ammo == 7u &&
+                        e.g.radar.heat == 8u && e.g.radar.missed == 1u,
+                "Z8: T-0149 — по «еле видно» выстрел в пустоту: патрон, жар, промах, без урона");
 
         /* 5) Пересечение лучом возрождает погасшую цель. */
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, 0u, 30u, 90u, 0u, 99999u);
@@ -8654,10 +8656,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_combat_aim_target(&e.g) == -1,
                 "Z18: T-0124 — дальний вне луча: крестика нет");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.ammo == e.g.radar.ammo_max &&
-                        e.g.radar.heat == 0u && e.g.radar.missed == 0u &&
-                        e.g.marine.rage == 0u && strstr(e.flash_text, "ХОЛОСТОЙ") != NULL,
-                "Z18: T-0124 — без крестика холостой: патрон/нагрев/промах/ярость не тронуты");
+        t_check(&t, e.g.radar.blips[0].hp == 30u &&
+                        e.g.radar.ammo == (uint16_t)(e.g.radar.ammo_max - 1u) &&
+                        e.g.radar.heat == 8u && e.g.radar.missed == 1u &&
+                        e.g.marine.rage >= 1u && strstr(e.flash_text, "ПРОМАХ") != NULL,
+                "Z18: T-0149 — без крестика выстрел в пустоту: −1 патрон, +жар, missed++, +Ярость");
         clear_radar_blips(&e.g);
         set_blip(&e.g, 0, WAH_BLIP_SINGLE, (uint8_t)(e.g.radar.rings - 1u), 30u, 270u,
                  0u, 99999u); /* вплотную, вне луча */
@@ -8735,9 +8738,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         wah_combat_aim_target(&e.g) == -1,
                 "Z18: T-0124 — «еле видно» в луче — не цель, крестика нет");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.blips[0].hp == 30u && e.g.radar.ammo == e.g.radar.ammo_max &&
-                        e.g.radar.heat == 0u,
-                "Z18: T-0124 — по «еле видно» холостой без патрона и нагрева");
+        t_check(&t, e.g.radar.blips[0].hp == 30u &&
+                        e.g.radar.ammo == (uint16_t)(e.g.radar.ammo_max - 1u) &&
+                        e.g.radar.heat == 8u,
+                "Z18: T-0149 — по «еле видно» выстрел в пустоту: −1 патрон, +жар, без урона");
 
         /* 5) Визуал: крестик (белый) вокруг цели под лучом, круга-индикатора нет. */
         clear_radar_blips(&e.g);
@@ -9031,7 +9035,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     "Z20: T-0127 #40 у Гвардии (ближний бой) магазин 0, не ломается");
         }
 
-        /* #38: «Кристалл Астрономикона» — луч +15% (5000→4347), блипы +15%
+        /* #38: «Кристалл Астрономикона» — луч +15% (6500→5652), блипы +15%
          * (T-0133: fade 1300→1495), окно крита то же (225 мс) — от fade не зависит. */
         {
             game_init(&tg, seed + 465u, 0u);
@@ -9042,9 +9046,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             tg.state = ST_SORTIE;
             wah_radar_start(&tg, 2u, 1000u);
             t_check(&t, wah_combat_crit_window_ms(&tg) == 225u &&
-                            wah_combat_beam_period_ms(&tg) == 4347u &&
+                            wah_combat_beam_period_ms(&tg) == 5652u &&
                             tg.radar.fade_ms == 1495u,
-                    "Z20: T-0127 #38 кристалл: луч 4347 мс, fade 1495 мс, окно крита 225 мс");
+                    "Z20: T-0127 #38 кристалл: луч 5652 мс, fade 1495 мс, окно крита 225 мс");
         }
         WAH_PRINTF("selftest: Z20 T-0127 relic numbers (#5 2->1, #31 -25%%, #40 ammo+5, #38 crit window)=ok\n");
     }
@@ -9141,9 +9145,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
             t_tap(&t, SDLK_SPACE);
             t_check(&t, e.g.radar.blips[0].hp == hp0 &&
-                            e.g.radar.ammo == e.g.radar.ammo_max &&
-                            strstr(e.flash_text, "ХОЛОСТОЙ") != NULL,
-                    "Z21: T-0134 — без цели в луче и без ближних холостой (патрон не тронут)");
+                            e.g.radar.ammo == (uint16_t)(e.g.radar.ammo_max - 1u) &&
+                            e.g.radar.missed == 1u &&
+                            strstr(e.flash_text, "ПРОМАХ") != NULL,
+                    "Z21: T-0149 — без цели в луче и без ближних выстрел в пустоту (−1 патрон)");
         }
         /* вернуть ближнюю (ring 1 вне луча, целую) для блока 3 */
         e.g.radar.blips[1].active = 1u;
@@ -9544,27 +9549,31 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.beam_angle = 90u;
         b = &e.g.radar.blips[0];
 
-        /* 1) затухание −28%: lit_ms 10000 → 7222 (10000*1300/1800); 50%/яркая не трогали. */
+        /* 1) T-0149: оборот 6500 → lit_ms 13000*1300/1800 = 9388 (было 7222 при 5000). */
         lit = wah_radar_blip_lit_ms(&e.g.radar, b);
-        t_check(&t, e.g.radar.beam_period_ms == 5000u && lit == 7222u,
-                "Z24: T-0133 — lit_ms 10000 → 7222 мс (−28%)");
+        t_check(&t, e.g.radar.beam_period_ms == 6500u && lit == 9388u,
+                "Z24: T-0149 — lit_ms 9388 мс (оборот 6500, −28% затухание)");
         bright = lit * WAH_RADAR_BRIGHT_PCT / 100u;
-        t_check(&t, bright == 3611u, "Z24: T-0133 — яркая половина 50% = 3611 мс");
+        t_check(&t, bright == 4694u, "Z24: T-0149 — яркая половина 50% = 4694 мс");
         b->lit = 1u;
-        b->lit_age_ms = 3610u;
+        b->lit_age_ms = 4693u;
         t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 2u,
                 "Z24: T-0133 — до 50% цель яркая (100% попадание)");
-        b->lit_age_ms = 3611u;
+        b->lit_age_ms = 4694u;
         t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 1u,
                 "Z24: T-0133 — вторая половина — тусклая (50%)");
-        b->lit_age_ms = 7222u;
+        b->lit_age_ms = 9388u;
         t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 0u &&
                         wah_combat_aim_target(&e.g) == -1,
                 "Z24: T-0133 — после lit_ms — «еле видно», не цель");
-        /* было (база 1800, lit 10000, яркая 5000): на 4.0 с цель ещё яркая; теперь тусклая. */
+        /* T-0149: при обороте 6500 на 4.0 с цель ещё яркая (раньше при 5000 — тусклая),
+         * тускнеет на 5.0 с (больше половины 4694). */
         b->lit_age_ms = 4000u;
+        t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 2u,
+                "Z24: T-0149 — на 4.0 с цель ещё яркая (оборот 6500)");
+        b->lit_age_ms = 5000u;
         t_check(&t, wah_radar_blip_state(&e.g.radar, b) == 1u,
-                "Z24: T-0133 — на 4.0 с цель уже тусклая (раньше была яркой)");
+                "Z24: T-0149 — на 5.0 с цель уже тусклая");
         e.flash_until_ms = 0u;
         e.flash_text[0] = '\0';
         emu_render(&e);
@@ -9626,10 +9635,11 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.radar.reload_until_ms = 0u;
         e.g.radar.shot_flash_ms = 0u;
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.g.radar.shot_flash_ms == 0u && e.g.radar.ammo == e.g.radar.ammo_max &&
-                        e.g.radar.heat == 0u,
-                "Z24: T-0133 — холостой без цели: трассера нет, патрон/нагрев на месте");
-        WAH_PRINTF("selftest: Z24 T-0133 tracer + fade 1300 (lit 7222, 50%%=3611)=ok\n");
+        t_check(&t, e.g.radar.shot_flash_ms == WAH_RADAR_TRACER_MS &&
+                        e.g.radar.ammo == (uint16_t)(e.g.radar.ammo_max - 1u) &&
+                        e.g.radar.heat == 8u,
+                "Z24: T-0149 — выстрел в пустоту: трассер по лучу, −1 патрон, +жар");
+        WAH_PRINTF("selftest: Z24 T-0133/T-0149 tracer + fade 1300 (lit 9388, 50%%=4694)=ok\n");
     }
 
     /* ==== Z25. T-0130: навигация «раздел / внутри» — 6 разделов (без ДОСЬЕ),

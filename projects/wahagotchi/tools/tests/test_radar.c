@@ -26,12 +26,12 @@ int main(void)
     CHECK(g.radar.status == WAH_RADAR_ACTIVE);
     CHECK(g.radar.rings == 3u);
     CHECK(g.radar.duration_ms == 120000u);
-    CHECK(g.radar.beam_period_ms == 5000u);
+    CHECK(g.radar.beam_period_ms == 6500u); /* T-0149: 5000 → 6500 */
     CHECK(g.radar.fade_ms == 1300u); /* T-0133: было 1800 */
     CHECK(g.radar.sector < WCH_PLACES_COUNT);
     CHECK(g.marine.activeActionType == WAH_ACTION_SORTIE);
 
-    /* Первый спавн через 1 с; луч вращается (оборот 5.0 с) */
+    /* Первый спавн через 1 с; луч вращается (оборот 6.5 с, T-0149) */
     wah_radar_advance(&g, 1000u);
     CHECK(g.radar.blip_count == 1u);
     CHECK(g.radar.elapsed_ms == 1000u);
@@ -214,20 +214,20 @@ int main(void)
         b->lit_age_ms = 0u;
         b->speed_pct = 100u;
         b->turns = 0u;
-        /* 5000/4 = 1250 мс; T-0098: ×100/118 = 1059; T-0111: ×118/100 = 1475 (медленнее). */
+        /* 6500/4 = 1625 мс; T-0111 ×118/100 = 1917.5 → округл. вверх 1918 (медленнее). */
         CHECK(WAH_RADAR_STEP_SLOW_PCT == 118u);
         step = wah_radar_blip_step_ms(&g, b);
-        CHECK(step == 1475u);
+        CHECK(step == 1918u);
         b->next_move_ms = g.radar.elapsed_ms + step;
         t0 = g.radar.elapsed_ms;
         for (i = 0; i < 4; i++) {
             wah_radar_advance(&g, step);
         }
         CHECK(g.radar.blips[0].ring == 1u);
-        CHECK(g.radar.elapsed_ms - t0 == 5900u); /* 4×1475 */
+        CHECK(g.radar.elapsed_ms - t0 == 7672u); /* 4×1918 */
         /* Рота Смерти: ещё −20% к шагу (T-0072 сохранён). */
         g.marine.rank = WAH_RANK_DEATH_COMPANY;
-        CHECK(wah_radar_blip_step_ms(&g, b) == (1475u * 4u) / 5u);
+        CHECK(wah_radar_blip_step_ms(&g, b) == (1918u * 4u) / 5u);
         g.marine.rank = WAH_RANK_SCOUT;
     }
 
@@ -310,8 +310,8 @@ int main(void)
         g.radar.jammed = 0u;
         g.radar.reload_until_ms = 0u;
         g.radar.shot_flash_ms = 0u;
-        /* затухание −28%: ring 0 → 10000*1300/1800 = 7222 мс (было 10000) */
-        CHECK(wah_radar_blip_lit_ms(&g.radar, b) == 7222u);
+        /* T-0149: оборот 6500 → 13000*1300/1800 = 9388 мс (было 7222 при 5000) */
+        CHECK(wah_radar_blip_lit_ms(&g.radar, b) == 9388u);
         CHECK(wah_combat_aim_target(&g) == 0);
         CHECK(wah_combat_press_b(&g) > 0);
         CHECK(g.radar.shot_flash_ms == WAH_RADAR_TRACER_MS);
