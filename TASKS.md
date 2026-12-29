@@ -1691,9 +1691,9 @@ Issue: #103
 
 Формат сдачи: TASKS.md → review, метка Issue status:review, комментарий-отчёт в Issue.
 
-### T-0140 | agent: vm | status: todo
+### T-0140 | agent: vm | status: doing
 
-Issue: #104
+Issue: #104 (взята 29.12 17:47 MSK, тик 4; сдана была TTL → todo, тики 1–3 в отчёте)
 
 Спека: `projects/wahagotchi/TZ_V9.md` §2 (в силе). Волна — по `TZ_V10.md` §1C (если T-0142 ещё не влита — 4+m/4 локально).
 
