@@ -221,6 +221,14 @@ static void t_frames(TestCtx *t, int n, int do_render)
     }
 }
 
+/* T-0141: прокрутить реальное время одним шагом (таймеры ритуалов в ×1 —
+ * 60 с игры = 60 с реальных; покадрово это 3600 кадров). */
+static void t_skip_ms(TestCtx *t, double ms)
+{
+    emu_update(t->e, ms);
+    t->frames++;
+}
+
 /* T-0144/T-0148: ручной выстрел в selftest — ставим ползунок в точность acc
  * (позиция в %), жмём [B]. 1 — выстрел прошёл (shots вырос).
  * Окна T-0148: ИДЕАЛ ±7, попадание ±23, зацеп ±40. */
@@ -1838,7 +1846,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                   candles_zone_pixels(&e, EMU_CANDLE_SINGLE_X - 3, 93,
                                       EMU_CANDLE_SINGLE_X + EMU_CANDLE_SINGLE_W + 3, 100) == 0,
             "D: T-0059 — в карточке-подменю (Ремонт) свечи не рисуются поверх");
-    game_set_time_scale(&e.g, 5u, e.epoch); /* T-0132: ×5 — 60 с игры = 12 с реальных */
+    game_set_time_scale(&e.g, 1u, e.epoch); /* T-0141: при ×5 Ремонт мгновенный — таймер проверяем в ×1 */
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_quick_kind == 1 && e.g.marine.armor == 20u,
             "D: Ремонт — таймер 60 с пошёл, эффект по завершении");
@@ -1859,7 +1867,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_cursor == 0 && e.ritual_card == 0,
             "D: пока идёт таймер — остальные 3 серые/недоступны");
-    t_frames(&t, 375, 0); /* T-0132: 12.5 с при ×5 = 62.5 с игры */
+    t_skip_ms(&t, 61000.0); /* T-0141: ×1 — 60 с игры = 60 с реальных */
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.armor == 30u &&
                   e.g.progress.requisitionPoints == 89u,
             "D: Ремонт завершён: +10 AR за 11 рекв. (T-0116)");
@@ -1868,13 +1876,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_card == 1 && e.ritual_apoth_hp == 10,
             "D: T-0102 — карточка Апотекариона, выбор HP по умолчанию 10");
-    game_set_time_scale(&e.g, 5u, e.epoch); /* T-0132: ×5 — 60 с игры = 12 с реальных */
+    game_set_time_scale(&e.g, 1u, e.epoch); /* T-0141: таймер Апотекариона проверяем в ×1 */
     t_tap(&t, SDLK_SPACE);
     t_check(&t, e.ritual_quick_kind == 2 && e.g.marine.hp == 50u,
             "D: Апотекарион — таймер 60 с (10 HP)");
     t_check(&t, emu_ritual_remaining_ms(&e) > 59000.0 &&
                     emu_ritual_remaining_ms(&e) < 60001.0,
             "D: T-0103 — Апотекарион 10 HP: ОСТАЛОСЬ ~01:00");
+    emu_render(&e);
+    t_frames(&t, 14, 0); /* T-0141: шторка подэкрана (180 мс) — дать ей доехать до конца */
     emu_render(&e);
     t_check(&t, candles_cluster_pixels(&e) == 0 && candle_single_pixels(&e) == 0,
             "D: T-0059 — активный Апотекарион (kind=2): свечей нет");
@@ -1885,7 +1895,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                   emu_bridge_sprite_index(&e) % WAH_V3_GEN_SPRITE_STATES == 6,
             "D: T-0066 — Апотекарион -> спрайт apothecary (state 6)");
     t_shot(&t, "t0066_apothecary_active");
-    t_frames(&t, 375, 0); /* T-0132: 12.5 с при ×5 = 62.5 с игры */
+    t_skip_ms(&t, 61000.0); /* T-0141: ×1 — 60 с игры = 60 с реальных */
     game_set_time_scale(&e.g, 1u, e.epoch);
     t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.hp == 60u &&
                   e.g.progress.requisitionPoints == 78u,
@@ -4116,8 +4126,13 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
 
     /* ==== S. T-0088: кампания — 6 карт, замки, меню миссий ==== */
     {
-        static const char *const IDS[6] = { "tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5" };
-        static const int NOS[6] = { 1, 2, 3, 4, 5, 6 };
+        /* T-0141: кампания из 20 миссий (TZ_V9 §3). */
+        static const char *const IDS[20] = {
+            "tut3", "cm1", "cmp01", "orig4", "cmp03", "cm5",
+            "cmp17", "cmp18", "cmp19", "cmp20", "hist4_2", "cmp09",
+            "hist3_4", "hist4_1", "cmp12", "cmp04", "hist3_3", "cmp10",
+            "cmp11", "hist2_4"
+        };
         int i;
         int ex;
         int ey;
@@ -4130,15 +4145,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.page = EMU_PAGE_BRIDGE;
         e.g.progress.missionsDone = 0u;
 
-        t_check(&t, emu_mission_count() == 6, "S: кампания — 6 миссий");
-        for (i = 0; i < 6; i++) {
-            md = emu_mission_map(NOS[i]);
+        t_check(&t, emu_mission_count() == 20, "S: кампания — 20 миссий");
+        for (i = 0; i < 20; i++) {
+            md = emu_mission_map(i + 1);
             t_check(&t, md != NULL && strcmp(md->id, IDS[i]) == 0 &&
-                            wah_mission_default_no(md->id) == NOS[i],
-                    "S: карта миссии по таблице кампании (1..6)");
+                            wah_mission_default_no(md->id) == i + 1,
+                    "S: карта миссии по таблице кампании (1..20)");
         }
-        t_check(&t, emu_mission_map(0) == NULL && emu_mission_map(7) == NULL,
-                "S: вне 1..6 — NULL");
+        t_check(&t, emu_mission_map(0) == NULL && emu_mission_map(21) == NULL,
+                "S: вне 1..20 — NULL");
         t_check(&t, emu_mission_unlocked(&e, 1) == 1 &&
                         emu_mission_unlocked(&e, 2) == 0 &&
                         emu_mission_unlocked(&e, 6) == 0,
@@ -5031,16 +5046,27 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                       wah_rank_for_level(26u) == WAH_RANK_TERMINATOR &&
                       wah_rank_for_level(31u) == WAH_RANK_SANGUINARY_GUARD,
                 "W: ранги каждые 5 уровней (6/11/16/21/26/31)");
-        t_check(&t, wah_mission_level_gate(2) == 6u && wah_mission_level_gate(3) == 11u &&
-                      wah_mission_level_gate(4) == 16u && wah_mission_level_gate(5) == 21u &&
-                      wah_mission_level_gate(6) == 26u,
-                "W: гейты миссий 6/11/16/21/26");
-        t_check(&t, wah_mission_unlocked(0x01u, 5u, 2) == 0 &&
-                      wah_mission_unlocked(0x01u, 6u, 2) == 1 &&
-                      wah_mission_unlocked(0x0Fu, 21u, 5) == 1 &&
-                      wah_mission_unlocked(0x1Fu, 25u, 6) == 0 &&
-                      wah_mission_unlocked(0x1Fu, 26u, 6) == 1,
-                "W: замок миссии = missionsDone + уровень");
+        /* T-0141: гейт L(m) = 1 + round((m-1)*34/19), миссий 20. */
+        {
+            static const uint8_t L[20] = { 1, 3, 5, 6, 8, 10, 12, 13, 15, 17,
+                                           19, 21, 22, 24, 26, 28, 30, 31, 33, 35 };
+            int gm;
+            int gok = 1;
+            for (gm = 1; gm <= 20; gm++) {
+                if (wah_mission_level_gate(gm) != L[gm - 1]) {
+                    gok = 0;
+                }
+            }
+            t_check(&t, gok, "W: гейты миссий L(m) 1..20 (1,3,5,6,...,33,35)");
+        }
+        t_check(&t, wah_mission_unlocked(0x01u, 2u, 2) == 0 &&
+                      wah_mission_unlocked(0x01u, 3u, 2) == 1 &&
+                      wah_mission_unlocked(0x00u, 3u, 2) == 0 &&
+                      wah_mission_unlocked(0x7FFFFu, 35u, 20) == 0 &&
+                      wah_mission_unlocked(0xFFFFFu, 35u, 20) == 1 &&
+                      wah_mission_unlocked(0u, 1u, 1) == 1 &&
+                      wah_mission_unlocked_ex(0u, 1u, 20, 1) == 1,
+                "W: замок миссии = missionsDone + уровень (+ unlock_all в ×5)");
         t_check(&t, game_ritual_cooldown_sec(0) == 0u &&
                       game_ritual_cooldown_sec(1) == 0u &&
                       game_ritual_cooldown_sec(2) == 600u &&
@@ -5093,24 +5119,24 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 0, "W: карточка РЕМОНТ");
         t_check(&t, e.ritual_repair_ar == 10,
                 "W: T-0103 — в карточке РЕМОНТА выбор объёма AR (по умолчанию 10)");
-        game_set_time_scale(&e.g, 5u, e.epoch); /* T-0132: ×5 — 60 с игры = 12 с реальных */
+        game_set_time_scale(&e.g, 1u, e.epoch); /* T-0141: при ×5 ремонт мгновенный — таймер в ×1 */
         t_tap(&t, SDLK_SPACE); /* НАЧАТЬ -> таймер 60 с за 10 AR */
         t_check(&t, e.ritual_quick_kind == 1, "W: ремонт запущен (таймер 60 с за 10 AR)");
         t_check(&t, emu_ritual_remaining_ms(&e) > 59000.0 &&
                       emu_ritual_remaining_ms(&e) <= 60000.0,
                 "W: T-0103 — на 10 AR осталось 60 с");
-        t_frames(&t, 375, 0); /* T-0132: 12.5 с при ×5 = 62.5 с игры */
+        t_skip_ms(&t, 61000.0); /* T-0141: ×1 — 60 с игры = 60 с реальных */
         game_set_time_scale(&e.g, 1u, e.epoch);
         t_check(&t, e.g.marine.armor == 30u, "W: ремонт применился (+10 AR)");
         t_check(&t, game_ritual_cooldown_left(&e.g, 0, e.epoch) == 0u,
                 "W: T-0103 — отката после ремонта нет (вместо него время)");
         t_check(&t, e.ritual_card == 0, "W: карточка закрыта после ремонта");
-        game_set_time_scale(&e.g, 5u, e.epoch);
+        game_set_time_scale(&e.g, 1u, e.epoch);
         t_tap(&t, SDLK_SPACE); /* снова карточка */
         t_tap(&t, SDLK_SPACE); /* НАЧАТЬ — без отката, пошло сразу */
         t_check(&t, e.ritual_quick_kind == 1 && e.g.marine.armor == 30u,
                 "W: T-0103 — повторный ремонт стартует сразу (без отката)");
-        t_frames(&t, 375, 0); /* T-0132: 12.5 с при ×5 = 62.5 с игры */
+        t_skip_ms(&t, 61000.0); /* T-0141: ×1 */
         game_set_time_scale(&e.g, 1u, e.epoch);
         t_check(&t, e.g.marine.armor == 40u, "W: T-0103 — повторный ремонт применился");
         e.ritual_card = 0;
@@ -6147,14 +6173,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_shot(&t, "t0102_apoth_choice");
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.ritual_apoth_hp == 20, "Z2: T-0102 [A] -10 → 20 HP");
-        game_set_time_scale(&e.g, 5u, e.epoch); /* T-0132: ×5 — 120 с игры = 24 с реальных */
+        game_set_time_scale(&e.g, 1u, e.epoch); /* T-0141: таймер Апотекариона проверяем в ×1 */
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.ritual_quick_kind == 2 && e.g.marine.hp == 40u,
                 "Z2: T-0102 Апотекарион 20 HP — таймер пошёл, HP пока 40");
         t_check(&t, emu_ritual_remaining_ms(&e) > 118000.0 &&
                         emu_ritual_remaining_ms(&e) <= 120000.0,
                 "Z2: T-0103 Апотекарион 20 HP — ОСТАЛОСЬ 2:00 (120 с)");
-        t_frames(&t, 745, 0); /* T-0132: 24.8 с при ×5 = 124 с игры */
+        t_skip_ms(&t, 122000.0); /* T-0141: ×1 — 120 с игры = 120 с реальных */
         game_set_time_scale(&e.g, 1u, e.epoch);
         t_check(&t, e.g.marine.hp == 60u && e.g.progress.requisitionPoints == 88u &&
                         e.ritual_quick_kind == 0,
@@ -6532,7 +6558,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_shot(&t, "t0103_repair_choice");
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.ritual_repair_ar == 20, "Z4: T-0103 [A] -10 → 20 AR");
-        game_set_time_scale(&e.g, 5u, e.epoch); /* T-0132: ×5 — 120 с игры = 24 с реальных */
+        game_set_time_scale(&e.g, 1u, e.epoch); /* T-0141: таймер Ремонта проверяем в ×1 */
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.ritual_quick_kind == 1 && e.g.marine.armor == 10u,
                 "Z4: T-0103 — ремонт 20 AR: таймер пошёл, броня пока 10");
@@ -6543,7 +6569,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, zone_color_pixels(&e, 20, 148, 220, 164, EMU_COL_WHITE) > 0,
                 "Z4: T-0103 — таймер остатка на экране ритуала");
         t_shot(&t, "t0103_repair_timer");
-        t_frames(&t, 745, 0); /* T-0132: 24.8 с при ×5 = 124 с игры */
+        t_skip_ms(&t, 122000.0); /* T-0141: ×1 — 120 с игры = 120 с реальных */
         game_set_time_scale(&e.g, 1u, e.epoch);
         t_check(&t, e.g.marine.armor == 30u &&
                         e.g.progress.requisitionPoints == 188u &&
@@ -6587,7 +6613,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.ritual_card == 1 && e.ritual_cursor == 1 &&
                         e.ritual_apoth_hp == 10,
                 "Z5: T-0103 — карточка АПОТЕКАРИОНА (10 HP)");
-        game_set_time_scale(&e.g, 5u, e.epoch); /* T-0132: ×5 — 60 с игры = 12 с реальных */
+        game_set_time_scale(&e.g, 1u, e.epoch); /* T-0141: таймер процедуры проверяем в ×1 */
         t_tap(&t, SDLK_SPACE); /* НАЧАТЬ → таймер 60 с */
         t_check(&t, e.ritual_quick_kind == 2 && emu_ritual_active_kind(&e) == 2,
                 "Z5: T-0103 — Апотекарион запущен (kind=2)");
@@ -6650,7 +6676,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
         e.toast[0] = '\0';
-        t_frames(&t, 375, 0); /* T-0132: 12.5 с при ×5 = 62.5 с игры */
+        t_skip_ms(&t, 61000.0); /* T-0141: ×1 — 60 с игры = 60 с реальных */
         game_set_time_scale(&e.g, 1u, e.epoch);
         t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.hp == 50u &&
                         emu_busy_line(&e, bl, sizeof(bl)) == 0,
@@ -6670,7 +6696,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.ritual_card = 0;
         t_tap(&t, SDLK_SPACE); /* ST_MAIN → ST_LIST */
         t_tap(&t, SDLK_SPACE); /* карточка РЕМОНТА (cursor 0) */
-        game_set_time_scale(&e.g, 5u, e.epoch); /* T-0132: ×5 */
+        game_set_time_scale(&e.g, 1u, e.epoch); /* T-0141: таймер процедуры проверяем в ×1 */
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.ritual_quick_kind == 1 &&
                         emu_busy_line(&e, bl, sizeof(bl)) == 1 &&
@@ -6684,7 +6710,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z5: T-0103 — на Мостике строка «РЕМОНТ · 01:00»");
         t_shot(&t, "t0103_bridge_repair_busy");
         game_set_time_scale(&e.g, 1u, e.epoch);
-        t_frames(&t, 375, 0); /* T-0132: 12.5 с при ×5 = 62.5 с игры */
+        t_skip_ms(&t, 61000.0); /* T-0141: ×1 — 60 с игры = 60 с реальных */
         t_check(&t, e.ritual_quick_kind == 0 && e.g.marine.armor == 30u,
                 "Z5: T-0103 — ремонт завершён (+10 AR), боец свободен");
         WAH_PRINTF("selftest: Z5 T-0103 busy lock + bridge countdown=ok\n");
@@ -8024,7 +8050,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z12: T-0116 [C] ×12 — выбор упирается в 90 HP (недостающее 88 → 90)");
         emu_render(&e);
         t_shot(&t, "t0116_apoth_choice");
-        game_set_time_scale(&e.g, 5u, e.epoch); /* T-0132: ×5 — 9 мин игры = 108 с реальных */
+        game_set_time_scale(&e.g, 1u, e.epoch); /* T-0141: таймер 9 мин проверяем в ×1 */
         t_tap(&t, SDLK_SPACE); /* НАЧАТЬ: 90 HP → 9 мин игры */
         t_check(&t, e.ritual_quick_kind == 2 &&
                         emu_ritual_remaining_ms(&e) > 539000.0 &&
@@ -8032,7 +8058,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z12: T-0116 Апотекарион 90 HP — таймер 9:00 пошёл, HP пока 22");
         t_check(&t, emu_busy_line(&e, (char[48]){0}, 48) == 1,
                 "Z12: T-0116 — на время процедуры боец занят");
-        t_frames(&t, 3300, 0); /* T-0132: 110 с при ×5 = 550 с игры */
+        t_skip_ms(&t, 541000.0); /* T-0141: ×1 — 540 с игры = 540 с реальных */
         game_set_time_scale(&e.g, 1u, e.epoch);
         t_check(&t, e.g.marine.hp == 110u && e.g.progress.requisitionPoints == 81u &&
                         e.ritual_quick_kind == 0,

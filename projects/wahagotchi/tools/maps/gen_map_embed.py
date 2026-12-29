@@ -15,7 +15,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))  # projects/wahagotchi
 MAPS = os.path.join(ROOT, "maps")
 OUT_DIR = os.path.join(ROOT, "tools", "emu")
-DEFAULT_MAPS = ["tut3", "cm1", "orig4", "cmp01", "cmp03", "cm5"]  # T-0088: кампания
+# T-0141: кампания из 20 миссий (TZ_V9 §3) — 6 прежних + 14 самых больших карт.
+DEFAULT_MAPS = ["tut3", "cm1", "cmp01", "orig4", "cmp03", "cm5",
+                "cmp17", "cmp18", "cmp19", "cmp20", "hist4_2", "cmp09",
+                "hist3_4", "hist4_1", "cmp12", "cmp04", "hist3_3", "cmp10",
+                "cmp11", "hist2_4"]
 
 DIRS = {"N": 0, "E": 1, "S": 2, "W": 3}
 ZONE_KIND = {"room": "WAH_MAP_ZONE_ROOM", "exit": "WAH_MAP_ZONE_EXIT",
