@@ -136,43 +136,85 @@ static void test_bfs(void)
     }
 }
 
-static void test_autofire(void)
+static void test_manual_fire(void)
 {
     wah_game g;
     wah_walk w;
     wah_mission m;
     wah_battle b;
+    int wdmg;
+    uint16_t hp0;
 
     game_init(&g, 42u, 0u);
+    wdmg = (int)wah_combat_weapon(wah_marine_base_rank(&g.marine))->damage;
     CHECK(wah_walk_init(&w, &MAP) == 1);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 4, 1); /* T-0115: dx=3 — в LOS, в радиусе 3 */
+    put_mob(&m, 0, 4, 1); /* dx=3 — в LOS, в радиусе 3 */
     wah_battle_init(&b, &MAP, 1u);
     run_pinned(&b, &m, &w, &g, 10, 10, 1, 1, 4, 1);
     b.hp[0] = 500u;
 
-    /* T-0100: выстрел раз в 1.1 с по ближайшему в LOS. */
-    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 1, 4, 1); /* t=1010 */
-    CHECK(b.shots == 0);
-    run_pinned(&b, &m, &w, &g, 100, 10, 1, 1, 4, 1); /* t=1110 — 1.1 с */
-    CHECK(b.shots == 1);
-    CHECK(b.heat > 7.0 && b.heat < 9.0); /* +8 за выстрел, охлаждение 8/с */
-    CHECK(b.hp[0] == (uint16_t)(500 - wah_combat_weapon(wah_marine_base_rank(&g.marine))->damage));
-    CHECK(b.crits == 0); /* моб в видимости давно (> 0.3 с) */
-    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 1, 4, 1); /* t=2110 */
-    CHECK(b.shots == 1);
-    run_pinned(&b, &m, &w, &g, 100, 10, 1, 1, 4, 1); /* t=2210 — второй через 1.1 с */
-    CHECK(b.shots == 2);
+    /* T-0144: автобоя нет — без [B] цель целая, выстрелов нет. */
+    run_pinned(&b, &m, &w, &g, 3000, 100, 1, 1, 4, 1);
+    CHECK(b.shots == 0u);
+    CHECK(b.hp[0] == 500u);
+    CHECK(wah_battle_aim_active(&b) == 1); /* ползунок есть — цель в LOS */
 
-    /* T-0115: вне радиуса ствола (3 тайла) — молчит. */
+    /* Попадание x1, heat +8. */
+    b.heat = 0.0;
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
+    CHECK(b.shots == 1u);
+    CHECK(b.heat > 7.0 && b.heat < 9.0);
+    CHECK(b.hp[0] == (uint16_t)(500 - wdmg));
+    CHECK(b.crits == 0u);
+
+    /* ИДЕАЛ x1.5 (крит). */
+    hp0 = b.hp[0];
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_IDEAL) == 1);
+    CHECK(b.shots == 2u);
+    CHECK(b.crits == 1u);
+    CHECK(b.hp[0] == (uint16_t)(hp0 - (uint16_t)(wdmg * 3 / 2)));
+
+    /* Зацеп x0.5 (минимум 1). */
+    hp0 = b.hp[0];
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_GRAZE) == 1);
+    CHECK(b.shots == 3u);
+    CHECK(b.hp[0] == (uint16_t)(hp0 - (wdmg / 2 < 1 ? 1 : wdmg / 2)));
+
+    /* Промах: урона нет, но heat платится. */
+    hp0 = b.hp[0];
+    b.heat = 10.0;
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_MISS) == 1);
+    CHECK(b.shots == 4u);
+    CHECK(b.hp[0] == hp0);
+    CHECK(b.heat > 17.0); /* 10 - охлаждение + 8 за выстрел */
+
+    /* Ползунок: 0→100→0 за 2200 мс, центр 50. */
+    b.aim_ms = 0.0;
+    CHECK(wah_battle_aim_pos(&b) == 0.0);
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_MISS);
+    b.aim_ms = 550.0;
+    CHECK(wah_battle_aim_pos(&b) == 50.0);
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_IDEAL);
+    b.aim_ms = 620.0;
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_HIT);
+    b.aim_ms = 780.0;
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_GRAZE);
+    b.aim_ms = 1100.0;
+    CHECK(wah_battle_aim_pos(&b) == 100.0);
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_MISS);
+    b.aim_ms = 1650.0; /* обратный ход */
+    CHECK(wah_battle_aim_pos(&b) == 50.0);
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_IDEAL);
+
+    /* Вне радиуса ствола (3 тайла) — цели нет: ползунка нет, try_fire 0. */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 6, 4); /* dx=5 от (1,4) — вне радиуса 3 */
+    put_mob(&m, 0, 6, 4); /* dx=5 от (1,4) */
     wah_battle_init(&b, &MAP, 1u);
-    run_pinned(&b, &m, &w, &g, 1500, 100, 1, 4, 6, 4);
-    b.hp[0] = 500u;
-    CHECK(b.shots == 0);
-    run_pinned(&b, &m, &w, &g, 1200, 100, 1, 4, 4, 4); /* dx=3 — выстрел */
-    CHECK(b.shots >= 1);
+    run_pinned(&b, &m, &w, &g, 100, 10, 1, 4, 6, 4);
+    CHECK(wah_battle_aim_active(&b) == 0);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 0);
+    CHECK(b.shots == 0u);
 }
 
 static void test_overheat(void)
@@ -190,11 +232,11 @@ static void test_overheat(void)
     wah_battle_init(&b, &MAP, 1u);
     run_b(&b, &m, &w, &g, 10, 10, 1, 4);
     b.hp[0] = 1000u;
+    b.aim_ms = 550.0;
 
-    /* heat до 100 -> ПЕРЕГРЕВ 6 с (T-0100: выстрел раз в 1.1 с, heat +8). */
-    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 4, 4, 4); /* beam 1010 */
-    b.heat = 99.0;
-    run_pinned(&b, &m, &w, &g, 100, 10, 1, 4, 4, 4); /* выстрел на 1.1 с */
+    /* heat до 100 -> ПЕРЕГРЕВ 6 с (выстрел +8). */
+    b.heat = 96.0;
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
     CHECK(b.overheats == 1u);
     CHECK(b.heat == 100.0);
     CHECK(b.overheat_ms > 0.0 && b.overheat_ms <= WAH_BATTLE_OVERHEAT_MS);
@@ -202,15 +244,16 @@ static void test_overheat(void)
 
     /* Пока ПЕРЕГРЕВ — выстрелов нет. */
     shots0 = b.shots;
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 0);
     run_pinned(&b, &m, &w, &g, 5800, 100, 1, 4, 4, 4);
     CHECK(b.shots == shots0);
     CHECK(b.overheat_ms > 0.0);
     run_pinned(&b, &m, &w, &g, 300, 100, 1, 4, 4, 4);
     CHECK(b.overheat_ms == 0.0);
     CHECK(b.heat == 0.0);
-    /* после ПЕРЕГРЕВА автоогонь снова работает */
-    run_pinned(&b, &m, &w, &g, 1300, 100, 1, 4, 4, 4);
-    CHECK(b.shots > shots0);
+    /* после ПЕРЕГРЕВА ручной выстрел снова работает */
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
+    CHECK(b.shots == shots0 + 1u);
 }
 
 static void test_cooling(void)
@@ -255,8 +298,10 @@ static void test_cooling(void)
             run_pinned(&b, &m2, &w, &g, 100, 100, 1, 1, 4, 1);
         }
         CHECK(b.shots == 0);
+        /* T-0144: в «ОХЛАДИТЬ» ручной выстрел тоже не идёт. */
+        CHECK(wah_battle_try_fire(&b, &m2, &g, WAH_AIM_HIT) == 0);
         (void)wah_battle_toggle_cooling(&b);
-        run_pinned(&b, &m2, &w, &g, 1300, 100, 1, 1, 4, 1);
+        CHECK(wah_battle_try_fire(&b, &m2, &g, WAH_AIM_HIT) == 1);
         CHECK(b.shots >= 1);
     }
 }
@@ -438,22 +483,21 @@ static void test_crit(void)
     game_init(&g, 42u, 0u);
     wdmg = (int)wah_combat_weapon(wah_marine_base_rank(&g.marine))->damage;
     CHECK(wah_walk_init(&w, &MAP) == 1);
-    w.door_closed[0] = 1u; /* закрытая дверь режет LOS */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
-    put_mob(&m, 0, 6, 1); /* T-0115: d=3 от (3,1), за дверью (5,1) */
+    put_mob(&m, 0, 4, 1); /* dx=3 от (1,1) */
     wah_battle_init(&b, &MAP, 1u);
-    run_b(&b, &m, &w, &g, 10, 10, 3, 1);
+    run_b(&b, &m, &w, &g, 10, 10, 1, 1);
     b.hp[0] = 100u;
 
-    run_b(&b, &m, &w, &g, 1200, 100, 3, 1); /* ствол заряжен, цели не видно */
-    CHECK(b.shots == 0);
-    CHECK(b.beam_ms == WAH_BATTLE_BEAM_PERIOD_MS);
-
-    w.door_closed[0] = 0u; /* дверь открыта: моб вошёл в видимость */
-    wah_battle_update(&b, &m, &w, &g, 100.0, 3, 1);
-    CHECK(b.shots == 1);
-    CHECK(b.crits == 1u); /* окно крита 0.3 с */
-    CHECK(b.hp[0] == (uint16_t)(100 - 2 * wdmg));
+    /* T-0144: крит даёт ИДЕАЛ (x1.5), окно крита по видимости не считается. */
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_IDEAL) == 1);
+    CHECK(b.shots == 1u);
+    CHECK(b.crits == 1u);
+    CHECK(b.hp[0] == (uint16_t)(100 - wdmg * 3 / 2));
+    /* обычное попадание крит не даёт */
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
+    CHECK(b.shots == 2u);
+    CHECK(b.crits == 1u);
 }
 
 static void test_adjacent(void)
@@ -516,12 +560,15 @@ static void test_wall_blocks_shot(void)
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 5, 1);
     wah_battle_init(&b, &MAP, 1u);
-    run_pinned(&b, &m, &w, &g, 1200, 100, 2, 1, 5, 1);
+    run_pinned(&b, &m, &w, &g, 100, 100, 2, 1, 5, 1);
+    CHECK(wah_battle_aim_active(&b) == 1);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
     CHECK(b.shots >= 1u);
 }
 
 
-/* T-0115: лаг реакции по направлению (0/600/1200 мс) и дальность 3. */
+/* T-0115/T-0144: лаг реакции по направлению (0/600/1200 мс) отслеживается,
+ * дальность 3 тайла; выстрел — только ручной (try_fire), автобоя нет. */
 static void test_t0115_lag(void)
 {
     wah_game g;
@@ -534,61 +581,53 @@ static void test_t0115_lag(void)
     CHECK(WAH_BATTLE_RANGE_TILES == 3);
     CHECK(w.dir == WAH_MAP_DIR_E);
 
-    /* Спереди (цель на востоке, dx=3): лаг 0 — выстрел сразу. */
+    /* Спереди (цель на востоке, dx=3): лаг 0. */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 4, 4);
     wah_battle_init(&b, &MAP, 1u);
     run_pinned(&b, &m, &w, &g, 10, 10, 1, 4, 4, 4);
-    b.hp[0] = 500u;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    run_pinned(&b, &m, &w, &g, 10, 10, 1, 4, 4, 4);
     CHECK(b.contacted[0] == 1u);
     CHECK(b.react_ms[0] == 0.0);
-    CHECK(b.shots == 1);
-    /* Далее обычный интервал 1100 мс. */
-    run_pinned(&b, &m, &w, &g, 1000, 10, 1, 4, 4, 4);
-    CHECK(b.shots == 1);
-    run_pinned(&b, &m, &w, &g, 150, 10, 1, 4, 4, 4);
-    CHECK(b.shots == 2);
+    CHECK(b.shots == 0u); /* сам не стреляет */
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
+    CHECK(b.shots == 1u);
 
     /* Сбоку (цель строго на север от (1,4), facing E): лаг 600 мс. */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 1, 1);
     wah_battle_init(&b, &MAP, 1u);
     run_pinned(&b, &m, &w, &g, 10, 10, 1, 4, 1, 1);
-    b.hp[0] = 500u;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    run_pinned(&b, &m, &w, &g, 10, 10, 1, 4, 1, 1);
     CHECK(b.contacted[0] == 1u);
     CHECK(b.react_ms[0] >= 590.0 && b.react_ms[0] <= 600.0);
-    CHECK(b.shots == 0);
     run_pinned(&b, &m, &w, &g, 500, 10, 1, 4, 1, 1);
-    CHECK(b.shots == 0);
-    run_pinned(&b, &m, &w, &g, 150, 10, 1, 4, 1, 1);
-    CHECK(b.shots == 1);
+    CHECK(b.shots == 0u);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 0); /* лаг ещё идёт */
+    run_pinned(&b, &m, &w, &g, 100, 10, 1, 4, 1, 1);
+    CHECK(b.react_ms[0] == 0.0);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
+    CHECK(b.shots == 1u);
 
     /* Сзади (цель на западе от (4,4), facing E): лаг 1200 мс. */
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 1, 4);
     wah_battle_init(&b, &MAP, 1u);
     run_pinned(&b, &m, &w, &g, 10, 10, 4, 4, 1, 4);
-    b.hp[0] = 500u;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    run_pinned(&b, &m, &w, &g, 10, 10, 4, 4, 1, 4);
     CHECK(b.contacted[0] == 1u);
     CHECK(b.react_ms[0] >= 1190.0 && b.react_ms[0] <= 1200.0);
-    CHECK(b.shots == 0);
     run_pinned(&b, &m, &w, &g, 1050, 10, 4, 4, 1, 4);
-    CHECK(b.shots == 0);
-    run_pinned(&b, &m, &w, &g, 200, 10, 4, 4, 1, 4);
-    CHECK(b.shots == 1);
+    CHECK(b.shots == 0u);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 0); /* лаг ещё идёт */
+    run_pinned(&b, &m, &w, &g, 150, 10, 4, 4, 1, 4);
+    CHECK(b.react_ms[0] == 0.0);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
+    CHECK(b.shots == 1u);
 }
 
 int main(void)
 {
     test_los();
     test_bfs();
-    test_autofire();
+    test_manual_fire();
     test_overheat();
     test_cooling();
     test_movement();
