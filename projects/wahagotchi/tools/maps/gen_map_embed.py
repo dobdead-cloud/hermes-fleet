@@ -42,6 +42,12 @@ def c_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def c_arr(s):
+    # C99: строковый литерал > 4095 символов — -Woverlength-strings (сборка -pedantic
+    # падает на картах > 4095 клеток: 84x53, 81x66...). Пишем массивом символов.
+    return "{ " + ", ".join("'%s'" % c for c in s) + ", 0 }"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--maps", default=",".join(DEFAULT_MAPS))
@@ -99,7 +105,7 @@ def main():
         c.append("/* %s: %dx%d, морпехов %d, генокрадов %d, объектов %d, зон campaign %d */" % (
             m["id"], m["w"], m["h"], len(m["marines"]), len(m["aliens"]),
             len(m["objects"]), len(m["zones"])))
-        c.append("static const char map_rows_%s[] = %s;" % (m["id"], c_str(m["flat"])))
+        c.append("static const char map_rows_%s[] = %s;" % (m["id"], c_arr(m["flat"])))
     c.append("")
     c.append("static const wah_map_def MAPS[] = {")
     for m in maps:
