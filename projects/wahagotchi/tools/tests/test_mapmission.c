@@ -702,35 +702,44 @@ static void test_t0113(void)
     CHECK(wah_mission_goal_lore(21, WAH_GOAL_POINT_EXAMINE) == NULL);
     CHECK(wah_mission_goal_lore(1, WAH_GOAL_POINT_NONE) == NULL);
 
-    /* T-0141: выдача реликвий по номеру миссии выключена до T-0146:
-     * relic == -1 на любой миссии, reward_relic_guaranteed/roll == 0. */
-    for (k = 0; k < 200; k++) {
+    /* T-0146 (TZ_V10 §1D): реликвии тира 4 за миссии 11..20 + pity.
+     * Миссии 1..10 — без реликвии (relic == -1, броска нет). */
+    for (k = 0; k < 100; k++) {
         wah_game g;
         wah_mission m;
         wah_mission_reward rw;
+        int no = k % 10 + 1;
 
         game_init(&g, 5000u + (uint64_t)k, 0u);
-        CHECK(wah_mission_init(&m, &TEST_MAP, 1, (uint32_t)(k + 1)) == 1);
+        CHECK(wah_mission_init(&m, &TEST_MAP, no, (uint32_t)(k + 1)) == 1);
         m.mission_done = 1u;
         CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
         CHECK(m.reward_relic_guaranteed == 0u);
         CHECK(m.reward_relic_roll == 0u);
         CHECK(rw.relic == -1);
+        CHECK(g.progress.missionRelicTries[no - 1] == 0u);
     }
-    /* Миссия 3 (реликвия) — та же выключенная выдача. */
-    {
+    /* Миссии 11..20: бросок есть, реликвия — строго своя по номеру миссии. */
+    for (k = 0; k < 100; k++) {
         wah_game g;
         wah_mission m;
         wah_mission_reward rw;
+        int no = k % 10 + 11;
+        int idx = wah_mission_relic_index((uint8_t)no);
 
-        game_init(&g, 777u, 0u);
-        CHECK(wah_mission_init(&m, &FAR_MAP, 3, 31u) == 1);
-        CHECK(m.goal == WAH_GOAL_OBJECT_EXIT);
+        game_init(&g, 6000u + (uint64_t)k, 0u);
+        CHECK(wah_mission_init(&m, &TEST_MAP, no, (uint32_t)(k + 7)) == 1);
         m.mission_done = 1u;
         CHECK(wah_mission_grant_reward(&m, &g, &rw) == 1);
-        CHECK(m.reward_relic_guaranteed == 0u);
-        CHECK(m.reward_relic_roll == 0u);
-        CHECK(rw.relic == -1);
+        CHECK(m.reward_relic_roll >= 1u && m.reward_relic_roll <= 100u);
+        CHECK(rw.relic == -1 || rw.relic == idx);
+        if (rw.relic == idx) {
+            CHECK(g.progress.missionRelicTries[no - 1] == 0u);
+            CHECK(wah_relic_has(&g.progress, (uint8_t)idx) == 1);
+        } else {
+            CHECK(g.progress.missionRelicTries[no - 1] == 1u);
+            CHECK(wah_relic_count_tier(&g.progress, 4u) == 0u);
+        }
     }
 }
 

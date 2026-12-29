@@ -1535,6 +1535,48 @@ int wah_mission_kill_mob_at(wah_mission *m, int x, int y)
     return 1;
 }
 
+/* T-0146 (TZ_V10 §1D): реликвия тира 4 по номеру миссии — миссии 11..20,
+ * по одной на миссию; миссии 1..10 без реликвии (-1). */
+int wah_mission_relic_index(uint8_t mission_no)
+{
+    switch (mission_no) {
+    case 11u: return 31; /* Фрагмент доспеха Данте */
+    case 12u: return 32; /* Перо из крыла Примарха */
+    case 13u: return 39; /* Реликвия Первого Капитана */
+    case 14u: return 37; /* Кристалл Астрономикона */
+    case 15u: return 38; /* Хроника Девятого легиона */
+    case 16u: return 35; /* Знамя Осады Терры */
+    case 17u: return 33; /* Энкармин-осколок */
+    case 18u: return 34; /* Посмертная маска Героя */
+    case 19u: return 36; /* Саркофаг Фуриозо */
+    case 20u: return 30; /* Слеза Сангвиния */
+    default: return -1;
+    }
+}
+
+/* T-0146: шанс реликвии за миссию 11..20: pity 25/50/75/100 % по числу
+ * неудачных попыток (missionRelicTries[m-1]) + бонусы реликвий «шанс найти
+ * реликвию в миссиях» (п.п.), итог ≤ 100. */
+int wah_mission_relic_chance(const wah_progress *p, uint8_t mission_no)
+{
+    int tries;
+    int chance;
+
+    if (p == NULL || mission_no < 11u || mission_no > 20u) {
+        return 0;
+    }
+    tries = (int)p->missionRelicTries[mission_no - 1u];
+    if (tries > 3) {
+        tries = 3;
+    }
+    chance = 25 * (tries + 1);
+    chance += wah_relic_chance_sum(p, WCH_RP_RELIC_FIND_MISSION_PCT);
+    if (chance > 100) {
+        chance = 100;
+    }
+    return chance;
+}
+
 int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
                              wah_mission_reward *out)
 {
@@ -1542,7 +1584,6 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
     int req;
     int xp;
     int relic = -1;
-    uint8_t tier = 0u;
 
     if (out != NULL) {
         out->req = 0;
@@ -1574,12 +1615,31 @@ int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
         };
         xp = (int)wah_progression_award_xp(g, (uint32_t)mission_xp[no - 1]);
     }
-    /* T-0141: выдачу реликвий по номеру миссии в этой задаче выключили
-     * (relic = -1); включит T-0146 (тир 4 за миссии 11..20 + pity). */
-    (void)tier;
+    /* T-0146 (TZ_V10 §1D): реликвия тира 4 за миссии 11..20, по одной на
+     * миссию; шанс 25/50/75/100 % с pity (missionRelicTries[20] в сейве);
+     * уже есть — не падает и счётчик не трогаем; после выпадения — сброс. */
     m->reward_relic_guaranteed = 0u;
     m->reward_relic_roll = 0u;
-    relic = -1;
+    {
+        int ridx = wah_mission_relic_index((uint8_t)no);
+
+        if (ridx >= 0 && !wah_relic_has(&g->progress, (uint8_t)ridx)) {
+            int chance = wah_mission_relic_chance(&g->progress, (uint8_t)no);
+            uint32_t roll = ms_rand(m) % 100u + 1u;
+
+            m->reward_relic_roll = (uint8_t)roll;
+            if (chance >= 100) {
+                m->reward_relic_guaranteed = 1u;
+            }
+            if (roll <= (uint32_t)chance) {
+                wah_progression_add_relic(g, (uint8_t)ridx);
+                relic = ridx;
+                g->progress.missionRelicTries[no - 1] = 0u;
+            } else if (g->progress.missionRelicTries[no - 1] < 3u) {
+                g->progress.missionRelicTries[no - 1]++;
+            }
+        }
+    }
     /* TH как в бою: +0.05 TH за фраг (T-0112, SRC_FRAG). T-0117: сброс RG за победу отменён. */
     if (m->kills > 0u) {
         wah_curse_add_thirst_centi_src(g, (int)m->kills * 5, WAH_CURSE_SRC_FRAG);

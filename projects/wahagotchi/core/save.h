@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #ifndef WAH_SAVE_VERSION
-#define WAH_SAVE_VERSION 9u /* T-0141: missionsDone uint32 (20 миссий) */
+#define WAH_SAVE_VERSION 10u /* T-0146: missionRelicTries[20] */
 #endif
 
 struct wah_game;

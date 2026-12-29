@@ -2,6 +2,7 @@
 #define WAH_MAPMISSION_H
 
 #include "mapwalk.h"
+#include "model.h"
 
 struct wah_game;
 
@@ -246,19 +247,23 @@ uint32_t wah_mission_seed_mix(uint64_t clock_ms, uint32_t mission_no,
 /* Бой на карте идёт: волна HUNT или засада (автоогонь/ближний бой). */
 int wah_mission_combat_active(const wah_mission *m);
 
-/* T-0095: награда за выполненную миссию (один раз, после mission_done).
- * Реквизиция 20 + 12*(N-1) = 20..80 за миссию; XP 25/50/80/120/170/250
- * (T-0113, через wah_progression_award_xp — с множителями/бонусом реликвии),
- * реликвия — из тира по номеру миссии (1-2 -> тир 1, 3-4 -> тир 2, 5 -> тир 3,
- * 6 -> тир 4; нет свободной — -1). T-0113: гарантия только в миссии с целью-
- * реликвией (OBJECT_EXIT), у остальных шанс 15% (d100). TH: +0.1 за фраг (как в
- * бою); RG: -4 (сброс за победу, как victory_delta на радаре).
+/* T-0095/T-0146: награда за выполненную миссию (один раз, после mission_done).
+ * Реквизиция 20 + 12*(N-1) = 20..80 за миссию; XP по таблице T-0113/T-0141
+ * (25..2140, через wah_progression_award_xp — с множителями/бонусом реликвии);
+ * реликвия (TZ_V10 §1D): только миссии 11..20 — своя реликвия тира 4 по
+ * таблице TZ, шанс 25/50/75/100 % (pity, missionRelicTries), уже есть — не
+ * падает; миссии 1..10 — без реликвии (-1). TH: +0.05 за фраг (T-0112);
+ * RG за победу не сбрасывается (T-0117).
  * Возвращает 1 — награда выдана сейчас; 0 — не выполнена/уже выдана. */
 typedef struct {
     int req;
     int xp;
     int relic; /* индекс выданной реликвии или -1 */
 } wah_mission_reward;
+/* T-0146 (TZ_V10 §1D): реликвия тира 4 по номеру миссии (11..20 → индекс
+ * реликвии, 1..10 → -1); шанс 25/50/75/100 % с pity + бонусы реликвий, ≤ 100. */
+int wah_mission_relic_index(uint8_t mission_no);
+int wah_mission_relic_chance(const wah_progress *p, uint8_t mission_no);
 int wah_mission_grant_reward(wah_mission *m, struct wah_game *g,
                              wah_mission_reward *out);
 

@@ -351,6 +351,7 @@ uint8_t wah_progression_roll_tier(wah_game *g, const uint8_t weights[4])
 int wah_progression_grant_relic_tier(wah_game *g, uint8_t tier)
 {
     uint8_t t;
+    uint8_t pool;
     uint8_t pass;
     uint8_t lo;
     uint8_t hi;
@@ -367,12 +368,15 @@ int wah_progression_grant_relic_tier(wah_game *g, uint8_t tier)
     } else {
         t = 1u;
     }
-    for (pass = 0u; pass < 4u; pass++) {
+    /* T-0146: тир 4 падает только в миссиях 11..20 (и Перо с Патриарха),
+     * поэтому запасной выбор среди тиров 1..3 не уходит в тир 4. */
+    pool = (t == 4u) ? 4u : 3u;
+    for (pass = 0u; pass < pool; pass++) {
         uint8_t open = tier_open_count(g->marine.level);
         if (pass == 0u) {
             try_tier = t;
         } else {
-            try_tier = (uint8_t)(((t - 1u + pass) % 4u) + 1u);
+            try_tier = (uint8_t)(((t - 1u + pass) % pool) + 1u);
         }
         if (try_tier > open) {
             continue;

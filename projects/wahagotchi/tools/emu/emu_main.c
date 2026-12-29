@@ -7503,8 +7503,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                     "Z9: T-0113 — XP миссии по таблице 25..250");
         }
 
-        /* 7) T-0141: награда-реликвия за миссию выключена до T-0146 (relic = -1,
-         * ни гарантии, ни броска d100), даже на relic-цели (cmp01 = миссия 3). */
+        /* 7) T-0146: реликвии тира 4 за миссии 11..20, pity 25/50/75/100 %;
+         * миссии 1..10 — без реликвии. */
         {
             wah_game g;
             wah_mission m;
@@ -7521,8 +7521,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, wah_mission_grant_reward(&m, &g, &rw) == 1 &&
                             m.reward_relic_guaranteed == 0u &&
                             m.reward_relic_roll == 0u && rw.relic == -1,
-                    "Z9: T-0141 — реликвия за миссию выключена (relic = -1, до T-0146)");
-            for (k = 1; k <= 20; k++) {
+                    "Z9: T-0146 — миссия 3: реликвии нет (миссии 1..10 без реликвии)");
+            for (k = 1; k <= 10; k++) {
                 wah_game gk;
                 wah_mission mk;
                 wah_mission_reward rwk;
@@ -7534,13 +7534,36 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 mk.rng = (uint32_t)(k + 1);
                 rwk.relic = -1;
                 if (wah_mission_grant_reward(&mk, &gk, &rwk) != 1 ||
-                    mk.reward_relic_guaranteed != 0u ||
-                    mk.reward_relic_roll != 0u || rwk.relic != -1) {
+                    mk.reward_relic_roll != 0u || rwk.relic != -1 ||
+                    gk.progress.missionRelicTries[k - 1] != 0u) {
                     bad++;
                 }
             }
             t_check(&t, bad == 0,
-                    "Z9: T-0141 — все 20 миссий: награда-реликвия выключена");
+                    "Z9: T-0146 — все 10 миссий 1..10: реликвии нет");
+            /* 4-я попытка (tries=3) — 100 %: своя реликвия миссии 12 (Перо). */
+            game_init(&g, 445u, 0u);
+            memset(&m, 0, sizeof(m));
+            m.mission_no = 12u;
+            m.mission_done = 1u;
+            m.rng = 99u;
+            g.progress.missionRelicTries[11] = 3u;
+            rw.relic = -1;
+            t_check(&t, wah_mission_grant_reward(&m, &g, &rw) == 1 &&
+                            rw.relic == (int)wah_mission_relic_index(12u) &&
+                            m.reward_relic_guaranteed == 1u &&
+                            wah_relic_has(&g.progress, WCH_RELIC_FEATHER_IDX) == 1 &&
+                            g.progress.missionRelicTries[11] == 0u,
+                    "Z9: T-0146 — миссия 12: 4-я попытка 100 %, Перо, счётчик сброшен");
+            /* Уже есть — не падает. */
+            memset(&m, 0, sizeof(m));
+            m.mission_no = 12u;
+            m.mission_done = 1u;
+            m.rng = 100u;
+            rw.relic = -1;
+            t_check(&t, wah_mission_grant_reward(&m, &g, &rw) == 1 &&
+                            rw.relic == -1 && g.progress.missionRelicTries[11] == 0u,
+                    "Z9: T-0146 — Перо уже есть: не падает второй раз");
         }
         WAH_PRINTF("selftest: Z9 T-0113 lore-goals/ambush0.8-1.4/xp25-250/relic15=ok\n");
     }

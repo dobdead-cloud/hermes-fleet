@@ -54,7 +54,6 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
 {
     uint8_t r;
     uint8_t h;
-    uint8_t level;
     uint32_t rngv;
     uint32_t kills;
     uint32_t ar_dmg;
@@ -81,7 +80,6 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
         h = 3u;
     }
     r = wah_marine_base_rank(&g->marine);
-    level = g->marine.level;
     rank_before = g->marine.rank;
     is_dc = (rank_before == WAH_RANK_DEATH_COMPANY) ? 1u : 0u;
 
@@ -142,13 +140,6 @@ void wah_patrol_complete_ex(wah_game *g, uint8_t offline)
             weights[0] = 40u;
             weights[1] = 40u;
             weights[2] = 20u;
-        }
-        if (level >= 15u) {
-            int t4bonus = wah_relic_param_sum(&g->progress, WCH_RP_TIER4_LOOT_BONUS_PCT);
-            if (t4bonus < 0) {
-                t4bonus = 0;
-            }
-            weights[3] = (uint8_t)(15 + t4bonus);
         }
         tier = wah_progression_roll_tier(g, weights);
         if (tier >= 1u) {

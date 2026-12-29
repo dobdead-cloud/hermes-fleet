@@ -260,6 +260,9 @@ static void write_progress(wr_t *w, const wah_progress *p)
     w_u16(w, p->ritualArtCount);
     w_u16(w, p->dayOrdersDone);
     w_u32(w, p->missionsDone); /* T-0141: 20 бит */
+    for (i = 0u; i < 20u; i++) {
+        w_u8(w, p->missionRelicTries[i]); /* T-0146: pity 20 миссий */
+    }
 }
 
 static void read_progress(rd_t *r, wah_progress *p, uint8_t save_ver)
@@ -285,6 +288,12 @@ static void read_progress(rd_t *r, wah_progress *p, uint8_t save_ver)
         p->missionsDone = r_u32(r);
     } else {
         p->missionsDone = (uint32_t)r_u8(r);
+    }
+    /* T-0146: счётчик pity попыток реликвий миссий — только с v10. */
+    if (save_ver >= 10u) {
+        for (i = 0u; i < 20u; i++) {
+            p->missionRelicTries[i] = r_u8(r);
+        }
     }
 }
 
@@ -589,8 +598,9 @@ int save_deserialize(wah_game *g, const uint8_t *buf, size_t len)
         return -3;
     }
     save_ver = buf[4];
-    if (save_ver != (uint8_t)WAH_SAVE_VERSION && save_ver != 8u) {
+    if (save_ver != (uint8_t)WAH_SAVE_VERSION && save_ver != 8u && save_ver != 9u) {
         /* T-0141: принимаем v9 и v8 (миграция missionsDone uint8 -> uint32);
+         * T-0146: v10 — то же плюс missionRelicTries[20] (нули для старых);
          * прочие версии — чистый сброс, новый Скаут */
         save_reset_game(g);
         return -4;

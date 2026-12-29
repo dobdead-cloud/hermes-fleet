@@ -261,11 +261,13 @@ static void radar_complete_normal(wah_game *g)
             uint8_t weights[4] = {0u, 0u, 0u, 0u};
             uint8_t open = wah_progression_relic_tier_open_level(level);
             uint8_t tier;
-            if (open >= 4u) {
-                weights[0] = 28u;
-                weights[1] = 28u;
-                weights[2] = 29u;
-                weights[3] = 15u;
+            if (open >= 3u) {
+                /* T-0146: тир 4 из радара убран (только миссии 11..20 и Перо с
+                 * Патриарха); пул 1..3 — 33/33/34. */
+                weights[0] = 33u;
+                weights[1] = 33u;
+                weights[2] = 34u;
+                weights[3] = 0u;
             } else {
                 uint8_t i;
                 uint8_t share = (uint8_t)(100u / open);

@@ -22,7 +22,7 @@
 #define WAH_NAME_COUNT 24
 #define WAH_MEMORIAL_MAX 12
 #define WAH_CHRONICLE_MAX 24
-#define WAH_SAVE_VERSION 9u /* T-0141: missionsDone uint32 (20 миссий) */
+#define WAH_SAVE_VERSION 10u /* T-0146: missionRelicTries[20] (pity реликвий миссий) */
 
 typedef enum {
     WAH_RANK_SCOUT = 0,
@@ -96,6 +96,7 @@ typedef struct {
     uint16_t ritualArtCount;
     uint16_t dayOrdersDone;
     uint32_t missionsDone;     /* T-0141: битовая маска пройденных миссий 1..20 */
+    uint8_t missionRelicTries[20]; /* T-0146: неудачных попыток реликвии миссии 11..20 (pity) */
 } wah_progress;
 
 extern const uint32_t wah_level_xp[WAH_LEVEL_MAX];
