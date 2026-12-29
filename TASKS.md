@@ -1782,7 +1782,7 @@ Issue: #111
 
 Критерий приёмки: скрипт генерит `docs/BALANCE.md`, инварианты проходят на текущих числах, отчёт `reports/T-0147.md`.
 
-### T-0148 | agent: vm | status: todo
+### T-0148 | agent: vm | status: doing (взято 29.12 08:25 UTC, worker:vm)
 
 Issue: #112
 
