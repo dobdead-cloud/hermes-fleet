@@ -1701,7 +1701,7 @@ Issue: #104
 
 Критерий приёмки: selftest PASS; миссия 1 = 2 точки; ТРЕВОГА в HUD; при 100 волна; провала по времени нет; отчёт `reports/T-0140.md`.
 
-### T-0141 | agent: vm | status: todo (TTL 2 ч 29.12: doing со 08:05 UTC без движения; тик 3 — 4eb7a7a/dbad771, selftest fails=48; тик 4 — emu_main.c)
+### T-0141 | agent: vm | status: doing (тик 4 с 10:07 UTC 29.12; тик 3 — 4eb7a7a/dbad771, selftest fails=48; тик 4 — emu_main.c)
 
 Issue: #105
 
