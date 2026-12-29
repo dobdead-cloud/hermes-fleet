@@ -1725,7 +1725,7 @@ Issue: #106
 
 Критерий приёмки: тесты формул; selftest PASS; проверка независимости HP/урона от m/ранга; отчёт `reports/T-0142.md`.
 
-### T-0143 | agent: vm | status: todo
+### T-0143 | agent: vm | status: doing
 
 Issue: #107
 
