@@ -1772,7 +1772,7 @@ Issue: #110
 
 Критерий приёмки: тесты pity-последовательности, выдачи конкретной реликвии, «уже есть — не падает»; selftest PASS; отчёт `reports/T-0146.md`.
 
-### T-0147 | agent: vm | status: review
+### T-0147 | agent: vm | status: done (ревью: принято — 29.12 на VM из 7b3226f bench.py 140 строк / 4 инварианта / 0 провалов, rc=0; детектор проверен подменённым дампом bite_max 40 → fails=1 rc=1; docs/BALANCE.md и reports/T-0147.md сверены; core/ и maps/ не тронуты)
 
 Issue: #111
 
