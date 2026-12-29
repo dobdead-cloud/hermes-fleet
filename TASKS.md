@@ -1715,7 +1715,7 @@ Issue: #105
 
 Критерий приёмки: selftest PASS; `emu_mission_map` 1..20 не NULL; гейты по обоим условиям (в ×1) и обход в ×5; heal/repair 0 с в ×5; сейв 20 бит round-trip; старый v3 читается; отчёт `reports/T-0141.md`.
 
-### T-0142 | agent: vm | status: review (сдана 29.12 20:50 MSK, тик 4; test_t0142 300/0, selftest PASS fails=0/2358, юнит-тесты 32/32)
+### T-0142 | agent: vm | status: done (ревью: принято — 29.12 на VM из 55e5d0c test_t0142 300/0, юнит-тесты 32/32, selftest PASS fails=0/2358; формулы TZ_V10 §1C сверены с core/balance.c; HP 30 и укус 8–12 — константы, скейла от m нет)
 
 Issue: #106
 
