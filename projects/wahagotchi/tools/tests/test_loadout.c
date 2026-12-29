@@ -547,30 +547,29 @@ static void test_battle_scout(void)
         m.mobs[0].y = 1u;
     }
     CHECK(b.shots == 0);
-    CHECK(b.beam_ms >= 600.0); /* ствол заряжен и ждёт */
+    /* T-0144: автобоя нет; вне радиуса цели нет — ползунка нет, [B] молчит. */
+    CHECK(wah_battle_aim_active(&b) == 0);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_IDEAL) == 0);
 
-    /* Цель на дистанции 3 (4,1): крит в окне 300 мс — 16*2 = 32. */
+    /* Цель на дистанции 3 (4,1): ИДЕАЛ — 16×1.5 = 24. */
     m.mobs[0].x = 4u;
     m.mobs[0].y = 1u;
-    b.vis[0] = 0u;
-    b.vis_ms[0] = 0.0;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    CHECK(wah_battle_aim_active(&b) == 1);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_IDEAL) == 1);
     CHECK(b.shots == 1);
     CHECK(b.crits == 1u);
-    CHECK(b.hp[0] == 68u);
+    CHECK(b.hp[0] == 76u); /* 100 − 24 */
     CHECK(b.heat == 6.0);
 
-    /* Вне окна крита (>300 мс): урон 16. */
+    /* Обычное попадание: урон 16. */
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
-    b.vis_ms[0] = 400.0;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
     CHECK(b.shots == 1 && b.crits == 0u);
     CHECK(b.hp[0] == 84u);
 }
@@ -597,12 +596,11 @@ static void test_battle_bolter_burst(void)
     put_mob(&m, 0, 4, 1, 30); /* T-0115: дистанция 3 — предел радиуса */
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
-    b.vis_ms[0] = 400.0;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
     CHECK(b.shots == 1 && b.hp[0] == 78u && b.heat == 9.0);
 
-    /* Штурмболтер: очередь 2 (18 урона ×2, нагрев 5 ×2). */
+    /* Штурмболтер: очередь 2 (18 урона ×2, нагрев 5 ×2); точность очереди
+     * заморожена на [B] — оба выстрела попаданием. */
     CHECK(wah_loadout_equip(&lo, WAH_LSLOT_MAIN, WAH_W_STORM_BOLTER) == 1);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
@@ -611,12 +609,19 @@ static void test_battle_bolter_burst(void)
     put_mob(&m, 0, 4, 1, 30); /* T-0115: радиус 3 */
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
-    b.vis_ms[0] = 400.0;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
+    CHECK(b.shots == 1 && b.burst_left == 1);
+    CHECK(b.burst_acc == (uint8_t)WAH_AIM_HIT);
+    CHECK(b.hp[0] == 82u); /* 100 − 18 */
+    /* storm bolter — залп: w_burst_ms 0, второй выстрел в том же тике. */
+    CHECK(b.w_burst_ms == 0);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    m.mobs[0].x = 4u;
+    m.mobs[0].y = 1u;
     CHECK(b.shots == 2);
+    CHECK(b.burst_left == 0);
     CHECK(b.hp[0] == 64u);
-    CHECK(b.heat == 10.0);
+    CHECK(b.heat > 8.0 && b.heat <= 10.0);
 }
 
 static void test_battle_relics(void)
@@ -652,9 +657,7 @@ static void test_battle_relics(void)
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
-    b.vis_ms[0] = 400.0;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
     CHECK(b.hp[0] == 84u); /* 100 − 16 */
 
     /* Нагрев -50%: 6 -> 3. */
@@ -666,9 +669,7 @@ static void test_battle_relics(void)
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
-    b.vis_ms[0] = 400.0;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_HIT) == 1);
     CHECK(b.shots == 1 && b.heat == 3.0);
 
     /* T-0127: охлаждение +20% (8 -> 9.6/с) и нагрев −15%; 50 − 9.6 = 40.4 */
@@ -692,31 +693,34 @@ static void test_battle_relics(void)
     }
     CHECK(b2.heat > 41.5 && b2.heat < 42.5);
 
-    /* T-0127: Грозовой коготь +12% окна крита: crit_ms 300 → 336; при
-     * vis_ms 320 выстрел критом (без реликвии — обычный). */
+    /* T-0127/T-0144: Грозовой коготь +12% окна крита: crit_ms 300 → 336 —
+     * теперь это ширина окна ИДЕАЛА: 5 % → 5.6 %; при позиции ползунка
+     * 55.3 % с реликвией ИДЕАЛ, без — обычное попадание. */
     wah_loadout_relic_effect(&p, 26, &re);
     wah_battle_init(&b, &MAP, 1u);
     wah_battle_apply_loadout(&b, &lo, &re);
     CHECK(b.crit_ms > 335.0 && b.crit_ms < 337.0);
+    CHECK(wah_battle_aim_ideal_pct(&b) > 5.55 && wah_battle_aim_ideal_pct(&b) < 5.65);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b, &m, 0, 100);
-    (void)wah_battle_update(&b, &m, &w, &g, 1.0, 1, 1);
-    b.vis_ms[0] = 320.0;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    (void)wah_battle_update(&b, &m, &w, &g, 1.0, 1, 1);
-    CHECK(b.shots == 1 && b.crits == 1u && b.hp[0] == 68u);
-    /* без реликвии при том же vis_ms 320 крита нет */
+    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    b.aim_ms = 608.3; /* позиция 55.3 % */
+    CHECK(wah_battle_aim_acc(&b) == WAH_AIM_IDEAL);
+    CHECK(wah_battle_try_fire(&b, &m, &g, wah_battle_aim_acc(&b)) == 1);
+    CHECK(b.shots == 1 && b.crits == 1u && b.hp[0] == 76u); /* 100 − 24 */
+    /* без реликвии при той же позиции — попадание */
     memset(&re, 0, sizeof(re));
     wah_battle_init(&b2, &MAP, 1u);
     wah_battle_apply_loadout(&b2, &lo, &re);
+    CHECK(wah_battle_aim_ideal_pct(&b2) == WAH_BATTLE_AIM_IDEAL_PCT);
     CHECK(wah_mission_init(&m, &MAP, 1, 1u) == 1);
     put_mob(&m, 0, 4, 1, 30);
     fix_mob(&b2, &m, 0, 100);
-    (void)wah_battle_update(&b2, &m, &w, &g, 1.0, 1, 1);
-    b2.vis_ms[0] = 320.0;
-    b2.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    (void)wah_battle_update(&b2, &m, &w, &g, 1.0, 1, 1);
+    (void)wah_battle_update(&b2, &m, &w, &g, 10.0, 1, 1);
+    b2.aim_ms = 608.3;
+    CHECK(wah_battle_aim_acc(&b2) == WAH_AIM_HIT);
+    CHECK(wah_battle_try_fire(&b2, &m, &g, wah_battle_aim_acc(&b2)) == 1);
     CHECK(b2.shots == 1 && b2.crits == 0u && b2.hp[0] == 84u);
 
     /* Броня -10%: урон генокрада (8..12) меньше, тот же seed. */
@@ -873,12 +877,13 @@ static void test_battle_heavy_t0115(void)
     fix_mob(&b, &m, 0, 500);
     (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
     b.hp[0] = 500u;
-    b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-    (void)wah_battle_update(&b, &m, &w, &g, 10.0, 1, 1);
+    /* T-0144: ручной выстрел ИДЕАЛОМ — 26×1.5 = 39; точность уходит в очередь. */
+    CHECK(wah_battle_try_fire(&b, &m, &g, WAH_AIM_IDEAL) == 1);
     CHECK(b.shots == 1);
     CHECK(b.heat == 20.0);
     CHECK(b.burst_left == 1);
-    CHECK(b.hp[0] == (uint16_t)(500u - 52u)); /* первый в окне крита: 26×2 */
+    CHECK(b.burst_acc == (uint8_t)WAH_AIM_IDEAL);
+    CHECK(b.hp[0] == (uint16_t)(500u - 39u));
 
     /* Второй выстрел очереди — через 600 мс, не раньше. */
     for (int i = 0; i < 59; i++) {
@@ -892,7 +897,7 @@ static void test_battle_heavy_t0115(void)
     m.mobs[0].y = 1u;
     CHECK(b.shots == 2);
     CHECK(b.burst_left == 0);
-    CHECK(b.hp[0] == (uint16_t)(500u - 78u)); /* 52 (крит) + 26 (вне окна) */
+    CHECK(b.hp[0] == (uint16_t)(500u - 78u)); /* 39 (ИДЕАЛ) + 39 (очередь, та же точность) */
     CHECK(b.heat > 30.0 && b.heat <= 40.0);
 }
 
