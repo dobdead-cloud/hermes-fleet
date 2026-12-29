@@ -1762,7 +1762,7 @@ Issue: #109
 
 Критерий приёмки: тесты на каждый перк; selftest PASS; отчёт `reports/T-0145.md`.
 
-### T-0146 | agent: vm | status: todo
+### T-0146 | agent: vm | status: doing
 
 Issue: #110
 
