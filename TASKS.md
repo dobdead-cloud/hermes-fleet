@@ -1701,7 +1701,7 @@ Issue: #104
 
 Критерий приёмки: selftest PASS; миссия 1 = 2 точки; ТРЕВОГА в HUD; при 100 волна; провала по времени нет; отчёт `reports/T-0140.md`.
 
-### T-0141 | agent: vm | status: todo
+### T-0141 | agent: vm | status: doing (взято 29.12 08:05 UTC, worker:vm)
 
 Issue: #105
 
