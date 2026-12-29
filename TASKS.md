@@ -1691,7 +1691,7 @@ Issue: #103
 
 Формат сдачи: TASKS.md → review, метка Issue status:review, комментарий-отчёт в Issue.
 
-### T-0140 | agent: vm | status: hold
+### T-0140 | agent: vm | status: todo
 
 Issue: #104
 
@@ -1725,7 +1725,7 @@ Issue: #106
 
 Критерий приёмки: тесты формул; selftest PASS; проверка независимости HP/урона от m/ранга; отчёт `reports/T-0142.md`.
 
-### T-0143 | agent: vm | status: hold
+### T-0143 | agent: vm | status: todo
 
 Issue: #107
 
@@ -1751,7 +1751,7 @@ Issue: #108
 
 Критерий приёмки: selftest PASS; тесты: ideal ×1.5, hit ×1, graze ×0.5, miss 0, heat на промахе, мили-зона без стрельбы; скрин ползунка; отчёт `reports/T-0144.md`.
 
-### T-0145 | agent: vm | status: hold
+### T-0145 | agent: vm | status: todo
 
 Issue: #109
 
@@ -1762,7 +1762,7 @@ Issue: #109
 
 Критерий приёмки: тесты на каждый перк; selftest PASS; отчёт `reports/T-0145.md`.
 
-### T-0146 | agent: vm | status: hold
+### T-0146 | agent: vm | status: todo
 
 Issue: #110
 
@@ -1772,7 +1772,7 @@ Issue: #110
 
 Критерий приёмки: тесты pity-последовательности, выдачи конкретной реликвии, «уже есть — не падает»; selftest PASS; отчёт `reports/T-0146.md`.
 
-### T-0147 | agent: vm | status: hold
+### T-0147 | agent: vm | status: todo
 
 Issue: #111
 
