@@ -248,6 +248,46 @@ static void test_slots_and_wave(void)
     CHECK(mm.mob_count <= (int)WAH_MAP_MAX_ALIENS);
 }
 
+/* T-0142 (TZ_V10 §1C, слово владельца 28.12 «генокрады не становятся сильнее —
+ * их становится больше»): HP и укус врага не зависят от номера миссии/ранга.
+ * Прогон по всем 20 миссиям: у каждого заспавненного генокрада hp == 30,
+ * диапазон укуса — константы 8..12, функций скейла от m в API нет. */
+static void test_enemy_params_independent_of_m(void)
+{
+    wah_map_def def = make_dens_map();
+    wah_mission mm;
+    wah_battle b;
+    wah_walk w;
+    int m;
+    int i;
+    int alive;
+    int ok;
+
+    for (m = 1; m <= 20; m++) {
+        CHECK(wah_mission_init(&mm, &def, m, (uint32_t)(0x100u + m)) == 1);
+        CHECK(wah_mission_start_density(&mm, 6, 5) > 0);
+        CHECK(wah_walk_init(&w, &def) == 1);
+        wah_battle_init(&b, &def, (uint32_t)(7u + (uint32_t)m));
+        wah_battle_update(&b, &mm, &w, NULL, 16.0, 6, 5);
+        alive = 0;
+        ok = 1;
+        for (i = 0; i < (int)mm.mob_count; i++) {
+            if (!mm.mobs[i].alive) {
+                continue;
+            }
+            alive++;
+            if (b.hp[i] != 30u || b.hp[i] != WAH_BATTLE_MOB_HP) {
+                ok = 0;
+            }
+        }
+        CHECK(alive > 0);
+        CHECK(ok == 1);
+        /* Укус — те же константы для любой миссии. */
+        CHECK(WAH_BATTLE_MELEE_DMG_MIN == 8);
+        CHECK(WAH_BATTLE_MELEE_DMG_MAX == 12);
+    }
+}
+
 int main(void)
 {
     int m;
@@ -300,6 +340,7 @@ int main(void)
 
     test_density_and_budget();
     test_slots_and_wave();
+    test_enemy_params_independent_of_m();
 
     printf("%s: checks=%d fails=%d\n", fails == 0 ? "PASS" : "FAIL", checks,
            fails);
