@@ -1691,7 +1691,7 @@ Issue: #103
 
 Формат сдачи: TASKS.md → review, метка Issue status:review, комментарий-отчёт в Issue.
 
-### T-0140 | agent: vm | status: todo
+### T-0140 | agent: vm | status: doing
 
 Issue: #104
 
