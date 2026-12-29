@@ -1734,7 +1734,7 @@ Issue: #107
 
 Критерий приёмки: тесты комбо (рост/максимум/сброс), фаз (ритм, двойной замах), победы; selftest PASS, скрин, отчёт `reports/T-0143.md`.
 
-### T-0144 | agent: vm | status: doing
+### T-0144 | agent: vm | status: review
 
 Issue: #108
 

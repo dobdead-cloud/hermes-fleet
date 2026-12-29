@@ -221,6 +221,31 @@ static void t_frames(TestCtx *t, int n, int do_render)
     }
 }
 
+/* T-0144: ручной выстрел в selftest — ставим ползунок в точность acc (позиция
+ * в %), жмём [B]. 1 — выстрел прошёл (shots вырос). */
+static double t_aim_frac(int acc)
+{
+    switch (acc) {
+    case WAH_AIM_IDEAL:
+        return 50.0; /* центр — ИДЕАЛ (±5 %) */
+    case WAH_AIM_HIT:
+        return 62.0; /* |pos-50| = 12 — попадание (±18 %) */
+    case WAH_AIM_GRAZE:
+        return 70.0; /* 20 — зацеп (±38 %) */
+    default:
+        return 92.0; /* 42 — промах */
+    }
+}
+
+static int t_fire(TestCtx *t, int acc)
+{
+    uint32_t s0 = t->e->battle.shots;
+
+    t->e->battle.aim_ms = WAH_BATTLE_AIM_MS * t_aim_frac(acc) / 100.0;
+    t_tap(t, SDLK_SPACE);
+    return t->e->battle.shots > s0 ? 1 : 0;
+}
+
 static void t_hold(TestCtx *t, SDL_Keycode key, double ms)
 {
     int frames = (int)(ms / t->dt) + 2;
@@ -3125,7 +3150,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 0, "P: до 1.1 с выстрела нет");
+        t_check(&t, e.battle.shots == 0, "P: без [B] выстрелов нет (автобоя нет)");
+        t_check(&t, wah_battle_aim_active(&e.battle) == 1u,
+                "P: цель в прицеле — ползунок активен");
         for (k = 0; k < 4; k++) { /* 35 кадров = 1.17 с */
             e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
@@ -3134,10 +3161,14 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 1, "P: выстрел на 1.1 с");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "P: [B] по ИДЕАЛУ — выстрел");
+        t_check(&t, e.battle.shots == 1, "P: [B] — один выстрел");
+        t_check(&t, e.battle.crits == 1u, "P: ИДЕАЛ — крит");
+        t_check(&t, e.battle.hp[0] == (uint16_t)(500 - wdmg * 3 / 2),
+                "P: ИДЕАЛ x1.5");
         t_check(&t, e.battle.heat > 5.0 && e.battle.heat <= 14.0,
                 "P: heat растёт от выстрела");
-        t_shot(&t, "t0084_autofire");
+        t_shot(&t, "t0084_manual_aim");
         for (k = 0; k < 29; k++) { /* 64 кадра = 2.13 с */
             e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
@@ -3146,7 +3177,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 1, "P: 1.1 с — один выстрел");
+        t_check(&t, e.battle.shots == 1, "P: без [B] автобоя нет — выстрел один");
         for (k = 0; k < 3; k++) { /* 67 кадров = 2.23 с */
             e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 1u;
@@ -3155,23 +3186,28 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 2, "P: второй выстрел через 1.1 с");
+        t_check(&t, t_fire(&t, WAH_AIM_HIT) == 1, "P: второй [B] — попадание");
+        t_check(&t, e.battle.shots == 2, "P: [B] — второй выстрел");
+        t_check(&t, e.battle.crits == 1u, "P: попадание без крита");
+        t_check(&t, e.battle.hp[0] == (uint16_t)(500 - wdmg * 3 / 2 - wdmg),
+                "P: попадание x1");
+        t_check(&t, t_fire(&t, WAH_AIM_GRAZE) == 1, "P: третий [B] — зацеп");
+        t_check(&t, e.battle.hp[0] ==
+                        (uint16_t)(500 - wdmg * 3 / 2 - wdmg - wdmg / 2),
+                "P: зацеп x0.5");
+        t_check(&t, t_fire(&t, WAH_AIM_MISS) == 1, "P: четвёртый [B] — промах учтён");
+        t_check(&t, e.battle.hp[0] ==
+                        (uint16_t)(500 - wdmg * 3 / 2 - wdmg - wdmg / 2),
+                "P: промах — урона нет");
 
-        /* Heat 100 -> ПЕРЕГРЕВ 6 с, затем heat 0 (T-0100: +8/1.1 с, пассив 8/с). */
+        /* Heat 100 -> ПЕРЕГРЕВ 6 с, затем heat 0 (T-0100: heat за выстрел, пассив 8/с). */
         e.battle.hp[0] = 2000u;
-        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS - 5.0;
         e.battle.heat = 99.0;
-        for (k = 0; k < 1; k++) {
-            e.mission.mobs[0].x = 4u;
-            e.mission.mobs[0].y = 1u;
-            e.battle.step_ms[0] = 0.0;
-            t_pump(&t);
-            emu_update(&e, t.dt);
-            t.frames++;
-        }
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "P: [B] на heat 99 — выстрел");
         t_check(&t, e.battle.overheats == 1u, "P: heat 100 -> ПЕРЕГРЕВ");
         t_check(&t, e.battle.heat == 100.0, "P: heat на 100");
         t_check(&t, e.battle.overheat_ms > 0.0, "P: блокировка ПЕРЕГРЕВА пошла");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 0, "P: в ПЕРЕГРЕВЕ [B] молчит");
         t_shot(&t, "t0084_overheat");
         shots0 = e.battle.shots;
         for (k = 0; k < 170; k++) { /* ~5.67 с < 6 с */
@@ -3201,7 +3237,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
         }
-        t_check(&t, e.battle.shots > shots0, "P: после ПЕРЕГРЕВА автоогонь снова бьёт");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "P: после ПЕРЕГРЕВА [B] снова бьёт");
+        t_check(&t, e.battle.shots > shots0, "P: после ПЕРЕГРЕВА выстрел прошёл");
 
         /* Рычаг 1: [A] в волне — «ОХЛАДИТЬ» (20/с), автоогонь молчит. */
         t_tap(&t, SDLK_LEFT);
@@ -3211,7 +3248,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_frames(&t, 30, 0); /* 1 с */
         t_check(&t, e.battle.heat > 28.0 && e.battle.heat < 32.0,
                 "P: ОХЛАДИТЬ 20/с");
-        t_check(&t, e.battle.shots == shots0, "P: в ОХЛАДИТЬ автоогонь молчит");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 0, "P: в ОХЛАДИТЬ [B] молчит");
+        t_check(&t, e.battle.shots == shots0, "P: в ОХЛАДИТЬ выстрелов нет");
         t_shot(&t, "t0084_cooling");
         t_tap(&t, SDLK_LEFT);
         t_check(&t, e.battle.cooling == 0u, "P: [A] — автоогонь вкл");
@@ -3291,19 +3329,30 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t.frames++;
         }
         t_check(&t, e.battle.shots == 0, "P: стена режет LOS — выстрелов нет");
-        t_check(&t, e.battle.beam_ms == WAH_BATTLE_BEAM_PERIOD_MS, "P: ствол заряжен");
+        t_check(&t, wah_battle_aim_active(&e.battle) == 0u,
+                "P: за стеной цели в прицеле нет — ползунка нет");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 0, "P: [B] без цели — выстрела нет");
         /* Цель в открытом коридоре сверху (4,1): LOS чист, d=2, спереди. */
         e.mission.mobs[0].x = 4u;
         e.mission.mobs[0].y = 1u;
         e.battle.vis[0] = 0u;
         e.battle.vis_ms[0] = 0.0;
         e.battle.step_ms[0] = 0.0;
-        t_pump(&t);
-        emu_update(&e, t.dt);
-        t.frames++;
-        t_check(&t, e.battle.shots == 1, "P: LOS чист — выстрел сразу");
-        t_check(&t, e.battle.crits == 1u, "P: крит в окне 0.3 с");
-        t_check(&t, e.battle.hp[0] == (uint16_t)(100 - 2 * wdmg), "P: крит x2");
+        for (k = 0; k < 40 && wah_battle_aim_active(&e.battle) == 0; k++) {
+            e.mission.mobs[0].x = 4u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, wah_battle_aim_active(&e.battle) == 1u,
+                "P: LOS чист — цель в прицеле");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "P: LOS чист — [B] выстрел");
+        t_check(&t, e.battle.shots == 1, "P: LOS чист — один выстрел");
+        t_check(&t, e.battle.crits == 1u, "P: ИДЕАЛ — крит");
+        t_check(&t, e.battle.hp[0] == (uint16_t)(100 - wdmg * 3 / 2),
+                "P: ИДЕАЛ x1.5");
         t_shot(&t, "t0084_crit");
 
         /* BFS-движение: генокрад шагает по волне расстояний (1 тайл / 0.45 с). */
@@ -3347,7 +3396,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 0, "P2: cm1 до 1.1 с выстрела нет");
+        t_check(&t, e.battle.shots == 0, "P2: cm1 до [B] выстрела нет");
+        t_check(&t, wah_battle_aim_active(&e.battle) == 1u,
+                "P2: cm1 цель в прицеле — ползунок");
         for (k = 0; k < 4; k++) { /* 35 кадров = 1.17 с */
             e.mission.mobs[0].x = 4u;
             e.mission.mobs[0].y = 14u;
@@ -3356,7 +3407,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 1, "P2: cm1 выстрел на 1.1 с");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "P2: cm1 [B] — выстрел");
+        t_check(&t, e.battle.shots == 1, "P2: cm1 один выстрел");
         t_check(&t, e.battle.heat > wheat - 2.0 && e.battle.heat <= wheat + 0.5,
                 "P2: cm1 heat растёт от выстрела");
         t_check(&t, e.battle.hp[0] < 500u, "P2: cm1 попадание в генокрада");
@@ -3373,7 +3425,10 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 1, "P2: cm1 цель дальше 4 тайлов — молчит");
+        t_check(&t, wah_battle_aim_active(&e.battle) == 0u &&
+                        t_fire(&t, WAH_AIM_IDEAL) == 0,
+                "P2: cm1 цель дальше радиуса — в прицеле её нет");
+        t_check(&t, e.battle.shots == 1, "P2: cm1 дальняя цель — выстрелов нет");
 
         /* --- cm1: BFS-шаг по реальной геометрии (1 тайл / 0.45 с) --- */
         t_check(&t, st_map_start(&e, def) == 1, "P2: перезаход в cm1 (BFS)");
@@ -3404,7 +3459,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 0, "P2: cmp01 до 1.1 с выстрела нет");
+        t_check(&t, e.battle.shots == 0, "P2: cmp01 до [B] выстрела нет");
+        t_check(&t, wah_battle_aim_active(&e.battle) == 1u,
+                "P2: cmp01 цель в прицеле — ползунок");
         for (k = 0; k < 4; k++) {
             e.mission.mobs[0].x = 8u;
             e.mission.mobs[0].y = 13u;
@@ -3413,7 +3470,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots == 1, "P2: cmp01 выстрел на 1.1 с");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "P2: cmp01 [B] — выстрел");
+        t_check(&t, e.battle.shots == 1, "P2: cmp01 один выстрел");
         t_check(&t, e.battle.heat > wheat - 2.0 && e.battle.heat <= wheat + 0.5,
                 "P2: cmp01 heat растёт от выстрела");
         t_check(&t, e.battle.hp[0] < 500u, "P2: cmp01 попадание в генокрада");
@@ -3962,11 +4020,21 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.battle.hp[0] = 500u;
         e.battle.mob_seen = 1u;
         e.battle.vis_ms[0] = 400.0;
-        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-        t_frames(&t, 1, 0);
+        for (i = 0; i < 40 && wah_battle_aim_active(&e.battle) == 0; i++) {
+            e.mission.mobs[0].x = 4u;
+            e.mission.mobs[0].y = 1u;
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+        }
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "R: Рота Смерти [B] — выстрел");
+        t_check(&t, e.battle.shots == 1 && e.battle.heat == 2.0,
+                "R: Рота Смерти — 1-й ИДЕАЛ, нагрев 5->2 (реликвия -50%)");
+        t_frames(&t, 25, 0); /* 0.83 с — очередь 600 мс добивает */
         t_check(&t, e.battle.shots == 2 && e.battle.crits == 2u &&
-                        e.battle.hp[0] == 392u && e.battle.heat == 4.0,
-                "R: Рота Смерти в бою — 2 крита по 54 (18x1.5x2), hp 500->392, нагрев 5->2 x2");
+                        e.battle.hp[0] == 420u,
+                "R: Рота Смерти в бою — 2 ИДЕАЛА по 40 (18x1.5 идеал x1.5 DC), hp 500->420");
         emu_map_stop(&e);
 
         /* T-0090 (§T-0085c): реликвия — справа под наборами, эффект — в
@@ -4541,7 +4609,7 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         /* Выстрел -> попадание -> вопль. Генокрад в LOS, позицию держим. */
         bt_put(&e, 0, 5, 1); /* T-0100: радиус 4 */
         e.battle.hp[0] = 500u;
-        for (k = 0; k < 150 && e.battle.shot_hits == 0u; k++) {
+        for (k = 0; k < 80 && wah_battle_aim_active(&e.battle) == 0; k++) {
             e.mission.mobs[0].x = 5u;
             e.mission.mobs[0].y = 1u;
             e.battle.step_ms[0] = 0.0;
@@ -4552,7 +4620,9 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             e.mission.mobs[0].y = 1u;
             e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
         }
-        t_frames(&t, 2, 0); /* отложенные события кадра (маска) */
+        t_check(&t, e.battle.shots == 0, "T: до [B] выстрела нет (автобоя нет)");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "T: бой — [B] выстрел прошёл");
+        t_frames(&t, 5, 0); /* отложенные события кадра (маска: shot/hit/scream) */
         t_check(&t, e.battle.shots >= 1u && e.battle.shot_hits >= 1u,
                 "T: бой — выстрел и попадание прошли");
         t_check(&t, e.snd.events[WAH_SND_SHOT] >= 1u &&
@@ -4560,37 +4630,29 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "T: выстрел и попадание — события в логе");
 
         e.battle.hp[0] = 1u;
-        for (k = 0; k < 150 && e.battle.kills == 0u; k++) {
-            e.mission.mobs[0].x = 5u;
-            e.mission.mobs[0].y = 1u;
-            e.battle.step_ms[0] = 0.0;
-            t_pump(&t);
-            emu_update(&e, t.dt);
-            t.frames++;
-            e.mission.mobs[0].x = 5u;
-            e.mission.mobs[0].y = 1u;
-            e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
-        }
-        t_frames(&t, 2, 0);
+        e.mission.mobs[0].x = 5u;
+        e.mission.mobs[0].y = 1u;
+        e.mission.hunt_ms = 0.0; /* T-0095: волна жива */
+        t_check(&t, t_fire(&t, WAH_AIM_HIT) == 1, "T: добой — [B] выстрел");
+        t_frames(&t, 5, 0);
         t_check(&t, e.battle.kills >= 1u && e.snd.events[WAH_SND_SCREAM] >= 1u,
                 "T: добой — вопль генокрада в логе");
 
         /* Перегрев: heat 99 + выстрел -> ПЕРЕГРЕВ -> событие OVERHEAT. */
         bt_put(&e, 1, 5, 1); /* T-0100: радиус 4 */
         e.battle.hp[1] = 5000u;
-        e.battle.heat = 99.0;
-        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS - 5.0; /* ствол готов */
-        for (k = 0; k < 150 && e.battle.overheats == 0u; k++) {
+        for (k = 0; k < 80 && wah_battle_aim_active(&e.battle) == 0; k++) {
             e.mission.mobs[1].x = 5u;
             e.mission.mobs[1].y = 1u;
             e.battle.step_ms[1] = 0.0;
+            e.mission.hunt_ms = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
-            e.mission.mobs[1].x = 5u;
-            e.mission.mobs[1].y = 1u;
         }
-        t_frames(&t, 2, 0);
+        e.battle.heat = 99.0; /* ствол готов, [B] на грани перегрева */
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "T: перегрев — [B] выстрел");
+        t_frames(&t, 5, 0);
         t_check(&t, e.battle.overheats >= 1u &&
                         e.snd.events[WAH_SND_OVERHEAT] >= 1u,
                 "T: перегрев ствола — событие OVERHEAT");
@@ -6751,9 +6813,43 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z6: T-0107 волна — плашка-пауза");
         t_plaque_c(&t);
         shots0 = e.battle.shots;
-        t_frames(&t, 4, 0); /* ~0.13 с: спавн (спавн-точка 5,1) и выстрел */
-        t_check(&t, e.mission.mob_count >= 1u && e.battle.shots > shots0,
-                "Z6: T-0107 автобой болтером стреляет по цели 2–4 тайла с LOS");
+        {
+            uint8_t mx[16];
+            uint8_t my[16];
+            int known = 0;
+            int j;
+
+            for (j = 0; j < 16; j++) {
+                mx[j] = 0u;
+                my[j] = 0u;
+            }
+            for (k = 0; k < 300; k++) { /* спавн всей волны -> HUNT */
+                t_pump(&t);
+                emu_update(&e, t.dt);
+                t.frames++;
+                while (known < (int)e.mission.mob_count && known < 16) {
+                    mx[known] = e.mission.mobs[known].x;
+                    my[known] = e.mission.mobs[known].y;
+                    known++;
+                }
+                for (j = 0; j < known; j++) { /* держим на спавн-тайлах */
+                    e.mission.mobs[j].x = mx[j];
+                    e.mission.mobs[j].y = my[j];
+                    e.battle.step_ms[j] = 0.0;
+                }
+                if (k >= 20 && e.mission.phase == WAH_WAVE_HUNT &&
+                    wah_battle_aim_active(&e.battle) == 1u) {
+                    break;
+                }
+            }
+        }
+        t_check(&t, e.mission.mob_count >= 1u, "Z6: T-0107 волна заспавнена");
+        t_check(&t, e.mission.phase == WAH_WAVE_HUNT &&
+                        wah_battle_aim_active(&e.battle) == 1u,
+                "Z6: T-0107 цель 2–4 тайла с LOS — ползунок в прицеле");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1, "Z6: T-0107 [B] — выстрел");
+        t_check(&t, e.battle.shots > shots0,
+                "Z6: T-0107 ручной выстрел болтером по цели 2–4 тайла с LOS");
         {
             int mdx = (int)e.mission.mobs[0].x - (int)e.walk.x;
             int mdy = (int)e.mission.mobs[0].y - (int)e.walk.y;
@@ -6770,19 +6866,30 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         selftest_place(&e.walk, 2, 2, WAH_MAP_DIR_E);
         e.mission.mob_count = 0u;
         bt_put(&e, 0, 5, 2);
-        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
         e.battle.hp[0] = 500u;
         shots0 = e.battle.shots;
-        t_frames(&t, 1, 1);
+        for (k = 0; k < 120; k++) { /* HUNT + цель в прицеле */
+            e.mission.mobs[0].x = 5u;
+            e.mission.mobs[0].y = 2u;
+            e.battle.step_ms[0] = 0.0;
+            t_pump(&t);
+            emu_update(&e, t.dt);
+            t.frames++;
+            if (k >= 20 && e.mission.phase == WAH_WAVE_HUNT &&
+                wah_battle_aim_active(&e.battle) == 1u) {
+                break;
+            }
+        }
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 1,
+                "Z6: T-0107 [B] — выстрел для скрина");
         t_check(&t, e.battle.shots > shots0 && e.battle.shot_flash_ms > 0.0,
                 "Z6: T-0107 выстрел болтера — луч на экране");
         t_shot(&t, "t0107_bolter_fire");
 
         /* 4) Генокрад вплотную больше не глушит ствол: бьёт дальнего. */
         e.mission.mob_count = 0u;
-        bt_put(&e, 0, 2, 1); /* соседний тайл — ближний бой */
-        bt_put(&e, 1, 5, 1); /* 4 тайла — цель автоогня */
-        e.battle.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
+        bt_put(&e, 0, 2, 1); /* соседний тайл — мили-зона */
+        bt_put(&e, 1, 5, 1); /* 3 тайла по прямой — дальняя цель */
         e.battle.hp[0] = 500u;
         e.battle.hp[1] = 500u;
         shots0 = e.battle.shots;
@@ -6791,13 +6898,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             e.mission.mobs[0].y = 1u;
             e.mission.mobs[1].x = 5u;
             e.mission.mobs[1].y = 1u;
+            e.battle.step_ms[0] = 0.0;
+            e.battle.step_ms[1] = 0.0;
             t_pump(&t);
             emu_update(&e, t.dt);
             t.frames++;
         }
-        t_check(&t, e.battle.shots > shots0 && e.battle.hp[1] < 500u &&
-                        e.battle.hp[0] == 500u,
-                "Z6: T-0107 вплотную не глушит ствол — автоогонь бьёт дальнего");
+        t_check(&t, t_fire(&t, WAH_AIM_IDEAL) == 0 && e.battle.shots == shots0 &&
+                        e.battle.hp[1] == 500u && e.battle.hp[0] == 500u,
+                "Z6: T-0107 вплотную враг — мили-зона, [B] по дальнему не стреляет");
 
         /* 5) Смерть HP 0 в миссии: сразу гибель/ГИБЕЛЬ, конец миссии; огромный
          *    урон не переполняет uint16 (не «49 HP»); без Дредноута; таймер не
@@ -7685,8 +7794,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         m.timer_ms = 100000.0;
         wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 1);
         b.hp[0] = 500u;
-        b.beam_ms = WAH_BATTLE_BEAM_PERIOD_MS;
-        wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 1);
+        for (k = 0; k < 80 && b.react_ms[0] > 0.0; k++) {
+            m.mobs[0].x = 4u;
+            m.mobs[0].y = 1u;
+            b.step_ms[0] = 0.0;
+            wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 1);
+        }
+        t_check(&t, b.react_ms[0] == 0.0 && b.shots == 0,
+                "Z11: T-0115 до конца лага [B] не бьёт");
+        t_check(&t, wah_battle_try_fire(&b, &m, &e.g, (int)WAH_AIM_IDEAL) == 1,
+                "Z11: T-0115 [B] — выстрел");
         t_check(&t, b.shots == 1 && b.heat == 20.0 && b.burst_left == 1,
                 "Z11: T-0115 первый выстрел очереди — heat 20, ждёт второй");
         for (k = 0; k < 59; k++) {
@@ -7724,13 +7841,17 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, b.contacted[0] == 1u && b.shots == 0,
                 "Z11: T-0115 сбоку — 600 мс без выстрела");
+        t_check(&t, wah_battle_try_fire(&b, &m, &e.g, (int)WAH_AIM_IDEAL) == 0,
+                "Z11: T-0115 сбоку — [B] в лаге молчит");
         for (k = 0; k < 15; k++) {
             m.mobs[0].x = 1u;
             m.mobs[0].y = 1u;
             b.step_ms[0] = 0.0;
             wah_battle_update(&b, &m, &w, NULL, 10.0, 1, 4);
         }
-        t_check(&t, b.shots == 1, "Z11: T-0115 сбоку — выстрел после 600 мс");
+        t_check(&t, wah_battle_try_fire(&b, &m, &e.g, (int)WAH_AIM_IDEAL) == 1 &&
+                        b.shots == 1,
+                "Z11: T-0115 сбоку — выстрел после 600 мс");
 
         wah_battle_init(&b, &Z11_DEF, 1u);
         t_check(&t, wah_mission_init(&m, &Z11_DEF, 1, 1u) == 1, "Z11: миссия (сзади)");
@@ -7752,13 +7873,17 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         }
         t_check(&t, b.contacted[0] == 1u && b.shots == 0,
                 "Z11: T-0115 сзади — 1200 мс без выстрела");
+        t_check(&t, wah_battle_try_fire(&b, &m, &e.g, (int)WAH_AIM_IDEAL) == 0,
+                "Z11: T-0115 сзади — [B] в лаге молчит");
         for (k = 0; k < 15; k++) {
             m.mobs[0].x = 1u;
             m.mobs[0].y = 4u;
             b.step_ms[0] = 0.0;
             wah_battle_update(&b, &m, &w, NULL, 10.0, 4, 4);
         }
-        t_check(&t, b.shots == 1, "Z11: T-0115 сзади — выстрел после 1200 мс");
+        t_check(&t, wah_battle_try_fire(&b, &m, &e.g, (int)WAH_AIM_IDEAL) == 1 &&
+                        b.shots == 1,
+                "Z11: T-0115 сзади — выстрел после 1200 мс");
 
         /* 3) Таймеры миссии стоят, пока идёт засада (и по таймеру не провал). */
         t_check(&t, wah_mission_init(&m, &Z11_DEF, 1, 9u) == 1, "Z11: миссия (засада)");
