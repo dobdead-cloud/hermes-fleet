@@ -1798,7 +1798,7 @@ Issue: #112
 
 Критерий приёмки: selftest PASS; тесты порогов/периода; скрин ползунка в центре; отчёт `reports/T-0148.md`.
 
-### T-0149 | agent: vm | status: todo
+### T-0149 | agent: vm | status: doing (взято 29.12 08:37 UTC, worker:vm)
 
 Issue: #113
 
