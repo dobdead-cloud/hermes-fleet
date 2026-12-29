@@ -1715,7 +1715,7 @@ Issue: #105
 
 Критерий приёмки: selftest PASS; `emu_mission_map` 1..20 не NULL; гейты по обоим условиям (в ×1) и обход в ×5; heal/repair 0 с в ×5; сейв 20 бит round-trip; старый v3 читается; отчёт `reports/T-0141.md`.
 
-### T-0142 | agent: vm | status: doing
+### T-0142 | agent: vm | status: todo
 
 Issue: #106
 
