@@ -1762,7 +1762,7 @@ Issue: #109
 
 Критерий приёмки: тесты на каждый перк; selftest PASS; отчёт `reports/T-0145.md`.
 
-### T-0146 | agent: vm | status: review
+### T-0146 | agent: vm | status: done (ревью: принято — 29.12 на VM из 7cadbf1/3ce075d: test_t0146 4680/0, test_t0142 89/0, test_t0143 132/0, test_t0145 127/0; test_mapmission 2138 = база; selftest fails=78 = база T-0140, Z9 зелёные; таблица TZ_V10 §1D сверена с content_data.c; radar/patrol без тира 4; сейв v10, v8/v9 приняты; вопросы по бонусам 3/5 vs 8/15 и TIER4_LOOT_BONUS — владельцу)
 
 Issue: #110
 
