@@ -1701,7 +1701,7 @@ Issue: #104
 
 Критерий приёмки: selftest PASS; миссия 1 = 2 точки; ТРЕВОГА в HUD; при 100 волна; провала по времени нет; отчёт `reports/T-0140.md`.
 
-### T-0141 | agent: vm | status: review (тик 4 сдан 21e0956: selftest PASS fails=0 checks=2188, юнит-тесты 27/27; скрины visual/t0141, отчёт reports/T-0141.md; правка L(m) m=8 в ТЗ — см. отчёт)
+### T-0141 | agent: vm | status: done (ревью: принято — selftest PASS 0/2177 и 27/27 юнит-тестов воспроизведены на VM из 21e0956; миграция v8→v9 проверена вживую (rc=0, mask 0x15); скрины сверены глазами; вопрос L(8) 13 vs 14 вынесен владельцу)
 
 Issue: #105
 
@@ -1782,7 +1782,7 @@ Issue: #111
 
 Критерий приёмки: скрипт генерит `docs/BALANCE.md`, инварианты проходят на текущих числах, отчёт `reports/T-0147.md`.
 
-### T-0148 | agent: vm | status: doing (взято 29.12 08:25 UTC, worker:vm; код+тесты 8ab2a94 — ждёт selftest PASS после T-0141; скрин согласован владельцем 29.12)
+### T-0148 | agent: vm | status: todo (29.12 TTL: doing 2 ч 10 мин, блокер T-0141 снят — selftest PASS на 21e0956; код+тесты 8ab2a94; скрин согласован владельцем 29.12)
 
 Issue: #112
 
@@ -1798,7 +1798,7 @@ Issue: #112
 
 Критерий приёмки: selftest PASS; тесты порогов/периода; скрин ползунка в центре; отчёт `reports/T-0148.md`.
 
-### T-0149 | agent: vm | status: doing (взято 29.12 08:37 UTC, worker:vm; код+тесты 9e16eed — ждёт selftest PASS после T-0141)
+### T-0149 | agent: vm | status: todo (29.12 TTL: doing 2 ч, блокер T-0141 снят — selftest PASS на 21e0956; код+тесты 9e16eed)
 
 Issue: #113
 
