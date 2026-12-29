@@ -5435,82 +5435,41 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_mission_walk_allowed(&e.mission) == 1,
                 "Y: ходьба снова открыта");
 
-        /* Таймер 0 -> провал: «ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ», −50% HP, без наград. */
-        t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: перезаход (провал по таймеру)");
+        /* T-0140 (TZ_V9 §2): таймера-стены и провала «ВРЕМЯ ВЫШЛО» нет.
+         * На нуле time_left_ms миссия идёт дальше: failed=0, плашки нет,
+         * HP не режется, награды не начисляются. */
+        t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: перезаход (таймер 0 — не провал)");
         e.mission.trap_count = 0u;
+        e.mission.time_total_ms = 500.0;
+        e.mission.time_left_ms = 500.0;
         e.g.marine.hp = 80u;
         e.g.progress.missionsDone = 0u;
         req0 = e.g.progress.requisitionPoints;
         done0 = e.g.progress.missionsDone;
-        e.mission.time_left_ms = 500.0;
         {
-            /* T-0101: ждём кадр провала точно, чтобы проверить анти-спам [B]
-             * сразу после появления плашки (< 300 мс). */
             int guard = 0;
-            while (!e.mission.failed && guard++ < 60) {
+            while (e.mission.time_left_ms > 0.0 && guard++ < 80) {
                 t_frames(&t, 1, 0);
             }
         }
-        t_check(&t, e.mission.failed == 1u && e.mission.time_left_ms == 0.0,
-                "Y: таймер 0 — провал миссии");
-        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_TIME_UP &&
-                        e.map_pause_title != NULL &&
-                        strcmp(e.map_pause_title, EMU_PLAQUE_T_TIME_UP) == 0 &&
-                        e.map_pause_sub != NULL &&
-                        strcmp(e.map_pause_sub, EMU_PLAQUE_T_TIME_UP_SUB) == 0,
-                "Y: плашка «ВРЕМЯ ВЫШЛО» / «УЛЕЙ ПРОСНУЛСЯ»");
-        t_check(&t, strcmp(EMU_PLAQUE_T_TIME_UP, "ВРЕМЯ ВЫШЛО") == 0 &&
-                        strcmp(EMU_PLAQUE_T_TIME_UP_SUB, "УЛЕЙ ПРОСНУЛСЯ") == 0,
-                "Y: текст провала — ВРЕМЯ ВЫШЛО — УЛЕЙ ПРОСНУЛСЯ");
-        t_check(&t, e.g.marine.hp == 20u, "Y: T-0109 провал — боец жив, HP = min(80, 20% от 100) = 20");
-        t_check(&t, e.mission.mission_done == 0u &&
-                        (e.g.progress.missionsDone & 0x01u) == 0u &&
-                        e.g.progress.missionsDone == done0 &&
-                        e.g.progress.requisitionPoints == req0,
-                "Y: провал — миссия не засчитана, наград нет");
-        t_shot(&t, "t0100_time_up");
-        /* T-0101: спам [B] плашку не снимает, после 300 мс [B] ПРОДОЛЖИТЬ → экран итогов. */
+        t_check(&t, e.mission.failed == 0u && e.mission.time_left_ms == 0.0,
+                "Y: таймер 0 — провала нет (T-0140)");
+        t_check(&t, e.map_pause == 0 && e.map_pause_kind != EMU_PLAQUE_TIME_UP &&
+                        e.map_results == 0,
+                "Y: плашки «ВРЕМЯ ВЫШЛО» и экрана итогов нет");
+        t_check(&t, e.g.marine.hp == 80u, "Y: T-0109 отменён — HP не режется до 20%");
+        t_check(&t, e.g.progress.missionsDone == done0 &&
+                        e.g.progress.requisitionPoints == req0 &&
+                        e.mission.mission_done == 0u,
+                "Y: миссия не засчитана, наград нет");
+        t_check(&t, e.map_active == 1, "Y: на нуле таймера миссия активна");
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 1 && e.map_results == 0,
-                "Y: T-0101 спам [B] — плашка ВРЕМЯ ВЫШЛО держится");
-        t_plaque_c(&t);
-        t_check(&t, e.map_pause == 0 && e.map_results == 1 && e.map_res_ok == 0,
-                "Y: T-0101 [B] после провала — экран итогов миссии (ПРОВАЛ)");
-        t_check(&t, e.map_res_time_s > 0.0 && e.map_res_hp == 20u &&
-                        e.map_res_req == 0 && e.map_res_xp == 0 &&
-                        e.map_res_relic == -1,
-                "Y: T-0101/T-0109 итоги провала — время/HP 20, наград нет");
-        t_check(&t, strcmp(EMU_RESULT_WOUND_LINE, "ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН") == 0,
-                "Y: T-0109 строка сводки — ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН");
-        emu_render(&e);
-        t_check(&t, zone_color_pixels(&e, 0, 190, 239, 199, EMU_COL_RED_BRIGHT) > 0,
-                "Y: T-0109 строка «ТЯЖЁЛОЕ РАНЕНИЕ — ЭВАКУИРОВАН» на экране итогов");
-        t_shot(&t, "t0101_results_fail");
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_results == 1, "Y: T-0101 [B] на итогах провала не работает");
-        t_tap(&t, SDLK_RIGHT);
-        t_check(&t, e.map_active == 0 && e.g.state == ST_LIST &&
-                        e.page == EMU_PAGE_SORTIE && e.sortie_screen == 2,
-                "Y: T-0125 [C] ДАЛЬШЕ — итоги провала → ВЫСАДКА → МИССИИ");
-        e.g.state = ST_MAIN;
-        e.page = EMU_PAGE_BRIDGE;
-
-        /* T-0109: HP ниже 20% maxHP не режется — min(10, 20) = 10. */
-        t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: перезаход (T-0109 min HP)");
-        e.mission.trap_count = 0u;
-        e.g.marine.hp = 10u;
-        e.mission.time_left_ms = 60.0;
-        {
-            int guard = 0;
-            while (!e.mission.failed && guard++ < 60) {
-                t_frames(&t, 1, 0);
-            }
-        }
-        t_check(&t, e.mission.failed == 1u && e.g.marine.hp == 10u,
-                "Y: T-0109 провал при HP 10 — HP = min(10, 20) = 10");
+        t_check(&t, e.map_active == 1 && e.map_results == 0,
+                "Y: [B] после нуля таймера миссию не рвёт");
         emu_map_stop(&e);
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
+
 
         /* mission_no 6 -> 2 засадника (T-0139: 1/2/3/4 по номеру 1–5/6–10/11–15/16–20). */
         t_check(&t, emu_map_start(&e, &Y_DEF) == 1, "Y: перезаход (2 засадника)");
@@ -5546,25 +5505,30 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.mission_brief_active = 0;
         e.mission_cursor = 0;
 
-        /* План целей-точек по миссиям (TZ_V8 §T-0105). */
+        /* План целей-точек (TZ_V9 §2 + T-0140): 1–4 → 2 точки (ОСМОТРЕТЬ +
+         * терминал: нечёт — ВКЛЮЧИТЬ, чёт — ОТКЛЮЧИТЬ), 5–9 → 3 (оба
+         * терминала), 10–20 → 4 (2 ОСМОТРЕТЬ + оба терминала). */
         wah_mission_goal_plan(1, &ex, &on, &off);
-        t_check(&t, ex == 1 && on == 0 && off == 0,
-                "A5: план миссии 1 — 1 точка ОСМОТРЕТЬ");
+        t_check(&t, ex == 1 && on == 1 && off == 0,
+                "A5: план миссии 1 — 2 точки: ОСМОТРЕТЬ + ВКЛЮЧИТЬ");
         wah_mission_goal_plan(2, &ex, &on, &off);
-        t_check(&t, ex == 1 && on == 1 && off == 0,
-                "A5: план миссии 2 — ОСМОТРЕТЬ + ВКЛЮЧИТЬ");
-        wah_mission_goal_plan(3, &ex, &on, &off);
         t_check(&t, ex == 1 && on == 0 && off == 1,
-                "A5: план миссии 3 — ОСМОТРЕТЬ + ОТКЛЮЧИТЬ");
-        wah_mission_goal_plan(4, &ex, &on, &off);
-        t_check(&t, ex == 1 && on == 1 && off == 1, "A5: план миссии 4 — 3 точки");
-        /* T-0141: шаблон плана по m % 4 на все 20 миссий. */
-        wah_mission_goal_plan(5, &ex, &on, &off);
-        t_check(&t, ex == 1 && on == 0 && off == 0,
-                "A5: план миссии 5 — 1 точка ОСМОТРЕТЬ (m % 4 == 1)");
-        wah_mission_goal_plan(6, &ex, &on, &off);
+                "A5: план миссии 2 — 2 точки: ОСМОТРЕТЬ + ОТКЛЮЧИТЬ");
+        wah_mission_goal_plan(3, &ex, &on, &off);
         t_check(&t, ex == 1 && on == 1 && off == 0,
-                "A5: план миссии 6 — ОСМОТРЕТЬ + ВКЛЮЧИТЬ (m % 4 == 2)");
+                "A5: план миссии 3 — 2 точки: ОСМОТРЕТЬ + ВКЛЮЧИТЬ");
+        wah_mission_goal_plan(4, &ex, &on, &off);
+        t_check(&t, ex == 1 && on == 0 && off == 1, "A5: план миссии 4 — 2 точки");
+        /* T-0141 + T-0140: шаблон плана по числу миссий (1–4/5–9/10–20). */
+        wah_mission_goal_plan(5, &ex, &on, &off);
+        t_check(&t, ex == 1 && on == 1 && off == 1,
+                "A5: план миссии 5 — 3 точки (5–9)");
+        wah_mission_goal_plan(6, &ex, &on, &off);
+        t_check(&t, ex == 1 && on == 1 && off == 1,
+                "A5: план миссии 6 — 3 точки (5–9)");
+        wah_mission_goal_plan(10, &ex, &on, &off);
+        t_check(&t, ex == 2 && on == 1 && off == 1,
+                "A5: план миссии 10 — 4 точки (10–20)");
         t_check(&t, wah_mission_goal_kind(2) == WAH_GOAL_SEAL_EXIT &&
                         wah_mission_goal_kind(3) == WAH_GOAL_OBJECT_EXIT &&
                         wah_mission_goal_kind(4) == WAH_GOAL_MARKERS_EXIT,
@@ -5599,15 +5563,17 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                         strcmp(e.walk.def->id, "tut3") == 0,
                 "A5: В БОЙ -> карта tut3");
 
-        /* Миссия 1 (tut3): 1 цель-точка ОСМОТРЕТЬ, выход закрыт до неё. */
-        t_check(&t, e.mission.goal_point_count == 1u &&
-                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE,
-                "A5: tut3 — 1 цель-точка ОСМОТРЕТЬ");
+        /* Миссия 1 (tut3): T-0140 — ДВЕ цели-точки (ОСМОТРЕТЬ + ВКЛЮЧИТЬ,
+         * нечётная миссия), выход закрыт до второй. */
+        t_check(&t, e.mission.goal_point_count == 2u &&
+                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE &&
+                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON,
+                "A5: tut3 — 2 цели-точки: ОСМОТРЕТЬ + ВКЛЮЧИТЬ");
         t_check(&t, wah_mission_exit_open(&e.mission) == 0,
                 "A5: tut3 — выход закрыт до осмотра");
-        t_check(&t, wah_mission_objectives_total(&e.mission) == 1 &&
+        t_check(&t, wah_mission_objectives_total(&e.mission) == 2 &&
                         wah_mission_objectives_done(&e.mission) == 0,
-                "A5: tut3 — HUD ЦЕЛИ 0/1");
+                "A5: tut3 — HUD ЦЕЛИ 0/2");
         t_frames(&t, 1, 0);
         t_shot(&t, "t0105_hud_goals");
 
@@ -5633,8 +5599,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
             t_check(&t, e.map_pause == 0, "A5: плашка снята [C]");
         }
 
-        /* [B] на цели-точке — «ОСМОТРЕНО 1/1»... и сразу «ВЫХОД ОТКРЫТ» (цель 1
-         * — только выход, основная уже выполнена). */
+        /* T-0140: первая точка — ОСМОТРЕТЬ: лорная плашка, ТРЕВОГА −15,
+         * метка следующей цели; выход открывает вторая (ВКЛЮЧИТЬ). */
         st_place_near_goal(&e, 0);
         t_shot(&t, "t0105_goal_point");
         selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
@@ -5643,17 +5609,49 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, e.mission.goal_point_done_count == 1u &&
                         e.mission.goal_point_done[0] == 1u,
                 "A5: tut3 — [B] на точке: осмотрено");
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_GOAL_POINT &&
+                        e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, "КОГИТАТОРНАЯ КЕЛЬЯ") == 0 &&
+                        e.map_pause_sub != NULL &&
+                        strcmp(e.map_pause_sub,
+                               "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ") == 0,
+                "A5/T-0113: tut3 — плашка ОСМОТРЕТЬ: лорный результат кельи");
+        t_shot(&t, "t0105_goal_done");
+        t_plaque_c(&t);
+        t_check(&t, wah_mission_exit_open(&e.mission) == 0 &&
+                        wah_mission_objectives_done(&e.mission) == 1,
+                "A5: tut3 — после осмотра выход ещё закрыт (ЦЕЛИ 1/2)");
+        {
+            double now0 = e.now_ms;
+            int pk0;
+
+            e.now_ms = 0.0;
+            emu_render(&e);
+            pk0 = zone_color_pixels(&e, 0, 0, 239, 239, EMU_COL_WHITE);
+            e.now_ms = 300.0;
+            emu_render(&e);
+            t_check(&t, e.mission.goal_mark == 1u &&
+                            pk0 != zone_color_pixels(&e, 0, 0, 239, 239,
+                                                     EMU_COL_WHITE),
+                    "A5: tut3 — пульс метки следующей цели на карте");
+            e.now_ms = now0;
+        }
+        e.now_ms = 0.0;
+        t_frames(&t, 1, 0);
+        t_shot(&t, "t0105_goal_mark");
+        e.now_ms = 0.0;
+        selftest_place(&e.walk, (int)e.mission.goal_point_x[1],
+                       (int)e.mission.goal_point_y[1], 0);
+        t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_EXIT_OPEN &&
                         e.map_pause_title != NULL &&
                         strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
                         e.map_pause_sub != NULL &&
-                        strcmp(e.map_pause_sub,
-                               "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ") == 0,
-                "A5/T-0113: tut3 — плашка ВЫХОД ОТКРЫТ / лорный результат кельи");
-        t_shot(&t, "t0105_goal_done");
+                        strcmp(e.map_pause_sub, "АППАРАТ АКТИВЕН") == 0,
+                "A5/T-0113: tut3 — точка ВКЛЮЧИТЬ: ВЫХОД ОТКРЫТ / АППАРАТ АКТИВЕН");
         t_plaque_c(&t);
         t_check(&t, wah_mission_exit_open(&e.mission) == 1,
-                "A5: tut3 — после осмотра выход открыт");
+                "A5: tut3 — после второй точки выход открыт");
         t_frames(&t, 1, 0);
         emu_render(&e);
         t_check(&t, zone_color_pixels(&e, 0, 223, 239, 235, EMU_COL_WHITE) > 0,
@@ -5680,15 +5678,15 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.state = ST_MAIN;
         e.page = EMU_PAGE_BRIDGE;
 
-        /* T-0141: orig4 — миссия 4 (миссия 3 — cmp01): 3 точки (ОСМОТРЕТЬ +
-         * ВКЛЮЧИТЬ + ОТКЛЮЧИТЬ); плашка терминала, затем ВЫХОД ОТКРЫТ. */
+        /* T-0140: orig4 — миссия 4: 2 точки (ОСМОТРЕТЬ + ОТКЛЮЧИТЬ, чётная);
+         * ВКЛЮЧИТЬ здесь нет — выход остаётся закрытым, ОТКЛЮЧИТЬ даёт
+         * ТРЕВОГА −30 и сдвиг следующей волны. */
         t_check(&t, emu_map_start(&e, emu_mission_map(4)) == 1,
                 "A5: вход в миссию 4 (orig4)");
-        t_check(&t, e.mission.goal_point_count == 3u &&
+        t_check(&t, e.mission.goal_point_count == 2u &&
                         e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE &&
-                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON &&
-                        e.mission.goal_point_type[2] == WAH_GOAL_POINT_SWITCH_OFF,
-                "A5: orig4 — 3 точки: ОСМОТРЕТЬ + ВКЛЮЧИТЬ + ОТКЛЮЧИТЬ");
+                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_OFF,
+                "A5: orig4 — 2 точки: ОСМОТРЕТЬ + ОТКЛЮЧИТЬ");
         t_check(&t, wah_mission_exit_open(&e.mission) == 0,
                 "A5: orig4 — выход закрыт до целей");
         selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
@@ -5703,32 +5701,24 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         t_check(&t, wah_mission_exit_open(&e.mission) == 0,
                 "A5: orig4 — после первой точки выход ещё закрыт");
         t_check(&t, wah_mission_objectives_done(&e.mission) == 1 &&
-                        wah_mission_objectives_total(&e.mission) == 3,
-                "A5: orig4 — HUD ЦЕЛИ 1/3");
+                        wah_mission_objectives_total(&e.mission) == 2,
+                "A5: orig4 — HUD ЦЕЛИ 1/2");
         st_place_near_goal(&e, 1);
         t_shot(&t, "t0105_goal_terminal");
         selftest_place(&e.walk, (int)e.mission.goal_point_x[1],
                        (int)e.mission.goal_point_y[1], 0);
-        t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_GOAL_POINT &&
-                        strcmp(e.map_pause_title, "ТЕРМИНАЛ СВЯЗИ") == 0 &&
-                        strcmp(e.map_pause_sub, "КАНАЛ ОТКРЫТ") == 0,
-                "A5/T-0113: orig4 — плашка ТЕРМИНАЛ СВЯЗИ / КАНАЛ ОТКРЫТ");
-        t_plaque_c(&t);
-        t_check(&t, wah_mission_exit_open(&e.mission) == 0,
-                "A5: orig4 — после второй точки выход ещё закрыт");
-        selftest_place(&e.walk, (int)e.mission.goal_point_x[2],
-                       (int)e.mission.goal_point_y[2], 0);
+        e.mission.alarm = 50.0;
         t_tap(&t, SDLK_SPACE);
         t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_EXIT_OPEN &&
                         strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
                         strcmp(e.map_pause_sub, "ТОК В НОРМЕ") == 0,
-                "A5/T-0113: orig4 — ТОК В НОРМЕ (генератор) и ВЫХОД ОТКРЫТ");
+                "A5/T-0113: orig4 — вторая точка ОТКЛЮЧИТЬ: ТОК В НОРМЕ и ВЫХОД ОТКРЫТ");
         t_shot(&t, "t0105_plaque_terminal");
         t_plaque_c(&t);
-        t_check(&t, wah_mission_exit_open(&e.mission) == 1,
-                "A5: orig4 — все цели выполнены, выход открыт");
-        emu_map_stop(&e);
+        t_check(&t, e.mission.alarm >= 30.0 && e.mission.alarm <= 31.0 &&
+                        e.mission.alarm_skip_wave == 1u &&
+                        wah_mission_exit_open(&e.mission) == 1,
+                "A5: orig4 — ОТКЛЮЧИТЬ: ТРЕВОГА −30 (+10 за точку), волна сдвинута, выход открыт");
 
         /* Миссия 2 (cm1): улей + 2 точки; улей без точек выход не открывает. */
         t_check(&t, emu_map_start(&e, emu_mission_map(2)) == 1, "A5: вход в cm1");
@@ -7393,13 +7383,16 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
         e.g.marine.level = 1u;
         t_check(&t, emu_map_start(&e, emu_mission_map(1)) == 1,
                 "Z9: T-0113 — вход в tut3");
-        t_check(&t, e.mission.goal_point_count == 1u,
-                "Z9: T-0113 — на tut3 одна цель-точка");
+        t_check(&t, e.mission.goal_point_count == 2u &&
+                        e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE &&
+                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON,
+                "Z9: T-0140 — на tut3 две цели-точки (ОСМОТРЕТЬ + ВКЛЮЧИТЬ)");
         selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
                        (int)e.mission.goal_point_y[0], 0);
         t_tap(&t, SDLK_SPACE);
-        t_check(&t, e.map_pause == 1 && e.map_pause_title != NULL &&
-                        strcmp(e.map_pause_title, "ВЫХОД ОТКРЫТ") == 0 &&
+        t_check(&t, e.map_pause == 1 && e.map_pause_kind == EMU_PLAQUE_GOAL_POINT &&
+                        e.map_pause_title != NULL &&
+                        strcmp(e.map_pause_title, "КОГИТАТОРНАЯ КЕЛЬЯ") == 0 &&
                         e.map_pause_sub != NULL &&
                         strcmp(e.map_pause_sub,
                                "КЕЛЬЯ ПУСТА — СЛЕДОВ СКВЕРНЫ НЕТ") == 0,
@@ -7415,8 +7408,8 @@ static int run_selftest(const char *shots_dir, uint64_t seed)
                 "Z9: T-0113 — вход в cmp01");
         t_check(&t, e.mission.goal_point_count == 2u &&
                         e.mission.goal_point_type[0] == WAH_GOAL_POINT_EXAMINE &&
-                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_OFF,
-                "Z9: T-0113 — на cmp01 2 цели-точки (T-0141: m % 4 == 3)");
+                        e.mission.goal_point_type[1] == WAH_GOAL_POINT_SWITCH_ON,
+                "Z9: T-0140 — на cmp01 2 цели-точки (ОСМОТРЕТЬ + ВКЛЮЧИТЬ, м3)");
         selftest_place(&e.walk, (int)e.mission.goal_point_x[0],
                        (int)e.mission.goal_point_y[0], 0);
         t_tap(&t, SDLK_SPACE);

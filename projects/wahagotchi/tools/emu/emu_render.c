@@ -5049,6 +5049,18 @@ static void render_map(Emu *e)
             fb_rect(e, ox - 2, oy - 1, 4, 3, lamp);
         }
     }
+    /* T-0140 (TZ_V9 §2): после ОСМОТРЕТЬ метка следующей цели — пульс
+     * (мигающая белая рамка) на точке goal_mark, пока она не выполнена. */
+    if (e->mission.goal_mark < e->mission.goal_point_count &&
+        !e->mission.goal_point_done[e->mission.goal_mark] &&
+        (((int)(e->now_ms / 300.0)) & 1) == 0) {
+        int mx = (int)e->mission.goal_point_x[e->mission.goal_mark] * T + T / 2 -
+                 e->walk.cam_x;
+        int my = (int)e->mission.goal_point_y[e->mission.goal_mark] * T + T / 2 -
+                 e->walk.cam_y;
+
+        fb_frame(e, mx - 7, my - 6, 15, 13, EMU_COL_WHITE);
+    }
     /* T-0115: статические def->aliens (маркеры карты без функции) не рисуем —
      * только живые генокрады миссии (враги). */
     for (i = 0; i < (int)e->mission.mob_count; i++) {

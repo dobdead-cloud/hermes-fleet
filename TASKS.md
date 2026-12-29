@@ -1691,7 +1691,7 @@ Issue: #103
 
 Формат сдачи: TASKS.md → review, метка Issue status:review, комментарий-отчёт в Issue.
 
-### T-0140 | agent: vm | status: doing
+### T-0140 | agent: vm | status: review
 
 Issue: #104 (тик 4 сдан 29.12 17:47 MSK; возвращена в todo по TTL 19:52 MSK — воркер простаивал, продолжение с тика 5; тик 5 взял 29.12 19:55 MSK)
 
